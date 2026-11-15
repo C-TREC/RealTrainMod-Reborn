@@ -1,0 +1,12 @@
+{
+  "name": "Blast Furnace (Pig Iron)",
+  "icon": "rtm:hot_stove_brick",
+  "category": "rtm:mass",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "The puddling furnace only makes a little steel at a time. For lots of steel, build a $(l:mass/converter)converter$(/l): a big furnace of fire bricks and steel material that turns a whole tank of molten iron into steel. It takes $(item)Pig Iron$() (liquid pig iron blocks), made in a blast furnace.$(br2)$(thing)First$(): fire bricks and hot stove bricks need $(item)nether bricks$(): time for a Nether trip."},
+    {"type": "patchouli:text", "text": "$(thing)How$()$(li)put a $(item)lava source$() next to a $(item)Hot Stove Brick$(): the brick slowly heats up and, once hot, lights $(item)furnace fire$() (a special fire that melts what you drop in) in an air block next to it$(li)drop iron ore and coke into the fire: 2 coke (or 8 charcoal) per ore -> pig iron$(br2)Coke counts in pairs: drop it in pairs. Heating only happens near players: stay close."},
+    {"type": "rtm:recipe55", "recipe": "rtm:fire_brick"},
+    {"type": "rtm:recipe55", "recipe": "rtm:hot_stove_brick"}
+  ]
+}

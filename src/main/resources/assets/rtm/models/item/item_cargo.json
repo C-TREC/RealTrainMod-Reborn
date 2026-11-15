@@ -1,0 +1,8 @@
+{
+  "parent": "rtm:item/cargo_0",
+  "overrides": [
+    { "predicate": { "rtm:meta": 0.0000000000 }, "model": "rtm:item/cargo_0" },
+    { "predicate": { "rtm:meta": 0.0009765625 }, "model": "rtm:item/cargo_1" },
+    { "predicate": { "rtm:meta": 0.0019531250 }, "model": "rtm:item/cargo_2" }
+  ]
+}

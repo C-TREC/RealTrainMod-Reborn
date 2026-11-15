@@ -1,0 +1,13 @@
+{
+  "name": "炼钢工具",
+  "icon": "rtm:iron_hacksaw",
+  "category": "rtm:steel",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)$(item)钢锯$()：左键冷却到 100° 以下的流体，把它切成锭$(li)$(item)搅拌棒$()：右键生铁来搅拌；也能推、拉流体$(li)$(item)风箱$()：右键$(item)液体出入口$()给焦炭鼓风；右键流体则让它降温 10°$(li)$(item)液体出入口$()：当作焦炭坑（放焦炭流体的小坑）的一面墙，风箱从外侧点它$(br2)液体出入口的配方要用到一个发射器。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:iron_hacksaw"},
+    {"type": "rtm:recipe55", "recipe": "rtm:paddle"},
+    {"type": "rtm:recipe55", "recipe": "rtm:bellows"},
+    {"type": "rtm:recipe55", "recipe": "rtm:slot"}
+  ]
+}

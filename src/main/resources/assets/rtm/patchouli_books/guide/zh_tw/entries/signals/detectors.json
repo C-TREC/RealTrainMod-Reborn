@@ -1,0 +1,11 @@
+{
+  "name": "列車感應器與 ATC",
+  "icon": "rtm:installed_object{Damage:11}",
+  "category": "rtm:signals",
+  "sortnum": 2,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)列車感應器$()：放在軌道上，有列車在上面時輸出 1（停止），否則輸出 5（進行）。用線接到號誌燈的輸入端子，就是最簡單的閉塞。$(br2)$(item)ATC$()：放在軌道上並接線，把收到的號誌值寫進下方（最多 8 格）的軌道，經過的列車就會讀到。不需要另外設定。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:train_detector"},
+    {"type": "rtm:recipe55", "recipe": "rtm:atc"}
+  ]
+}

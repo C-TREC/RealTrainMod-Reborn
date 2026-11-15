@@ -1,0 +1,257 @@
+# RTM guide (rtm:guide), English. Translated from zh_tw.txt (the primary text). Generate: perl tools/guidebook/gen.pl
+# The book only teaches play: no mod / version / config file notes.
+
+@cat basics|0|rtm:train_workbench|Getting Started|Start here: how RTM progresses and the two workbenches.
+@cat steel|1|rtm:ingot_steel|Steelmaking|Coke, melting iron and the puddling furnace: your first steel ingot.
+@cat parts|2|rtm:material{Damage:8}|Parts|Steel sheets, shafts, wheels, engines, motors and bogies.
+@cat rails|3|rtm:marker|Rails|Markers, laying rails, switches and the crowbar.
+@cat trains|4|rtm:item_train{Damage:1}|Trains|Train types, driving, the control panel and coupling, getting off.
+@cat signals|5|rtm:installed_object{Damage:7}|Signals and Power|Wires, signals, train detectors, ATC and signal converters.
+@cat station|6|rtm:installed_object{Damage:12}|Station Facilities|Turnstiles, tickets, ticket books and IC cards.
+@cat mass|7|rtm:steel_material|Mass Production|Blast furnace and converter: lots of steel at once.
+@cat packs|8|minecraft:chest|Add-on Packs|Installing packs, the pack manager screen and /rtm packs.
+
+# ---------------------------------------------------------------- basics
+@entry basics/welcome|0|rtm:item_train{Damage:1}|How RTM Progresses
+T|Almost everything in RealTrainMod is made from $(item)steel ingots$(), and you make the steel yourself. The survival path:$(li)burn coal into $(l:steel/coke)coke$(/l) (a fuel that burns hotter than coal) in a furnace\
+$(li)use the hot coke to $(l:steel/iron)melt iron ore into pig iron$(/l)$(li)build a $(l:steel/puddling_furnace)puddling furnace$(/l) and stir the pig iron into your first steel
+T|$(li)turn it into $(l:parts/steel_sheet)parts$(/l)$(li)lay $(l:rails/laying)rails$(/l), put a $(l:trains/types)train$(/l) on them and off you go!\
+$(li)when you need lots of steel, build a $(l:mass/converter)converter$(/l) (a big steel furnace of fire bricks and steel material)$(br2)Neither furnace is an item you craft: both are structures you build from blocks, and this book has previews to build along.
+T|Trains, signals and station facilities get their looks from $(l:packs/install)add-on packs$(/l) (model packs). RTM itself only ships a few built-in models: for more trains, go find packs you like.\
+$(br2)Every recipe page shows where the materials go: just copy it.
+C|rtm:guide_book|Dropped the book on the tracks and lost it? No problem: one book and one iron ingot craft a new one! (Then again, if you lost it, you are not reading this page.)
+
+@entry basics/workbenches|1|rtm:train_workbench|Workbenches
+T|Most RTM recipes are $(item)5x5$() and need their own workbench:$(li)$(item)RTM Workbench$(): a 5x5 grid for every RTM recipe except rails\
+$(li)$(item)Rail Workbench$(): makes $(l:rails/laying)rails$(/l), with a rail model and ballast of your choice$(br2)RTM recipes whose pattern fits 3x3 also work in a normal crafting table (noted under the recipe).
+R|rtm:rtm_work_bench
+T|The RTM Workbench is just a crafting table in the middle of the grid, no steel needed. Nearly every recipe in it needs steel ingots though, so the next step is $(l:steel/overview)Steelmaking$(/l).\
+$(br2)The Rail Workbench needs steel ingots and $(l:parts/steel_sheet)steel sheets$(/l): come back once you have steel.
+R|rtm:rail_work_bench
+
+# ---------------------------------------------------------------- steel
+@entry steel/overview|0|rtm:ingot_steel|The First Steel Ingot
+T|Your first steel is made by hand in a $(l:steel/puddling_furnace)puddling furnace$(/l).$(br2)$(thing)What is that?$() A furnace you build yourself from blocks, not an item you craft: put molten iron (pig iron) next to very hot coke, stir it with a paddle, and the pig iron turns into steel.\
+$(br2)It needs nothing rare, so everyone makes their first steel this way. How to build it, with a preview: $(l:steel/puddling_furnace)Puddling Furnace$(/l).
+T|$(thing)The whole process$()$(li)coal -> furnace -> coke$(li)coke placed on the ground becomes a puddle of flowing "coke fluid"; light it with flint and steel$(li)blow air in through the slot with the bellows, up to 1900+ degrees\
+$(li)drop iron ore on it: it melts into pig iron$(li)scoop the pig iron up with a bucket, pour it into the furnace and stir it into steel with the paddle$(li)cool it with water, cut it into steel ingots with the hacksaw (left-click)
+T|$(thing)You need$()$(li)a furnace and coal$(li)flint and steel, a bucket, a water bucket$(li)$(l:steel/tools)hacksaw, paddle, bellows and slot$(/l) (the slot is the block the bellows blow air through)\
+$(li)iron ore, deepslate iron ore or raw iron$(li)21 cobblestone for the furnace (and 2 slots)$(br2)The puddling furnace needs no fire bricks: no Nether trip yet.
+
+@entry steel/tools|1|rtm:iron_hacksaw|Steelmaking Tools
+T|$(li)$(item)Iron Hacksaw$(): left-click a fluid cooled to 100 degrees or less to cut it into an ingot$(li)$(item)Paddle$(): right-click pig iron to stir it; also pushes and pulls fluids\
+$(li)$(item)Bellows$(): right-click a $(item)Slot$() to blow air into the coke; right-click a fluid to cool it by 10$(li)$(item)Slot$(): one wall of the coke pit (the small pit holding the coke fluid), clicked from outside\
+$(br2)The slot recipe needs a dispenser.
+R|rtm:iron_hacksaw
+R|rtm:paddle
+R|rtm:bellows
+R|rtm:slot
+
+@entry steel/coke|2|rtm:coke|Coke
+T|Smelt $(item)coal$() into $(item)coke$() in a furnace. Coke is also a fuel and lasts longer than coal (2800 ticks, 1.75 times coal).\
+$(br2)$(thing)Placing coke fluid$(): right-click the top of a block with coke to place 1 coke fluid; then $(thing)drop$() more coke onto it (within 0.25 blocks): each coke becomes 1 fluid.
+T|$(thing)Lighting$(): right-click each coke fluid with flint and steel -> 500 degrees. Coke does not cool in air, only in water.\
+$(br2)$(thing)Air$(): right-click the outer face of the slot with the bellows: +50 per click (works between 300 and 2000), heating the coke in the 3 blocks up from the cell behind the slot.\
+$(br2)$(thing)Keep adding coke$(): above 500 degrees coke lasts 6000 ticks, and each melted ore takes 2000 more.
+S|rtm:coke|Coal smelts into coke in 200 ticks (0.25 XP).
+
+@entry steel/iron|3|minecraft:raw_iron|Melting Iron
+T|Drop $(item)iron ore$(), $(item)deepslate iron ore$() or $(item)raw iron$() onto coke fluid: each one becomes 1 iron ore fluid.\
+$(br2)When the coke heats it to 1200 degrees or more, it melts into 2-3 $(item)pig iron$() fluids and the rest becomes $(item)slag$() (useless leftovers).
+T|$(thing)Scooping$(): right-click pig iron hotter than 1200 with an empty bucket: all fluids of that kind within 1 block are taken at once (up to 16) as a bucket of $(item)Liquefied Metal$(). Right-click the ground with it to pour.\
+$(br2)$(thing)Careful$(): fluids push each other. Make the coke pit wider and roof it, so ore fluids are not pushed out before they melt.
+
+@entry steel/puddling_furnace|4|rtm:paddle|Puddling Furnace
+T|The puddling furnace stirs pig iron into steel. Here is a $(thing)standard build you can simply copy$(): the next pages go layer by layer, and the 3D preview after them can be projected into the world to build along.\
+$(br2)$(thing)Materials$()$(li)21 cobblestone (including the parts below ground)$(li)2 $(l:steel/tools)slots$(/l)$(br2)Layout: pig iron cell in the west, coke pit in the east (the whole thing can be turned).
+T|$(thing)2 below ground$()$(li)floor of the 2 pit cells and the 2 trench cells north of them: 4 cobblestone$(br2)$(thing)1 below ground$()$(li)under the pig iron cell: 1 cobblestone\
+$(li)one block east of the pig iron cell, dig the coke pit: 2 cells long east-west, left empty$(li)pit walls west 1, east 1, south 2: 4 cobblestone$(li)north of the pit: 2 slots, one per cell$(li)the 2 cells north of the slots: left empty as a trench, so you can reach the slots
+T|$(thing)Ground level$()$(li)4 cobblestone walls around the pig iron cell (the east wall sits between the cell and the pit)$(li)on top of the pit's east wall: 1 pillar block$(li)nothing above the pit\
+$(br2)$(thing)1 to 3 above$()$(li)pillar 2 more cobblestone up$(li)roof on layer 3, from above the pig iron cell to the pillar top: 5 cobblestone$(li)keep the space under the roof empty: you stand on the walls there\
+$(li)the chimney, 2-3 blocks west of the pig iron cell one up, must see the sky
+M|rtm:puddling_furnace|Puddling Furnace|Orange carpet = where the pig iron goes, black carpet = the coke pit. The carpets are only markers.
+T|$(thing)How to use it$()$(li)standing south of the pit, right-click its floor with coke, then drop more coke in until both cells are covered (about 16)$(li)right-click every coke with flint and steel -> 500\
+$(li)standing north of the trench, right-click the outer face of $(thing)both$() slots with the bellows, taking turns, until 1900+ (about 30 clicks each)$(li)drop $(l:steel/iron)iron ore$(/l) into the pit: it melts into pig iron
+T|$(li)scoop the pig iron with an empty bucket, stand on the cell's east wall (under the roof) and pour it into the cell$(li)keep pumping the bellows so the coke stays at 1500+\
+$(li)$(thing)left-click$() the pig iron with the paddle: 1 in 4 chance to become steel. Left click pushes it away from you, so it stays in the cell; right click pulls it towards you$(li)if you cannot see a fluid, stand on the west wall instead\
+$(li)pour water to cool it to 100 or less, left-click with the hacksaw -> steel ingots
+T|$(thing)Troubleshooting$() Every stir prints the furnace check in chat:$(li)chimney NG: something is above the spots 2-3 west of the cell$(li)ceiling NG: the roof has a gap, the sky is visible above the cell or pit\
+$(li)coke NG: coke got into the pig iron cell$(li)heat source NG: no coke in the pit$(li)"Not hot enough to stir": the coke is under 1500, keep pumping both slots$(br2)"-" means the item before it failed, so it was not checked.
+T|$(thing)What the hacksaw cuts$()$(li)steel -> steel ingot$(li)pig iron -> iron ingot$(li)slag -> cobblestone$(li)iron ore fluid -> iron ore$(li)coke (any tool) -> coke\
+$(br2)Still too hot shows "Temperture is too hot!". One iron ore gives about 2-3 steel ingots and an electric train needs about 90: better mine plenty of iron.
+
+@entry steel/temperatures|5|minecraft:flint_and_steel|Temperatures and Cooling
+T|$(thing)Temperatures$()$(li)flint and steel on coke: 500$(li)bellows: +50 per click (300-2000)$(li)ore melts into pig iron: 1200+$(li)scooping pig iron: above 1200\
+$(li)stirring into steel: heat 1500+$(li)hacksaw: 100 or less
+T|$(thing)Cooling$()$(li)in water: -20 per tick$(li)in air: about -1 per 10 ticks$(li)bellows on a fluid: -10$(li)coke fluid does not cool in air\
+$(br2)Fluids flow and push each other: wall in your work area.
+
+# ---------------------------------------------------------------- parts
+@entry parts/steel_sheet|0|rtm:material{Damage:8}|Steel Sheets and Steel Material
+T|$(item)Steel Sheets$() are the base of most parts: 5 steel ingots in the bottom row of a 5x5 grid -> 5 sheets (RTM Workbench only).\
+$(br2)$(item)Steel Material$(): 2x2 steel sheets -> 2, needed later for the $(l:mass/converter)converter$(/l) (the big furnace for mass production).
+R|rtm:steel_slab
+R|rtm:steel_material
+
+@entry parts/shaft_wheel|1|rtm:material|Shafts and Wheels
+T|$(item)Shaft$(): 3 steel ingots in a column -> 3 (a crafting table works too).$(br2)$(item)Wheel$(): 20 steel ingots in a circle -> 4.\
+$(br2)A bogie takes 4 wheels and a train has 2 bogies: 40 steel ingots in wheels alone.
+R|rtm:shaft
+R|rtm:sheel
+
+@entry parts/engine_motor|2|rtm:material{Damage:3}|Engines, Wire and Motors
+T|$(li)$(item)Diesel Engine$(): steel sheets, pistons, redstone, shafts, a furnace -> 2; for diesel trains, and for cars, ships and planes\
+$(li)$(item)Wire$(): 10 redstone, 5 steel ingots -> 5; also used for $(l:signals/wiring)wiring$(/l)$(li)$(item)Motor$(): steel sheets, wire, redstone, steel ingots, shafts -> 2; for electric trains
+R|rtm:engine
+R|rtm:wire
+R|rtm:motor
+
+@entry parts/bogie|3|rtm:bogie|Bogies
+R|rtm:bogie
+T|$(item)Bogie$(): 4 wheels, 10 steel sheets, 2 shafts; every train needs 2.\
+$(br2)One electric train takes about: 2 bogies (8 wheels = 40 steel ingots, 20 sheets, 4 shafts) + a motor, about 90 steel ingots in all, plus 6 iron blocks and 4 glass. Now go $(l:trains/types)build a train$(/l)!
+
+# ---------------------------------------------------------------- rails
+@entry rails/markers|0|rtm:marker|Markers
+T|$(item)Markers$() define the rail's shape:$(li)$(item)Marker$() (red): the ends of a rail$(li)the diagonal Marker (diagonal recipe): ends at 45 degrees$(li)$(item)Marker Switch$() (blue): for $(l:rails/switches)switches$(/l)\
+$(br2)$(thing)Height$(): right-click the air with a marker to set a height of 0-15; markers you place then get that height (the item glints).
+T|$(thing)Details$(): right-click a placed marker with a marker item -> anchor yaw, pitch, horizontal and vertical length, cant. Anchors can also be dragged in the world.\
+$(br2)Anchors shape curves and slopes.
+R|rtm:rail_marker
+R|rtm:rail_marker2
+R|rtm:rail_marker_switch
+
+@entry rails/laying|1|rtm:item_large_rail|Laying Rails
+T|$(li)place a Marker at each end of the rail (by default within 64 blocks and 8 blocks of height)$(li)right-click one marker with a $(item)Rail$() -> a straight, curved or sloped rail along the markers\
+$(li)each rail uses 1 rail item (not in creative)$(br2)Sneak + right-click an existing rail to replace it with the rail in your hand.
+T|$(item)Rails$() are made in the $(l:basics/workbenches)Rail Workbench$(/l):$(li)its row of 5 slots holds ballast: 5 $(thing)equal$() blocks give ballast, anything else a rail without ballast$(li)the number field is the ballast height\
+$(li)pick the rail model, then lay out planks and steel ingots as in the recipe$(br2)The rail remembers model, ballast and height. The RTM Workbench cannot make rails.
+R|rtm:rail
+T|In creative, sneak + right-click the air to change the held rail's ballast block, height or no ballast directly.
+
+@entry rails/switches|2|rtm:marker_switch|Switches
+T|Combine $(item)Marker Switches$() (blue) with Markers, then right-click with a rail:$(li)turnout: 2 red + 1 blue$(li)single crossover: 2 red + 2 blue$(li)double crossover: 4 blue\
+$(li)diamond crossing: 4 blue in a cross$(li)turntable: 2 blue on a straight line (an odd number of blocks, markers included)
+T|$(thing)Throwing a switch$(): a redstone signal at the switch's root rail block sends trains onto the diverging track; no signal -> straight. Turntables also turn with redstone.\
+$(br2)$(item)Point$(): right-click toggles it; it gives redstone 15 (strong power). Put it next to the switch root or run redstone there. Click it with the crowbar to flip which way its lever swings.
+R|rtm:point
+
+@entry rails/tools|3|rtm:crowbar|Crowbar
+T|The $(item)Crowbar$() is the railway worker's all-purpose tool:$(li)right-click an $(item)iron block$() -> model converter screen$(li)right-click $(item)cobblestone$() -> turns a finished structure into a $(l:mass/converter)converter$(/l) (the mass production furnace)\
+$(li)right-click any other block -> removes leftover rail base blocks in a 64x64 area at that height$(li)click a train's bogie -> $(l:trains/control_panel)couple / uncouple$(/l)$(li)click wires, ticket vendors, sign boards, signs -> adjust their position
+T|The crowbar does not remove rails. By the way, in a fight it is about as good as an iron sword.
+R|rtm:crowbar
+
+# ---------------------------------------------------------------- trains
+@entry trains/types|0|rtm:item_train{Damage:1}|Train Types
+T|$(li)$(item)Diesel Train$(): uses an $(l:parts/engine_motor)engine$(/l)$(li)$(item)Electric Train$(): uses a $(l:parts/engine_motor)motor$(/l)$(li)$(item)Freight Car$(): uses a $(l:parts/shaft_wheel)shaft$(/l)\
+$(br2)$(thing)Right-click the air$() with a train item -> choose the model (from your installed packs). Right-click a rail with it -> places the train; it does not fit when another train is close on the same rail.\
+$(br2)Electric trains run without any power supply.
+R|rtm:diesel_car
+R|rtm:electric_car
+R|rtm:freight_car
+
+@entry trains/driving|1|minecraft:minecart|Driving
+T|Right-click a train's $(item)bogie$() with an empty hand to get on; press sneak to get off.$(br2)$(thing)Notch$() (master controller):$(li)S or D: +1 (power)$(li)W or A: -1 (less power, brake)\
+$(li)hold to repeat$(li)Up / Down arrows: reverser (forward / back)$(br2)Jump + D / A: open or close the right / left doors (seen from the cab; not while moving).
+TT|Other Keys|$(li)horn: P$(li)train chime: I (Left / Right arrows switch the chime)$(li)ATS confirm: comma$(li)emergency brake: 5$(li)pantograph, destination display: unbound by default\
+$(br2)Change them under Controls -> Key Binds, category RealTrainMod.
+T|$(thing)Signals and ATS$(): trains read the signal value of the rail below them. When it is 1 (stop) and the train is still moving, it stops by itself unless you confirm ATS within about 5 seconds (100 ticks).\
+$(br2)Where signal values come from: $(l:signals/signals)Signals$(/l).
+
+@entry trains/control_panel|2|rtm:item_motorman|Control Panel and Coupling
+T|While riding, press the $(item)inventory key$() (E) for the $(item)control panel$(): Player Inventory, Setting, Function and Formation tabs.\
+$(br2)$(thing)Chunk loading$(): set "ChunkLoader" to 1-8 on the panel and the train keeps the chunks around it loaded, so it keeps running when you are far away, and after a restart too.
+T|$(thing)Coupling$(): click the bogie at one end with the crowbar -> coupling mode; click again -> the train moves that way at notch 1 and couples by itself. Click a coupled end -> uncouples.\
+$(br2)$(thing)Motorman$(): right-click a bogie with a $(item)Motorman$() to seat an NPC driver (the item is used); right-click the ground to spawn one.
+R|rtm:motorman
+
+@entry trains/dismount|3|minecraft:leather_boots|Getting Off
+T|When you press sneak to get off, you stay where you sat, standing on the car floor, free to walk around inside or onto the platform.\
+$(br2)If that spot is inside blocks, you are put beside the car instead. Mobs and NPCs always get off beside the car.
+
+# ---------------------------------------------------------------- signals
+@entry signals/wiring|0|rtm:item_wire|Wires and Wiring
+T|$(li)$(item)Insulator$(): a relay point for wires$(li)$(item)Connector(Input)$() / $(item)Connector(Output)$(): signal values into / out of a machine$(li)$(item)Line Pole$(): a pole to hang wires on\
+$(br2)$(thing)Connecting$(): right-click the first connector or insulator with $(l:parts/engine_motor)Wire$(/l) (it hangs on you), then the second -> connected, 1 wire used (not in creative). Up to 32 blocks.
+T|$(thing)Disconnecting$(): right-click one end with an empty hand, then the other.$(br2)Right-click the air with wire to choose its model (e.g. catenary).\
+$(br2)Electric trains run without power; wires look good and carry signals.
+R|rtm:insulator
+R|rtm:connector_in
+R|rtm:conector_out
+R|rtm:wire_pillor
+
+@entry signals/signals|1|rtm:installed_object{Damage:7}|Signals
+T|A $(item)Signal$() gets a signal value through a $(l:signals/wiring)Connector(Input)$(/l) and shows it:$(li)1 stop$(li)2 restricted$(li)3 caution$(li)4 reduced speed$(li)5 proceed$(li)6 high-speed proceed\
+$(br2)Values usually come from a $(l:signals/detectors)train detector$(/l) or a $(l:signals/converters)signal converter$(/l).
+R|rtm:signal
+
+@entry signals/detectors|2|rtm:installed_object{Damage:11}|Train Detector and ATC
+T|$(item)Train Detector$(): on a rail it outputs 1 (stop) while a train is on it, otherwise 5 (proceed). Wire it to a signal's input connector: the simplest block signal.\
+$(br2)$(item)ATC$(): placed on a rail and wired, it writes the value it receives into the rail below (up to 8 blocks down), where passing trains read it. Nothing to set up.
+R|rtm:train_detector
+R|rtm:atc
+
+@entry signals/converters|3|rtm:signal_converter|Signal Converters
+T|$(li)$(item)RS to Signal$(): one set value with redstone, another without (right-click to set)$(li)$(item)Signal to RS$(): compares the input with a set value (= >= > <= < !=), redstone 15 when true (right-click to set)\
+$(li)$(item)+1$(): input + 1 when the input is above 0$(li)$(item)-1$(): input - 1 when the input is above 1$(li)$(item)Wireless$(): shares the signal over a channel and keeps its chunk loaded (no recipe)
+R|rtm:signal_converter_s
+R|rtm:signal_converter_rs
+R|rtm:signal_converter_increment
+R|rtm:signal_converter_decrement
+
+@entry signals/crossing|4|rtm:installed_object{Damage:5}|Crossing Gates, Bumping Posts, Signs
+T|$(item)Crossing Gate$(): controlled by redstone; with a $(l:signals/detectors)train detector$(/l) and a Signal to RS converter it closes by itself when a train comes.\
+$(br2)$(item)BumpingPost$(): placed on a rail, it stops trains.$(br2)$(item)Rail Load Sign$(): right-click to pick the picture, crowbar to move it.
+R|rtm:crossing_gate
+R|rtm:bumping_post
+R|rtm:rail_road_sign
+
+# ---------------------------------------------------------------- station
+@entry station/turnstile|0|rtm:installed_object{Damage:12}|Turnstiles and Tickets
+T|Right-click a $(item)Turnstile$() with a ticket -> the gate opens for about 1.5 seconds.$(li)$(item)Ticket$(): marked "Entered" when you go in and dropped above the gate; taken when you go out\
+$(li)$(item)Ticket Book$(): one use per entry, the tooltip shows what is left$(li)$(item)IC Card$(): never runs out and costs nothing (no recipe: creative only)
+R|rtm:turnstile
+R|rtm:ticket
+T|$(item)Ticket Vendor$(): right-click to open it, press "Ticket" or "Ticket book" -> it drops at your feet, free of charge.\
+$(br2)Sneak + right-click the vendor to change its model.
+
+# ---------------------------------------------------------------- mass production
+@entry mass/blast_furnace|0|rtm:hot_stove_brick|Blast Furnace (Pig Iron)
+T|The puddling furnace only makes a little steel at a time. For lots of steel, build a $(l:mass/converter)converter$(/l): a big furnace of fire bricks and steel material that turns a whole tank of molten iron into steel. It takes $(item)Pig Iron$() (liquid pig iron blocks), made in a blast furnace.\
+$(br2)$(thing)First$(): fire bricks and hot stove bricks need $(item)nether bricks$(): time for a Nether trip.
+T|$(thing)How$()$(li)put a $(item)lava source$() next to a $(item)Hot Stove Brick$(): the brick slowly heats up and, once hot, lights $(item)furnace fire$() (a special fire that melts what you drop in) in an air block next to it\
+$(li)drop iron ore and coke into the fire: 2 coke (or 8 charcoal) per ore -> pig iron$(br2)Coke counts in pairs: drop it in pairs. Heating only happens near players: stay close.
+R|rtm:fire_brick
+R|rtm:hot_stove_brick
+
+@entry mass/converter|1|rtm:steel_material|Converter
+T|Materials: 41 $(l:mass/blast_furnace)Fire Bricks$(/l), 104 $(l:parts/steel_sheet)Steel Material$(/l) (4 steel sheets make 2, about 208 steel ingots in all), 1 cobblestone and a $(l:rails/tools)crowbar$(/l).\
+$(br2)Build it layer by layer as below, then right-click the bottom $(item)cobblestone$() with the crowbar -> the whole structure becomes a converter. It can face any of the 4 directions.$(br2)Seen from the cobblestone, "sides" means east and west:
+T|$(thing)Layer 1$() (the cobblestone's layer)$(li)center: 1 cobblestone$(li)3 blocks out on both sides: a row of 3 steel material each, 6 in all\
+$(br2)$(thing)Layer 2$()$(li)center 3x3: 9 steel material$(li)3 blocks out on both sides: 3 each, 6 in all$(br2)15 steel material.
+T|$(thing)Layers 3 and 4$() (the same)$(li)center 3x3: fire bricks (layer 3: all 9; layer 4: 8, the middle left empty)\
+$(li)a ring of steel material around the bricks: 3 north, 3 south, 3 east, 3 west, 12 in all$(li)3 blocks out on both sides: 3 each, 6 in all$(br2)18 steel material per layer.
+T|$(thing)Layer 5$() (the converter's core appears in its middle)$(li)a ring of 8 fire bricks, middle empty$(li)a ring of 12 steel material around it$(li)the middle of the rows 3 blocks out on both sides: 1 each, 2 in all$(br2)14 steel material.\
+$(br2)$(thing)Layer 6$()$(li)8 fire bricks$(li)12 steel material around them$(li)one more steel material further out on the spout side (south)$(br2)13 steel material.
+T|$(thing)Layer 7$()$(li)8 fire bricks$(li)12 steel material around them$(br2)$(thing)Layer 8$() (top)$(li)the outer ring of the center 3x3: 8 steel material; the middle stays open as the inlet for the pig iron\
+$(br2)In all: steel material 6+15+18+18+14+13+12+8 = 104, fire bricks 9+8x4 = 41. The preview's "Visualize" button projects it into the world: just build along.
+M|rtm:converter|Converter|The cobblestone in the middle is the start: click it with the crowbar.
+T|$(thing)Making steel$()$(li)pour pig iron in through the top: it starts reacting above 540 units (about 34 full blocks, roughly 540 iron ores)\
+$(li)reaction time = amount x 16 ticks (about 7 minutes when full)$(li)then give any shell block a redstone signal -> it tilts and pours out liquid steel
+T|$(thing)Tapping$()$(li)leave a large flat area below the spout so the steel can spread$(li)thin liquid steel solidifies into steel plate blocks, then cools slowly$(li)$(thing)right-click$() a cooled steel plate block with the hacksaw -> 1 steel ingot\
+$(li)liquid steel explodes in water!$(li)breaking any block of the converter removes the whole structure and drops 208 steel ingots (fire bricks are not returned)
+R|rtm:steel_material
+
+# ---------------------------------------------------------------- packs
+@entry packs/install|0|minecraft:chest|Installing Packs
+T|Trains, rails, signals and more get their looks from $(item)add-on packs$() (model packs, usually .zip files).\
+$(br2)$(thing)Installing$(): put the pack into the $(item).minecraft/mods$() folder and restart the game; every pack in mods is loaded.
+T|$(thing)Want to pick and choose?$() Press the switch button in the $(l:packs/manager)pack manager$(/l) to load packs from the $(item)resourcepacks/rtm$() folder instead (zip, jar or folder).\
+$(br2)In this mode only enabled packs load; new ones start disabled, and the top one wins.
+T|On a server, the server can also send its packs to players (the server admin turns this on). When you join a server that uses models you do not have, the chat tells you.
+
+@entry packs/manager|1|minecraft:writable_book|Pack Manager
+T|Open the $(item)RTM ModelPackManager$() screen with:$(li)the "RTM Packs" button at the top left of the pause menu$(li)the button at the top right of the title screen (below ReLoad Packs)$(li)its key binding (unbound by default)\
+$(br2)It works like the vanilla resource pack screen: enable, disable, reorder, see failed models. "Done" reloads in game. With packs loaded from the mods folder the list is read-only.
+T|$(thing)Commands$() (OP level 2)$(li)/rtm packs: load state, counts per type, errors$(li)/rtm packs list: lists the packs$(li)/rtm packs enable or disable plus a pack name$(li)/rtm packs reload: reloads

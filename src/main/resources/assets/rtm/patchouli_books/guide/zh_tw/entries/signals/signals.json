@@ -1,0 +1,10 @@
+{
+  "name": "號誌燈",
+  "icon": "rtm:installed_object{Damage:7}",
+  "category": "rtm:signals",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)號誌燈$()透過$(l:signals/wiring)輸入端子$(/l)接收號誌值並顯示：$(li)1 停止$(li)2 警戒$(li)3 注意$(li)4 減速$(li)5 進行$(li)6 高速進行$(br2)號誌值通常來自$(l:signals/detectors)列車感應器$(/l)或$(l:signals/converters)信號變換器$(/l)。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:signal"}
+  ]
+}

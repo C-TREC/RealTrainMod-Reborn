@@ -1,0 +1,9 @@
+{
+  "name": "下车位置",
+  "icon": "minecraft:leather_boots",
+  "category": "rtm:trains",
+  "sortnum": 3,
+  "pages": [
+    {"type": "patchouli:text", "text": "按潜行键下车时，你会留在刚才坐的位置，站在车厢地板上，可以直接在车内走动或走上站台。$(br2)如果那个位置卡在方块里，就会改放到车厢旁边。生物和 NPC 一律下到车厢旁。"}
+  ]
+}

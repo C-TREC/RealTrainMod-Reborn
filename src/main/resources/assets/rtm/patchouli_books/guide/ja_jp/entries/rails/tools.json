@@ -1,0 +1,11 @@
+{
+  "name": "バール",
+  "icon": "rtm:crowbar",
+  "category": "rtm:rails",
+  "sortnum": 3,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)バール$()は線路工事の万能工具です：$(li)$(item)鉄ブロック$()を右クリック → モデル変換画面$(li)$(item)丸石$()を右クリック → 構造が完成していれば$(l:mass/converter)転炉$(/l)（量産用の製鋼炉）にする$(li)他のブロックを右クリック → 同じ高さ 64×64 内に残ったレールの土台を除去$(li)台車をクリック → $(l:trains/control_panel)連結／解放$(/l)$(li)ワイヤ・券売機・看板・標識をクリック → 位置を調整"},
+    {"type": "patchouli:text", "text": "バールではレールは撤去できません。ちなみに武器としても鉄の剣くらい使えます。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:crowbar"}
+  ]
+}

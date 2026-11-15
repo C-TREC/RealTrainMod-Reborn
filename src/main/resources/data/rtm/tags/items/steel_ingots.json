@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "rtm:ingot_steel",
+    {
+      "id": "#c:steel_ingots",
+      "required": false
+    },
+    {
+      "id": "#c:ingots/steel",
+      "required": false
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "parent": "rtm:item/signal_converter0",
+  "overrides": [
+    { "predicate": { "rtm:meta": 0.0000000000 }, "model": "rtm:item/signal_converter0" },
+    { "predicate": { "rtm:meta": 0.0009765625 }, "model": "rtm:item/signal_converter1" },
+    { "predicate": { "rtm:meta": 0.0019531250 }, "model": "rtm:item/signal_converter2" },
+    { "predicate": { "rtm:meta": 0.0029296875 }, "model": "rtm:item/signal_converter3" },
+    { "predicate": { "rtm:meta": 0.0039062500 }, "model": "rtm:item/signal_converter4" }
+  ]
+}

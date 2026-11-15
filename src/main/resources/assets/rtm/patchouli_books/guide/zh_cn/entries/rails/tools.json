@@ -1,0 +1,11 @@
+{
+  "name": "撬棍",
+  "icon": "rtm:crowbar",
+  "category": "rtm:rails",
+  "sortnum": 3,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)撬棍$()是铁路工人的万能工具：$(li)右键$(item)铁块$() → 模型转换界面$(li)右键$(item)圆石$() → 结构搭好时把它变成$(l:mass/converter)转炉$(/l)（量产用的炼钢炉）$(li)右键其他方块 → 清除同一高度 64×64 范围内残留的铁轨底座方块$(li)点列车的转向架 → $(l:trains/control_panel)连挂／解挂$(/l)$(li)点电线、售票机、看板、标记 → 调整位置"},
+    {"type": "patchouli:text", "text": "撬棍不会拆掉铁轨。顺便一提，拿它打架也和铁剑差不多好用。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:crowbar"}
+  ]
+}

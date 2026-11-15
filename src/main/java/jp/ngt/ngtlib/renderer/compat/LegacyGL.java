@@ -1,0 +1,1839 @@
+package jp.ngt.ngtlib.renderer.compat;
+
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL11;
+
+import java.nio.FloatBuffer;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Emulation of the OpenGL 1.x fixed-function subset that RTM / NGTLib and add-on pack scripts use,
+ * on top of the 1.20.4 core-profile renderer.
+ * <ul>
+ *   <li>Matrix stacks (modelview / texture / projection) are kept here; the modelview base is the pose handed in
+ *       by the vanilla renderer through {@link #begin(Matrix4f)}.</li>
+ *   <li>Display lists are recorded as op lists; their geometry becomes GPU {@link VertexBuffer}s, so replaying a list
+ *       costs about the same as glCallList did.</li>
+ *   <li>Geometry is drawn with the {@code rtm:legacy_gl} shader which reproduces texture/colour/lighting/lightmap/
+ *       alpha-test/fog behaviour of the old pipeline.</li>
+ * </ul>
+ * Render thread only.
+ */
+@Environment(EnvType.CLIENT)
+public final class LegacyGL {
+    private LegacyGL() {
+    }
+
+    // ---------------------------------------------------------------- shader
+
+    static ShaderInstance shader;
+
+    public static void setShader(ShaderInstance s) {
+        if (appliedShader != null && jp.ngt.rtm.mixin.client.ShaderInstanceAccessor.rtm$getLastProgramId() == appliedShader.getId()) {
+            appliedShader.clear(); // shader reload: do not leave a deleted program current (see drawBound)
+        }
+        appliedShader = null;
+        shader = s;
+    }
+
+    // ---------------------------------------------------------------- matrices
+
+    private static final Deque<Matrix4f> MODELVIEW = new ArrayDeque<>();
+    private static final Deque<Matrix4f> TEXTURE = new ArrayDeque<>();
+    private static final Deque<Matrix4f> PROJECTION = new ArrayDeque<>();
+    private static Deque<Matrix4f> current = MODELVIEW;
+    private static int matrixMode = GL11.GL_MODELVIEW;
+    /** true while a vanilla-supplied base is active; outside of it the stack still works but draws use identity */
+    private static int beginDepth;
+
+    static {
+        MODELVIEW.push(new Matrix4f());
+        TEXTURE.push(new Matrix4f());
+        PROJECTION.push(new Matrix4f());
+    }
+
+    /**
+     * Start a legacy render section. {@code pose} is the vanilla PoseStack pose at the point where the old code
+     * would have been called (camera-relative, like 1.12.2's GL modelview inside entity renderers).
+     */
+    public static void begin(Matrix4f pose) {
+        beginDepth++;
+        // another renderer may have switched the GL program without telling vanilla (Sodium terrain: glUseProgram 0),
+        // so the first draw of every section applies the shader in full
+        irisInSection = false;
+        appliedInSection = false;
+        MODELVIEW.push(new Matrix4f(pose));
+        if (beginDepth == 1) {
+            LegacyMeshArena.currentVao = -1; // unknown: other renderers bind vertex arrays with raw GL calls
+            depthClamp = RenderPerf.cull && GL11.glIsEnabled(0x864F /* GL_DEPTH_CLAMP */);
+            // 1.12: vanilla (RenderHelper.enableStandardItemLighting) turned GL_LIGHT0/1 on before the entity / tile
+            // entity passes, and the custom point lights are always switched off again by their callers
+            state.light0 = true;
+            state.light1 = true;
+            state.pointLights = 0;
+        }
+    }
+
+    public static void end() {
+        MODELVIEW.pop();
+        if (MODELVIEW.isEmpty()) {
+            MODELVIEW.push(new Matrix4f());
+        }
+        beginDepth = Math.max(0, beginDepth - 1);
+        if (beginDepth == 0) {
+            releaseVao();
+            clearIris();
+        }
+    }
+
+    public static Matrix4f modelView() {
+        return MODELVIEW.peek();
+    }
+
+    public static void matrixMode(int mode) {
+        if (record(() -> matrixMode(mode))) return;
+        matrixMode = mode;
+        current = switch (mode) {
+            case GL11.GL_TEXTURE -> TEXTURE;
+            case GL11.GL_PROJECTION -> PROJECTION;
+            default -> MODELVIEW;
+        };
+    }
+
+    public static int getMatrixMode() {
+        return matrixMode;
+    }
+
+    public static void pushMatrix() {
+        if (record(LegacyGL::pushMatrix)) return;
+        current.push(new Matrix4f(current.peek()));
+    }
+
+    public static void popMatrix() {
+        if (record(LegacyGL::popMatrix)) return;
+        if (current.size() > 1) {
+            current.pop();
+        }
+    }
+
+    public static void loadIdentity() {
+        if (record(LegacyGL::loadIdentity)) return;
+        current.peek().identity();
+    }
+
+    public static void translate(float x, float y, float z) {
+        if (record(() -> translate(x, y, z))) return;
+        current.peek().translate(x, y, z);
+    }
+
+    public static void rotate(float angleDeg, float x, float y, float z) {
+        if (record(() -> rotate(angleDeg, x, y, z))) return;
+        float len = (float) Math.sqrt(x * x + y * y + z * z);
+        if (len == 0.0F) return;
+        current.peek().rotate((float) Math.toRadians(angleDeg), x / len, y / len, z / len);
+    }
+
+    public static void scale(float x, float y, float z) {
+        if (record(() -> scale(x, y, z))) return;
+        current.peek().scale(x, y, z);
+    }
+
+    public static void multMatrix(FloatBuffer m) {
+        Matrix4f mat = new Matrix4f().set(m.duplicate());
+        if (record(() -> current.peek().mul(mat))) return;
+        current.peek().mul(mat);
+    }
+
+    public static void loadMatrix(FloatBuffer m) {
+        Matrix4f mat = new Matrix4f().set(m.duplicate());
+        if (record(() -> current.peek().set(mat))) return;
+        current.peek().set(mat);
+    }
+
+    public static void ortho(double l, double r, double b, double t, double n, double f) {
+        if (record(() -> ortho(l, r, b, t, n, f))) return;
+        current.peek().ortho((float) l, (float) r, (float) b, (float) t, (float) n, (float) f);
+    }
+
+    /** glGetFloat(GL_MODELVIEW_MATRIX / GL_PROJECTION_MATRIX / GL_TEXTURE_MATRIX, buf) */
+    public static boolean getMatrix(int pname, FloatBuffer out) {
+        Matrix4f m = switch (pname) {
+            case GL11.GL_MODELVIEW_MATRIX -> MODELVIEW.peek();
+            case GL11.GL_PROJECTION_MATRIX -> PROJECTION.size() > 1 ? PROJECTION.peek() : RenderSystem.getProjectionMatrix();
+            case GL11.GL_TEXTURE_MATRIX -> TEXTURE.peek();
+            default -> null;
+        };
+        if (m == null) return false;
+        m.get(out.position(), out);
+        return true;
+    }
+
+    // ---------------------------------------------------------------- state
+
+    static final class State {
+        float r = 1, g = 1, b = 1, a = 1;
+        boolean texture2D = true;
+        boolean lighting;
+        boolean blend;
+        int blendSrc = GL11.GL_SRC_ALPHA, blendDst = GL11.GL_ONE_MINUS_SRC_ALPHA;
+        boolean cull = true;
+        boolean alphaTest = true;
+        float alphaRef = 0.1F;
+        int alphaFunc = 0; // shader code, see alphaFuncCode
+        /** glAlphaFunc as given, for glGetInteger(GL_ALPHA_TEST_FUNC) / glGetFloat(GL_ALPHA_TEST_REF) */
+        int alphaFuncGL = GL11.GL_GREATER;
+        float alphaRefGL = 0.1F;
+        boolean depthTest = true;
+        boolean depthMask = true;
+        int depthFunc = GL11.GL_LEQUAL;
+        boolean polygonOffset;
+        float offsetFactor, offsetUnits;
+        boolean colorR = true, colorG = true, colorB = true, colorA = true;
+        int lightU = 240, lightV = 240;
+        boolean lightmapTex = true;
+        /** GL_TEXTURE_GEN_S/T (GL_EYE_LINEAR) on the lightmap unit: eye-space planes, see lightmapTexGen */
+        boolean lightGen;
+        final org.joml.Vector4f lightGenS = new org.joml.Vector4f(), lightGenT = new org.joml.Vector4f();
+        int texture = -1;
+        /** GL_LIGHT0 / GL_LIGHT1 (the two MC directional lights; on at the start of every legacy section) */
+        boolean light0 = true, light1 = true;
+        /** GL_LIGHT4..7 enabled (bit i = GL_LIGHT4 + i): the point lights of RenderUtil#enableCustomLighting */
+        int pointLights;
+        /** per point light: eye-space position (xyz) and specular colour (rgb), see {@link #pointLight} */
+        final float[] pointPos = new float[12], pointSpec = new float[12];
+
+        State copy() {
+            State s = new State();
+            s.r = r; s.g = g; s.b = b; s.a = a;
+            s.texture2D = texture2D; s.lighting = lighting;
+            s.blend = blend; s.blendSrc = blendSrc; s.blendDst = blendDst;
+            s.cull = cull; s.alphaTest = alphaTest; s.alphaRef = alphaRef; s.alphaFunc = alphaFunc;
+            s.alphaFuncGL = alphaFuncGL; s.alphaRefGL = alphaRefGL;
+            s.depthTest = depthTest; s.depthMask = depthMask; s.depthFunc = depthFunc;
+            s.polygonOffset = polygonOffset; s.offsetFactor = offsetFactor; s.offsetUnits = offsetUnits;
+            s.colorR = colorR; s.colorG = colorG; s.colorB = colorB; s.colorA = colorA;
+            s.lightU = lightU; s.lightV = lightV; s.lightmapTex = lightmapTex; s.texture = texture;
+            s.lightGen = lightGen; s.lightGenS.set(lightGenS); s.lightGenT.set(lightGenT);
+            s.light0 = light0; s.light1 = light1; s.pointLights = pointLights;
+            System.arraycopy(pointPos, 0, s.pointPos, 0, 12);
+            System.arraycopy(pointSpec, 0, s.pointSpec, 0, 12);
+            return s;
+        }
+    }
+
+    private static State state = new State();
+    private static final Deque<State> ATTRIB_STACK = new ArrayDeque<>();
+
+    /**
+     * A separate fixed-function state with the defaults of {@link State}. GUI sections ({@code jp.ngt.rtm.compat.gui})
+     * keep their own state across frames (1.12 GL state persisted between GUI frames) without leaking into the
+     * world-render state.
+     */
+    public static Object newState() {
+        return new State();
+    }
+
+    /** makes {@code s} (from {@link #newState()}) current and returns the previous state */
+    public static Object swapState(Object s) {
+        State old = state;
+        state = (State) s;
+        return old;
+    }
+
+    /** GL_DEPTH_TEST of the current legacy state */
+    public static boolean depthTestEnabled() {
+        return state.depthTest;
+    }
+
+    public static void color(float r, float g, float b, float a) {
+        if (record(() -> color(r, g, b, a))) return;
+        state.r = r;
+        state.g = g;
+        state.b = b;
+        state.a = a;
+    }
+
+    public static float[] getColor() {
+        return new float[]{state.r, state.g, state.b, state.a};
+    }
+
+    /** glEnable / glDisable. Returns false for capabilities this layer does not track (caller may pass them to GL). */
+    public static boolean setCapability(int cap, boolean on) {
+        if (!isTracked(cap)) return false;
+        if (record(() -> setCapability(cap, on))) return true;
+        switch (cap) {
+            case GL11.GL_TEXTURE_2D -> state.texture2D = on;
+            case GL11.GL_LIGHTING -> state.lighting = on;
+            case GL11.GL_BLEND -> state.blend = on;
+            case GL11.GL_CULL_FACE -> state.cull = on;
+            case GL11.GL_ALPHA_TEST -> state.alphaTest = on;
+            case GL11.GL_DEPTH_TEST -> state.depthTest = on;
+            case GL11.GL_POLYGON_OFFSET_FILL -> state.polygonOffset = on;
+            case GL11.GL_LIGHT0 -> state.light0 = on;
+            case GL11.GL_LIGHT1 -> state.light1 = on;
+            case GL11.GL_LIGHT4, GL11.GL_LIGHT5, GL11.GL_LIGHT6, GL11.GL_LIGHT7 -> {
+                int bit = 1 << (cap - GL11.GL_LIGHT4);
+                state.pointLights = on ? (state.pointLights | bit) : (state.pointLights & ~bit);
+            }
+            default -> {
+                // GL_LIGHT0/1, GL_COLOR_MATERIAL, GL_NORMALIZE, GL_RESCALE_NORMAL: implied by the shader
+            }
+        }
+        return true;
+    }
+
+    private static boolean isTracked(int cap) {
+        return switch (cap) {
+            case GL11.GL_TEXTURE_2D, GL11.GL_LIGHTING, GL11.GL_BLEND, GL11.GL_CULL_FACE, GL11.GL_ALPHA_TEST,
+                    GL11.GL_DEPTH_TEST, GL11.GL_POLYGON_OFFSET_FILL, GL11.GL_LIGHT0, GL11.GL_LIGHT1,
+                    GL11.GL_LIGHT4, GL11.GL_LIGHT5, GL11.GL_LIGHT6, GL11.GL_LIGHT7,
+                    GL11.GL_COLOR_MATERIAL, GL11.GL_NORMALIZE, 0x803A /* GL_RESCALE_NORMAL */, GL11.GL_FOG -> true;
+            default -> false;
+        };
+    }
+
+    public static boolean isEnabled(int cap) {
+        return switch (cap) {
+            case GL11.GL_TEXTURE_2D -> state.texture2D;
+            case GL11.GL_LIGHTING -> state.lighting;
+            case GL11.GL_BLEND -> state.blend;
+            case GL11.GL_CULL_FACE -> state.cull;
+            case GL11.GL_ALPHA_TEST -> state.alphaTest;
+            case GL11.GL_DEPTH_TEST -> state.depthTest;
+            case GL11.GL_POLYGON_OFFSET_FILL -> state.polygonOffset;
+            case GL11.GL_LIGHT0 -> state.light0;
+            case GL11.GL_LIGHT1 -> state.light1;
+            case GL11.GL_LIGHT4, GL11.GL_LIGHT5, GL11.GL_LIGHT6, GL11.GL_LIGHT7 -> (state.pointLights & (1 << (cap - GL11.GL_LIGHT4))) != 0;
+            default -> isCoreCapability(cap) ? GL11.glIsEnabled(cap) : OTHER_CAPS.contains(cap);
+        };
+    }
+
+    /**
+     * glEnable / glDisable of a capability {@link #setCapability} does not track. A capability the core profile knows
+     * goes to GL as before. Anything else (fixed-function only: GL_LIGHT2.., GL_TEXTURE_GEN_*, GL_LINE_STIPPLE ...,
+     * or no capability at all, e.g. 0) would be rejected by the core profile with GL_INVALID_ENUM and change nothing,
+     * so it is only remembered for {@link #isEnabled} and no GL call is made.
+     */
+    public static void setOtherCapability(int cap, boolean on) {
+        if (isCoreCapability(cap)) {
+            if (on) {
+                GL11.glEnable(cap);
+            } else {
+                GL11.glDisable(cap);
+            }
+        } else if (on) {
+            OTHER_CAPS.add(cap);
+        } else {
+            OTHER_CAPS.remove(cap);
+        }
+    }
+
+    private static final java.util.Set<Integer> OTHER_CAPS = new java.util.HashSet<>();
+
+    /** glEnable capabilities valid in the OpenGL 3.2+ core profile Minecraft runs on (and later core versions) */
+    private static boolean isCoreCapability(int cap) {
+        if (cap >= 0x3000 && cap <= 0x3007) return true; // GL_CLIP_DISTANCE0..7 (= GL_CLIP_PLANE0..)
+        return switch (cap) {
+            case 0x0BE2 /* BLEND */, 0x0BF2 /* COLOR_LOGIC_OP */, 0x0B44 /* CULL_FACE */, 0x0B71 /* DEPTH_TEST */,
+                    0x0BD0 /* DITHER */, 0x0B20 /* LINE_SMOOTH */, 0x0B41 /* POLYGON_SMOOTH */,
+                    0x8037 /* POLYGON_OFFSET_FILL */, 0x2A02 /* POLYGON_OFFSET_LINE */, 0x2A01 /* POLYGON_OFFSET_POINT */,
+                    0x0C11 /* SCISSOR_TEST */, 0x0B90 /* STENCIL_TEST */, 0x809D /* MULTISAMPLE */,
+                    0x809E /* SAMPLE_ALPHA_TO_COVERAGE */, 0x809F /* SAMPLE_ALPHA_TO_ONE */, 0x80A0 /* SAMPLE_COVERAGE */,
+                    0x8DB9 /* FRAMEBUFFER_SRGB */, 0x8F9D /* PRIMITIVE_RESTART */, 0x864F /* DEPTH_CLAMP */,
+                    0x884F /* TEXTURE_CUBE_MAP_SEAMLESS */, 0x8642 /* PROGRAM_POINT_SIZE */, 0x8C89 /* RASTERIZER_DISCARD */,
+                    0x8E51 /* SAMPLE_MASK */, 0x8C36 /* SAMPLE_SHADING */, 0x8D69 /* PRIMITIVE_RESTART_FIXED_INDEX */,
+                    0x92E0 /* DEBUG_OUTPUT */, 0x8242 /* DEBUG_OUTPUT_SYNCHRONOUS */ -> true;
+            default -> false;
+        };
+    }
+
+    /** glGetInteger(GL_ALPHA_TEST_FUNC) of the legacy state */
+    public static int alphaFuncGL() {
+        return state.alphaFuncGL;
+    }
+
+    /** glGetFloat(GL_ALPHA_TEST_REF) of the legacy state */
+    public static float alphaRefGL() {
+        return state.alphaRefGL;
+    }
+
+    /** GL_MODELVIEW / PROJECTION / TEXTURE_STACK_DEPTH */
+    public static int stackDepth(int mode) {
+        return switch (mode) {
+            case GL11.GL_TEXTURE -> TEXTURE.size();
+            case GL11.GL_PROJECTION -> PROJECTION.size();
+            default -> MODELVIEW.size();
+        };
+    }
+
+    /** GL_ATTRIB_STACK_DEPTH */
+    public static int attribStackDepth() {
+        return ATTRIB_STACK.size();
+    }
+
+    /** glTexParameteri on the texture the legacy state has bound (1.12: the texture bound to GL_TEXTURE_2D) */
+    public static void texParameter(int target, int pname, int param) {
+        if (record(() -> texParameter(target, pname, param))) return;
+        int tex = state.texture >= 0 ? state.texture : RenderSystem.getShaderTexture(0);
+        if (tex == placeholderTexture && tex >= 0 && target == GL11.GL_TEXTURE_2D) {
+            // port (async pack textures): applied to the pack texture once it is loaded, not to the shared placeholder
+            if (placeholderTexParameter != null) placeholderTexParameter.accept(pname, param);
+            return;
+        }
+        GlStateManager._bindTexture(tex);
+        GlStateManager._texParameter(target, pname, param);
+    }
+
+    public static void blendFunc(int src, int dst) {
+        if (record(() -> blendFunc(src, dst))) return;
+        state.blendSrc = src;
+        state.blendDst = dst;
+    }
+
+    public static void alphaFunc(int func, float ref) {
+        if (record(() -> alphaFunc(func, ref))) return;
+        state.alphaRef = (func == GL11.GL_ALWAYS) ? -1.0F : ref;
+        state.alphaFunc = alphaFuncCode(func);
+        state.alphaFuncGL = func;
+        state.alphaRefGL = ref;
+    }
+
+    /** glAlphaFunc comparison as the legacy_gl shader code (GL_ALWAYS: GREATER with ref -1) */
+    private static int alphaFuncCode(int func) {
+        return switch (func) {
+            case GL11.GL_GEQUAL -> 1;
+            case GL11.GL_EQUAL -> 2;
+            case GL11.GL_LESS -> 3;
+            case GL11.GL_LEQUAL -> 4;
+            case GL11.GL_NOTEQUAL -> 5;
+            case GL11.GL_NEVER -> 6;
+            default -> 0;
+        };
+    }
+
+    public static void depthMask(boolean flag) {
+        if (record(() -> depthMask(flag))) return;
+        state.depthMask = flag;
+    }
+
+    public static void depthFunc(int func) {
+        if (record(() -> depthFunc(func))) return;
+        state.depthFunc = func;
+    }
+
+    public static void polygonOffset(float factor, float units) {
+        if (record(() -> polygonOffset(factor, units))) return;
+        state.offsetFactor = factor;
+        state.offsetUnits = units;
+    }
+
+    public static void colorMask(boolean r, boolean g, boolean b, boolean a) {
+        if (record(() -> colorMask(r, g, b, a))) return;
+        state.colorR = r;
+        state.colorG = g;
+        state.colorB = b;
+        state.colorA = a;
+    }
+
+    /**
+     * 1.12 EntityRenderer#enableLightmap / disableLightmap (GL_TEXTURE_2D of the lightmap texture unit): without the
+     * lightmap texture the fixed-function fragment was not darkened by the lightmap
+     */
+    public static void setLightmapEnabled(boolean on) {
+        if (record(() -> setLightmapEnabled(on))) return;
+        state.lightmapTex = on;
+    }
+
+    /** OpenGlHelper.setLightmapTextureCoords(lightmapTexUnit, u, v) */
+    public static void lightmap(float u, float v) {
+        // 1.12 OpenGlHelper.lastBrightnessX/Y: a Java-side mirror of the last call (also while compiling a list, not
+        // on list replay)
+        OpenGlHelper.lastBrightnessX = u;
+        OpenGlHelper.lastBrightnessY = v;
+        lightmapState(u, v);
+        // inside glBegin/glEnd it is also a per-vertex attribute (GL current texture coordinate of the lightmap unit)
+        jp.ngt.ngtlib.renderer.compat.GL11.immediateLightmap(((int) v << 16) | ((int) u & 0xFFFF));
+    }
+
+    private static void lightmapState(float u, float v) {
+        if (record(() -> lightmapState(u, v))) return;
+        state.lightU = (int) u;
+        state.lightV = (int) v;
+    }
+
+    /**
+     * glEnable / glDisable(GL_TEXTURE_GEN_S and GL_TEXTURE_GEN_T) on the lightmap texture unit (AppleExtended
+     * RenderVehicleBase light gradient: the lightmap coordinates come from {@link #lightmapTexGenPlane} instead of
+     * the current lightmap coordinates / per-vertex brightness)
+     */
+    /**
+     * glLight(GL_LIGHT4 + index, GL_POSITION, (x, y, z, 1)) + glLight(.., GL_SPECULAR, (r, g, b, 1)) as set by 1.12
+     * RenderUtil#enableCustomLighting (diffuse 0.7, ambient 0.2, gold material specular / shininess 51.2: constants of
+     * the legacy_gl shader). As in GL the position is stored in eye coordinates (current modelview at the call).
+     * The light still has to be enabled (glEnable(GL_LIGHT4 + index)).
+     */
+    public static void pointLight(int index, float x, float y, float z, float r, float g, float b) {
+        if (index < 0 || index > 3) return;
+        if (record(() -> pointLight(index, x, y, z, r, g, b))) return;
+        org.joml.Vector4f p = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(MODELVIEW.peek()).transform(new org.joml.Vector4f(x, y, z, 1.0F));
+        state.pointPos[index * 3] = p.x;
+        state.pointPos[index * 3 + 1] = p.y;
+        state.pointPos[index * 3 + 2] = p.z;
+        state.pointSpec[index * 3] = r;
+        state.pointSpec[index * 3 + 1] = g;
+        state.pointSpec[index * 3 + 2] = b;
+    }
+
+    /** test hook: GL_LIGHT0/1 and point light enable bits as uploaded to the shader (LegacyLightMask) */
+    public static int lightMask() {
+        return (state.light0 ? 1 : 0) | (state.light1 ? 2 : 0) | (state.pointLights << 2);
+    }
+
+    public static void lightmapTexGen(boolean on) {
+        if (record(() -> lightmapTexGen(on))) return;
+        state.lightGen = on;
+    }
+
+    /**
+     * glTexGeni(coord, GL_TEXTURE_GEN_MODE, GL_EYE_LINEAR) + glTexGen(coord, GL_EYE_PLANE, (a, b, c, d)) on the
+     * lightmap unit, coord GL_S (u) or GL_T (v), in lightmap units (0..240) like setLightmapTextureCoords. As in GL the
+     * plane is given in object coordinates and stored in eye coordinates (times the inverse of the current modelview).
+     */
+    public static void lightmapTexGenPlane(int coord, float a, float b, float c, float d) {
+        if (record(() -> lightmapTexGenPlane(coord, a, b, c, d))) return;
+        // p_eye = p_obj * M^-1 (row vector) = (M^-1)^T p_obj
+        org.joml.Vector4f p = new Matrix4f(MODELVIEW.peek()).invert().transpose().transform(new org.joml.Vector4f(a, b, c, d));
+        (coord == GL11.GL_S ? state.lightGenS : state.lightGenT).set(p);
+    }
+
+    /** current lightmap coordinates as a 1.20 packed light value */
+    public static int packedLight() {
+        return (state.lightV << 16) | state.lightU;
+    }
+
+    public static void bindTexture(int glId) {
+        if (record(() -> bindTexture(glId))) return;
+        state.texture = glId;
+    }
+
+    /**
+     * port (async pack textures): binds the id {@code glId} gives when executed. In a display list it is evaluated at
+     * replay (a pack texture that was still loading when the list was compiled is bound once it is loaded).
+     */
+    public static void bindTexture(java.util.function.IntSupplier glId) {
+        if (record(() -> bindTexture(glId))) return;
+        state.texture = glId.getAsInt();
+    }
+
+    /** port (async pack textures): GL id of the placeholder bound for a pack texture still loading, -1 = none yet */
+    public static int placeholderTexture = -1;
+    /** glTexParameteri while the placeholder is bound: handed to the texture it stands in for */
+    public static TexParameterSink placeholderTexParameter;
+    static long PLACEHOLDER_SKIPPED;
+
+    public interface TexParameterSink {
+        void accept(int pname, int param);
+    }
+
+    /** meshes not drawn so far because their texture was still loading */
+    public static long placeholderSkipped() {
+        return PLACEHOLDER_SKIPPED;
+    }
+
+    public static int boundTexture() {
+        return state.texture;
+    }
+
+    public static void pushAttrib() {
+        if (record(LegacyGL::pushAttrib)) return;
+        ATTRIB_STACK.push(state.copy());
+    }
+
+    public static void popAttrib() {
+        if (record(LegacyGL::popAttrib)) return;
+        if (!ATTRIB_STACK.isEmpty()) {
+            State keepTex = state;
+            state = ATTRIB_STACK.pop();
+            state.texture = keepTex.texture; // texture binding is not part of GL_ENABLE/CURRENT/LIGHTING bits
+        }
+    }
+
+    // ---------------------------------------------------------------- display lists
+
+    interface Op {
+        void run();
+    }
+
+    private static final class DisplayList {
+        final List<Op> ops = new ArrayList<>();
+        final List<GpuMesh> buffers = new ArrayList<>();
+
+        void free() {
+            this.buffers.forEach(GpuMesh::close);
+            this.buffers.clear();
+            this.ops.clear();
+        }
+    }
+
+    private static final Map<Integer, DisplayList> LISTS = new HashMap<>();
+    /**
+     * the same lists by id for ids below its length (display list ids are handed out sequentially): callList is made
+     * for every part, material and pass each frame (tens of thousands of calls with high-poly trains, most of them
+     * on lists that are empty for the current material), a boxed HashMap lookup each was measurable
+     */
+    private static DisplayList[] listTable = new DisplayList[1024];
+    private static final int LIST_TABLE_MAX = 1 << 22;
+    public static int CALL_LISTS;
+
+    private static void putList(int id, DisplayList list) {
+        LISTS.put(id, list);
+        if (id > 0 && id < LIST_TABLE_MAX) {
+            if (id >= listTable.length) {
+                listTable = java.util.Arrays.copyOf(listTable, Math.min(LIST_TABLE_MAX, Integer.highestOneBit(id) << 1));
+            }
+            listTable[id] = list;
+        }
+    }
+
+    private static DisplayList removeList(int id) {
+        if (id > 0 && id < listTable.length) listTable[id] = null;
+        return LISTS.remove(id);
+    }
+
+    private static DisplayList getList(int id) {
+        if (RenderPerf.drawpath && id > 0 && id < listTable.length) return listTable[id];
+        return LISTS.get(id);
+    }
+    private static int nextListId = 1;
+    private static DisplayList recording;
+    private static int recordingId;
+    private static boolean compileAndExecute;
+
+    /** if a list is being compiled, append op and report whether the caller must skip execution */
+    private static boolean record(Op op) {
+        if (recording == null) return false;
+        recording.ops.add(op);
+        return !compileAndExecute;
+    }
+
+    public static int genLists(int range) {
+        int first = nextListId;
+        nextListId += range;
+        for (int i = 0; i < range; i++) {
+            putList(first + i, new DisplayList());
+        }
+        return first;
+    }
+
+    /** port (pack manager): number of live display lists (leak checks) */
+    public static int listCount() {
+        return LISTS.size();
+    }
+
+    public static boolean isList(int id) {
+        return getList(id) != null;
+    }
+
+    public static void newList(int id, int mode) {
+        DisplayList list = getList(id);
+        if (list == null) {
+            list = new DisplayList();
+            putList(id, list);
+        }
+        list.free();
+        recording = list;
+        recordingId = id;
+        compileAndExecute = (mode == GL11.GL_COMPILE_AND_EXECUTE);
+    }
+
+    public static void endList() {
+        recording = null;
+        recordingId = 0;
+        compileAndExecute = false;
+    }
+
+    public static boolean isRecording() {
+        return recording != null;
+    }
+
+    public static void callList(int id) {
+        CALL_LISTS++;
+        DisplayList list = getList(id);
+        if (list == null) return;
+        if (recording != null) {
+            recording.ops.add(() -> callList(id));
+            if (!compileAndExecute) return;
+        }
+        if (recording != null && recordingId == id) return; // self call while compiling
+        for (Op op : list.ops) {
+            op.run();
+        }
+    }
+
+    public static void deleteLists(int first, int range) {
+        for (int i = 0; i < range; i++) {
+            DisplayList list = removeList(first + i);
+            if (list != null) list.free();
+        }
+    }
+
+    // ---------------------------------------------------------------- geometry
+
+    /** Iris loaded: split large legacy faces (see Mesh#emitQuad) */
+    static final boolean SUBDIVIDE = IrisCompat.loaded() && !Boolean.getBoolean("rtm.iris.noSubdivide");
+    static final float SUBDIVIDE_LEN = Float.parseFloat(System.getProperty("rtm.iris.subdivideLength", "1.0"));
+    static final int SUBDIVIDE_MAX = 64;
+    private static final BufferBuilder BUILDER = new BufferBuilder(0x200000);
+    private static VertexBuffer immediateBuffer;
+    private static GpuMesh immediateMesh;
+
+    /** display-list geometry: a range of the shared arena (RenderPerf.arena), else its own VertexBuffer */
+    private static GpuMesh uploadStatic(BufferBuilder.RenderedBuffer rendered) {
+        GpuMesh arena = RenderPerf.arena || RenderPerf.DUAL ? LegacyMeshArena.upload(rendered, !RenderPerf.DUAL) : null;
+        if (arena == null) return uploadVb(rendered);
+        // benchmark only (-Drtm.perf.dual=true): keep both forms, the draw picks one by RenderPerf.arena at run time
+        return RenderPerf.DUAL ? new GpuMesh.Dual(arena, uploadVb(rendered)) : arena;
+    }
+
+    private static GpuMesh uploadVb(BufferBuilder.RenderedBuffer rendered) {
+        float[] bounds = GpuMesh.boundsOf(rendered);
+        VertexBuffer vb = new VertexBuffer(VertexBuffer.Usage.STATIC);
+        vb.bind();
+        vb.upload(rendered);
+        VertexBuffer.unbind();
+        return new GpuMesh.Vb(vb, bounds);
+    }
+
+    /**
+     * Collected vertex data of one glBegin/glEnd or tessellator draw. Vertex attributes follow the old GL
+     * "current value" semantics: the last colour/uv/normal/brightness set applies to following vertices.
+     */
+    public static final class Mesh {
+        private final VertexFormat.Mode mode;
+        private boolean hasColor, hasLight;
+        private float u, v;
+        private int cr = 255, cg = 255, cb = 255, ca = 255;
+        private float nx, ny = 1.0F, nz;
+        private int light;
+        private int count;
+
+        private final int glMode;
+        /** GL_SELECT: object-space positions instead of a GPU buffer */
+        private float[] selVerts;
+
+        Mesh(int glMode) {
+            this.mode = toMode(glMode);
+            this.glMode = glMode;
+            // GL compiles display lists the same in GL_SELECT render mode (glNewList records, the render mode only
+            // applies to executed commands): geometry of a list compiled during a picking pass (Parts compiles its
+            // list on first use, which for a model with ActionParts is the PICK pass of material 0) must be recorded,
+            // not consumed by the hit test - that left material 0 of such models invisible
+            if (selectMode && recording == null) {
+                this.selVerts = new float[48];
+            } else {
+                BUILDER.begin(this.mode, DefaultVertexFormat.NEW_ENTITY);
+            }
+        }
+
+        public Mesh tex(float u, float v) {
+            this.u = u;
+            this.v = v;
+            return this;
+        }
+
+        public Mesh color(int r, int g, int b, int a) {
+            this.cr = r;
+            this.cg = g;
+            this.cb = b;
+            this.ca = a;
+            this.hasColor = true;
+            return this;
+        }
+
+        public Mesh normal(float x, float y, float z) {
+            this.nx = x;
+            this.ny = y;
+            this.nz = z;
+            return this;
+        }
+
+        /** packed sky<<16 | block lightmap value, as Tessellator.setBrightness */
+        public Mesh brightness(int packed) {
+            this.light = packed;
+            this.hasLight = true;
+            return this;
+        }
+
+        /** initial per-vertex light without switching the mesh to per-vertex lighting */
+        Mesh currentLight(int packed) {
+            if (!this.hasLight) this.light = packed;
+            return this;
+        }
+
+        public Mesh vertex(double x, double y, double z) {
+            if (this.selVerts != null) {
+                if (this.count * 3 + 3 > this.selVerts.length) {
+                    this.selVerts = java.util.Arrays.copyOf(this.selVerts, this.selVerts.length * 2);
+                }
+                this.selVerts[this.count * 3] = (float) x;
+                this.selVerts[this.count * 3 + 1] = (float) y;
+                this.selVerts[this.count * 3 + 2] = (float) z;
+                this.count++;
+                return this;
+            }
+            this.count++;
+            int prim = SUBDIVIDE ? (this.mode == VertexFormat.Mode.QUADS ? 4 : this.mode == VertexFormat.Mode.TRIANGLES ? 3 : 0) : 0;
+            if (prim != 0) {
+                float[] p = this.prim[this.primCount];
+                p[0] = (float) x; p[1] = (float) y; p[2] = (float) z; p[3] = this.u; p[4] = this.v;
+                p[5] = this.cr; p[6] = this.cg; p[7] = this.cb; p[8] = this.ca;
+                p[9] = this.nx; p[10] = this.ny; p[11] = this.nz;
+                p[12] = this.light & 0xFFFF; p[13] = this.light >>> 16;
+                if (++this.primCount == prim) {
+                    this.primCount = 0;
+                    if (prim == 4) emitQuad();
+                    else emitTriangle();
+                }
+                return this;
+            }
+            BUILDER.vertex(x, y, z).color(this.cr, this.cg, this.cb, this.ca).uv(this.u, this.v)
+                    .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(this.light).normal(this.nx, this.ny, this.nz).endVertex();
+            return this;
+        }
+
+        // ---- Iris: subdivision of large faces
+        // Shader packs distort the shadow map per vertex (Complementary, BSL, ...: xy / (|xy| * bias + 1 - bias)); the
+        // rasterizer interpolates linearly between the distorted vertices, so a long edge (a 20 m car side made of one
+        // quad) lands bent and displaced in the shadow map while the receivers look it up at the exactly distorted
+        // position: curved shadows detached from the car, light leaking under it. Vanilla geometry is made of block-sized
+        // faces; with Iris loaded, legacy quads / triangles are split into pieces of at most SUBDIVIDE_LEN object units.
+        private final float[][] prim = new float[4][14];
+        private int primCount;
+        private static final float[] TMP_C = new float[14], TMP_D = new float[14];
+
+        private static float dist(float[] a, float[] b) {
+            float dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
+            return (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+        }
+
+        private static int pieces(float len) {
+            return Math.max(1, Math.min(SUBDIVIDE_MAX, (int) Math.ceil(len / SUBDIVIDE_LEN - 1.0E-3F)));
+        }
+
+        private static void lerp(float[] a, float[] b, float t, float[] out) {
+            for (int k = 0; k < 14; ++k) out[k] = a[k] + (b[k] - a[k]) * t;
+        }
+
+        private static void put(float[] p) {
+            float nl = (float) Math.sqrt(p[9] * p[9] + p[10] * p[10] + p[11] * p[11]);
+            if (nl < 1.0E-6F) nl = 1.0F;
+            BUILDER.vertex(p[0], p[1], p[2]).color(Math.round(p[5]), Math.round(p[6]), Math.round(p[7]), Math.round(p[8])).uv(p[3], p[4])
+                    .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(Math.round(p[12]) | Math.round(p[13]) << 16)
+                    .normal(p[9] / nl, p[10] / nl, p[11] / nl).endVertex();
+        }
+
+        /** bilinear point (s along 0-1 / 3-2, t along 0-3 / 1-2) of the pending quad */
+        private void quadPoint(float s, float t, float[] out) {
+            lerp(this.prim[0], this.prim[1], s, TMP_C);
+            lerp(this.prim[3], this.prim[2], s, TMP_D);
+            lerp(TMP_C, TMP_D, t, out);
+        }
+
+        private void emitQuad() {
+            float[][] q = this.prim;
+            int n = pieces(Math.max(dist(q[0], q[1]), dist(q[3], q[2])));
+            int m = pieces(Math.max(dist(q[1], q[2]), dist(q[0], q[3])));
+            if (n == 1 && m == 1) {
+                for (int k = 0; k < 4; ++k) put(q[k]);
+                return;
+            }
+            float[] v = new float[14];
+            for (int j = 0; j < m; ++j) {
+                float t0 = (float) j / m, t1 = (float) (j + 1) / m;
+                for (int i = 0; i < n; ++i) {
+                    float s0 = (float) i / n, s1 = (float) (i + 1) / n;
+                    quadPoint(s0, t0, v); put(v);
+                    quadPoint(s1, t0, v); put(v);
+                    quadPoint(s1, t1, v); put(v);
+                    quadPoint(s0, t1, v); put(v);
+                }
+            }
+            this.extra += n * m * 4 - 4;
+        }
+
+        /** barycentric grid point v0 + (v1 - v0) i / n + (v2 - v0) j / n */
+        private void triPoint(int i, int j, int n, float[] out) {
+            float a = (float) i / n, b = (float) j / n;
+            float[] p0 = this.prim[0], p1 = this.prim[1], p2 = this.prim[2];
+            for (int k = 0; k < 14; ++k) out[k] = p0[k] + (p1[k] - p0[k]) * a + (p2[k] - p0[k]) * b;
+        }
+
+        private void emitTriangle() {
+            float[][] q = this.prim;
+            int n = pieces(Math.max(dist(q[0], q[1]), Math.max(dist(q[1], q[2]), dist(q[2], q[0]))));
+            if (n == 1) {
+                for (int k = 0; k < 3; ++k) put(q[k]);
+                return;
+            }
+            float[] v = new float[14];
+            for (int j = 0; j < n; ++j) {
+                for (int i = 0; i + j < n; ++i) {
+                    triPoint(i, j, n, v); put(v);
+                    triPoint(i + 1, j, n, v); put(v);
+                    triPoint(i, j + 1, n, v); put(v);
+                    if (i + j + 1 < n) {
+                        triPoint(i + 1, j, n, v); put(v);
+                        triPoint(i + 1, j + 1, n, v); put(v);
+                        triPoint(i, j + 1, n, v); put(v);
+                    }
+                }
+            }
+            this.extra += n * n * 3 - 3;
+        }
+
+        /** vertices added by subdivision (statistics) */
+        private int extra;
+
+        /** glEnd / Tessellator.draw: draws now, or stores in the display list being compiled */
+        public void end() {
+            if (this.selVerts != null) {
+                selectTest(this.glMode, this.selVerts, this.count);
+                return;
+            }
+            BufferBuilder.RenderedBuffer rendered = BUILDER.end();
+            if (this.count == 0 || !validCount(this.mode, this.count)) {
+                rendered.release();
+                return;
+            }
+            int flags = (this.hasColor ? 8 : 0) | (this.hasLight ? 2 : 0);
+            if (recording != null) {
+                GpuMesh gm = uploadStatic(rendered);
+                recording.buffers.add(gm);
+                recording.ops.add(() -> draw(gm, flags));
+                if (!compileAndExecute) return;
+                draw(gm, flags);
+                return;
+            }
+            if (RenderPerf.stream) {
+                GpuMesh streamed = LegacyMeshArena.stream(rendered);
+                if (streamed != null) {
+                    draw(streamed, flags);
+                    return;
+                }
+            }
+            if (immediateBuffer == null) {
+                immediateBuffer = new VertexBuffer(VertexBuffer.Usage.DYNAMIC);
+                immediateMesh = new GpuMesh.Vb(immediateBuffer);
+            }
+            immediateBuffer.bind();
+            immediateBuffer.upload(rendered);
+            VertexBuffer.unbind();
+            draw(immediateMesh, flags);
+        }
+
+        /**
+         * Finish the mesh into a GPU buffer owned by the caller instead of drawing it (client vertex arrays / VBOs
+         * that are uploaded once and drawn every frame). Returns null when there is nothing to draw.
+         */
+        public StaticMesh endStatic() {
+            if (this.selVerts != null) {
+                return null;
+            }
+            BufferBuilder.RenderedBuffer rendered = BUILDER.end();
+            if (this.count == 0 || !validCount(this.mode, this.count)) {
+                rendered.release();
+                return null;
+            }
+            float[] bounds = GpuMesh.boundsOf(rendered);
+            VertexBuffer vb = new VertexBuffer(VertexBuffer.Usage.STATIC);
+            vb.bind();
+            vb.upload(rendered);
+            VertexBuffer.unbind();
+            return new StaticMesh(new GpuMesh.Vb(vb, bounds), (this.hasColor ? 8 : 0) | (this.hasLight ? 2 : 0));
+        }
+    }
+
+    /** Geometry uploaded once by {@link Mesh#endStatic()}; drawn with the fixed-function state current at draw time. */
+    public static final class StaticMesh {
+        private final GpuMesh buffer;
+        private final int flags;
+        private boolean closed;
+
+        StaticMesh(GpuMesh buffer, int flags) {
+            this.buffer = buffer;
+            this.flags = flags;
+        }
+
+        /** like glDrawArrays from client arrays: executes now, or is recorded into the display list being compiled */
+        public void draw() {
+            if (this.closed) return;
+            if (recording != null) {
+                recording.ops.add(() -> {
+                    if (!this.closed) LegacyGL.draw(this.buffer, this.flags);
+                });
+                if (!compileAndExecute) return;
+            }
+            LegacyGL.draw(this.buffer, this.flags);
+        }
+
+        public boolean isClosed() {
+            return this.closed;
+        }
+
+        /** frees the GPU buffer (render thread); display lists that recorded a draw of it then skip it */
+        public void close() {
+            if (!this.closed) {
+                this.closed = true;
+                this.buffer.close();
+            }
+        }
+    }
+
+    /**
+     * Feeds NGTLib/1.7.10-Tessellator style raw vertex data (8 ints per vertex: xyz floats, uv floats, RGBA bytes,
+     * normal bytes, lightmap shorts) into a new {@link Mesh}. Attributes whose flag is false are not supplied, so the
+     * mesh falls back to the GL "current" value (glColor, uniform lightmap), as the old client-array draws did.
+     */
+    public static Mesh meshFromRaw(int glMode, int[] raw, int vertexCount, boolean hasTexture, boolean hasColor,
+                                   boolean hasNormals, boolean hasBrightness) {
+        Mesh mesh = new Mesh(glMode);
+        for (int i = 0; i < vertexCount; i++) {
+            int o = i << 3;
+            if (hasTexture) {
+                mesh.tex(Float.intBitsToFloat(raw[o + 3]), Float.intBitsToFloat(raw[o + 4]));
+            }
+            if (hasColor) {
+                int c = raw[o + 5];
+                if (java.nio.ByteOrder.nativeOrder() == java.nio.ByteOrder.LITTLE_ENDIAN) {
+                    mesh.color(c & 0xFF, (c >> 8) & 0xFF, (c >> 16) & 0xFF, (c >>> 24) & 0xFF);
+                } else {
+                    mesh.color((c >>> 24) & 0xFF, (c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF);
+                }
+            }
+            if (hasNormals) {
+                int n = raw[o + 6];
+                // signed byte normals written as (int) (n * 127)
+                mesh.normal((byte) n / 127.0F, (byte) (n >> 8) / 127.0F, (byte) (n >> 16) / 127.0F);
+            }
+            if (hasBrightness) {
+                // two GL_SHORTs (block, sky); same packing as BufferBuilder.uv2(int)
+                mesh.brightness(raw[o + 7]);
+            }
+            mesh.vertex(Float.intBitsToFloat(raw[o]), Float.intBitsToFloat(raw[o + 1]), Float.intBitsToFloat(raw[o + 2]));
+        }
+        return mesh;
+    }
+
+    public static Mesh begin(int glMode) {
+        return new Mesh(glMode);
+    }
+
+    private static boolean validCount(VertexFormat.Mode mode, int count) {
+        return switch (mode) {
+            case QUADS -> count % 4 == 0;
+            case TRIANGLES -> count % 3 == 0;
+            case DEBUG_LINES, LINES -> count % 2 == 0;
+            case TRIANGLE_STRIP, TRIANGLE_FAN -> count >= 3;
+            default -> count >= 2;
+        };
+    }
+
+    static VertexFormat.Mode toMode(int glMode) {
+        return switch (glMode) {
+            case GL11.GL_QUADS -> VertexFormat.Mode.QUADS;
+            case GL11.GL_TRIANGLES -> VertexFormat.Mode.TRIANGLES;
+            case GL11.GL_TRIANGLE_STRIP, GL11.GL_QUAD_STRIP -> VertexFormat.Mode.TRIANGLE_STRIP; // same vertex order
+            case GL11.GL_TRIANGLE_FAN, GL11.GL_POLYGON -> VertexFormat.Mode.TRIANGLE_FAN;
+            case GL11.GL_LINES -> VertexFormat.Mode.DEBUG_LINES;
+            case GL11.GL_LINE_STRIP, GL11.GL_LINE_LOOP -> VertexFormat.Mode.DEBUG_LINE_STRIP;
+            default -> VertexFormat.Mode.QUADS;
+        };
+    }
+
+    private static final Matrix4f TMP_MV = new Matrix4f();
+    private static final Matrix3f TMP_NORMAL = new Matrix3f();
+    private static final Matrix4f TMP_GEN_MAT = new Matrix4f();
+    private static final org.joml.Vector4f TMP_GEN = new org.joml.Vector4f();
+
+    public static int DRAW_CALLS, NO_SHADER;
+    public static int CULLED;
+    private static final Matrix4f TMP_MVP = new Matrix4f();
+    /** GL_DEPTH_CLAMP at the start of the current legacy section (then the near / far planes do not clip) */
+    private static boolean depthClamp;
+
+    /**
+     * true when the object-space box {@code b} (GpuMesh#bounds) lies completely outside one plane of the clip volume
+     * of ProjMat * ModelViewMat as LegacyGL#drawBound sets them (TMP_MV), with a margin for rounding. Only filled
+     * primitives have bounds: lines / points can be wider than their geometry.
+     */
+    private static boolean outsideFrustum(float[] b) {
+        if (b == null) return false;
+        Matrix4f m = TMP_MVP.set(RenderSystem.getProjectionMatrix()).mul(TMP_MV);
+        int all = depthClamp ? 0x0F : 0x3F;
+        for (int i = 0; i < 8 && all != 0; ++i) {
+            float x = (i & 1) == 0 ? b[0] : b[3], y = (i & 2) == 0 ? b[1] : b[4], z = (i & 4) == 0 ? b[2] : b[5];
+            float cx = m.m00() * x + m.m10() * y + m.m20() * z + m.m30();
+            float cy = m.m01() * x + m.m11() * y + m.m21() * z + m.m31();
+            float cz = m.m02() * x + m.m12() * y + m.m22() * z + m.m32();
+            float cw = m.m03() * x + m.m13() * y + m.m23() * z + m.m33();
+            float e = 1.0E-3F * (Math.abs(cw) + 1.0F);
+            int out = (cx + cw < -e ? 1 : 0) | (cx - cw > e ? 2 : 0) | (cy + cw < -e ? 4 : 0) | (cy - cw > e ? 8 : 0)
+                    | (cz + cw < -e ? 16 : 0) | (cz - cw > e ? 32 : 0);
+            all &= out;
+        }
+        return all != 0;
+    }
+
+    private static final float[] PREV_COLOR = new float[4];
+    private static final int U_NORMAL = 0, U_TEXMAT = 1, U_LIGHTUV = 2, U_FLAGS = 3, U_GENS = 4, U_GENT = 5, U_LIGHTMASK = 6,
+            U_ALPHAREF = 7, U_ALPHAFUNC = 8, U_IVIEWROT = 9, U_POINTPOS = 10, U_POINTSPEC = 14;
+    private static final String[] U_NAMES = {"LegacyNormalMat", "TextureMat", "LegacyLightUV", "LegacyFlags", "LegacyGenS",
+            "LegacyGenT", "LegacyLightMask", "LegacyAlphaRef", "LegacyAlphaFunc", "IViewRotMat", "LegacyPointPos0",
+            "LegacyPointPos1", "LegacyPointPos2", "LegacyPointPos3", "LegacyPointSpec0", "LegacyPointSpec1",
+            "LegacyPointSpec2", "LegacyPointSpec3"};
+    private static final com.mojang.blaze3d.shaders.AbstractUniform[] U_CACHE = new com.mojang.blaze3d.shaders.AbstractUniform[U_NAMES.length];
+    private static ShaderInstance uCacheShader;
+
+    /** legacy_gl uniform by index: looked up by name once per shader instance (RenderPerf.drawpath) */
+    private static com.mojang.blaze3d.shaders.AbstractUniform u(int i) {
+        if (!RenderPerf.drawpath) return shader.safeGetUniform(U_NAMES[i]);
+        if (uCacheShader != shader) {
+            for (int k = 0; k < U_NAMES.length; ++k) U_CACHE[k] = shader.safeGetUniform(U_NAMES[k]);
+            uCacheShader = shader;
+        }
+        return U_CACHE[i];
+    }
+
+    /** statistics of the shared mesh arena (benchmark log) */
+    public static String arenaStats() {
+        return LegacyMeshArena.stats();
+    }
+
+    private static long profT0;
+
+    static void draw(GpuMesh vb, int meshFlags) {
+        DRAW_CALLS++;
+        if (RenderProfiler.ON) profT0 = System.nanoTime();
+        if (beginDepth == 0) LegacyMeshArena.currentVao = -1; // outside a legacy section: always bind
+        if (selectMode) {
+            // port (limitation): GPU-only geometry (display lists, static meshes) is neither drawn nor hit-tested while
+            //  picking; RTM picks with immediate geometry only (marker anchors, in-world InternalGUI buttons)
+            return;
+        }
+        if (shader == null) {
+            NO_SHADER++;
+            return;
+        }
+        State s = state;
+
+        // fixed-function state -> RenderSystem
+        if (s.blend) {
+            RenderSystem.enableBlend();
+            RenderSystem.blendFunc(s.blendSrc, s.blendDst);
+        } else {
+            RenderSystem.disableBlend();
+        }
+        if (s.depthTest) {
+            RenderSystem.enableDepthTest();
+        } else {
+            RenderSystem.disableDepthTest();
+        }
+        RenderSystem.depthFunc(s.depthFunc);
+        RenderSystem.depthMask(s.depthMask);
+        if (s.cull) {
+            RenderSystem.enableCull();
+        } else {
+            RenderSystem.disableCull();
+        }
+        if (s.polygonOffset) {
+            RenderSystem.enablePolygonOffset();
+            RenderSystem.polygonOffset(s.offsetFactor, s.offsetUnits);
+        }
+        RenderSystem.colorMask(s.colorR, s.colorG, s.colorB, s.colorA);
+        if (s.texture >= 0) {
+            RenderSystem.setShaderTexture(0, s.texture);
+        }
+        // LightTexture#turnOnLightLayer binds the lightmap on the active unit and sets its filter on every call; once
+        // the lightmap is the shader texture 2 again (it stays so for a whole pass) that repeats nothing
+        if (lightmapTexId == -1 || RenderSystem.getShaderTexture(2) != lightmapTexId) {
+            Minecraft.getInstance().gameRenderer.lightTexture().turnOnLightLayer();
+            lightmapTexId = RenderSystem.getShaderTexture(2);
+        }
+
+        float[] prevColor;
+        if (RenderPerf.drawpath) {
+            prevColor = PREV_COLOR;
+            System.arraycopy(RenderSystem.getShaderColor(), 0, prevColor, 0, 4);
+        } else {
+            prevColor = RenderSystem.getShaderColor().clone();
+        }
+        RenderSystem.setShaderColor(s.r, s.g, s.b, s.a);
+
+        Matrix4f legacyMv = MODELVIEW.peek();
+        if (PROJECTION.size() > 1) {
+            // a legacy projection is active (glMatrixMode(GL_PROJECTION) + glLoadIdentity/gluPerspective/glOrtho, e.g.
+            // the 1.12 model preview of the model selection GUI): 1.12 code that sets its own projection also owns
+            // the whole modelview (it usually glLoadIdentity()s it), so the vanilla RenderSystem modelview
+            // (the GUI's z translation) is not applied on top
+            TMP_MV.set(legacyMv);
+        } else {
+            TMP_MV.set(RenderSystem.getModelViewMatrix()).mul(legacyMv);
+        }
+        ShaderInstance irisShader = PROJECTION.size() > 1 ? null : IrisCompat.pick(s.blend);
+        // port (async pack textures): with the placeholder of a pack texture still loading bound, the mesh is left out for
+        // those frames, the same way as a culled one
+        boolean placeholder = s.texture2D && s.texture == placeholderTexture && placeholderTexture >= 0;
+        if (placeholder || (irisShader == null && RenderPerf.cull && beginDepth > 0 && PROJECTION.size() <= 1 && outsideFrustum(vb.bounds()))) {
+            // every vertex of the mesh is outside one clip plane: the GPU would clip all of its primitives, so nothing of
+            // it reaches the screen; skip the uniform uploads and the draw call (the fixed-function state above is set
+            // as for a drawn mesh, and restored below as after one)
+            if (placeholder) {
+                PLACEHOLDER_SKIPPED++;
+            } else {
+                CULLED++;
+            }
+            clearIris();
+            RenderSystem.setShaderColor(prevColor[0], prevColor[1], prevColor[2], prevColor[3]);
+            if (s.polygonOffset) {
+                RenderSystem.polygonOffset(0.0F, 0.0F);
+                RenderSystem.disablePolygonOffset();
+            }
+            RenderSystem.colorMask(true, true, true, true);
+            return;
+        }
+        if (irisShader != null) {
+            drawIris(vb, meshFlags, s, irisShader);
+            RenderSystem.setShaderColor(prevColor[0], prevColor[1], prevColor[2], prevColor[3]);
+            if (s.polygonOffset) {
+                RenderSystem.polygonOffset(0.0F, 0.0F);
+                RenderSystem.disablePolygonOffset();
+            }
+            RenderSystem.colorMask(true, true, true, true);
+            return;
+        }
+        clearIris();
+        legacyMv.normal(TMP_NORMAL);
+        u(U_NORMAL).set(TMP_NORMAL);
+        u(U_TEXMAT).set(TEXTURE.peek());
+        u(U_LIGHTUV).set(s.lightU, s.lightV);
+        u(U_FLAGS).set(meshFlags | (s.lighting ? 1 : 0) | (s.texture2D ? 4 : 0) | (s.lightmapTex ? 0 : 16) | (s.lightGen ? 32 : 0));
+        if (s.lightGen) {
+            // eye plane back to the object space of this draw: p_obj = p_eye * M = M^T p_eye
+            TMP_GEN_MAT.set(legacyMv).transpose();
+            u(U_GENS).set(TMP_GEN_MAT.transform(TMP_GEN.set(s.lightGenS)));
+            u(U_GENT).set(TMP_GEN_MAT.transform(TMP_GEN.set(s.lightGenT)));
+        }
+        u(U_LIGHTMASK).set((s.light0 ? 1 : 0) | (s.light1 ? 2 : 0) | (s.pointLights << 2));
+        if (s.pointLights != 0 && s.lighting) {
+            for (int i = 0; i < 4; ++i) {
+                if ((s.pointLights & (1 << i)) != 0) {
+                    u(U_POINTPOS + i).set(s.pointPos[i * 3], s.pointPos[i * 3 + 1], s.pointPos[i * 3 + 2]);
+                    u(U_POINTSPEC + i).set(s.pointSpec[i * 3], s.pointSpec[i * 3 + 1], s.pointSpec[i * 3 + 2]);
+                }
+            }
+        }
+        u(U_ALPHAREF).set(s.alphaTest ? s.alphaRef : -1.0F);
+        u(U_ALPHAFUNC).set(s.alphaTest ? s.alphaFunc : 0);
+        u(U_IVIEWROT).set(RenderSystem.getInverseViewRotationMatrix());
+
+        Matrix4f proj = PROJECTION.size() > 1 ? PROJECTION.peek() : RenderSystem.getProjectionMatrix();
+        vb.bind();
+        if (RenderProfiler.ON) {
+            long t = System.nanoTime();
+            RenderProfiler.SUB[5] += t - profT0;
+            profT0 = t;
+        }
+        drawBound(vb, TMP_MV, proj, shader);
+        if (beginDepth > 0) {
+            vaoBound = true; // unbound when the legacy section ends (releaseVao): saves a glBindVertexArray(0) per draw
+        } else {
+            VertexBuffer.unbind();
+        }
+
+        RenderSystem.setShaderColor(prevColor[0], prevColor[1], prevColor[2], prevColor[3]);
+        if (s.polygonOffset) {
+            RenderSystem.polygonOffset(0.0F, 0.0F);
+            RenderSystem.disablePolygonOffset();
+        }
+        RenderSystem.colorMask(true, true, true, true);
+    }
+
+
+    public static int IRIS_DRAWS;
+
+    /**
+     * Draw with an Iris gbuffers / shadow program (see {@link IrisCompat}). The vertex buffer keeps object-space
+     * normals; the program's normal matrix is derived from ModelViewMat (ExtendedShader#apply), which here carries the
+     * whole legacy transform. The uniform lightmap of the legacy state replaces the per-vertex UV2 of meshes without
+     * their own brightness (display lists replayed under other light) as a constant vertex attribute.
+     */
+    public static int IRIS_FAST_DRAWS;
+    private static com.mojang.blaze3d.platform.NativeImage whiteImage;
+    private static net.minecraft.client.renderer.texture.DynamicTexture whiteTexture;
+
+    /** GL_TEXTURE_2D off: the Iris programs always sample their albedo texture, give them a white one */
+    private static int whiteTexture() {
+        if (whiteTexture == null) {
+            whiteImage = new com.mojang.blaze3d.platform.NativeImage(1, 1, false);
+            whiteImage.setPixelRGBA(0, 0, 0xFFFFFFFF);
+            whiteTexture = new net.minecraft.client.renderer.texture.DynamicTexture(whiteImage);
+            whiteTexture.upload();
+        }
+        return whiteTexture.getId();
+    }
+    /** -Drtm.iris.noFastPath=true: full apply() / clear() per draw (comparison) */
+    private static final boolean IRIS_FAST = !Boolean.getBoolean("rtm.iris.noFastPath");
+    /** the Iris program applied by the last {@link #drawIris} and not cleared yet ({@link #clearIris}) */
+    private static ShaderInstance irisApplied;
+    private static float irisAppliedRef;
+    /** false until drawIris applied a program in full in the current begin() section */
+    private static boolean irisInSection;
+    private static final Matrix4f TMP_IRIS_INV = new Matrix4f();
+    private static final Matrix3f TMP_IRIS_NRM = new Matrix3f();
+
+    /** ExtendedShader#clear (framebuffer, blend override, Iris uniform / sampler tracking) once a section ends */
+    static void clearIris() {
+        if (irisApplied != null) {
+            if (IrisCompat.lastApplied() == irisApplied) irisApplied.clear();
+            irisApplied = null;
+        }
+    }
+
+    private static void drawIris(GpuMesh vb, int meshFlags, State s, ShaderInstance sh) {
+        IRIS_DRAWS++;
+        int prevTex0 = -1;
+        if (!s.texture2D) {
+            prevTex0 = RenderSystem.getShaderTexture(0);
+            RenderSystem.setShaderTexture(0, whiteTexture());
+        }
+        RenderSystem.setTextureMatrix(TEXTURE.peek());
+        Matrix4f proj = RenderSystem.getProjectionMatrix();
+        vb.bind();
+        boolean constLight = (meshFlags & 2) == 0;
+        if (constLight) {
+            // NEW_ENTITY element 4 = UV2 (VertexFormat#setupBufferState enables attribute i for element i)
+            org.lwjgl.opengl.GL20.glDisableVertexAttribArray(4);
+            int u = s.lightmapTex ? s.lightU : 240, v = s.lightmapTex ? s.lightV : 240;
+            org.lwjgl.opengl.GL30.glVertexAttribI2i(4, u, v);
+        }
+        // VertexBuffer#_drawWithShader, with the legacy alpha test as the program's (GREATER) alpha reference
+        if (sh.MODEL_VIEW_MATRIX != null) sh.MODEL_VIEW_MATRIX.set(TMP_MV);
+        if (sh.PROJECTION_MATRIX != null) sh.PROJECTION_MATRIX.set(proj);
+        if (sh.COLOR_MODULATOR != null) sh.COLOR_MODULATOR.set(RenderSystem.getShaderColor());
+        if (sh.TEXTURE_MATRIX != null) sh.TEXTURE_MATRIX.set(RenderSystem.getTextureMatrix());
+        float ref;
+        if (!s.alphaTest) ref = -1.0F;
+        else if (s.alphaFunc == 0) ref = s.alphaRef;
+        else if (s.alphaFunc == 1 || s.alphaFunc == 2) ref = s.alphaRef - 0.5F / 255.0F; // GEQUAL / EQUAL (1.0 = opaque only)
+        else ref = Float.NaN;
+        if (IRIS_FAST && irisApplied == sh && irisInSection && Float.compare(ref, irisAppliedRef) == 0
+                && IrisCompat.lastApplied() == sh) {
+            // program, framebuffer, Iris uniforms / samplers / images still set by the last full apply() of this section:
+            // only the per-draw values (ExtendedShader#apply derives ModelViewMatInverse / NormalMat from ModelViewMat)
+            IRIS_FAST_DRAWS++;
+            if (sh.MODEL_VIEW_MATRIX != null) {
+                sh.MODEL_VIEW_MATRIX.upload();
+                com.mojang.blaze3d.shaders.Uniform inv = sh.getUniform("ModelViewMatInverse");
+                com.mojang.blaze3d.shaders.Uniform nrm = sh.getUniform("NormalMat");
+                if (inv != null || nrm != null) {
+                    TMP_IRIS_INV.set(TMP_MV).invert();
+                    if (inv != null) {
+                        inv.set(TMP_IRIS_INV);
+                        inv.upload();
+                    }
+                    if (nrm != null) {
+                        nrm.set(TMP_IRIS_NRM.set(TMP_IRIS_INV).transpose());
+                        nrm.upload();
+                    }
+                }
+            }
+            if (sh.PROJECTION_MATRIX != null) sh.PROJECTION_MATRIX.upload();
+            if (sh.COLOR_MODULATOR != null) sh.COLOR_MODULATOR.upload();
+            if (sh.TEXTURE_MATRIX != null) sh.TEXTURE_MATRIX.upload();
+            IrisCompat.bindTextureToUnit(0, RenderSystem.getShaderTexture(0));
+        } else {
+            if (sh.FOG_START != null) sh.FOG_START.set(RenderSystem.getShaderFogStart());
+            if (sh.FOG_END != null) sh.FOG_END.set(RenderSystem.getShaderFogEnd());
+            if (sh.FOG_COLOR != null) sh.FOG_COLOR.set(RenderSystem.getShaderFogColor());
+            if (sh.FOG_SHAPE != null) sh.FOG_SHAPE.set(RenderSystem.getShaderFogShape().getIndex());
+            if (sh.GAME_TIME != null) sh.GAME_TIME.set(RenderSystem.getShaderGameTime());
+            RenderSystem.setupShaderLights(sh);
+            for (int i = 0; i < 12; ++i) {
+                sh.setSampler("Sampler" + i, RenderSystem.getShaderTexture(i));
+            }
+            float prevRef = IrisCompat.swapAlphaTest(sh, ref);
+            sh.apply();
+            IrisCompat.swapAlphaTest(sh, prevRef);
+            irisApplied = sh;
+            irisAppliedRef = ref;
+            irisInSection = true;
+        }
+        vb.draw();
+        if (prevTex0 >= 0) RenderSystem.setShaderTexture(0, prevTex0);
+        if (!IRIS_FAST) {
+            sh.clear();
+            irisApplied = null;
+        }
+        if (constLight) {
+            vb.bind();
+            org.lwjgl.opengl.GL20.glEnableVertexAttribArray(4);
+        }
+        RenderSystem.resetTextureMatrix();
+        if (beginDepth > 0) {
+            vaoBound = true;
+        } else {
+            VertexBuffer.unbind();
+        }
+    }
+
+    // ---------------------------------------------------------------- draw fast path
+    /** the shader this class applied last; its program stays bound after a draw (no ShaderInstance#clear) */
+    private static ShaderInstance appliedShader;
+    /** shader texture 2 set by the last LightTexture#turnOnLightLayer call made here */
+    private static int lightmapTexId = -1;
+    /** values last uploaded per uniform of {@link #appliedShader} (uniforms are per-program GL state) */
+    private static final java.util.IdentityHashMap<com.mojang.blaze3d.shaders.Uniform, java.nio.Buffer> UPLOADED =
+            new java.util.IdentityHashMap<>();
+    /** the same as arrays in the order of the shader's uniform list (RenderPerf.uniforms) */
+    private static com.mojang.blaze3d.shaders.Uniform[] UP_U = new com.mojang.blaze3d.shaders.Uniform[0];
+    private static java.nio.Buffer[] UP_LAST = new java.nio.Buffer[0];
+
+    /**
+     * VertexBuffer#drawWithShader without the per-draw program switch: the same uniform values are set, but while the
+     * legacy_gl program is still the current one (no other shader was applied since - ShaderInstance#lastProgramId)
+     * only the uniforms whose values changed are uploaded, the sampler textures are rebound through the
+     * GlStateManager cache, and the program is left bound (vanilla code applies its own shader before drawing).
+     * Display lists replay one draw per mesh, and rail scripts replay hundreds of small lists per rail; a
+     * glUseProgram + all-uniform upload + sampler rebind/unbind per draw made those views several times slower than
+     * 1.12's glCallList. The result on screen is the same.
+     */
+    /** false until the shader was applied in full in the current begin() section (see begin) */
+    private static boolean appliedInSection;
+
+    private static void drawBound(GpuMesh vb, Matrix4f mv, Matrix4f proj, ShaderInstance sh) {
+        // the uniforms VertexBuffer#_drawWithShader sets
+        if (sh.MODEL_VIEW_MATRIX != null) sh.MODEL_VIEW_MATRIX.set(mv);
+        if (sh.PROJECTION_MATRIX != null) sh.PROJECTION_MATRIX.set(proj);
+        if (sh.INVERSE_VIEW_ROTATION_MATRIX != null) sh.INVERSE_VIEW_ROTATION_MATRIX.set(RenderSystem.getInverseViewRotationMatrix());
+        if (sh.COLOR_MODULATOR != null) sh.COLOR_MODULATOR.set(RenderSystem.getShaderColor());
+        if (sh.GLINT_ALPHA != null) sh.GLINT_ALPHA.set(RenderSystem.getShaderGlintAlpha());
+        if (sh.FOG_START != null) sh.FOG_START.set(RenderSystem.getShaderFogStart());
+        if (sh.FOG_END != null) sh.FOG_END.set(RenderSystem.getShaderFogEnd());
+        if (sh.FOG_COLOR != null) sh.FOG_COLOR.set(RenderSystem.getShaderFogColor());
+        if (sh.FOG_SHAPE != null) sh.FOG_SHAPE.set(RenderSystem.getShaderFogShape().getIndex());
+        if (sh.TEXTURE_MATRIX != null) sh.TEXTURE_MATRIX.set(RenderSystem.getTextureMatrix());
+        if (sh.GAME_TIME != null) sh.GAME_TIME.set(RenderSystem.getShaderGameTime());
+        if (sh.SCREEN_SIZE != null) {
+            com.mojang.blaze3d.platform.Window window = Minecraft.getInstance().getWindow();
+            sh.SCREEN_SIZE.set((float) window.getWidth(), (float) window.getHeight());
+        }
+        RenderSystem.setupShaderLights(sh);
+
+        jp.ngt.rtm.mixin.client.ShaderInstanceAccessor acc = (jp.ngt.rtm.mixin.client.ShaderInstanceAccessor) sh;
+        if (!appliedInSection || sh != appliedShader || jp.ngt.rtm.mixin.client.ShaderInstanceAccessor.rtm$getLastProgramId() != sh.getId()) {
+            appliedInSection = true;
+            // ShaderInstance#apply skips glUseProgram when lastProgramId already equals this program, but Sodium unbinds
+            // programs with a raw glUseProgram(0) that leaves lastProgramId stale: bind it here for real
+            com.mojang.blaze3d.shaders.ProgramManager.glUseProgram(sh.getId());
+            for (int i = 0; i < 12; ++i) {
+                sh.setSampler("Sampler" + i, RenderSystem.getShaderTexture(i));
+            }
+            sh.apply(); // program, samplers, every uniform
+            lastSamplerShader = null;
+            appliedShader = sh;
+            UPLOADED.clear();
+            List<com.mojang.blaze3d.shaders.Uniform> all = acc.rtm$getUniforms();
+            if (UP_U.length != all.size()) {
+                UP_U = new com.mojang.blaze3d.shaders.Uniform[all.size()];
+                UP_LAST = new java.nio.Buffer[all.size()];
+            }
+            for (int i = 0; i < UP_U.length; ++i) {
+                com.mojang.blaze3d.shaders.Uniform u = all.get(i);
+                if (RenderPerf.uniforms) {
+                    // arrays only, reused between sections (no allocations per block entity)
+                    UP_LAST[i] = UP_U[i] == u ? copyInto(u, UP_LAST[i]) : copyOf(u);
+                } else {
+                    UPLOADED.put(u, copyOf(u));
+                }
+                UP_U[i] = u;
+            }
+        } else if (RenderPerf.drawpath) {
+            // as below, but the sampler units are only rebound when a shader texture or any texture binding changed since
+            // the last draw (GlStateManagerVaoMixin counts _bindTexture / _deleteTexture), and no arrays are allocated
+            int[] units = samplerUnits(sh, acc);
+            boolean same = sh == lastSamplerShader && texEpoch == lastSamplerEpoch;
+            for (int j = 0; same && j < units.length; ++j) {
+                if (units[j] >= 0 && RenderSystem.getShaderTexture(units[j]) != LAST_SAMPLER_TEX[j]) same = false;
+            }
+            if (!same) {
+                int active = GlStateManager._getActiveTexture();
+                for (int j = 0; j < units.length; ++j) {
+                    if (units[j] >= 0) {
+                        int tex = RenderSystem.getShaderTexture(units[j]);
+                        RenderSystem.activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0 + j);
+                        RenderSystem.bindTexture(tex);
+                        LAST_SAMPLER_TEX[j] = tex;
+                    }
+                }
+                GlStateManager._activeTexture(active);
+                lastSamplerShader = sh;
+                lastSamplerEpoch = texEpoch;
+            }
+            if (RenderPerf.uniforms) {
+                // the uniforms of the applied shader by index (no identity-map lookups); one that is not dirty was not set since
+                // its last upload, so the program already holds its value
+                com.mojang.blaze3d.shaders.Uniform[] us = UP_U;
+                java.nio.Buffer[] lasts = UP_LAST;
+                for (int i = 0; i < us.length; ++i) {
+                    com.mojang.blaze3d.shaders.Uniform u = us[i];
+                    if (!((jp.ngt.rtm.mixin.client.UniformAccessor) u).rtm$isDirty()) continue;
+                    java.nio.Buffer last = lasts[i];
+                    if (!sameValues(u, last)) {
+                        u.upload();
+                        lasts[i] = copyInto(u, last);
+                    }
+                }
+            } else {
+                // (RenderPerf switches change only between frames; every legacy section starts with a full apply above,
+                // which refreshes both the map and the arrays)
+            for (com.mojang.blaze3d.shaders.Uniform u : acc.rtm$getUniforms()) {
+                java.nio.Buffer last = UPLOADED.get(u);
+                if (last == null || !sameValues(u, last)) {
+                    u.upload();
+                    UPLOADED.put(u, copyInto(u, last));
+                }
+            }
+            }
+        } else {
+            // ShaderInstance#apply binds sampler j to texture unit j
+            List<String> names = acc.rtm$getSamplerNames();
+            int active = GlStateManager._getActiveTexture();
+            for (int j = 0; j < names.size(); ++j) {
+                String name = names.get(j);
+                if (name.startsWith("Sampler")) {
+                    RenderSystem.activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0 + j);
+                    RenderSystem.bindTexture(RenderSystem.getShaderTexture(Integer.parseInt(name.substring(7))));
+                }
+            }
+            GlStateManager._activeTexture(active);
+            for (com.mojang.blaze3d.shaders.Uniform u : acc.rtm$getUniforms()) {
+                java.nio.Buffer last = UPLOADED.get(u);
+                if (last == null || !sameValues(u, last)) {
+                    u.upload();
+                    UPLOADED.put(u, copyOf(u));
+                }
+            }
+        }
+        long tB = RenderProfiler.ON ? System.nanoTime() : 0L;
+        vb.draw();
+        if (RenderProfiler.ON) {
+            long t = System.nanoTime();
+            RenderProfiler.SUB[6] += tB - profT0;
+            RenderProfiler.SUB[7] += t - tB;
+        }
+    }
+
+    /** GlStateManager._bindTexture / _deleteTexture calls so far (GlStateManagerVaoMixin) */
+    static int texEpoch;
+    private static int lastSamplerEpoch;
+    private static ShaderInstance lastSamplerShader, samplerUnitsShader;
+    private static final int[] LAST_SAMPLER_TEX = new int[16];
+    private static int[] samplerUnitsCache = new int[0];
+
+    /** per sampler j of the shader (bound to unit j by apply): the RenderSystem shader texture index, -1 if not a SamplerN */
+    private static int[] samplerUnits(ShaderInstance sh, jp.ngt.rtm.mixin.client.ShaderInstanceAccessor acc) {
+        if (samplerUnitsShader != sh) {
+            List<String> names = acc.rtm$getSamplerNames();
+            int[] units = new int[Math.min(names.size(), LAST_SAMPLER_TEX.length)];
+            for (int j = 0; j < units.length; ++j) {
+                String name = names.get(j);
+                units[j] = name.startsWith("Sampler") ? Integer.parseInt(name.substring(7)) : -1;
+            }
+            samplerUnitsCache = units;
+            samplerUnitsShader = sh;
+        }
+        return samplerUnitsCache;
+    }
+
+    /** copyOf into the array of {@code last} when it has the same size */
+    private static java.nio.Buffer copyInto(com.mojang.blaze3d.shaders.Uniform u, java.nio.Buffer last) {
+        if (last != null) {
+            if (u.getType() <= 3) {
+                java.nio.IntBuffer src = u.getIntBuffer();
+                if (last instanceof java.nio.IntBuffer ib && ib.limit() == src.limit()) {
+                    src.get(0, ib.array());
+                    return last;
+                }
+            } else {
+                FloatBuffer src = u.getFloatBuffer();
+                if (last instanceof FloatBuffer fb && fb.limit() == src.limit()) {
+                    src.get(0, fb.array());
+                    return last;
+                }
+            }
+        }
+        return copyOf(u);
+    }
+
+    private static java.nio.Buffer copyOf(com.mojang.blaze3d.shaders.Uniform u) {
+        if (u.getType() <= 3) {
+            java.nio.IntBuffer src = u.getIntBuffer();
+            int[] a = new int[src.limit()];
+            src.get(0, a);
+            return java.nio.IntBuffer.wrap(a);
+        }
+        FloatBuffer src = u.getFloatBuffer();
+        float[] a = new float[src.limit()];
+        src.get(0, a);
+        return FloatBuffer.wrap(a);
+    }
+
+    private static boolean sameValues(com.mojang.blaze3d.shaders.Uniform u, java.nio.Buffer last) {
+        if (u.getType() <= 3) {
+            java.nio.IntBuffer cur = u.getIntBuffer(), old = (java.nio.IntBuffer) last;
+            if (cur.limit() != old.limit()) return false;
+            for (int i = 0; i < old.limit(); ++i) if (cur.get(i) != old.get(i)) return false;
+            return true;
+        }
+        FloatBuffer cur = u.getFloatBuffer(), old = (FloatBuffer) last;
+        if (cur.limit() != old.limit()) return false;
+        for (int i = 0; i < old.limit(); ++i) if (Float.floatToRawIntBits(cur.get(i)) != Float.floatToRawIntBits(old.get(i))) return false;
+        return true;
+    }
+    /** restore the vanilla defaults RenderSystem expects after a legacy section */
+    /** vanilla expects no vertex array bound outside its own draws */
+    private static boolean vaoBound;
+
+    static void releaseVao() {
+        if (vaoBound) {
+            vaoBound = false;
+            VertexBuffer.unbind();
+        }
+    }
+
+    /** GlStateManagerVaoMixin: GlStateManager._bindTexture / _deleteTexture(s) */
+    public static void onTextureBindingChange() {
+        texEpoch++;
+    }
+
+    /** GlStateManagerVaoMixin: a vertex array was bound through GlStateManager */
+    public static void onVaoBound(int vao) {
+        LegacyMeshArena.currentVao = vao;
+    }
+
+    public static void restoreVanillaState() {
+        LegacyMeshArena.currentVao = -1;
+        appliedInSection = false;
+        irisInSection = false;
+        clearIris();
+        releaseVao();
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(true);
+        RenderSystem.depthFunc(GL11.GL_LEQUAL);
+        RenderSystem.enableCull();
+        RenderSystem.disableBlend();
+        RenderSystem.defaultBlendFunc();
+        GlStateManager._disablePolygonOffset();
+    }
+
+    // ---------------------------------------------------------------- GL_SELECT (mouse picking)
+
+    /*
+     * GL_SELECT emulation on the CPU, for GLHelper.startMousePicking / finishMousePicking (marker anchor dragging,
+     * in-world InternalGUI buttons). While selecting, immediate geometry is not drawn: every primitive is transformed
+     * to clip space and clipped against the pick box (the pick matrix region around the window centre, the whole
+     * depth range); a primitive that survives is a hit for the name on top of the name stack. Hit records are written
+     * like GL: when the name stack changes or selection ends, with the min / max window depth as unsigned 32 bit
+     * values and in drawing order. Point size and line width do not matter (as in GL selection).
+     */
+    private static boolean selectMode;
+    private static float selRx, selRy;
+    private static final Deque<Integer> NAME_STACK = new ArrayDeque<>();
+    private static boolean selHit;
+    private static float selZMin, selZMax;
+    private static final List<int[]> SEL_RECORDS = new ArrayList<>();
+    private static final Matrix4f SEL_MVP = new Matrix4f();
+    private static final org.joml.Vector4f SEL_V = new org.joml.Vector4f();
+
+    /** glRenderMode(GL_SELECT) + gluPickMatrix(window centre, range, range) */
+    public static void startSelect(float rangePx) {
+        int w = Math.max(1, Minecraft.getInstance().getWindow().getWidth());
+        int h = Math.max(1, Minecraft.getInstance().getWindow().getHeight());
+        selectMode = true;
+        selRx = rangePx / (float) w;
+        selRy = rangePx / (float) h;
+        NAME_STACK.clear();
+        SEL_RECORDS.clear();
+        selHit = false;
+    }
+
+    /** glRenderMode(GL_RENDER): the number of hit records */
+    public static int endSelect() {
+        if (!selectMode) return 0;
+        flushHit();
+        selectMode = false;
+        NAME_STACK.clear();
+        return SEL_RECORDS.size();
+    }
+
+    public static boolean isSelecting() {
+        return selectMode;
+    }
+
+    /** hit record {@code index}: {names on the stack..., zMin, zMax} as GL wrote them ({nameCount, zMin, zMax, names}) */
+    public static int[] getHitRecord(int index) {
+        return index < SEL_RECORDS.size() ? SEL_RECORDS.get(index) : null;
+    }
+
+    public static void initNames() {
+        if (!selectMode) return;
+        flushHit();
+        NAME_STACK.clear();
+    }
+
+    public static void pushName(int name) {
+        if (!selectMode) return;
+        flushHit();
+        NAME_STACK.push(name);
+    }
+
+    public static void popName() {
+        if (!selectMode) return;
+        flushHit();
+        if (!NAME_STACK.isEmpty()) NAME_STACK.pop();
+    }
+
+    public static void loadName(int name) {
+        if (!selectMode) return;
+        flushHit();
+        if (!NAME_STACK.isEmpty()) NAME_STACK.pop();
+        NAME_STACK.push(name);
+    }
+
+    private static void flushHit() {
+        if (!selHit) return;
+        selHit = false;
+        int n = NAME_STACK.size();
+        int[] rec = new int[3 + n];
+        rec[0] = n;
+        rec[1] = (int) (long) (net.minecraft.util.Mth.clamp(selZMin, 0.0F, 1.0F) * 4294967295.0D);
+        rec[2] = (int) (long) (net.minecraft.util.Mth.clamp(selZMax, 0.0F, 1.0F) * 4294967295.0D);
+        int i = 0;
+        // GL lists the names bottom to top
+        java.util.Iterator<Integer> it = NAME_STACK.descendingIterator();
+        while (it.hasNext()) rec[3 + i++] = it.next();
+        SEL_RECORDS.add(rec);
+    }
+
+    private static void selectTest(int glMode, float[] v, int count) {
+        if (count == 0) return;
+        Matrix4f legacyMv = MODELVIEW.peek();
+        Matrix4f proj = PROJECTION.size() > 1 ? PROJECTION.peek() : RenderSystem.getProjectionMatrix();
+        SEL_MVP.set(proj);
+        if (PROJECTION.size() <= 1) SEL_MVP.mul(RenderSystem.getModelViewMatrix());
+        SEL_MVP.mul(legacyMv);
+        float[][] c = new float[count][];
+        for (int i = 0; i < count; i++) {
+            SEL_V.set(v[i * 3], v[i * 3 + 1], v[i * 3 + 2], 1.0F);
+            SEL_MVP.transform(SEL_V);
+            c[i] = new float[]{SEL_V.x, SEL_V.y, SEL_V.z, SEL_V.w};
+        }
+        switch (glMode) {
+            case GL11.GL_POINTS -> {
+                for (float[] p : c) clipAndRecord(new float[][]{p});
+            }
+            case GL11.GL_LINES -> {
+                for (int i = 0; i + 1 < count; i += 2) clipAndRecord(new float[][]{c[i], c[i + 1]});
+            }
+            case GL11.GL_LINE_STRIP, GL11.GL_LINE_LOOP -> {
+                for (int i = 0; i + 1 < count; i++) clipAndRecord(new float[][]{c[i], c[i + 1]});
+                if (glMode == GL11.GL_LINE_LOOP && count > 2) clipAndRecord(new float[][]{c[count - 1], c[0]});
+            }
+            case GL11.GL_TRIANGLES -> {
+                for (int i = 0; i + 2 < count; i += 3) clipAndRecord(new float[][]{c[i], c[i + 1], c[i + 2]});
+            }
+            case GL11.GL_TRIANGLE_STRIP, GL11.GL_QUAD_STRIP -> {
+                for (int i = 0; i + 2 < count; i++) clipAndRecord(new float[][]{c[i], c[i + 1], c[i + 2]});
+            }
+            case GL11.GL_TRIANGLE_FAN, GL11.GL_POLYGON -> clipAndRecord(c);
+            default -> { // GL_QUADS
+                for (int i = 0; i + 3 < count; i += 4) clipAndRecord(new float[][]{c[i], c[i + 1], c[i + 2], c[i + 3]});
+            }
+        }
+    }
+
+    /** clips a point / segment / convex polygon (clip space) against the pick box; records the depth range of a hit */
+    private static void clipAndRecord(float[][] poly) {
+        // planes a*x + b*y + c*z + d*w >= 0
+        float[][] planes = {
+                {-1, 0, 0, selRx}, {1, 0, 0, selRx},
+                {0, -1, 0, selRy}, {0, 1, 0, selRy},
+                {0, 0, -1, 1}, {0, 0, 1, 1}};
+        List<float[]> pts = new ArrayList<>(java.util.Arrays.asList(poly));
+        boolean segment = poly.length == 2;
+        for (float[] pl : planes) {
+            if (pts.isEmpty()) return;
+            List<float[]> out = new ArrayList<>();
+            if (pts.size() == 1) {
+                if (dist(pl, pts.get(0)) >= 0) out.add(pts.get(0));
+            } else if (segment) {
+                float[] a = pts.get(0), b = pts.get(1);
+                float da = dist(pl, a), db = dist(pl, b);
+                if (da >= 0 && db >= 0) {
+                    out.add(a);
+                    out.add(b);
+                } else if (da >= 0 || db >= 0) {
+                    float[] m = lerp(a, b, da / (da - db));
+                    out.add(da >= 0 ? a : m);
+                    out.add(da >= 0 ? m : b);
+                }
+            } else {
+                for (int i = 0; i < pts.size(); i++) {
+                    float[] a = pts.get(i), b = pts.get((i + 1) % pts.size());
+                    float da = dist(pl, a), db = dist(pl, b);
+                    if (da >= 0) out.add(a);
+                    if ((da >= 0) != (db >= 0)) out.add(lerp(a, b, da / (da - db)));
+                }
+            }
+            pts = out;
+        }
+        if (pts.isEmpty()) return;
+        for (float[] p : pts) {
+            if (p[3] <= 0.0F) continue;
+            float z = (p[2] / p[3] + 1.0F) * 0.5F;
+            if (!selHit) {
+                selHit = true;
+                selZMin = z;
+                selZMax = z;
+            } else {
+                selZMin = Math.min(selZMin, z);
+                selZMax = Math.max(selZMax, z);
+            }
+        }
+    }
+
+    private static float dist(float[] pl, float[] p) {
+        return pl[0] * p[0] + pl[1] * p[1] + pl[2] * p[2] + pl[3] * p[3];
+    }
+
+    private static float[] lerp(float[] a, float[] b, float t) {
+        return new float[]{a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t};
+    }
+}

@@ -1,0 +1,28 @@
+{
+  "parent": "rtm:item/istl_obj_0",
+  "overrides": [
+    { "predicate": { "rtm:meta": 0.0000000000 }, "model": "rtm:item/istl_obj_0" },
+    { "predicate": { "rtm:meta": 0.0009765625 }, "model": "rtm:item/istl_obj_1" },
+    { "predicate": { "rtm:meta": 0.0029296875 }, "model": "rtm:item/istl_obj_3" },
+    { "predicate": { "rtm:meta": 0.0039062500 }, "model": "rtm:item/istl_obj_4" },
+    { "predicate": { "rtm:meta": 0.0048828125 }, "model": "rtm:item/istl_obj_5" },
+    { "predicate": { "rtm:meta": 0.0058593750 }, "model": "rtm:item/istl_obj_6" },
+    { "predicate": { "rtm:meta": 0.0068359375 }, "model": "rtm:item/istl_obj_7" },
+    { "predicate": { "rtm:meta": 0.0078125000 }, "model": "rtm:item/istl_obj_8" },
+    { "predicate": { "rtm:meta": 0.0087890625 }, "model": "rtm:item/istl_obj_9" },
+    { "predicate": { "rtm:meta": 0.0097656250 }, "model": "rtm:item/istl_obj_10" },
+    { "predicate": { "rtm:meta": 0.0107421875 }, "model": "rtm:item/istl_obj_11" },
+    { "predicate": { "rtm:meta": 0.0117187500 }, "model": "rtm:item/istl_obj_12" },
+    { "predicate": { "rtm:meta": 0.0126953125 }, "model": "rtm:item/istl_obj_13" },
+    { "predicate": { "rtm:meta": 0.0136718750 }, "model": "rtm:item/istl_obj_14" },
+    { "predicate": { "rtm:meta": 0.0156250000 }, "model": "rtm:item/istl_obj_16" },
+    { "predicate": { "rtm:meta": 0.0166015625 }, "model": "rtm:item/istl_obj_17" },
+    { "predicate": { "rtm:meta": 0.0175781250 }, "model": "rtm:item/istl_obj_18" },
+    { "predicate": { "rtm:meta": 0.0185546875 }, "model": "rtm:item/istl_obj_19" },
+    { "predicate": { "rtm:meta": 0.0195312500 }, "model": "rtm:item/istl_obj_20" },
+    { "predicate": { "rtm:meta": 0.0205078125 }, "model": "rtm:item/istl_obj_21" },
+    { "predicate": { "rtm:meta": 0.0214843750 }, "model": "rtm:item/istl_obj_22" },
+    { "predicate": { "rtm:meta": 0.0224609375 }, "model": "rtm:item/istl_obj_23" },
+    { "predicate": { "rtm:meta": 0.0234375000 }, "model": "rtm:item/istl_obj_24" }
+  ]
+}

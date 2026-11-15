@@ -1,0 +1,12 @@
+{
+  "name": "Turnstiles and Tickets",
+  "icon": "rtm:installed_object{Damage:12}",
+  "category": "rtm:station",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "Right-click a $(item)Turnstile$() with a ticket -> the gate opens for about 1.5 seconds.$(li)$(item)Ticket$(): marked \"Entered\" when you go in and dropped above the gate; taken when you go out$(li)$(item)Ticket Book$(): one use per entry, the tooltip shows what is left$(li)$(item)IC Card$(): never runs out and costs nothing (no recipe: creative only)"},
+    {"type": "rtm:recipe55", "recipe": "rtm:turnstile"},
+    {"type": "rtm:recipe55", "recipe": "rtm:ticket"},
+    {"type": "patchouli:text", "text": "$(item)Ticket Vendor$(): right-click to open it, press \"Ticket\" or \"Ticket book\" -> it drops at your feet, free of charge.$(br2)Sneak + right-click the vendor to change its model."}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "架线与接线",
+  "icon": "rtm:item_wire",
+  "category": "rtm:signals",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)$(item)绝缘体$()：架线的中继点$(li)$(item)输入连接器$()／$(item)输出连接器$()：把信号值送进／送出设备$(li)$(item)架空接触网柱$()：挂线用的柱子$(br2)$(thing)接线$()：拿$(l:parts/engine_motor)电线$(/l)右键第一个连接器或绝缘体（线会先连在你身上），再右键第二个 → 接好，用掉 1 根电线（创造模式不用）。最远 32 格。"},
+    {"type": "patchouli:text", "text": "$(thing)拆线$()：空手右键一端，再右键另一端。$(br2)拿电线右键空中可以选线的模型（例如接触网）。$(br2)电车不需要供电也能行驶；架线除了好看，也是传送信号的线路。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:insulator"},
+    {"type": "rtm:recipe55", "recipe": "rtm:connector_in"},
+    {"type": "rtm:recipe55", "recipe": "rtm:conector_out"},
+    {"type": "rtm:recipe55", "recipe": "rtm:wire_pillor"}
+  ]
+}

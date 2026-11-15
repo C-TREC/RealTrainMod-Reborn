@@ -1,0 +1,14 @@
+{
+  "name": "Wires and Wiring",
+  "icon": "rtm:item_wire",
+  "category": "rtm:signals",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)$(item)Insulator$(): a relay point for wires$(li)$(item)Connector(Input)$() / $(item)Connector(Output)$(): signal values into / out of a machine$(li)$(item)Line Pole$(): a pole to hang wires on$(br2)$(thing)Connecting$(): right-click the first connector or insulator with $(l:parts/engine_motor)Wire$(/l) (it hangs on you), then the second -> connected, 1 wire used (not in creative). Up to 32 blocks."},
+    {"type": "patchouli:text", "text": "$(thing)Disconnecting$(): right-click one end with an empty hand, then the other.$(br2)Right-click the air with wire to choose its model (e.g. catenary).$(br2)Electric trains run without power; wires look good and carry signals."},
+    {"type": "rtm:recipe55", "recipe": "rtm:insulator"},
+    {"type": "rtm:recipe55", "recipe": "rtm:connector_in"},
+    {"type": "rtm:recipe55", "recipe": "rtm:conector_out"},
+    {"type": "rtm:recipe55", "recipe": "rtm:wire_pillor"}
+  ]
+}

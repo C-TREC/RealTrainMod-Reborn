@@ -1,0 +1,12 @@
+{
+  "name": "エンジン・ワイヤ・モーター",
+  "icon": "rtm:material{Damage:3}",
+  "category": "rtm:parts",
+  "sortnum": 2,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)$(item)ディーゼルエンジン$()：鋼板、ピストン、レッドストーン、シャフト、かまど → 2 個。気動車のほか車・船・飛行機にも$(li)$(item)ワイヤ$()：レッドストーン 10、インゴット 5 → 5 本。$(l:signals/wiring)配線$(/l)にも使う$(li)$(item)モーター$()：鋼板、ワイヤ、レッドストーン、インゴット、シャフト → 2 個。電車用"},
+    {"type": "rtm:recipe55", "recipe": "rtm:engine"},
+    {"type": "rtm:recipe55", "recipe": "rtm:wire"},
+    {"type": "rtm:recipe55", "recipe": "rtm:motor"}
+  ]
+}

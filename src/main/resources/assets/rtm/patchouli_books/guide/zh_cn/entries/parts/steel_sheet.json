@@ -1,0 +1,11 @@
+{
+  "name": "钢板与钢材",
+  "icon": "rtm:material{Damage:8}",
+  "category": "rtm:parts",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)钢板$()是大部分零件的基本材料：5×5 合成格最下面一排放 5 个钢锭 → 5 块钢板（要用 RTM专用工作台）。$(br2)$(item)钢材$()：2×2 钢板 → 2 个，之后建$(l:mass/converter)转炉$(/l)（量产用的大型炼钢炉）会用到。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:steel_slab"},
+    {"type": "rtm:recipe55", "recipe": "rtm:steel_material"}
+  ]
+}

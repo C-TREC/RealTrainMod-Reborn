@@ -1,0 +1,10 @@
+{
+  "name": "温度与冷却",
+  "icon": "minecraft:flint_and_steel",
+  "category": "rtm:steel",
+  "sortnum": 5,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(thing)温度一览$()$(li)打火石点焦炭：500°$(li)风箱：每次 +50°（300°～2000°）$(li)铁矿熔成生铁：1200° 以上$(li)舀生铁：高于 1200°$(li)生铁搅成钢：热源 1500° 以上$(li)钢锯切割：100° 以下"},
+    {"type": "patchouli:text", "text": "$(thing)冷却$()$(li)泡在水里：每 tick −20°$(li)放在空气中：约每 10 tick −1°$(li)风箱右键流体：−10°$(li)焦炭流体在空气中不会降温$(br2)流体会流动、互相推挤，作业区四周记得围起来。"}
+  ]
+}

@@ -1,0 +1,826 @@
+/*
+ *
+ *  * AppleExtended
+ *  *
+ *  * Original code (c) 2020 anatawa12 and other contributors.
+ *  * Modifications (c) 2026 Applepie.
+ *  *
+ *  * This file is part of AppleExtended, which is a derivative work of fixRTM.
+ *  * Both are licensed under the GNU Lesser General Public License version 3.
+ *  * See LICENSE.txt in the mod root for full license text.
+ *
+ *
+ */
+
+package jp.ngt.rtm.entity.vehicle;
+
+import com.anatawa12.fixRtm.rtm.entity.vehicle.EntityVehicleBaseKt;
+import jp.ngt.ngtlib.entity.EntityCustom;
+import jp.ngt.ngtlib.math.NGTMath;
+import jp.ngt.ngtlib.math.PooledVec3;
+import jp.ngt.ngtlib.math.Vec3;
+import jp.ngt.ngtlib.network.PacketNBT;
+import jp.ngt.ngtlib.util.NGTUtil;
+import jp.ngt.rtm.RTMCore;
+import jp.ngt.rtm.entity.train.parts.EntityFloor;
+import jp.ngt.rtm.entity.train.util.Formation;
+import jp.ngt.rtm.entity.train.util.TrainState;
+import jp.ngt.rtm.entity.train.util.TrainState.TrainStateType;
+import jp.ngt.rtm.modelpack.IResourceSelector;
+import jp.ngt.rtm.modelpack.ResourceType;
+import jp.ngt.rtm.modelpack.ScriptExecuter;
+import jp.ngt.rtm.modelpack.cfg.VehicleBaseConfig;
+import jp.ngt.rtm.modelpack.modelset.ModelSetBase;
+import jp.ngt.rtm.modelpack.modelset.ModelSetVehicleBase;
+import jp.ngt.rtm.modelpack.state.ResourceState;
+import jp.ngt.rtm.network.PacketNotice;
+import jp.ngt.rtm.network.PacketSetTrainState;
+import jp.ngt.rtm.network.PacketVehicleMovement;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.minecraft.CrashReportCategory;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.monster.AbstractSkeleton;
+import net.minecraft.world.entity.monster.Endermite;
+import net.minecraft.world.entity.monster.Silverfish;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+
+public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends EntityCustom implements IResourceSelector {
+
+    public static final int MAX_SEAT_ROTATION = 45;
+    public static final int MAX_DOOR_MOVE = 60;
+    public static final int MAX_PANTOGRAPH_MOVE = 40;
+    public static final float TO_ANGULAR_VELOCITY = (float) (360.0D / Math.PI);
+    private static final int RENDER_DELAY_TICKS = 6;
+    private static final double DEFAULT_PER_TICK_ALPHA = 0.06D;
+    /** 1.12 Entity#renderDistanceWeight set by setRenderDistanceWeight(16.0D) on the client */
+    private static final double RENDER_DISTANCE_WEIGHT = 16.0D;
+
+    protected int renderDelayTicks = RENDER_DELAY_TICKS;
+    protected double perTickAlpha = DEFAULT_PER_TICK_ALPHA;
+
+    private ResourceState<T> state = new ResourceState<>(this.getSubType(), this);
+    private ScriptExecuter executer = new ScriptExecuter();
+
+    protected List<EntityFloor> vehicleFloors = new ArrayList<>();
+    protected final IUpdateVehicle soundUpdater;
+
+    private boolean floorLoaded;
+    /**
+     * TrainTrackerEntryを生成したかどうか
+     */
+    private boolean tracked;
+    private LivingEntity rider;
+
+    public float rotationRoll;
+    public float prevRotationRoll;
+
+    @Environment(EnvType.CLIENT)
+    public int seatRotation;
+    @Environment(EnvType.CLIENT)
+    public int rollsignAnimation;
+    @Environment(EnvType.CLIENT)
+    public int rollsignV;
+
+    @Environment(EnvType.CLIENT)
+    public int doorMoveL, doorMoveR;
+    @Environment(EnvType.CLIENT)
+    public int pantograph_F, pantograph_B;
+    @Environment(EnvType.CLIENT)
+    public float wheelRotationR, wheelRotationL;
+
+    @Environment(EnvType.CLIENT)
+    protected int vehiclePosRotationInc;
+    @Environment(EnvType.CLIENT)
+    protected double vehicleX, vehicleY, vehicleZ;
+    @Environment(EnvType.CLIENT)
+    protected float vehicleYaw, vehiclePitch, vehicleRoll;
+
+    private static class Snapshot {
+        final long tick;
+        final double x, y, z;
+        final float yaw, pitch, roll;
+
+        Snapshot(long tick, double x, double y, double z, float yaw, float pitch, float roll) {
+            this.tick = tick;
+            this.x = x; this.y = y; this.z = z;
+            this.yaw = yaw; this.pitch = pitch; this.roll = roll;
+        }
+    }
+
+    private final ArrayDeque<Snapshot> snapshotBuffer = new ArrayDeque<>();
+    private double targetOffset = Double.NaN;
+    private double smoothedOffset = Double.NaN;
+
+    public EntityVehicleBase(EntityType<?> type, Level world) {
+        super(type, world);
+        this.noCulling = true; // 1.12 ignoreFrustumCheck
+        this.blocksBuilding = true; // 1.12 preventEntitySpawning
+        this.soundUpdater = world != null ? RTMCore.proxy.getSoundUpdater(this) : null;
+
+        // 1.12 added a WeatherEffectDummy on the client so the vehicle rendered even when its chunk was not rendered
+        // (weather effects bypassed the chunk check): noCulling + shouldRenderAtSqrDistance cover the frustum / distance
+        // part, mixin.client.VehicleChunkRenderMixin the compiled-section check.
+
+        for (TrainStateType type0 : TrainStateType.values()) {
+            this.setVehicleState(type0, type0.min);
+        }
+    }
+
+    @Override
+    protected void defineSynchedData() {
+    }
+
+    @Override
+    protected void addAdditionalSaveData(CompoundTag nbt) {
+        this.writeEntityToNBT(nbt);
+    }
+
+    @Override
+    protected void readAdditionalSaveData(CompoundTag nbt) {
+        this.readEntityFromNBT(nbt);
+    }
+
+    protected void writeEntityToNBT(CompoundTag nbt) {
+        nbt.put("State", this.getResourceState().writeToNBT());
+    }
+
+    protected void readEntityFromNBT(CompoundTag nbt) {
+        this.getResourceState().readFromNBT(nbt.getCompound("State"));
+
+        if (this.level() != null && this.level().isClientSide) {
+            this.updateResourceState();
+        }
+    }
+
+    @Override
+    public boolean shouldRenderAtSqrDistance(double distance) {
+        // 1.12 Entity#isInRangeToRenderDist with renderDistanceWeight 16 (1.20: times the entity distance setting)
+        double d0 = this.getBoundingBox().getSize();
+        if (Double.isNaN(d0)) {
+            d0 = 1.0D;
+        }
+        d0 = d0 * 64.0D * RENDER_DISTANCE_WEIGHT * Entity.getViewScale();
+        return distance < d0 * d0;
+    }
+
+    @Override
+    public boolean isPickable() {
+        return !this.isRemoved(); // 1.12 canBeCollidedWith
+    }
+
+    @Override
+    public boolean canBeCollidedWith() {
+        return false; // 1.12 getCollisionBoundingBox() == null
+    }
+
+    @Override
+    public boolean canCollideWith(Entity entity) {
+        return false; // 1.12 getCollisionBox(entity) == null
+    }
+
+    @Override
+    protected Entity.MovementEmission getMovementEmission() {
+        return Entity.MovementEmission.NONE; // 1.12 canTriggerWalking false
+    }
+
+    @Override
+    public boolean isPushable() {
+        return false; // 1.12 canBePushed
+    }
+
+    @Override
+    public void syncData() {
+        this.updateResourceState();
+    }
+
+    public void setFloor(EntityFloor par1) {
+
+        this.vehicleFloors.add(par1);
+    }
+
+    @Override
+    public void setDead() {
+        // port: the players tracking this vehicle, taken before super.setDead() removes it from the tracker
+        java.util.Collection<net.minecraft.server.level.ServerPlayer> trackers = this.level().isClientSide
+                ? java.util.List.of() : java.util.List.copyOf(net.fabricmc.fabric.api.networking.v1.PlayerLookup.tracking(this));
+        super.setDead();
+
+        if (this.level().isClientSide) {
+            ;
+        } else {
+            for (EntityFloor floor : this.vehicleFloors) {
+                if (floor != null) {
+                    floor.setDead();
+                }
+            }
+
+
+            PacketVehicleMovement delete = new PacketVehicleMovement(this, true);
+            for (net.minecraft.server.level.ServerPlayer p : trackers) {
+                RTMCore.NETWORK_WRAPPER.sendTo(delete, p); // port: 1.12 sendToAll (clients without the entity only logged it)
+            }
+        }
+    }
+
+    @Override
+    public final void onUpdate() {
+        this.onVehicleUpdate();
+    }
+
+    /**
+     * Entity.onUpdate()を上書き
+     */
+    public double lastTickPosXPublic, lastTickPosYPublic, lastTickPosZPublic;
+
+    protected void onVehicleUpdate() {
+        super.onUpdate();
+
+        this.prevRotationRoll = this.rotationRoll;
+
+        if (this.level().isClientSide) {
+            if (this.tickCount == (60 + (this.getId() % 20))) {
+                String currentModel = this.getResourceState().getResourceName();
+                String defaultModel = this.getSubType().defaultName;
+                if (currentModel.equals(defaultModel)) {
+                    RTMCore.NETWORK_WRAPPER.sendToServer(new PacketNotice(PacketNotice.Side_SERVER, "requestSync", this));
+                }
+            }
+            if (this.soundUpdater != null) {
+                this.soundUpdater.update();
+            }
+
+            this.updateAnimation();
+            this.updatePosAndRotationClient();
+        } else {
+            if (!this.tracked) {
+                this.tracked = VehicleTrackerEntry.trackingVehicle(this);
+            }
+
+            if (!this.floorLoaded) {
+                this.setupFloors();
+            }
+
+            Entity passenger = this.getFirstPassenger();
+            if (passenger != null) {
+                if (this.rider == null && passenger instanceof LivingEntity) {
+                    this.rider = (LivingEntity) passenger;
+                }
+            } else if (this.rider != null) {
+
+                this.rider = null;
+            }
+
+            this.executer.execScript(this);
+
+            this.updateBlockCollisionState();
+            this.updateEntityCollisionState();
+
+            this.updateFallState();
+            this.updateMovement();
+        }
+    }
+
+    /**
+     * (Server Only)
+     */
+    protected void updateBlockCollisionState() {
+    }
+
+    /**
+     * (Server Only)
+     */
+    protected void updateEntityCollisionState() {
+    }
+
+    protected void updateFallState() {
+        this.setMotionY(this.getMotionY() - 0.05D);
+    }
+
+    protected void updateMovement() {
+        this.applyPhysicalEffect();
+        this.move(MoverType.SELF, this.getDeltaMovement());
+    }
+
+    protected void applyPhysicalEffect() {
+        this.setDeltaMovement(this.getMotionX() * 0.9900000095367432D, this.getMotionY() * 0.949999988079071D, this.getMotionZ() * 0.9900000095367432D);
+    }
+
+    @Environment(EnvType.CLIENT)
+    protected void updatePosAndRotationClient() {
+        if (this.snapshotBuffer.isEmpty() || Double.isNaN(this.smoothedOffset)) {
+            return;
+        }
+
+        if (!Double.isNaN(this.targetOffset)) {
+            this.smoothedOffset += (this.targetOffset - this.smoothedOffset) * this.perTickAlpha;
+        }
+
+        double renderTickD = (double) this.tickCount + this.smoothedOffset - this.renderDelayTicks;
+        long renderTick = (long) Math.floor(renderTickD);
+
+        Snapshot before = null;
+        Snapshot after = null;
+        Snapshot[] snapshots;
+        synchronized (this.snapshotBuffer) {
+            snapshots = this.snapshotBuffer.toArray(new Snapshot[0]);
+        }
+
+        for (Snapshot s : snapshots) {
+            if (s.tick <= renderTick) {
+                before = s;
+            } else if (after == null) {
+                after = s;
+                break;
+            }
+        }
+
+        double posX = this.getX(), posY = this.getY(), posZ = this.getZ();
+        float rotationYaw = this.getYRot(), rotationPitch = this.getXRot();
+        if (before != null && after != null && after.tick > before.tick) {
+            float t = (float) ((renderTickD - before.tick) / (double) (after.tick - before.tick));
+            t = Mth.clamp(t, 0.0F, 1.0F);
+
+            posX = before.x + (after.x - before.x) * t;
+            posY = before.y + (after.y - before.y) * t;
+            posZ = before.z + (after.z - before.z) * t;
+            rotationYaw = before.yaw + NGTMath.wrapAngle(after.yaw - before.yaw) * t;
+            rotationPitch = before.pitch + (after.pitch - before.pitch) * t;
+            this.rotationRoll = before.roll + (after.roll - before.roll) * t;
+        } else if (before != null) {
+            posX = before.x;
+            posY = before.y;
+            posZ = before.z;
+            rotationYaw = before.yaw;
+            rotationPitch = before.pitch;
+            this.rotationRoll = before.roll;
+        }
+
+        this.setRotation(rotationYaw, rotationPitch);
+        this.setPos(posX, posY, posZ);
+    }
+
+    /**
+     * 1.12 Entity#setRotation(yaw, pitch): yaw % 360, pitch % 360
+     */
+    protected void setRotation(float yaw, float pitch) {
+        this.setYRot(yaw % 360.0F);
+        this.setXRot(pitch % 360.0F);
+    }
+
+    @Override
+    protected boolean canAddPassenger(Entity passenger) {
+        return this.getPassengers().size() <= 0; // 1.12 canFitPassenger
+    }
+
+    @Override
+    public LivingEntity getControllingPassenger() {
+
+
+        return null;
+    }
+
+    // 1.12 shouldRiderSit true: 1.20 default (Entity#shouldRiderSit)
+
+    @Override
+    protected void removePassenger(Entity passenger) {
+        super.removePassenger(passenger);
+        this.removePassengerFromVehicle(passenger);
+    }
+
+    protected void removePassengerFromVehicle(Entity passenger) {
+        this.fixRiderPosOnDismount(passenger, this);
+    }
+
+    /**
+     * port: 1.12 EntityLivingBase#dismountEntity searched a free spot starting at the passenger position set by
+     * {@link #fixRiderPosOnDismount}; the 1.20 equivalent is this hook, so the dismount keeps that position.
+     * With RTMConfig#dismountInPlace a player in a train is not moved, so this is the seat (in-place dismount).
+     */
+    @Override
+    public net.minecraft.world.phys.Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        return passenger.position();
+    }
+
+    /**
+     * 降りたEntityがハマらないように位置修正する
+     * <p>
+     * port (user decision 2026-11-13): a player getting off a train (driver seat: removePassengerFromVehicle; seat
+     * parts: EntityVehiclePart#onDismount) stays where they sat when {@link jp.ngt.rtm.RTMConfig#dismountInPlace} is on
+     * (default): the train floor (EntityFloor / model collision parts) holds them. If that spot is inside blocks the
+     * 1.12 placement beside the car below is used. Off = 1.12 for players too. Mobs / NPCs (EntityAITravelByTrain) and
+     * other vehicles (cars, ships, planes) always get the 1.12 placement.
+     * Client side (1.12 also ran this on the client from removePassenger) a player in a train is left alone: the
+     * server decides, with its own config value, and 1.20 sends the dismounted player's position right after the
+     * passenger change (ServerEntity#sendChanges / ServerEntityMixin), so client and server end at the same spot.
+     */
+    public void fixRiderPosOnDismount(Entity passenger, Entity ridingEntity) {
+        if (passenger instanceof Player && this instanceof jp.ngt.rtm.entity.train.EntityTrainBase) {
+            if (this.level().isClientSide || (jp.ngt.rtm.RTMConfig.dismountInPlace && canDismountInPlace(passenger))) {
+                return;
+            }
+        }
+
+        AABB vehicleAABB = null;
+
+        try {
+            ModelSetBase set = this.getResourceState().getResourceSet();
+            vehicleAABB = set.getCollisionObj().getSizeBox();
+        } catch (NullPointerException e) {
+        }
+
+        if (vehicleAABB == null) {
+            vehicleAABB = new AABB(-1.5D, 0.0D, -2.0D, 1.5D, 3.0D, 2.0D);
+        }
+
+
+        Vec3 vec = PooledVec3.create(ridingEntity.getX() - this.getX(), ridingEntity.getY() - this.getY(), ridingEntity.getZ() - this.getZ());
+
+        vec = vec.rotateAroundY(-this.getYRot());
+        float yawDif = NGTMath.wrapAngle(-passenger.getYRot() - this.getYRot());
+
+        double fixX = (yawDif >= 0.0D) ? vehicleAABB.maxX + 0.5D : vehicleAABB.minX - 0.5D;
+        vec = PooledVec3.create(fixX, vec.getY(), vec.getZ());
+        vec = vec.rotateAroundY(this.getYRot());
+
+        if (vec.length() <= 16.0D) {
+            final double maxY = 5.0D;
+            double x = this.getX() + vec.getX();
+            double y = this.getY() + vec.getY();
+            double z = this.getZ() + vec.getZ();
+            double newY = this.getDismountY(x, y, z, y + maxY);
+            if (newY - y >= maxY) {
+                vec = PooledVec3.create(-fixX, vec.getY(), vec.getZ());
+                vec = vec.rotateAroundY(this.getYRot());
+                x = this.getX() + vec.getX();
+                y = this.getY() + vec.getY();
+                z = this.getZ() + vec.getZ();
+                newY = this.getDismountY(x, y, z, y + maxY);
+            }
+            // 1.12 setPositionAndUpdate
+            passenger.teleportTo(x, y, z);
+        }
+    }
+
+    /**
+     * port (dismountInPlace): the standing player box at the passenger position (the seat) is free of block
+     * collisions (no suffocation / getting stuck). Entities (the train's own floors and collision parts) do not count.
+     */
+    private static boolean canDismountInPlace(Entity passenger) {
+        AABB box = passenger.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(passenger.position()).deflate(1.0E-5D);
+        for (net.minecraft.world.phys.shapes.VoxelShape shape : passenger.level().getBlockCollisions(passenger, box)) {
+            if (!shape.isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private double getDismountY(double x, double y, double z, double maxY) {
+        while (y < maxY) {
+            if (this.level().isEmptyBlock(BlockPos.containing(x, y, z))) {
+                break;
+            }
+            y += 1.0D;
+        }
+        return y;
+    }
+
+    @Override
+    protected void positionRider(Entity passenger, Entity.MoveFunction moveFunction) {
+        this.updatePassenger(passenger);
+    }
+
+    /**
+     * 1.12 Entity#updatePassenger
+     */
+    public void updatePassenger(Entity passenger) {
+        if (this.hasPassenger(passenger)) {
+            Vec3 vec = this.getRiderPos(passenger);
+            vec = vec.rotateAroundZ(-this.rotationRoll);
+            vec = vec.rotateAroundX(this.getXRot());
+            vec = vec.rotateAroundY(this.getYRot());
+            double x = this.getX() + vec.getX();
+            double y = this.getY() + vec.getY();
+            double z = this.getZ() + vec.getZ();
+            passenger.setPos(x, y, z);
+
+
+            passenger.setYRot(passenger.getYRot() - NGTMath.wrapAngle(this.getYRot() - this.yRotO));
+            passenger.setXRot(passenger.getXRot() - NGTMath.wrapAngle(this.getXRot() - this.xRotO));
+        }
+    }
+
+    public Vec3 getRiderPos(Entity passenger) {
+        float[] pos = this.getResourceState().getResourceSet().getConfig().getPlayerPos()[this.getRiderPosIndex()];
+        return PooledVec3.create((double) pos[0], (double) pos[1] + getLegacyYOffset(passenger), (double) pos[2]);
+    }
+
+    /**
+     * 1.12 Entity#getYOffset of the passenger (EntityPlayer -0.35, zombie -0.45 (adult), skeleton -0.6,
+     * silverfish / endermite 0.1, default 0). port: 1.20 replaced it with riding attachment points.
+     */
+    public static double getLegacyYOffset(Entity passenger) {
+        if (passenger instanceof Player) {
+            return -0.35D;
+        } else if (passenger instanceof Zombie) {
+            return ((Zombie) passenger).isBaby() ? 0.0D : -0.45D;
+        } else if (passenger instanceof AbstractSkeleton) {
+            return -0.6D;
+        } else if (passenger instanceof Silverfish || passenger instanceof Endermite) {
+            return 0.1D;
+        }
+        return 0.0D;
+    }
+
+    protected int getRiderPosIndex() {
+        return 0;
+    }
+
+    // 1.12 applyOrientationToEntity: empty override (1.20 onPassengerTurned default is empty)
+
+    /**
+     * port: vanilla position updates (1.12 setPositionAndRotationDirect from the tracker) are not sent for RTM
+     * vehicles (see {@link VehicleTrackerEntry}); PacketVehicleMovement calls the 8 argument version.
+     */
+    @Override
+    public void lerpTo(double x, double y, double z, float yaw, float pitch, int posRotationIncrements) {
+        if (this.level().isClientSide) {
+            this.setPositionAndRotationDirect(x, y, z, yaw, pitch, posRotationIncrements, false, -1L);
+        }
+    }
+
+    @Environment(EnvType.CLIENT)
+    public void setPositionAndRotationDirect(double x, double y, double z, float yaw, float pitch, int par6, boolean par10, long serverTick) {
+        long tickKey = (serverTick >= 0) ? serverTick : this.tickCount;
+        synchronized (this.snapshotBuffer) {
+            this.snapshotBuffer.addLast(new Snapshot(tickKey, x, y, z, yaw, pitch, this.vehicleRoll));
+            while (this.snapshotBuffer.size() > 16) {
+                this.snapshotBuffer.removeFirst();
+            }
+        }
+
+        this.targetOffset = (double) tickKey - (double) this.tickCount;
+        if (Double.isNaN(this.smoothedOffset)) {
+            this.smoothedOffset = this.targetOffset;
+        }
+    }
+
+    @Environment(EnvType.CLIENT)
+    public void setRollAndSpeed(float speed, float roll) {
+        this.setSpeed(speed);
+        this.vehicleRoll = roll;
+    }
+
+    public float getRoll() {
+        return this.rotationRoll;
+    }
+
+    public abstract float getSpeed();
+
+    public abstract void setSpeed(float par1);
+
+    @Override
+    public void lerpMotion(double par1, double par3, double par5) {
+        // 1.12 setVelocity (client): empty
+    }
+
+    @Environment(EnvType.CLIENT)
+    protected void updateAnimation() {
+        ModelSetVehicleBase modelSet = this.getResourceState().getResourceSet();
+        VehicleBaseConfig cfg = modelSet.getConfig();
+        float speed = this.getSpeed();
+        float f0 = speed * TO_ANGULAR_VELOCITY * cfg.wheelRotationSpeed * this.getMoveDir();
+
+        this.wheelRotationR = (this.wheelRotationR + f0) % 360.0F;
+        this.wheelRotationL = (this.wheelRotationL + f0) % 360.0F;
+
+
+        int doorState = this.getVehicleState(TrainStateType.Door);
+        boolean doorROpen = (doorState & 1) == 1;
+        this.doorMoveR = this.updateDoorAnimation(modelSet, doorROpen, this.doorMoveR);
+        boolean doorLOpen = (doorState & 2) == 2;
+        this.doorMoveL = this.updateDoorAnimation(modelSet, doorLOpen, this.doorMoveL);
+
+
+        int pantoState = this.getVehicleState(TrainStateType.Pantograph);
+
+        if (pantoState == TrainState.Pantograph_Down.data) {
+            if (this.pantograph_F < MAX_PANTOGRAPH_MOVE) {
+                ++this.pantograph_F;
+            }
+            if (this.pantograph_B < MAX_PANTOGRAPH_MOVE) {
+                ++this.pantograph_B;
+            }
+        } else {
+            int[] ia = this.getPantographMaxHeight();
+
+            if (this.pantograph_F > ia[0]) {
+                --this.pantograph_F;
+            } else if (this.pantograph_F < ia[0]) {
+                ++this.pantograph_F;
+            }
+
+            if (this.pantograph_B > ia[1]) {
+                --this.pantograph_B;
+            } else if (this.pantograph_B < ia[1]) {
+                ++this.pantograph_B;
+            }
+        }
+    }
+
+    @Environment(EnvType.CLIENT)
+    public float getRollsignAnimation() {
+        return (float) this.rollsignAnimation / 16.0F;
+    }
+
+    @Environment(EnvType.CLIENT)
+    public void setRollsignAnimation(int par1) {
+        this.rollsignV = par1 * 16;
+    }
+
+    /**
+     * -1.0~1.0
+     */
+    @Environment(EnvType.CLIENT)
+    public float getSeatRotation() {
+        return (float) this.seatRotation / MAX_SEAT_ROTATION;
+    }
+
+    protected int[] getPantographMaxHeight() {
+        return new int[]{0, 0};
+    }
+
+    protected int updateDoorAnimation(ModelSetVehicleBase modelSet, boolean isOpen, int move) {
+        if (isOpen) {
+            if (move < MAX_DOOR_MOVE) {
+                if (move == 0) {
+                    RTMCore.proxy.playSound(this, modelSet.getConfig().sound_DoorOpen, 1.0F, 1.0F);
+                }
+                ++move;
+            }
+        } else {
+            if (move > 0) {
+                if (move == MAX_DOOR_MOVE) {
+                    RTMCore.proxy.playSound(this, modelSet.getConfig().sound_DoorClose, 1.0F, 1.0F);
+                }
+                --move;
+            }
+        }
+        return move;
+    }
+
+    /**
+     * +1.0 or -1.0
+     */
+    public float getMoveDir() {
+        return 1.0F;
+    }
+
+    /**
+     * Server Only
+     */
+    private void setupFloors() {
+        for (EntityFloor entity : this.vehicleFloors) {
+            if (entity != null) {
+                entity.setDead();
+            }
+        }
+
+        T set = this.getResourceState().getResourceSet();
+        this.floorLoaded = true;
+        for (int i = 0; i < set.getConfig().getSlotPos().length; ++i) {
+            float[] fa = set.getConfig().getSlotPos()[i];
+            EntityFloor floor = new EntityFloor(this.level(), this, new float[]{fa[0], fa[1] + this.getVehicleYOffset(), fa[2]}, (byte) fa[3]);
+            if (this.level().addFreshEntity(floor)) {
+                this.vehicleFloors.add(floor);
+            } else {
+                this.floorLoaded = false;
+                break;
+            }
+        }
+    }
+
+    /**
+     * port: 1.12 Entity#getName returned the String {@code getResourceState().getName()}; 1.20 getName returns a
+     * Component, so the same text is wrapped.
+     */
+    @Override
+    public Component getName() {
+        return Component.literal(this.getResourceState().getName());
+    }
+
+    @Override
+    public ResourceState<T> getResourceState() {
+        return this.state;
+    }
+
+    /**
+     * KaizPatchX EntityVehicleBase#getModelName (user decision 2026-11-12: K). Not in 1.12 AppleExtended; pack scripts
+     * written for KaizPatchX (e.g. the 10010 TIMS script reading the car kinds of a formation) call it.
+     */
+    public String getModelName() {
+        return this.getResourceState().getResourceName();
+    }
+
+    @Override
+    public void updateResourceState() {
+        if (this.level() == null || !this.level().isClientSide) {
+            PacketNBT.sendToClient(this);
+            this.floorLoaded = false;
+        }
+
+        if (this.level().isClientSide) {
+            this.soundUpdater.onModelChanged();
+        }
+    }
+
+    @Override
+    public int[] getSelectorPos() {
+        return new int[]{this.getId(), jp.ngt.rtm.network.PacketSelectResource.ENTITY_Y, 0}; // port: was -1
+    }
+
+    @Override
+    public boolean closeGui(ResourceState par1) {
+        return true;
+    }
+
+    protected abstract ResourceType getSubType();
+
+    @Environment(EnvType.CLIENT)
+    protected boolean useInteriorLight() {
+        return false;
+    }
+
+    // 1.12 getBrightnessForRender: super (the interior light branch was commented out)
+
+    /**
+     * 描画位置、座席位置に使用
+     */
+    public float getVehicleYOffset() {
+        return 0.0F;
+    }
+
+
+    public Formation getFormation() {
+        return null;
+    }
+
+
+    @Deprecated
+    public byte getTrainStateData(int id) {
+        return this.getVehicleState(TrainState.getStateType(id));
+    }
+
+    @Deprecated
+    public void setTrainStateData(int id, byte data) {
+        this.setVehicleState(TrainState.getStateType(id), data);
+    }
+
+    public byte getVehicleState(TrainStateType type) {
+        return type.clap((byte) this.getResourceState().getDataMap().getInt(type.toString()), this);
+    }
+
+    public void setVehicleState(TrainStateType type, byte data) {
+        this.getResourceState().getDataMap().setInt(type.toString(), type.clap(data, this), 3);
+    }
+
+
+    @Environment(EnvType.CLIENT)
+    public void syncVehicleState(TrainStateType type, byte data) {
+        RTMCore.NETWORK_WRAPPER.sendToServer(new PacketSetTrainState(this, type, data));
+    }
+
+    public VehicleNGTO getNGTO() {
+        return null;
+    }
+
+    /**
+     * 1.12 Forge Entity#onRemovedFromWorld on the client (removeWeatherEffectDummy: no dummy in the port)
+     */
+    @Override
+    public void onClientRemoval() {
+        super.onClientRemoval();
+        EntityVehicleBaseKt.onRemovedFromWorld(this);
+    }
+
+    @Override
+    public void fillCrashReportCategory(CrashReportCategory category) {
+        super.fillCrashReportCategory(category);
+        EntityVehicleBaseKt.addEntityCrashInfo(this, category);
+    }
+}

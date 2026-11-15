@@ -1,0 +1,12 @@
+{
+  "name": "断路闸、轨道终点牌与标记",
+  "icon": "rtm:installed_object{Damage:5}",
+  "category": "rtm:signals",
+  "sortnum": 4,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)断路闸$()：用红石信号控制；配合$(l:signals/detectors)列车检测器$(/l)和信号转红石转换器，列车来时就会自动放下。$(br2)$(item)轨道终点牌$()：放在铁轨上，让列车停下。$(br2)$(item)标记$()：右键选图案，用撬棍调整位置。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:crossing_gate"},
+    {"type": "rtm:recipe55", "recipe": "rtm:bumping_post"},
+    {"type": "rtm:recipe55", "recipe": "rtm:rail_road_sign"}
+  ]
+}

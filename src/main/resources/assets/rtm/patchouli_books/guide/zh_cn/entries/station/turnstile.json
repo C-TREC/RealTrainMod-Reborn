@@ -1,0 +1,12 @@
+{
+  "name": "自动检票机与车票",
+  "icon": "rtm:installed_object{Damage:12}",
+  "category": "rtm:station",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "拿票右键$(item)自动检票机$() → 闸门打开约 1.5 秒。$(li)$(item)车票$()：进站时变成「已经进站」，从闸门上方掉出来；出站时收走$(li)$(item)计次票$()：每次进站扣 1 次，提示框会显示剩余次数$(li)$(item)一卡通$()：用不完，也不扣钱（没有配方，创造模式获取）"},
+    {"type": "rtm:recipe55", "recipe": "rtm:turnstile"},
+    {"type": "rtm:recipe55", "recipe": "rtm:ticket"},
+    {"type": "patchouli:text", "text": "$(item)自动售票机$()：右键打开界面，按「车票」或「计次票」→ 票会免费掉在你脚边。$(br2)潜行右键售票机可以换它的模型。"}
+  ]
+}

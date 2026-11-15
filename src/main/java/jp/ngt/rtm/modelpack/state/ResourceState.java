@@ -1,0 +1,153 @@
+/*
+ *
+ *  * AppleExtended
+ *  *
+ *  * Original code (c) 2020 anatawa12 and other contributors.
+ *  * Modifications (c) 2026 Applepie.
+ *  *
+ *  * This file is part of AppleExtended, which is a derivative work of fixRTM.
+ *  * Both are licensed under the GNU Lesser General Public License version 3.
+ *  * See LICENSE.txt in the mod root for full license text.
+ *
+ *
+ */
+
+package jp.ngt.rtm.modelpack.state;
+
+import com.anatawa12.fixRtm.rtm.HooksKt;
+import jp.ngt.rtm.RTMCore;
+import jp.ngt.rtm.entity.util.CollisionObj;
+import jp.ngt.rtm.modelpack.ModelPackManager;
+import jp.ngt.rtm.modelpack.ResourceType;
+import jp.ngt.rtm.modelpack.modelset.ModelSetBase;
+import jp.ngt.rtm.modelpack.modelset.ResourceSet;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.phys.AABB;
+
+import org.jetbrains.annotations.Nullable;
+import java.util.ArrayList;
+import java.util.List;
+
+public class ResourceState<T extends ResourceSet> {
+    public final ResourceType type;
+    public final DataMap dataMap = new DataMap();
+    public final List<String> exclusionParts = new ArrayList<>();
+
+    public int version;
+    private String name;
+    private String modelName;
+    private T modelSet;
+    /** port (pack manager): ModelPackManager#resolveEpoch when modelSet was looked up */
+    private int resolvedEpoch;
+    public int color = 0xFFFFFF;
+
+    public ResourceState(ResourceType type, @Nullable Object entity) {
+        this.type = type;
+        this.modelName = type.defaultName;
+        this.dataMap.setEntity(entity);
+    }
+
+    public void readFromNBT(CompoundTag nbt) {
+        this.version = nbt.getInt("Version");
+        this.setName(nbt.getString("Name"));
+        this.setResourceName(nbt.getString("ResourceName"));
+        this.color = nbt.getInt("Color");
+        this.getResourceSet();
+        this.dataMap.readFromNBT(nbt.getCompound("DataMap"));
+    }
+
+    public CompoundTag writeToNBT() {
+        CompoundTag nbt = new CompoundTag();
+        nbt.putString("Name", this.getName());
+        nbt.putInt("Version", RTMCore.BUILD_NO);
+        nbt.putString("ResourceName", this.modelName);
+        nbt.putInt("Color", this.color);
+        nbt.put("DataMap", this.dataMap.writeToNBT());
+        return nbt;
+    }
+
+    public String getName() {
+        this.setName(this.name);
+        return this.name;
+    }
+
+    public void setName(String par1) {
+        if (par1 == null || par1.isEmpty()) {
+            par1 = "no_name";
+        }
+        this.name = par1;
+    }
+
+    public String getArg() {
+        return this.dataMap.getArg();
+    }
+
+    public void setArg(String par1, boolean overwrite) {
+        this.dataMap.setArg(par1, overwrite);
+    }
+
+    public String getResourceName() {
+        return this.modelName;
+    }
+
+    public void setResourceName(String par1) {
+        if (!par1.isEmpty()) {
+            this.modelName = par1;
+            this.modelSet = null;
+        }
+    }
+
+    public void setResourceToDefault() {
+        this.setResourceName(this.type.defaultName);
+    }
+
+    public T getResourceSet() {
+        // port (pack manager): after a pack reload or a new server model list (ModelPackManager#resolveEpoch changed) the set is looked up again, so
+        // objects follow the new / removed sets; the model name itself is never changed here (a missing set gives
+        // the dummy set and the name stays for when the pack comes back). Without a reload the generation never changes.
+        if (this.modelSet == null || this.modelSet.isDummy() || this.resolvedEpoch != ModelPackManager.INSTANCE.resolveEpoch) {
+            this.resolvedEpoch = ModelPackManager.INSTANCE.resolveEpoch;
+            this.modelSet = (T) HooksKt.eraseNullForModelSet(ModelPackManager.INSTANCE.getResourceSet(this.type, this.modelName), this.type);
+            if (!this.modelSet.isDummy()) {
+                this.modelSet.dataFormatter.initDataMap(this.dataMap);
+            }
+        }
+        return this.modelSet;
+    }
+
+    public DataMap getDataMap() {
+        this.getResourceSet();
+        return this.dataMap;
+    }
+
+    /** port (perf): whether {@link #applyCollison} would do anything now (the cached model set, no lookup) */
+    public boolean hasCollisionObj() {
+        return this.modelSet instanceof ModelSetBase && ((ModelSetBase<?>) this.modelSet).getCollisionObj() != null;
+    }
+
+    public void applyCollison(Entity target, Entity myself, AABB playerAABB, List<AABB> list) {
+        if (this.modelSet instanceof ModelSetBase) {
+            CollisionObj obj = ((ModelSetBase) this.modelSet).getCollisionObj();
+            if (obj != null) {
+                obj.applyCollison(target, myself, playerAABB, list, this.exclusionParts);
+            }
+        }
+    }
+
+    public void addExclusionParts(String... names) {
+        for (String name : names) {
+            if (!this.exclusionParts.contains(name)) {
+                this.exclusionParts.add(name);
+            }
+        }
+    }
+
+    public void removeExclusionParts(String... names) {
+        for (String name : names) {
+            if (this.exclusionParts.contains(name)) {
+                this.exclusionParts.remove(name);
+            }
+        }
+    }
+}

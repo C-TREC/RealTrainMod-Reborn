@@ -1,0 +1,13 @@
+{
+  "name": "Markers",
+  "icon": "rtm:marker",
+  "category": "rtm:rails",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)Markers$() define the rail's shape:$(li)$(item)Marker$() (red): the ends of a rail$(li)the diagonal Marker (diagonal recipe): ends at 45 degrees$(li)$(item)Marker Switch$() (blue): for $(l:rails/switches)switches$(/l)$(br2)$(thing)Height$(): right-click the air with a marker to set a height of 0-15; markers you place then get that height (the item glints)."},
+    {"type": "patchouli:text", "text": "$(thing)Details$(): right-click a placed marker with a marker item -> anchor yaw, pitch, horizontal and vertical length, cant. Anchors can also be dragged in the world.$(br2)Anchors shape curves and slopes."},
+    {"type": "rtm:recipe55", "recipe": "rtm:rail_marker"},
+    {"type": "rtm:recipe55", "recipe": "rtm:rail_marker2"},
+    {"type": "rtm:recipe55", "recipe": "rtm:rail_marker_switch"}
+  ]
+}

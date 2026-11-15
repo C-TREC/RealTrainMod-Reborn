@@ -1,0 +1,11 @@
+{
+  "name": "驾驶",
+  "icon": "minecraft:minecart",
+  "category": "rtm:trains",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "空手右键列车的$(item)转向架$()上车，按潜行键下车。$(br2)$(thing)控制器$()（notch）：$(li)S 或 D：+1（加速）$(li)W 或 A：−1（减速、制动）$(li)按住会连续变化$(li)↑／↓：换向手柄（前进／后退）$(br2)跳跃＋D／A：开关右／左侧车门（以驾驶台为准；行驶中打不开）。"},
+    {"type": "patchouli:text", "title": "其他按键", "text": "$(li)鸣笛：P$(li)车内广播：I（← → 切换广播）$(li)ATS 确认：逗号$(li)紧急制动：5$(li)升降受电弓、切换目的地显示：默认没有绑定$(br2)可以在「控制 → 按键绑定」的 RealTrainMod 分类里修改。"},
+    {"type": "patchouli:text", "text": "$(thing)信号与 ATS$()：列车会读取脚下铁轨的信号值。信号是 1（停止）而列车还在跑时，约 5 秒（100 tick）内没按 ATS 确认就会自动停车。$(br2)信号值从哪来，请看$(l:signals/signals)信号机$(/l)。"}
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "variants":{
+    "facing=down" :{"model":"rtm:block/slot"},
+    "facing=up"   :{"model":"rtm:block/slot", "x":180},
+    "facing=north":{"model":"rtm:block/slot", "x":270},
+    "facing=south":{"model":"rtm:block/slot", "x":90},
+    "facing=west" :{"model":"rtm:block/slot", "x":90, "y":90},
+    "facing=east" :{"model":"rtm:block/slot", "x":90, "y":270}
+  }
+}

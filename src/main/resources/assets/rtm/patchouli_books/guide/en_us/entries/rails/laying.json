@@ -1,0 +1,12 @@
+{
+  "name": "Laying Rails",
+  "icon": "rtm:item_large_rail",
+  "category": "rtm:rails",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)place a Marker at each end of the rail (by default within 64 blocks and 8 blocks of height)$(li)right-click one marker with a $(item)Rail$() -> a straight, curved or sloped rail along the markers$(li)each rail uses 1 rail item (not in creative)$(br2)Sneak + right-click an existing rail to replace it with the rail in your hand."},
+    {"type": "patchouli:text", "text": "$(item)Rails$() are made in the $(l:basics/workbenches)Rail Workbench$(/l):$(li)its row of 5 slots holds ballast: 5 $(thing)equal$() blocks give ballast, anything else a rail without ballast$(li)the number field is the ballast height$(li)pick the rail model, then lay out planks and steel ingots as in the recipe$(br2)The rail remembers model, ballast and height. The RTM Workbench cannot make rails."},
+    {"type": "rtm:recipe55", "recipe": "rtm:rail"},
+    {"type": "patchouli:text", "text": "In creative, sneak + right-click the air to change the held rail's ballast block, height or no ballast directly."}
+  ]
+}

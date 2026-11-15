@@ -1,0 +1,12 @@
+{
+  "name": "铺设铁轨",
+  "icon": "rtm:item_large_rail",
+  "category": "rtm:rails",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)在铁轨两端各放一个铁轨标记（默认距离 64 格、高低差 8 格以内）$(li)拿$(item)铁轨$()右键其中一个标记 → 按标记铺出直线、曲线或坡道$(li)每次用掉 1 个铁轨（创造模式不用）$(br2)潜行右键已有的铁轨，可以把它换成手上这种铁轨。"},
+    {"type": "patchouli:text", "text": "$(item)铁轨$()要在$(l:basics/workbenches)铁轨工作台$(/l)做：$(li)那排 5 格放道砟方块：5 个$(thing)相同$()的方块才会有道砟，否则是无道砟铁轨$(li)数字栏是道砟高度$(li)选好铁轨模型，照配方放木板和钢锭$(br2)做出来的铁轨会记住模型、道砟和高度。RTM专用工作台做不出铁轨。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:rail"},
+    {"type": "patchouli:text", "text": "创造模式下潜行右键空中，可以直接修改手上铁轨的道砟方块、高度，或改成无道砟。"}
+  ]
+}

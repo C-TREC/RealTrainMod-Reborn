@@ -1,0 +1,2974 @@
+# RTM (AppleExtended 1.12.2 base) → Fabric 1.20.4 移植筆記
+
+## 原則
+- 主體：AppleExtended（`..\AppleExtended`，RTM/NGTLib/MCTE 1.12.2 + fixRTM，LGPLv3）。
+- KaizPatchX（`..\ReplayMod_RTM\KaizPatchX`）特有功能做成相容層，以東杏包驗收。
+- 保留 `jp.ngt.*` 套件/類別/公開方法名稱：追加包 JS 直接呼叫它們。
+- 行為等價：不改 RTM 遊戲邏輯語意。
+- 舊世界轉換：本體完成後內建於 Mod，偵測到舊版 RTM 存檔時自動轉換。
+
+## 腳本相容層（已驗證，見 docs/proto-dynalink）
+舊包 JS 會用 1.7.10 / 1.12.2 的 SRG（`field_70177_z`、`func_70040_Z`）與 MCP 名稱存取 MC 物件。
+
+1. **成員名稱**：Nashorn 15.4 透過 `GuardingDynamicLinkerExporter`（ServiceLoader）掛自訂 dynalink linker，
+   把舊 SRG/MCP 欄位與方法導到 1.20.4 成員或轉接方法。原型已通過：SRG 欄位讀、MCP 欄位寫、SRG/MCP 方法呼叫。
+2. **類別名稱**：自訂 ClassLoader 回傳不同名稱的類別會被 JVM 拒絕（已實測 ClassNotFoundException）。
+   改用 Mixin 攔截 `org.openjdk.nashorn.internal.runtime.Context#findClass` 查別名表
+   （Nashorn 是 jar-in-jar，由 Knot 載入，可被 Mixin）。退路：ASM 動態產生同名轉接類別。
+3. **GL11 / Tessellator / RenderHelper**：提供同名 shim，狀態轉成 PoseStack / BufferBuilder / RenderSystem。
+4. 名稱對照表來源：MCP 1.7.10 (stable_12) 與 1.12.2 (stable_39) 的 SRG→MCP，再人工對到 1.20.4 Mojang 名；
+   範圍以掃描實際追加包 JS 用到的成員為準。
+5. `importPackage` 需要 `load("nashorn:mozilla_compat.js")`（RTM 原本就會載入）。
+
+## 階段
+0. 骨架 ✅、套件包掃描/載入、cfg/state/模型解析器
+1. 車輛實體、轉向架、靜態渲染
+2. 軌道、鋪設、行駛
+3. 腳本相容層（上面 1–3）
+4. 聲音、號誌、ATS、設置物、看板
+5. 多人同步、效能
+6. 舊世界自動轉換
+
+## 建置
+JAVA_HOME = JDK 17，`./gradlew build`。Loom 1.6 / Gradle 8.8（新版 Loom 需 Java 25，不要升級）。
+
+## 追加包盤點（2026-11-10，五個伺服器 mods，去重 298 包）
+- 工具：`java tools/PackInventory.java docs/pack-inventory <mods>...`（`-Djsdump=<dir>` 匯出全部 JS），
+  `java tools/ResolveSrg.java tools/mappings docs/pack-inventory` → `srg-resolved.tsv`（SRG→MCP→1.7.10/1.12.2 owner）。
+- JS 1740 支、SRG 名稱 295 個（全數可解析）、Java 類別參照 328 個。
+- **版本判斷**：大量腳本以 `RTMCore.VERSION` 分支（含 "1.7.10" / "2.4" / "KaizPatch"）。
+  方針：VERSION 回報 1.12.2 風格（含 "2.4"）讓雙版本腳本走 1.12.2 分支；
+  名稱轉接器同時收 1.7.10 與 1.12.2 對照，讓只寫 1.7.10 的腳本也能動；KaizPatchX 專屬 API 另外實作。
+  若之後遇到需要「每包不同人格」的情況，可在 linker 以呼叫端腳本類別判斷所屬包。
+
+## 結構決定（2026-11-10）
+- **單一 source set**：`@SideOnly(Side.CLIENT)` → `@Environment(EnvType.CLIENT)`（Fabric 會在伺服器端剝除，等價）。
+- **Kotlin**：fixRTM 是 Kotlin，加入 `org.jetbrains.kotlin.jvm 1.9.22` + `fabric-language-kotlin`；.kt 放 `src/main/kotlin`。
+- **移植流程**：`port-wip/` = 尚未移植的原始碼（main/fixrtm/cr/main-resources；2026-11-14 已全部清空並刪除，見文末「port-wip 清空」）。`tools/port.sh <path>` 搬檔並套 `tools/remap.sed`，
+  `tools/cj.sh [N]` 編譯並列錯誤。**不要對已搬過的路徑重跑 port.sh**（會把檔案清空）。
+
+## 正式環境名稱（重要）
+正式環境 MC 類別/成員是 intermediary 名（`class_1657`、`method_xxxx`），字串名稱不會被 Loom 轉換。
+因此**別名表與成員表一律用 Java 程式碼表達**（`Blocks.class`、`Entity::getYRot`、lambda），絕不用字串反射。
+副作用：開發環境中 Mojang 名稱可能「剛好」能被腳本呼叫到，正式環境不行；驗收以正式 jar 為準。
+
+## 舊 GL 模擬層（`jp.ngt.ngtlib.renderer.compat`）
+- `LegacyGL`：modelview/texture/projection 矩陣堆疊、固定管線狀態（顏色、enable bits、blend、alpha test、depth、
+  polygon offset、lightmap 座標、綁定貼圖）、attrib stack。
+- display list = op 序列；其中的幾何體上傳成 GPU `VertexBuffer`，replay 時以當下矩陣繪製（效能特性同 glCallList）。
+- immediate（glBegin/Tessellator）→ 共用 DYNAMIC VertexBuffer 立即繪製。
+- shader `rtm:legacy_gl`（NEW_ENTITY 格式）：貼圖×頂點色×glColor、GL_LIGHTING（MC 雙光源）、lightmap（uniform 或每頂點）、
+  alpha test（GL_GREATER）、texture matrix（`GLHelper.preMoveTexUV`）、霧。
+- 入口：原版 renderer 呼叫 RTM 時 `LegacyGL.begin(poseStack.last().pose())` … `end()` + `restoreVanillaState()`。
+- `compat.GL11` 繼承 LWJGL3 GL11（常數與未模擬函式照常可用），以 LWJGL2 簽名覆寫固定管線函式。
+  移植 Java 程式碼時 `org.lwjgl.opengl.GL11` import 改指向它；腳本透過類別別名取得。
+- 尚未處理：半透明排序、GL_SELECT（滑鼠拾取）、glGetTexImage。
+
+## 腳本相容（`jp.ngt.rtm.compat.script`）
+- `LegacyClassAliases` + `mixin/NashornContextMixin`（攔截 `Context#findClass`）→ Java.type / Packages / importPackage 都吃別名。
+- `LegacyMembers`（表）+ `LegacyMemberLinker`（dynalink）+ `LegacyLinkerExporter`（META-INF/services）。
+- `LegacyMappings`：依 `srg-resolved.tsv` 使用次數逐步補齊；目前先放 TileEntity/BlockPos/Entity/World 常用項。
+
+## 追加包資源橋接（`jp.ngt.rtm.compat.pack`）
+- 實測（`tools/AssetPathCheck.java`）：貼圖 35790 中 21004、聲音 4145 中 2638、腳本 1632 中 1357 的路徑
+  不合 1.20.4 ResourceLocation 規則（多為大寫，少數 `()+`、空白、非 ASCII）。
+- `PackPaths.sanitize`：合法路徑不變；否則轉小寫（同 1.12 RL）並把剩餘非法字元換成 `_uXXXX_`。逐字元轉換，
+  前後綴合法時可組合。**RTM 由追加包名稱建 ResourceLocation 時一律經過它。**
+- `RTMPackResources`：以 fixRTM `FIXFileLoader` 的包清單（mods 內 zip/資料夾）建立 sanitized→原始 entry 索引，
+  作為一個常駐的 client resource pack（`ClientPackSourceMixin` 掛在 `BuiltInPackSource#loadPacks`）。
+  - 同名檔案：先找到的包優先（同 1.12 資源順序）。
+  - `sounds.json`：同 namespace 全部合併（重複事件串接 sounds、`replace` 覆蓋），事件名與音檔名 sanitize。
+  - `listResources` 只列出 `sounds/**.ogg`（1.20 SoundManager 需要），其餘刻意回空，並封鎖 `shaders/ font/ blockstates/ models/block/ models/item/ texts/`：
+    避免 1.20.4 掃目錄的載入器吃到 1.12 格式檔。其餘以精確查找提供。
+- TODO：1.12 `.lang` 翻譯檔 → 自行解析後注入（1.20.4 只讀 json lang）。
+
+## 第 0 階段（2026-11-10 完成）
+- `./gradlew runServer -PrtmAutostop`（埠 25599，載入完自動停）→ 東杏 Train/Rail、LiPackS、台中捷運 共 1534 資源、0 錯誤。
+  `/rtm packs`（op 2）列出各類型數量與錯誤（`PackLoadReport`）。
+- 給 Minecraft 查找（TextureManager/SoundManager）的位置一律 `PackPaths.toMinecraft(raw)`；RTM 自己經 FIXFileLoader 的查找保留原始名。
+- `NGTJson` 加了 `File` 的 Gson adapter（Java 17 無法反射 File），序列化格式同原本。
+- 決定：client 端仍在 onInitialize 開始讀包（平行、較快）；需要 GL 的 model 建構必須在 render thread 進行（render 移植時處理）。
+- 待辦：RTM.cfg / fix-rtm.cfg 讀取（沿用 Forge cfg 格式以便伺服器設定照用）；RTM 內建資源（預設模型等）放入 src/main/resources；
+  construct thread 改 daemon（失敗時不必等 watchdog 60 秒，崩潰語意不變）。
+
+## 網路層（`jp.ngt.rtm.compat.net`）
+- Forge `SimpleNetworkWrapper` / `IMessage` / `IMessageHandler` / `MessageContext` / `ByteBufUtils` / `TargetPoint` 同 API 替身；
+  每個 wrapper 一個 Fabric play channel（`<name>:main`），payload = 1 byte discriminator + toBytes。
+- 處理器在網路執行緒上直接執行（同 Forge 1.12 的時序）；回傳非 null 會回送給發送端。
+- 追加包 JS 會呼叫 `RTMCore.NETWORK_WRAPPER.sendToAll(new PacketFormation(...))`，名稱與簽名不可改。
+- `tools/remap.sed` 已加入 import 對應；`TargetPoint` 的 int 維度改為 `ResourceKey<Level>`（或傳 Level）。
+
+## 舊方塊表（`jp.ngt.rtm.compat.legacy.LegacyBlocks`）
+- 1.7.10/1.12 的「方塊 id + meta」↔ 1.20.4 BlockState，用原版 `BlockStateData`（flattening 表）＋ DataFixer
+  BLOCK_STATE 升級到目前版本產生——與原版升級舊世界的結果完全一致。舊世界轉換器也用這張表。
+- 舊方塊以 `LegacyBlock` 物件代表（`Blocks.stained_glass` 等），讓腳本 `getBlock(..) == Blocks.X` 照常成立；
+  `getBlockMetadata` 由 BlockState 反查（無法精確表達的狀態取屬性最相符者）。
+- `tools/GenLegacyFields.java` 由 MCP 資料產生 `LegacyVanillaFields`（Blocks/Items 的 SRG 與 1.7.10/1.12 名稱）。
+- 驗證：4080 狀態、254 方塊、683 個 Blocks 欄位全數解析；stained_glass:14→red_stained_glass、wool:5→lime_wool、
+  oak_stairs:2→facing=south、getIdFromBlock(stained_glass)=95。
+- 待辦：Items 同樣處理（染料 meta 等）；dynalink 型別轉換 LegacyBlock→Block（腳本把 Blocks.X 傳給要 Block 的 Java API 時）。
+
+## Mojang 名稱後備查找（正式環境）
+- 問題：正式環境成員名是 intermediary，連「1.12 MCP 名 = 1.20.4 Mojang 名」的成員（getFloat、getX…）腳本也找不到。
+- `tools/GenMojmapIndex.java` 由 Loom 的 1.20.4 tiny mappings 產生 `rtm/mojmap-index.txt.gz`（named≠intermediary 的 62571 成員，520KB）。
+  **升級 MC 版本時要重新產生。**
+- `MojmapIndex`（僅正式環境載入）+ `ReflectiveCall`（多載以參數數量/型別選擇，JS 數字/字串轉換）接在 `LegacyMemberLinker`
+  的手寫表之後：手寫表優先（名稱不同或語意不同者），其餘 MC 類別及其子類（RTM 實體等）走後備。
+- 正式伺服器驗證：MathHelper.sin/floor/clamp(int/float 多載)、NBTTagCompound.putFloat/getString/contains、
+  BlockPos.distManhattan/above()/above(int) 全部正確。
+- 因此手寫的 `LegacyMappings` 只需要涵蓋「改名或語意改變」的成員。
+
+## 第 1 階段：註冊骨架（2026-11-11）
+- 方塊 44、物品 84、BlockEntity 型別 44、創造分頁 3（名稱與 1.12 相同，modid rtm）。meta → `meta` IntegerProperty，
+  完整對照見 `docs/block-meta-map.md`；所有 RTM 方塊實作 `ILegacyMetaBlock`（1.12 getStateFromMeta）供轉換器使用。
+- BlockEntity id：1.12 存 `minecraft:<key>`，現為 `rtm:<key 小寫>`（轉換器對應）。
+- 決定：TE 驅動的亮度 → 方塊狀態的 light 屬性由 TE 同步；`ItemUtil.writeToNBT` 存字串 id（轉換器處理舊數字 id）。
+- **與 1.12 的已知差異（平台限制）**：有耐久的物品（鋼鋸、船槳）1.20 不能堆疊，只能 1 個。
+- 測試環境：東杏/台中包引用 `RTM-ScriptsSoundLib` 的聲音腳本，run/mods 必須一併放入（1.12 缺腳本同樣報錯）。
+
+## 第 1b 階段：封包 + 軌道（2026-11-11）
+- 封包：NGTCore.NETWORK_WRAPPER("ngtlib")、RTMCore.NETWORK_WRAPPER("rtm") 依 1.12 順序註冊；未移植的以 `RTMPacket.skipPacket()` 保留 id。
+  網路層修正：同一訊息類別在兩端用不同 id 註冊（PacketNotice 0/1）時依 Forge 方式處理。
+- 軌道：標記、直線、曲線、分段、道岔可在遊戲中建造並正確渲染（docs/railtest.png、railtest_switch.png；`./gradlew runClient -PrtmRailtest`）。
+- y<0（1.12 不存在）：RailMap 方塊 Y 改用 floor；PacketCustom 的 y<=0 判斷改用世界最低高度；座標查找延伸到最低高度。
+  決定：`PacketSelectResource` 以 y<0 表示「實體」的約定改用專用標記值（Integer.MIN_VALUE），因為 1.20 方塊可在 y<0。
+- 道碴 NBT 寫 1.12 方塊名 + meta，經 `LegacyBlocks` 解析（1.12 snow 方塊 vs 1.20 snow 層的歧義），舊世界資料可原樣讀取。
+- **已採用 KaizPatchX 修正（使用者決定 2026-11-11）**：原 AppleExtended `createSectionedRail` 先放所有 base 再放 core，core 落在前一段 base 上時
+  `breakLogicalRail` 刪掉整條軌道。現依 KaizPatchX 27c0295 改為 core 先放、base 後放（與 1.12 AppleExtended 的已知差異）。
+
+## 第 1c 階段：車輛（2026-11-11）
+- 東杏 TK5000、內建 223 可放置、渲染（含 render script、駕駛台儀表）、運轉、乘坐、發聲；專用伺服器可生成/存檔/讀檔。
+  `-PrtmTraintest`（docs/traintest*.png）、`-PrtmTrainServertest`。軌道順序修正後 `-PrtmRailtest` 重驗通過。
+- 實體：rtm:floor/bogie/electric_car/diesel_car/test_car/freight_car/tanker（追蹤範圍 1024、間隔 2 tick，同 1.12）。
+- LegacyGL：alpha test 支援全部 glAlphaFunc 模式（8-bit 精度比較）；lightmap 開關旗標。
+- 決定：
+  - PacketVehicleMovement 的「已移除」標記改 Integer.MIN_VALUE（y<0 合法），同 PacketSelectResource。
+  - PacketVehicleMovement 改在 client 主執行緒處理（1.20 的 client world 不允許網路執行緒存取實體，否則會有並行修改崩潰）。
+  - `EntityVehiclePart.getVehicle` → `getParentVehicle`（與 1.20 `Entity#getVehicle` 衝突）；腳本仍可用舊名。
+- 保留的 1.12 bug：轉向架生成後至少存活 100 tick；區塊重載後 floor 重複；NotifyUntracked 的 "entry not found" 日誌；
+  聲音系統數個（hornSoundRange 無效、fixSoundName 不比對無 domain 名稱、名稱表不清除、音量淡出重複套用）。
+- 1.12 崩潰改為記錄：座位被生物佔用時右鍵 → 1.12 NPE 崩潰，現僅記錄。
+- 待辦：Java class 模型（ModelBase 層，kiha600 與內建轉向架依賴）、下車找空位（1.12 有，未重現）、設置物/貨物/NPC/汽車等實體、
+  GUI、ATS（需 ARIS）、電線（集電弓高度）、車內燈光（GL lights）、光照漸層、chunk loader 存檔。
+
+## KaizPatchX / AppleExtended 行為選擇（使用者逐項決定 2026-11-11，全域套用）
+調查：`docs/kaizpatchx-compat-survey.md`。K = KaizPatchX、A = AppleExtended。
+| # | 項目 | 採用 |
+|---|---|---|
+| 1 | JSON `offset` 套用到號誌/機械 | A（號誌、機械也套用；使用者 2026-11-11 由 K 改為 A） |
+| 2 | 對準時 outline pass 253、燈光/方向幕所在 pass | K（燈光、方向幕在主 pass；不傳 253 給腳本） |
+| 3 | 車體搖晃、逐節光照漸層、車輛 Y 偏移 | K（無） |
+| 4 | 軌道 renderRailStatic | K（display list 快取、分段全域索引、max(length*2, minimumSplit) 取樣） |
+| 5 | useCustomColor 染色 | A |
+| 6 | 號誌旋轉/縮放順序 | A |
+| 7 | 座位 | 先 `seatPosF`，沒有才 `slotPos`，再沒有才舊 `seatPos` |
+| 8 | `vibration` | K（無效果） |
+| 9 | `collisionParts` | A（生效） |
+| 10 | 號誌值 -1 | K（-1..127） |
+| 11 | SoundUpdaterTrain 細節（ATS 鈴只在控制車等） | K |
+另外不衝突的補齊項目一律加入：K 專屬聲音欄位、getModelSet 等舊 API、VecHelper、Loader.isModLoaded("fix-rtm")=true。
+世界資料差異（Transponder、坡道軌道、markerStraight/Void、TEConnector、DataMap Namespace/List）於第 4 項世界轉換處理。
+- 實作備註（KaizPatchX 行為代理，2026-11-11）：
+  - 第 3 項保留 `getVehicleYOffset`：K 的列車 posY 已含 TRAIN_HEIGHT、A 沒有，移除會讓列車下沉 1.19 格；保留才與 K 畫面一致。
+  - 第 2 項：`PartsRenderer.shouldRenderOutline` 恆為 false（號誌/機械的 ModelObject 一併適用），ActionParts 的高亮在 LIGHT pass 畫（同 K）。
+  - 第 4 項：腳本錯誤拋出 "On init script : <name>"，與 K 一樣會讓客戶端崩潰。
+  - `sound_Reversal` 只在有設定時播放（K 會退回撥桿聲；照 K 會改變 1.12 包的行為，故不採用）。
+  - `Loader.isModLoaded`：`fix-rtm` 與 `appleextended` 皆回傳 true（本移植以 AppleExtended 為基礎，SRBX 走其 AE 分支，所需類別已移植）。
+  - `setGettingPower` 不存 NBT（同 A）；StopMarkerLED 每 tick 校正，重開後即恢復。
+  - Keyboard 替身補上 `getKeyName` / `getKeyIndex`（NGTOBuilder 用 39 次）。
+
+## 第 2 段：號誌、電線、設置物（2026-11-11）
+- `-PrtmSignaltest`：列車經過偵測器 → 兩個號誌（LiPackS shokuto3、內建 3color）0→1→5；集電弓讀實際電線高度；
+  ATC、車檔、平交道遮斷桿、探照燈（通電後方塊亮度 0→15）。docs/signaltest_*.png。`-PrtmTrainServertest` 含號誌鏈與架空線存讀檔。
+- 已移植：電線網路（Connection、ElectricalWiring/ConnectorBase/Connector、DummyEW、WireManager）、ATC/偵測器/車檔實體與放置、
+  PacketWire/PacketSignalConverter、無線轉換器 chunk loader、PermissionManager 的 EDIT_ORNAMENT 檢查、各類渲染。
+- 移植決定：
+  - 已載入的配線 TE 用每個 Level 的集合追蹤（1.20 沒有全域 TE 清單）；同理標記方塊。
+  - Dummy 配線 TE 借用絕緣子的 BlockEntity 型別（1.20 拒絕未註冊型別）。
+  - TE 驅動亮度用 `light` 方塊狀態屬性，每次變化一次方塊更新；隨機亮度看板（-16）可能接近每 tick 更新。
+  - BE renderer adapter 跑 pass 0 與 pass 1（pass 1 開 blend、不寫深度，同 1.12）。
+  - chunk loader ticket 隨每個 Level 存檔（data/rtm_chunk_tickets.dat，RTMChunkTicketData），載入時同 Forge 1.12 交還 loader
+    （ENTITY 票等實體載入，找不到即丟棄；不會存檔的實體＝轉向架的票不存）；有 RTM 票時世界不因無玩家 300 tick 後停止實體更新
+    （Forge 持久區塊行為）。每張票用獨立的 1.20 ticket key（列車與轉向架不再共用、互相解除）。測試：-PrtmTickettest（跑兩次）。
+- 保留的 1.12 bug：新接線的號誌在偵測器狀態改變前維持 0；WireManager 不會因方塊破壞/卸載移除電線；WireManager 在單人時
+  伺服器與客戶端執行緒共用未同步的 map；RenderSignal 把方塊方向當 partialTicks 傳給底座 TE renderer；TileEntityLight 丟棄旋轉後法線；
+  設置物破壞音不會播；移除的無線轉換器留在頻道表。
+- 待觀察：兩個相鄰新標記偶爾建軌失敗（"no suitable switch type"）。可能是測試場景殘留標記被當成道岔；搜尋結果排序用
+  hashCode 相減（AppleExtended 原寫法）順序不固定。尚未判定為移植問題。
+- 內建 223 的集電弓頭距電線約 0.8 格：模型比 config 的 pantoPos 短約 1 格，屬內建內容本身（1.12 相同）。
+- TODO：Connector/ElectricalWiring/Signal/SignalConverter/Speaker/TicketVendor/設置物的 GUI、售票機物品欄、號誌下方原版 BE（箱子等）不繪製、
+  PacketMovingMachine/MoveMM、ARIS 版 ATS。
+
+## ATSAssistMod（使用者指示 2026-11-11）
+- 不包含、不模擬 ATSAssistMod（`jp.kaiz.atsassistmod.*`）；先前加的 `getTCC` 替身已移除。
+- 需要為 ATSAssistMod 另外適配的追加包（E233 and E133_v3.96、E133-NL、10010型_TIMS試作的相關部分等）不列入測試；
+  其行為等同於在未裝 ATSAssistMod 的 1.7.10 伺服器上執行。
+- 之後（第 5 項，2→3→1→4 完成後）：把 ATSAssistMod（github.com/Kai-Z-JP/ATSAssistMod，GPL-3.0；另有 C-TREC 的 1.12.2 非官方移植可參考）
+  移植為**獨立的** Fabric 模組（依賴本移植、不併入 RTM 本體），完成後再把依賴它的包納入測試。
+
+## 第 3 段：GUI（2026-11-11）
+- `-PrtmGuitest` 12 項全 PASS（伺服器端確認效果），docs/guitest_*.png：模型選擇（列車/號誌/軌道、3D 預覽）、駕駛面板
+  （物品欄/設定/機能、customButtons → DataMap）、標記、號誌轉換器、看板、材質選擇、貨車物品欄、售票機、喇叭、車站、偏移 GUI、
+  車內 HUD、腳本 GuiScreen（SRBX 式 Java.extend）。專用伺服器 0 錯誤、不載入客戶端類別。
+- 相容層 `jp.ngt.rtm.compat.gui`：GuiScreen→Screen、GuiContainer→AbstractContainerScreen（共用 LegacyScreen），
+  drawScreen 等在 LegacyGL 區段內執行；LWJGL2 式輸入事件；GuiButton/GuiTextField/FontRenderer/RenderItem 等替身；
+  1.12 版面貼圖（widgets/tabs/stats_icons）由 1.20 sprite 每次重載重組；openGui 路由同 FML（IGuiHandler、id 同 1.12、`rtm:open_gui`）；
+  GL_SELECT 以 CPU 模擬（標記錨點拖曳可用）。腳本別名：GuiScreen、GuiButton、FontRenderer、GlStateManager（22 方法）等。
+- 修正：JS 數字轉 int 用 ToInt32 規則（`0xC0…` 顏色不再被截斷）。
+- 決定：Swing 視窗（載入進度/顏色/DataMap/字型）照 1.12 只用 Swing、不做備援。1.20 client Main 會無條件設 java.awt.headless=true，
+  且 AWT 快取第一次 isHeadless() 結果 → 在 RTMCore.onInitialize 最前面改回 false（macOS 除外，AWT 與 GLFW 主執行緒不相容）；
+  關閉容器時手持物品依 1.20 放回物品欄（原版容器行為，非 RTM 邏輯）。
+- 偏離：預設 transferStackInSlot 回傳 EMPTY（1.12 會無限迴圈）；物品欄鍵只在按下瞬間送出。
+- 保留的 1.12 bug：模型選擇 "cansel" 按鈕在畫面外、`Inventory_FreightCar` 未翻譯、自訂按鈕文字溢出／空陣列 "Out of range"、
+  InventoryVendor remove 無效；transferStackInSlot 回傳 null（1.12 NPE）改記錄略過。
+- TODO：工作台（RecipeManager）、移動機械、油漆工具、裝飾方塊、NPC/Motorman、貨櫃、相機、砲台 HUD、瞄準鏡/NVD、MacroRecorder、
+  AppleConfig GUI、MCTE、ARTPE/ARSE；選擇模式下顯示清單幾何不繪製也不參與命中。
+- K/A GUI 差異：待使用者逐項決定。
+- **GUI 的 K/A 選擇（使用者逐項決定 2026-11-11）**：1 駕駛面板 K；2 按鍵 K（集電弓鍵、終點前後鍵、跳躍＋A/D 開門）；
+  3 模型選擇 K（不分大小寫搜尋、鍵盤捲動、固定預覽角度、軌道/標記物品設定畫面）；4 標記 GUI K（無 Line Script 欄）；
+  5 材質選擇 K（顯示名稱、選完關閉）；6 車站 K（寬/高/深欄）；7 喇叭 A；8 售票機 K（價格畫面）→ 2026-11-14 改為 A（見文末「售票機 GUI 改為 AppleExtended 行為」）；9 車內 HUD K；
+  10 偏移 GUI A；11 K 專屬 GUI（DataForm、設定畫面）加入。
+
+## 第 1 項：class 模型與 NGTO（2026-11-11）
+- `-PrtmModeltest`（docs/modeltest_*.png）：kiha600、標準 class 轉向架、礦車、BigChest、cross seat、missing 模型、
+  NGTO 列車（モ1600）、NGTZ（含 render script）、NGTOBuilder2.3.1 的樹/花草、NGT-100/SteveCar/musashi。
+- 相容層 `jp.ngt.ngtlib.renderer.compat.model`：1.12 ModelBase/ModelRenderer/ModelBox/TexturedQuad 等（1.12 頂點順序、box UV、
+  鏡像、Z→Y→X 旋轉；renderWithRotation 保留 1.12 的 Y→X→Z）；每個 renderer 的 display list = 一個 static mesh。`remap.sed` 已加模型類別對應。
+- 包內 `.class` 模型：AppleExtended 只載入 4 個內建；不做通用載入（1.7.10 編譯的類別本來也無法在 1.20 執行）。
+- NGTO 方塊：調色盤存 1.12 名稱+meta → `minecraft:` 經 LegacyBlocks、其他 mod 名稱經 1.20 註冊表＋1.12 meta 規則、數字 id 經 byId；
+  未知名稱 → air（同 1.12）。鄰接相依形狀（柵欄、玻璃片、樓梯、門/雙格植物）依結構重算；光照依 1.12 規則（全亮）。
+- `ModelSetContainer` 改在 client 建模型。
+- 決定：MCTE 需要移植（NGTO Builder v1.x 的 render_Liner.js 依賴 MCTE，缺少時模型載入崩潰）→ 提前與第 4 項並行。
+  BigChest：1.15 起原版箱子貼圖排列改變 → 執行時重排成 1.12 排列（TODO，貨櫃尚不能生成）。
+- 已知限制：NGTO 內的方塊實體掛在真實 client world（1.20 無法建立假 Level），雙箱子可見差異。
+- 保留的 1.12 bug：NGTO 第一幀不顯示；已載入 NGTO 清單無上限（K 上限 256，僅效能）且 hashCode 近乎常數；南北向光照取上方方塊；
+  sculpture 模式面檢查多一格；box 模型只以第一次的 scale 編譯；NGTZ 大小框只取最後一個部件。
+- TODO：NGTO 內存的實體不生成；`NGTObject.toTemplate` 回傳空；`TileEntityCustom.setPos` 到其他位置；方塊渲染失敗只記錄一次。
+- 待觀察：複製來的世界第一次跑時，傳送後約 10 tick 內放標記偶爾建軌失敗（改動前就有，重跑通過）。
+- **GUI K 版完成（2026-11-11）**：11 項全部實作，`-PrtmGuitest` 36 項全過（docs/guitest_k_*.png）。新封包（RTM 頻道接在舊 id 後）：
+  PacketRailItemSettings 21、PacketMarkerItemSettings 22、PacketStationData 23、PacketDataForm 24；新 GUI id 在 `KaizGuiIds`。
+  車站同時寫 `station_name` 與 `StationName` + Width/Height/Depth（舊資料預設 8/3/8）；DataMap 加 List 型別。
+  `config/rtm.cfg` 以 Forge 格式讀寫（第二個 main entrypoint `RTMConfig`）；K 的設定畫面經 Mod Menu 開啟（列出 1.12 RTM.cfg 項目）。
+  Swing 實測：client 端 isHeadless()=false，讀包進度視窗、DataMap 編輯器、顏色選擇、看板字型清單皆可開啟。
+  與 K 的細節：套用軌道設定時 AutoSplit 重設為 true（同 K）；shift 點道碴只顯示一次（K 會無限遞迴）；新按鍵名無翻譯（同 K）；
+  notDisplayCab 時腳本 renderGui 仍執行。
+
+## 新增 K/A 決定（使用者 2026-11-11）
+- 設置物（TileEntityPlaceable 系）的變換順序 = K：offset 在依方塊朝向旋轉之後套用，旋轉 Rz·Rx·Ry。（JSON config `offset` 仍為 A，見第 1 項。）
+- 編成重建 = K：讀檔時找不到所屬編成（或 EntryPos ≥ Size）→ 依列車記錄的 FormationSize 重建，而非變成單節新編成。
+
+## 建置與整合（2026-11-11）
+- Mod Menu 必須 `modCompileOnly(...) { transitive = false }`：否則它帶入的 fabric-api 模組讓 Loom 不再套用 Fabric API 的
+  transitive access wideners（BlockEntitySupplier、BlockEntityRenderers.register 等變成無法存取）。
+- 第 4 項轉換器 WIP（`wip/world-converter`）已合併（1e3a4ec）；自創二代目副本：RTM 方塊/BE/實體數量與 1.7.10 原檔一致。
+- MCTE 已在 master（a11e9c3）。選取高度決定（使用者 2026-11-11）：1.12 以 y ≤ 0 表示「無選取」，改為以 1.20 世界底部為界
+  （可選取/編輯負高度區域）。
+
+## 修補（2026-11-11）
+- **GL11 常數（重大）**：Nashorn 只看得到類別自身宣告的 static 成員，compat `GL11` 繼承 LWJGL GL11 的常數對腳本不可見，
+  `GL11.GL_*` 全是 undefined→0（glEnable/glDisable(0) 約 2 萬筆 GL_INVALID_ENUM；BasicWire 以 mode 0 繪製→號誌接線不可見）。
+  現在 compat GL11 重新宣告全部 528 個常數（`tools/GenGL11Constants.java`）；core profile 不支援的 enable 能力與查詢參數存於 LegacyGL 狀態；
+  補 glTexParameteri / glGetTexEnvi / glGetFloat(pname)。各測試 GL debug 訊息 0。**同理：腳本可見的 shim 類別不能只靠繼承提供 static 成員。**
+- 電線接點 = K 的 updateWirePos（安裝面旋轉→X(pitch)→Y(yaw)→Z(roll)→offset，不套 scale；每次讀 NBT 後重算）。
+  K 本身的限制照搬：有 pitch/roll/scale 時線頭偏離模型。
+- MCTE：補 ItemStack.func_77978_p / NBTTagCompound.func_74764_b（`jp.ngt.mcte.MCTEScriptMembers`）；`-PrtmMctetest` 26/26；
+  負高度選取依決定改為世界底部。undo = K（使用者 2026-11-11）：寫回方塊時同步 client（1.12 不同步，client 殘留已撤銷方塊）。
+- **模型包 construct 競態／專用伺服器啟動卡住（2026-11-11）**：fixRTM 以執行緒池平行 construct，`ModelPackManager` 的
+  resourceCache / scriptCache / modelCache 是 HashMap，擴容中 `containsKey` 成立但 `get` 回 null → `getResource` 回 null →
+  `FIXFileLoader.getInputStream` NPE（BR2000 等，偶發）。改 ConcurrentHashMap，`RTMClassModels.getModel` 加 synchronized
+  （1.12 AppleExtended 有同一競態；非行為變更）。construct 失敗照 1.12 fixRTM：交出 crash report、modelConstructed 維持 false；
+  但 port 的專用伺服器在載入世界前等待模型（1.12 是下一個 tick 才 crash），所以等待迴圈改為重拋該 crash
+  （存 crash-reports 後停止，世界未載入／未轉換），並記錄「N of M model sets failed to construct」；
+  載入執行緒放棄等待，免得非 daemon 執行緒讓 JVM 不結束（1.12 專用伺服器靠 System.exit）。
+  驗證：166 包 `-PrtmAutostop` 8/8 完成（修改前 8 次也未重現，屬偶發）；故意壞包 → crash report、程序結束。
+
+## 第 4 項：舊世界轉換結果（2026-11-11，3d4b08f）
+- 四個世界副本：RTM 方塊實體/實體數量與原檔一致（Niura 10 種、自撞 23 種、台中 1.12.2 全部、東杏 27 種）。
+  東杏載入後少 31 個（26 軌道底座+核心於 -367 23 -218 `baru1067mm_pit`（在指令方塊上）、閘機 -2255 37 2754、平交道 463 44 -5875 / -5755），原因待查。
+- 修正：未對應的數字 id 移除（不再被原版依數字誤讀：東杏 165→黏液塊、21 萬地獄方塊→半磚/柵欄門）；MCTE → `mcte:`；
+  專用伺服器等追加包讀完才載入世界（否則 13 個看板 NPE 被丟）；模型建構中開世界改為等待；Java 17 下非 UTF-8 檔名 zip 以 MS932 重試；
+  fixRTM dummy model set 移植。腳本別名：AxisAlignedBB、func_177228_b、Vec3/Vec3d、EnumFacing、EnumDyeColor 等約 90 個成員。
+- 其他模組方塊（docs/world-conversion/other-mod-content_*.tsv）：UpToDate（Niura 3.7 億、自撞 9.1 億、東杏 1430 萬）→ 對照到 1.20.4 原版（進行中）；
+  chisel 與 asphaltmod **轉成空氣**（數量過大，使用者 2026-11-11 改變決定；做成資料驅動規則，日後可改）；
+  其餘模組（oe、h10bm、stationsMod/eki、ForgeMultipart、C&B、ATSAssistMod、未對應數字 id）**保留為佔位方塊**
+  （使用者決定 2026-11-11）：佔位方塊不帶 BE，原始資料按區域另存，可日後還原（ATSAssistMod 移植後自動還原）。
+- 不支援資料：Transponder、installedObject meta 24、坡道軌道、markerStraight/Void 在四個世界皆 0；佔位：子彈（自撞 4、東杏 197）、
+  東杏汽車 7（建設用載具）與飛機 2、台中 NPC 5；東杏孤立轉向架 10 丟棄。
+- 東杏世界需要自撞地圖 mods 裡的 `MhnElecSoundlib` 才能啟動（東杏伺服器 mods 中沒有）。
+- 東杏世界的驗證延後到「完全移植」後的總體檢驗（使用者 2026-11-11）；在那之前只用 Niura / 自撞 / 台中副本測試。
+- `-PrtmWorldshot -PrtmWorldshotF3 -PrtmWorld=<save>`：保留 HUD 並開 F3（證明 1.20.4/Fabric）；鏡頭自動找空曠視點。台中捷運 F3 截圖：docs/f3/。
+- 轉換器待修：1.12 的 `data/map_*.dat`（地圖物品）讀取失敗 "Invalid map dimension: null"（資料檔沒加 DataVersion，原版未升級）。
+- 台中捷運發車標腳本 `[EditableDepSign] File Not Found`：使用者確認是測試環境沒有提供其 JSON 設定檔所致，不是移植問題，不處理。
+
+## 排定：渲染效能對照測試（使用者要求 2026-11-11；UpToDate 對照表完成後執行）
+- 1.12.2 端：AppleExtended 開發環境（`..\AppleExtended`，runClient），未轉換的台中捷運原始世界**副本**＋台中 mods 的包。
+- 1.20.4 端：**正式 jar**（含 MojmapIndex 反射後備的成本）＋轉換後副本＋同一組包。
+- 相同條件：同位置/視角、同解析度與視距、關垂直同步；有列車／無列車兩種情境；量平均 fps、1% low、frame time。
+- 若差距來自 LegacyGL 每網格繪製或腳本反射呼叫 → 優化（合併網格繪製、為腳本常用方法建立快取呼叫路徑），且不得改變行為。
+- 原版 bug 修補（使用者同意 2026-11-11）：1.20.4 `IOWorker#loadAsync` 對尚未寫入的 pendingStore 直接回傳同一份 tag，
+  與 IO 執行緒寫檔並行修改時造成 CME / 區塊損壞（EOFException → 區塊重新生成）。以 IOWorkerMixin 改為回傳複本
+  （`ChunkStorage#upgradeChunkTag` 對任何區塊都會 put/remove `__context`；Mojang 後續版本同樣改成複本）。其餘原版行為不變。
+  驗證（自撞地圖新副本、`-PrtmWorldtest -PrtmWorldtestAll`、203384 區塊）：修補 2 輪 store/read 失敗皆 0；
+  同時並行的未修補對照 1 次（CME → 同區塊 EOF），先前未修補 3 輪為 5 / 11 / 0 次（偶發）。
+
+## 合併（2026-11-11 晚）
+- IOWorkerMixin（09a0a9a，另開對話）：只在 loadAsync 讀到 pending store 時回傳複本；已檢查。
+- 裝飾物渲染（wip/ornament → 31a2fd3）：RenderOrnament（日光燈、管線、鷹架、鷹架樓梯、架線柱 linepole/framework、植物）、
+  RenderSignBoard（含 FontImage 的 AWT 文字繪製與貼圖上傳）、RenderRailroadSign、RenderFlag、RenderPaint；ModelSetOrnament 現在會建模型
+  （之前從未建構，這類方塊全部隱形；台中轉換後 3977 個架線柱）。旋轉順序依 K。`-PrtmOrnamenttest`、docs/ornamenttest_*.png、
+  docs/f3/taichung_poles_*.png。修正：`ItemWithModel.getModelState` 對 meta≠0 的創造模式物品讀成空 State（顏色 0 → useCustomColor 模型全黑）。
+  仍未綁定渲染器：Effect、MovingMachine、Mechanism、Decoration（需 DecorationStore）、Mirror、Converter（A 本身也不畫）。
+  TODO：大型 BE 未依 render box 做 culling（大型裝飾物在其區段離開畫面時會消失）。
+- UpToDate 對照＋其他模組佔位（wip/legacy-mod-content → 4157aac）：145 種 UpToDate 方塊／476 組（13 億方塊）＋33 物品，
+  `docs/world-conversion/uptodate-mapping.tsv`、`-PrtmModcontenttest`；海磷石磚牆 → prismarine_wall（使用者決定），深色海磷石牆維持佔位；
+  chisel／asphaltmod 移除（資料驅動規則）；其他模組 → `rtm:legacy_block`（無 BE）／`rtm:legacy_air`，原始資料存 `<world>/rtm_legacy/placeholders/`，
+  `LegacyPlaceholderStore` 提供查詢/還原；`-PrtmWorldtestAll`：Niura 82k 區塊 202 秒、自撞 203k 區塊 559 秒，數量全部一致。
+- 植物裝飾物隨機大小 = A（使用者 2026-11-11）：依 minRandomScale 隨機縮放無腳本的植物模型（K 存值但不套用）。現行即為 A。
+- AO 陰影修正（2026-11-11）：1.20 依碰撞形狀決定 AO（整格碰撞的架線柱/鋼骨會在周圍壓出方形陰影），改用 1.12 規則
+  `getAmbientOcclusionLightValue`＝material.blocksMovement && isFullCube ? 0.2 : 1.0（LegacyBlockProps.getShadeBrightness，
+  BlockCustom／BlockContainerCustom 覆寫）。docs/ao_fix_compare.png。
+- 效能對照準備完成（2026-11-11）：`..\RTM_RenderBench`（viewpoints.txt、run_1122.sh、run_1204.sh、packs/、pristine/、results/）。
+  1.12.2＝AppleExtended `perf-baseline` 分支（4977105，以 reobf jar 直接啟動，因為 dev 名稱下包腳本的 SRG 呼叫會崩）；
+  1.20.4＝正式 remapJar＋免啟動器 Fabric 0.15.11 client（`jp.ngt.rtm.client.bench`、`-PrtmBench`）。
+  6 個視點（台中捷運：車站外、捷運高架車站、機廠道岔約 2.9 萬軌道格、台鐵架空線號誌、月台內、月台內＋2 輛列車），1920x1080、視距 12、
+  無垂直同步/上限、10G heap 同 G1 參數。正式量測（無其他工作時）：`BUILD=1 ./run_1204.sh measure r1 && ./run_1122.sh measure r1`，再跑 r2/r3 並交替先後。
+  可比性限制：Java 8 vs 17、LWJGL2 vs 3、原版渲染器不同；EkiMod/C&B/ForgeMultipart 在 1.20.4 為佔位方塊、1.12 端缺；BE 數量約差 5%。
+- 設定畫面標示需重開項目（使用者要求 2026-11-11，port 追加）：Property#setRequiresMcRestart（use ServerModelPack、do smoothing、version check、
+  mirror texture size / render frequency），名稱後紅色 *、畫面下方說明列，Done 時若改到這些項目跳出 toast（zh_tw/ja_jp/en_us）。
+  其餘項目按 Done 後立即生效（RTMConfig.syncConfig）。
+- GUI 測試的「駕駛面板車門按鈕」檢查偶發失敗（按下後隔一步就檢查伺服器狀態，時間差）；重跑 36/36 通過。
+
+## 第 5 項 ATSAssistMod（2026-11-11，獨立模組 `..\ATSAssistMod_Fabric1204`，ad3b1ce）
+- 移植 1.8.0-rc.2（與伺服器上的 SNAPSHOT jar 類別一致）；modid `atsassistmod`，依賴 `rtm`；GPL-3.0、保留 Kaiz_JP 署名。
+  jar：`ATSAssistMod_Fabric1204/build/libs/ATSAssistMod-1.8.0-rc.2-fabric1204.jar`（對 RTM 46bda46 建置）。
+- 全部功能：地上子 14 種、IFTTT、車站廣播、保安裝置選擇、DataMap 編輯器；ATC/TASC/ATO/保安（ATACS、R-ATS、Rn-ATS、構內）；16 個封包同 id；
+  `jp.kaiz.atsassistmod.api` 不變（E233 的 getTCC/isTASC 腳本可用）。
+- 舊世界還原：用 RTM 佔位方塊存檔 API 在區塊載入時還原方塊與 TE（自撞副本 107/107 一致）；玩家物品欄的佔位物品也還原（箱子內的尚未）。
+- 測試：專用伺服器 26/26、客戶端 E233 21/21（ATO、構內 25km/h、ATC 30km/h 自動煞車、TASC 停車誤差 0.10 m）。docs/atsatest_*.png（在該 repo）。
+- 偏離／待決定：封包處理改在遊戲執行緒（1.20 不允許網路執行緒改世界）；列車控制器每 tick 執行兩次（同 1.7.10）；VoiceText 無位置音效；
+  IFTTT SetBlock 舊數字 id 無對應時不放置；保安畫面缺「隱藏 HUD」核取框；**原版行為保留（使用者 2026-11-11 決定保留）**：任何客戶端可用封包把任意位置設成地上子、IFTTT JS 在伺服器執行。
+- 回報的 RTM bug：「10010型_TIMS試作」缺零件名稱 → ActionParts.setupOutlineModel NPE 讓全部模型載入失敗（已修正，見下方「alpha 修補」）。
+
+## 其餘實體（wip/entities → 3f33893，2026-11-11）
+- 汽車/船/飛機/台車/升降機（item_vehicle 0–4）、移動機械（mmbb、PacketMovingMachine/MoveMM）、機構模擬、槍砲（子彈、彈匣、瞄準鏡/夜視）、
+  貨物（貨櫃含物品欄、砲台、tie）、流體、NPC/司機（AI、選單、GUI、/trec、/npc、巨集錄製）。id `rtm:<1.12 名>`，NBT 同 1.12。
+- `-PrtmEntitytest` 103/0（docs/entitytest_*.png），`-PrtmEntityServertest` 兩輪 20/0、41/0；回歸通過。
+- K/A 差異：使用者 2026-11-11 決定全部採 A（1.12），以下 K 行為不採用：K 對載具/NPC/貨櫃/砲台存 ModelName；K 的 NPC 死亡掉落物品（A 不掉）；K 的槍每發都要換彈匣；
+  K 的 NPC EntityData、子彈 inData。
+- 模型建構失敗略過（使用者 2026-11-11 決定保留）：`PackLoadReport.failedModel` 記錄，載入完成時在 log 依追加包分組列出完整清單（「RTM 列車包載入不完全 / model packs loaded incompletely」區塊，含模型名、類型、json 路徑、原因），開遊戲後第一次進入世界時聊天欄提示一次（`rtm.packload.incomplete`）。log 用系統預設編碼（原版 Java 17 行為）。JSON 登錄階段的錯誤仍照 1.12 整個停止。
+- 偏離 1.12（使用者 2026-11-11 決定保留）：升降機的伺服器碰撞箱固定在升降機位置（1.12 會漂走，在 1.20 會導致無法使用）。
+- 轉換器已補 1.7.10 實體 id（13db3f4，尚未實測）；TODO：子彈 inTile 數字 id、已轉換世界中這些實體的佔位物件還原。
+
+## alpha 修補：正式版軌道測試失敗、TIMS 包（2026-11-11）
+- 正式 jar「標記不變軌道」查明**不是名稱對應問題**：正式 jar 在全新/重跑/玩家存在遠處的世界上皆可建軌。原因是 traintest 的時序假設：
+  測試世界存檔的玩家在 (452,-57,322)，傳送到 base 後區塊要 6–15 tick 才開始 tick 方塊實體、載入實體；舊測試傳送後 10 tick 就放標記、
+  5 tick 後啟動 → 標記 TE 還沒 tick（RailPosition 為 null，同 1.12 語意）→ rail 0 找不到標記，rail 1 時 4 個標記都在 → 「沒有適合的分岐」；
+  舊列車在清場後才載入，擋住新列車。正式版較慢所以較容易踩到。
+  - 修正：`SelfTestGate`（客戶端 tick 驅動測試等待伺服器端條件）：traintest 先等區域 tick+實體載入再清場，放標記後等標記 tick 過再啟動；
+    失敗時列出附近標記的 RailPosition 狀態。Rail/Model/Signal/Gui 測試仍是固定 tick 間隔（同樣風險，目前通過）。
+  - 全面搜尋同類正式環境問題（字串反射 MC 成員、Class.forName MC 類別、類別名稱邏輯、未 remap 的覆寫、mixin remap=false）：
+    無新發現（TileEntityMarker clearRemoved/setRemoved 在正式 jar 已正確 remap 為 method_10996/method_11012）。
+- 「10010型_TIMS試作」：共用腳本 `ActionParts(..., "panel_2-1")`，此物件只在 Tc 模型。**1.12 AppleExtended 同樣 NPE 且整個模型載入無法完成**。
+  - 偏離 1.12：`ActionParts` 採 KaizPatchX b5ee8c0 行為（缺少的物件不建外框、記錄 error，該零件在此模型無法點選）。
+  - 偏離 1.12（使用者要求：一個壞包不能讓其他包失敗）：模型組建構失敗時記錄錯誤（/rtm packs）並移除該模型組（查找得到 dummy，同未安裝），
+    其餘照常完成載入；1.12 是 crash report 且載入永遠不完成。兩種建構執行緒（fixRTM / UseOriginal）都適用。
+  - 注意：TIMS 包需要 `MugenTrainSoundLib.zip`（缺少時該 4 個模型被略過並記錄，其他包不受影響）。
+
+## 大型模型裁切（wip/be-culling → 892bf81，使用者同意 4 項偏離 2026-11-11）
+- `BlockEntityCulling`（TESR adapter）：1.12 距離判斷 → 以 `WorldRenderEvents.AFTER_SETUP` 取得的 Frustum 測渲染範圍；範圍超出原點 16³ 區段者
+  `shouldRenderOffScreen`；範圍快取在 TileEntityCustom（每 20 tick 與 load 時重算）；全域 BE 每幀只畫一次（1.20 原本畫兩次）。
+  `-Drtm.cullmode=1.12` 可切回 1.12 規則。
+- 偏離 1.12（皆經使用者同意）：(1) 機械/裝飾物原本只在原點區段可見時畫（Forge RenderGlobal:716-736）→ 範圍超出區段者改全域；
+  (2) TileEntityLight 無限範圍忽略 renderAABB → 用模型範圍；(3) Machine/CrossingGate/Ornament 範圍未旋轉縮放偏移 → 依實際渲染變換、含模型幾何；
+  (4) 全域 BE 不重複繪製。
+- 調查：`tools/RenderBoxSurvey.java` → `docs/render-box-survey.tsv`（7050 設定；包只用 renderAABB；98 個 >16 格多為月台門）。
+- 效能（粗測）：機廠道岔 20.3→30.8 fps；台鐵架空線 297→325 fps。
+- TODO：號誌/門型架依模型大小算範圍；腳本動畫部件的邊界餘裕；全域 BE 的遮蔽判斷。
+
+## 使用者實測回報（2026-11-11 晚）
+- Prism 實例（98 個模組，含 Sodium/Iris/Indium/Lithium/MTR 4/JCM/ANTE）啟動崩潰：`resourcepackupdater-2.0.1` 的 MinecraftMixin 找不到
+  `reloadResourcePacks(Z)`（1.20.3 起改成 `(Z, GameLoadCookie)`），該 jar 只支援到 1.20.2，與 RTM 無關。
+- **Lithium 啟動崩潰（已修正）**：Lithium 0.12.1 的 `entity.collisions.movement.EntityMixin` 先 @Redirect 了 `Entity#collide` 的 `getEntityCollisions`，
+  RTM 的 `EntityCollisionMixin` 被略過；rtm.mixins.json 是 `defaultRequire: 1`，所以略過就是致命錯誤（客戶端與專用伺服器都會崩潰；第一次回報被 resourcepackupdater 先擋住）。
+  修正：`EntityCollisionMixin` 加 `require = 0`；新增 `LithiumEntityCollisionsMixin`（@Pseudo，目標 `LithiumEntityCollisions$1$1#computeNext*`，
+  從 `canCollideWith` 起的 slice 把 `getBoundingBox()` 換成 1.12 碰撞框，不動移動實體自己的世界邊界檢查）。Lithium 也用同一個迭代器做 hard-entity 檢查，
+  因此有 Lithium 時那裡也用 1.12 碰撞框（與 1.12 的 getCollisionBoxes 一致）。由另一個 session 分析，本 session 套用並驗證：refmap 映射成
+  method_30949/method_5829；正式 jar＋Lithium 專用伺服器啟動正常，`-Dmixin.debug.export` 確認 redirect 套在 canCollideWith 之後那次。
+- 使用者整包（154 個模組：Sodium/Iris/Indium/Lithium/MTR 4/JCM/ANTE/yuushya…，用 Prism 的函式庫與 Loader 0.20.1、FLK 1.14.2）正式版客戶端 traintest：
+  模型 0 錯誤，列車放置/運轉/乘坐正常，Sodium 下渲染正常。20 個「ogg does not exist」是追加包 sounds.json 路徑寫錯（與 1.12 同）。
+- 語言：新增 zh_cn（載入失敗提示、設定畫面），現有 en_us / zh_tw / ja_jp / zh_cn。
+
+## 半透明（AlphaBlend）pass 1 的繪製時機（2026-11-12，wip/alphablend）
+- 使用者回報（TR-EMU800）：車底假陰影（alpha1 / mat2，AlphaBlend）下方的軌道消失；車窗後方的月台門等 BE 也看不到（窗內變成天空色）。
+- 原因：1.12 Forge 的順序是 實心/cutout 地形 → renderEntities pass 0（weatherEffects＝RTM 車輛、實體、TESR）→ 粒子 → 半透明地形 →
+  renderEntities pass 1（同順序；blend SRC_ALPHA/ONE_MINUS_SRC_ALPHA、alpha GREATER 0.1、**不寫深度**，EntityRenderer#renderWorldPass 1450-1466；
+  1.7.10 也一樣不寫深度）。移植版在每個 render 呼叫裡緊接 pass 0 跑 pass 1，而 1.20.4 先畫實體再畫 BE ⇒ 車輛的 pass 1 畫在軌道 BER 之前；
+  而且 `RenderVehicleBase` 的 pass 1 還開著深度寫入（`beginLegacyEntityState` 是 pass 0 狀態）⇒ 半透明面寫進深度，之後的軌道/BE/半透明地形全被擋掉。
+  BE 轉接器（TileEntitySpecialRenderer）與 LegacyEntityRenderer 的 pass 1 不寫深度，但同樣畫得太早（在後畫的 BE 與半透明地形之前）。
+- 修正：`ngtlib.renderer.compat.LegacyTranslucentPass`。各轉接器在自己的 render 呼叫只畫 pass 0，pass 1 交給 `renderOrDefer`：繪製世界期間排入佇列，
+  在 Fabric `WorldRenderEvents.AFTER_TRANSLUCENT`（BE、半透明地形、粒子之後，雲之前＝1.12 pass 1 的位置）依 1.12 順序 GLOBAL（車輛、台車）→ ENTITY → BLOCK_ENTITY 畫；
+  世界繪製之外（GUI/物品預覽）立即畫。每筆保存自己的相機 pose 與 packedLight，用 1.12 pass 1 的 GL 狀態開始。
+  使用處：RenderVehicleBase、RenderTrolley、LegacyEntityRenderer、TileEntitySpecialRenderer（Ornament/Machine/Signal/Wire/Mechanism/MovingMachine/Paint…皆經它）。
+- 與 1.12 的差異（port:）：1.12 在 pass 1 的各呼叫之間只重設 lightmap 與顏色（TESR 另開 item lighting），其餘 GL 狀態會從前一個渲染器漏過來
+  （例：車輛 renderLightEffect、PartsRenderer.renderLightEffect、RenderPaint 結尾 glDepthMask(true) ⇒ 之後的 pass 1 全部寫深度）；移植版每筆都從乾淨的 pass 1 狀態開始，
+  與既有 pass 0 轉接器的做法一致。
+- 未變：K 的 pass 分配（車輛燈光/方向幕在主 pass，使用者決定）。Fabulous 畫質下 pass 1 畫進主 framebuffer（與實體相同），未特別處理。
+- 驗證：RTM_RenderBench 台中捷運 yuzumi 月台 TR-EMU845_1（使用者的 [RTM] TR-EMU800 Pack.zip），docs/alphablend_front(_crop).png（車頭下方軌道）、
+  alphablend_side(_crop).png（車側：車底軌道）、alphablend_side_windows.png（窗後月台門）、alphablend_cab.png（駕駛室；擋風玻璃從內側被背面剔除，1.12 相同）。
+  traintest / culltest / ornamenttest 無錯誤、Load errors: 0、截圖與 master 相同（植物大小為隨機）。
+- 使用者 2026-11-12 決定：玻璃後面燈光看不見（1.12 在 pass 1 內 depthMask 狀態外洩造成）**不做切換開關**，維持移植版每次呼叫重設 1.12 pass-1 狀態的行為（燈光在半透明後面也看得到）。
+
+## 模型包載入效能（wip/loadperf，2026-11-12）
+目標：縮短載入時間、降低記憶體與 CPU，**行為不變**（模型組、幾何、腳本、錯誤清單與原本相同）。
+
+### 量測方式
+- 大型包組：RTM_RenderBench/fabric1204/game/mods 的 55 個包（4547 json → 4621 模型組），正式 jar、無啟動器 Fabric 客戶端
+  （同 run_1204.sh 的 classpath，私有遊戲目錄 scratchpad/loadbench），G1、-Xms/-Xmx10G（同 bench_common.sh），i7-13700K。
+- `-Drtm.loadbench=true`（`jp.ngt.rtm.client.bench.LoadBench`，平常不啟用）：json 登錄完成／模型建構完成／標題畫面的 JVM uptime、
+  各執行緒 CPU、full GC 後常駐 heap，`ready` 後由腳本取 `jcmd GC.class_histogram`，再自行結束。
+  `-Drtm.loadbench.dump=<file>`：每個模型組一行（類型、名稱、json md5、每個 ModelObject 的模型類別＋整個幾何的 hash＋材質/貼圖），用來比對兩個版本的載入結果。
+  `-Drtm.loadbench.timeline=true`：每秒的建構執行緒／整個程序使用核心數。`-Drtm.loadbench.world=true`：quick play 進世界 400 tick 後記錄 heap 並結束。
+- **Windows 電源節流（EcoQoS）**：客戶端視窗在背景時，Windows 11 把整個程序排到 E-core，載入慢約一倍（建構期間只用約 7 核）。
+  量測一律對自己啟動的那個程序關掉節流（等同前景視窗；scratchpad/loadbench/nothrottle.ps1，只改該程序屬性）。1.12 同樣受影響。
+- JFR（`settings=profile`）＋ thread dump 找熱點。
+
+### 基準（b5c336c，2 次）與 1.12
+| | 基準 port | 最佳化後 port | 1.12 AE（cache 關 / 開） |
+|---|---|---|---|
+| Model load time | 24.3 / 26.7 s | 18.7 / 19.5 s | 31.4 s / 20.7 s（節流下 27.6 / 16.1–17.3 s） |
+| 建構完成（JVM uptime） | 37.1 / 39.6 s | 30.3 / 34.8 s | （Forge 啟動另計） |
+| 標題畫面 | 28.1 / 32.8 s | 23.9 / 29.8 s | |
+| 程序 CPU（至建構完成） | 430 / 422 s | 306 / 297 s | 420 s / 274 s |
+| 建構執行緒 CPU | 210 / 207 s | 154 / 150 s | |
+| 載入執行緒 CPU（json 登錄） | 3.8 / 4.2 s | 0.8 / 0.9 s | |
+| 載入後常駐 heap | 5.6 GB | 2.8 GB | 5.3–5.6 GB |
+| 載入中 GC 後最大值 | 6.7–7.0 GB | 3.6–3.9 GB | 7.6–8.1 GB |
+| -Xmx4G | heap 耗盡（約 100 s 起 full GC 不停，手動停止） | 到標題 18.6 s；台中世界 400 tick 後 3.1 GB | （常駐 >5 GB，同樣不行） |
+
+- 執行緒：fixRTM WorkStealing（= 邏輯核心數 24）不變；程序峰值約 76 個執行緒。
+- 固定建構順序（`-Dfixrtm.modelPackLoadSpeed=1`，單執行緒）：基準 90.9 s → 60.7 s，**兩版的模型組 dump（4621 組含幾何 hash）逐位元組相同**。
+
+### 熱點（基準 JFR）
+- json 登錄（單執行緒 4–17 s）：每個 json 都重新開 zip 並線性掃描全部 entry 找同檔名。
+- 建構 CPU：MQO 解析約 65%（每行的 regex 約 25%、文字編碼判定 7%、Float.parseFloat 8%、頂點法線 10%，其中有一個算完不用的 acos 是 JNI 呼叫，
+  thread dump 中 24 個建構執行緒有 8–9 個停在裡面）；Nashorn 編譯/執行約 20%（每個引擎各自編譯、定義類別）。
+- Knot 類別查找爭用：importPackage 腳本的未命中查找每次都讓 Knot 掃全部 jar，並以類別名稱鎖序列化（JFR 12–23 s 阻塞）。
+- 同一模型檔被並行建構的多個模型組各解析一次（各留一份）：3462 個 MqoModel 中約 350 個是重複。
+- 常駐記憶體：MQO 幾何以物件保存（每面約 300 bytes：Face、Vertex[]/TextureCoordinate[]、每個法線一個 Vertex、每個角一個 TextureCoordinate），
+  8.3M 面約 3 GB；Nashorn 每個引擎的 PrintWriter 緩衝等約 0.3 GB（[C，1.12 亦同）。
+
+### 變更（各為一個 commit，皆不改行為）
+1. e072a7d json 登錄期間每個 zip 只開一次並建立「檔名 → 第一個同名 entry（entry 順序）」索引，即原迴圈會回傳的 entry；登錄 4–17 s → 1–3 s。
+2. 8f37935 Nashorn `Context#findClass` 的 `Class.forName` 經 `ScriptClassLookup`：某 loader 找不到的名稱記住，之後直接丟同樣的 ClassNotFoundException
+   （Knot 的 code source 固定，找不到的類別之後不會出現）；命中不快取。
+3. 6a48b9b / 1207d75 MQO 每行的 `\s+` 摺疊＋trim 與 `V(…)`/`UV(…)`/`M(…)`/物件名 regex 改為等價的字串處理（`ParseText`）。
+   `tools/ParseTextCheck.java`：bench＋使用者包全部 5657 個 .mqo 的 9761 萬行（原始與 trim 後）＋300 萬隨機字串（含各種換行字元、控制字元、代理對）0 差異。
+4. bf0c790 移除 `Face.calcVertexNormals` 中算完不用的 `v1.getAngle(v2)`（純函式）。
+5. 23ae15e 文字編碼判定：bytes 能無錯解碼為 UTF-8 且不含 U+FFFD、至少 10 字元時，原迴圈第一圈就回傳 UTF-8；改為不建 String 直接判定，其他情況照原迴圈。
+   `tools/CharsetDetectCheck.java`：99,769 個包內文字檔＋200 萬隨機 byte 字串 0 差異。
+6. a214d08 包的 sha1（fixRTM 模型快取用，未移植）改為讀取時才算（啟動時不再讀完 1 GB 的包）。
+7. 5d816d2 模型快取：正在載入的模型檔，其他模型組等它完成並取得同一個模型（= 快取命中時本來就拿到的結果）；先載入者失敗時各自重新載入（各自的例外）。
+   MqoModel 3462 → 3112，常駐 5.5 → 4.6 GB，建構 CPU −18%。
+8. 3f6e784 **MQO 幾何打包**（`PackedGeometry`）：解析完立刻把各 GroupObject.faces 換成 `PackedGeometry.FaceList`，幾何存成 int/short 陣列
+   （原物件的 raw float bits / short，共用的物件只存一次）。繪製（GroupObject.render、NGTRenderHelper.renderCustomModelEveryParts、
+   BlockEntityCulling 的範圍）直接讀陣列並發出相同的 renderer 呼叫；其他任何用到該 list 的地方（腳本、collisionParts、ActionParts 外框、
+   軌道 renderer…）先把那個 group 還原成物件：同類別、同欄位值、同樣的共用關係，之後就是普通 ArrayList（size/isEmpty 不需還原）。
+   常駐 4.6 → 2.8 GB，-Xmx4G 可到標題並進世界。
+   - 驗證：`-Drtm.packcheck=true` 對 3142 模型 / 40,870 group / 831 萬面比對 renderer 呼叫（全部與逐材質、smooth/flat，共 14.3 億個值）、
+     裁切範圍、還原後物件圖（類別、raw 值、一對一共用關係）：0 差異。固定順序 dump 與基準相同（見上）。
+   - 迴歸：`runServer -PrtmAutostop`（Load errors 0）、`-PrtmModeltest`、`-PrtmTraintest`（行駛/駕駛/座位正常）、`-PrtmGuitest` 36/0、
+     `-PrtmEntitytest`（無實體的 rtmtest 副本）103 PASS / 0 FAIL、`-PrtmOrnamenttest -PrtmReloadtest`（F3+T 重新載入前後的畫面相同，只差雲）。
+   - 軌道 renderer（RailPartsRenderer*）逐面讀取，世界中用到的軌道模型會還原成物件（只限用到的型號）；未改軌道檔案。
+9. 開發用：bbc8fba / 363fba4 / f117db9（LoadBench、-PrtmReloadtest）、76cf660（`-Dfixrtm.<名稱>=N` 覆寫 fixRTM int 設定預設值，未設定時不變）。
+
+### 載入結果的不定性（基準本身就有）
+- 模型快取只以檔名為 key：同一模型檔被 accuracy 不同（LOW/MEDIUM）的模型組使用時，先載入者的精度勝出（1.12 同）。並行建構順序不定，
+  所以 dump 中這幾組（yukiSignalATC 系列、ft1 轉向架的 NM-23/chiki7000/koki100…、siki1000 轉向架、NGTOBuilder2 電線）每次執行可能不同，
+  基準兩次執行之間也會不同（例：NM-23 的 ft1 在基準第 1 次是 adff…，第 2 次是 20ce…）。固定建構順序時兩版完全相同。
+
+### 未實作（會改變行為，需使用者決定）
+- Nashorn：多個模型共用一個 Context（各自 Global）或 fixRTM 的 better-with-nashorn / cache-with-sai，可省下每個引擎的重新編譯與類別定義（建構 CPU 約 20%、JVM 類別定義鎖）；
+  引擎/Context 身分與快取語意不同。
+- fixRTM 多邊形模型磁碟快取（1.12 預設開，1.12 cache 開 16–21 s / 關 28–31 s）：快取模型的 getType/檔名與解析結果不同，且需 1.5 GB 磁碟。
+- 以值共用 TextureCoordinate / 法線 Vertex：VoxelUtil 以 identity 比較 UV、Vertex 可變，結果會變。
+- 繪製上傳後丟棄幾何：碰撞、外框、腳本、重新載入都還會讀，所以改採上面的可還原打包。
+- RTM 自行關閉 Windows 電源節流（SetProcessInformation）：背景載入快約一倍，但屬於改變 OS 排程行為；目前建議載入時讓視窗在前景。
+- 模型快取 key 加上 accuracy（消除上述不定性）：會改變目前「先載入者勝出」的結果。
+## MTR 軌道相容：RTM 列車行駛於 MTR 軌道（2026-11-12，wip/mtr-compat）
+設計依據 `docs/MTR_RAIL_COMPAT_research.md`；對象 MTR（Minecraft Transit Railway）4.0.5 for 1.20.4（MIT）。只在伺服器端作用，客戶端照舊只做插值（無新封包）。
+
+### 結構與建置
+- `jp.ngt.rtm.compat.mtr`（**不引用任何 MTR 類別**）：門面 `MtrRailCompat`、快照 `MtrNetwork`／`MtrRail`、純 Java 幾何 `MtrRailGeometry`
+  （`Analytic` = MTR `RailMath` 的逐行複製；`Sampled` = 讀不到欄位時每 0.25 m 取樣）、`RailMapMtr extends RailMap`、
+  不放進世界的代理核心 `MtrRailCore extends TileEntityLargeRailNormalCore`（每個 (level, MTR rail id) 快取一個）。
+- `jp.ngt.rtm.compat.mtr.impl`（唯一引用 MTR 的套件）：`MtrBackendImpl`（快照、`Rail#blockRail`）、開發用 `MtrRailSelfTest`。
+  門面在 `FabricLoader.isModLoaded("mtr")` 且版本為 4.0.5（`-Drtm.mtrcompat.anyversion=true` 可略過版本閘）時以 `Class.forName` 載入。
+  MTR 側或相容程式本身任何例外 → `MtrRailCompat.disable`：本次執行停用相容、log 一次，RTM 軌道不受影響。
+- Mixin：`rtm.mtr.mixins.json`（`required: false`、`defaultRequire 0`、`MtrMixinPlugin` 只在裝了 MTR 時套用），`@Pseudo` 目標
+  `org.mtr.core.data.Data#sync` TAIL（`remap = false`，MTR 名稱不經對應，refmap 不需要）。後備：每 100 tick 以反射取得
+  `Init.main` → `Main.simulators`，用 `Simulator#run` 在 MTR 自己的執行緒上比對指紋、必要時重建快照。**伺服器執行緒從不等待 MTR 執行緒。**
+- `fabric.mod.json`：`suggests: {"mtr": "4.0.5"}`，不加 depends。
+- 建置：impl 以 `modCompileOnly` 編譯在 MTR jar 上。jar 不進 git：預設 `libs/MTR-fabric-4.0.5+1.20.4.jar`（`.gitignore` 已排除 `libs/`），
+  或 `-PmtrJar=<路徑>`。**沒有 jar 時建置照樣成功，但 impl 套件被排除**（gradle 警告；執行時 log「MTR compat implementation not included
+  in this build」，相容不啟用）——**正式發佈的 jar 必須在有 MTR jar 的環境建置**。
+  MTR 4.0.5 是 Loom 1.10.5 建置的，Loom 1.6 會拒絕（「Mod was built with a newer version of Loom」）：build.gradle 在
+  `.gradle/mtr-compat/` 產生一個只把 manifest 的 `Fabric-Loom-Version` 改成 1.6.12 的複本給編譯／開發執行用（MTR 的 mixin 用傳統 refmap，
+  Loom 1.6 能處理）；正式 jar 不含 MTR。
+- 開發執行：`-PrtmWithMtr`（`-PrtmMtrtest` 隱含）把 MTR 加進 dev runtime（`modLocalRuntime`）。MTR 4.0.5 執行期只依賴 fabric（API）。
+  開發用 `run/config/mtr.json` 設 `"server": {"webserverPort": 0}`（≤0 不開 8888 網頁伺服器）。
+- 設定（`config/rtm.cfg`，Rail 分類，Mod Menu 設定畫面自動列出，滑鼠移到名稱上顯示 en_us/zh_tw/ja_jp/zh_cn 說明；**即時生效、不需重開**）：
+  `mtrRailCompat`（預設 true；關閉後在 MTR 軌道上的 RTM 列車下一 tick 脫軌）、`mtrSignalOccupancy`（預設 true，Phase 5）。
+- 偵錯：`/rtm mtr probe`（OP 2）：相容狀態、各維度快照（軌道數、版本、年齡），玩家 3 m 內的 MTR 軌道（s、距離、軌頂、精確/取樣、
+  RTM 側 signal／佔用／接頭延伸）、3 條以上的節點與其紅石強度、MTR 側號誌色與閉塞狀態。
+  `-Drtm.mtrcompat.debug=true`：在 MTR 軌道上的台車找不到軌道（死路、橫向脫離）時記錄原因（前 50 次）。
+
+### 快照與執行緒
+- `Data#sync` 在修改 MTR 資料的同一執行緒（threaded simulation 的模擬執行緒，或關閉時的伺服器主執行緒）結束時，把
+  `positionsToRail` 中 `TransportMode.TRAIN`、非 CABLE、`isValid()`、長度 ≥ 0.5 的軌道複製成不可變的 `MtrRail`，以 volatile 發佈。
+  MTR 修改軌道時會換新的 `Rail` 物件，所以以 identity 快取沿用未變的紀錄（成本 ≈ O(軌道數) 的參照比對）。
+- 伺服器執行緒只讀快照；空間網格（8×8 格、登錄中心線 2 m 內）在快照換新後第一次查詢時懶建。
+- 解析幾何讀 `RailMath` 的 private 欄位（MTR 自有名稱的反射，正式環境不會被重新對應），並在 9 個點與 `RailMath#getPosition` 比對
+  （誤差 > 1e-6 → 該軌改用取樣）。
+
+### 幾何對應（`RailMapMtr`）
+- 軌頂 = 節點方塊 Y + 0.0625（與同一方塊、標記高度 0 的 RTM 軌道相同；MTR 自己畫在 +0.065625）；yaw = RTM 的 atan2(dx, dz)；
+  pitch = atan(dy/水平距離)；roll 恆 0（MTR 沒有超高）；索引 i/split = 沿線水平距離比例；最近點為解析投影（直線段內積、圓弧段角度）。
+- `equals/hashCode` 用 MTR rail id（基底版只比起點方塊，同一節點出發的兩條 MTR 軌道會被當成同一條）。
+- 不放置／破壞／檢查任何方塊（`setRail`、`breakRail`、`canPlaceRail` 等為 no-op）。
+
+### 整合點（全部是「RTM 結果為 null 後的後備」，沒有 MTR／選項關閉時與原本完全相同）
+| 位置 | 內容 |
+|---|---|
+| `EntityBogie.getRail` | 台車目前在 MTR 代理上 → 先依 MTR 拓撲走（保持／跨節點／分岐），死路才查 RTM（接頭）；其餘情況照原本 RTM 查找（AE free endpoint resolver＋`getRtmRailFromCoordinates`），找到 RTM 軌道時 `joinFromRtm`（RTM 端點後面接 MTR），找不到才 `findMtrRail`（RTM 端點→MTR 接頭、空間查詢） |
+| `TileEntityLargeRailBase.getRailFromCoordinates` | 原本的實作改名 `getRtmRailFromCoordinates`（台車用）；公開版在 RTM 為 null 時查 MTR：方塊中心 1.25 m 內、軌頂方塊在 minY..floor(py)，取最高、再最近（玩家呼叫時同距離以視線方向決定） |
+| `getRailMapFromCoordinates` | RTM 為 null 時：台車在 MTR 軌道上 → 它自己的 RailMap；否則同上 |
+| `ItemTrain.onItemUse`、`ItemInstalledObject.setEntityOnRail` | RTM 為 null 時 `getRailMapForPlacement`：點 MTR 節點方塊（軌頂方塊 = y）或軌道正下方的方塊（y+1），1 m 內，同距離以玩家視線 |
+| `EntityATC.setSignalToRail` | 下方 8 格沒有 RTM 軌道時，設定通過 ATC 位置（0.3 m 內）的**所有** MTR 軌道的 signal（分岐根部兩條都設） |
+| `EntityTrainDetector.onUpdate` | 下方 8 格沒有 RTM 軌道時，通過偵測器位置的 MTR 軌道是否被 RTM 列車佔用 |
+| `EntityTrainBase.updateBlockCollisionState` | 不改，經 `getRailFromCoordinates` 後備讀 MTR 代理的 signal（ATC） |
+| 車檔 | 不改（以實體距離判定，與軌道無關），只需能放置 |
+
+代理核心的佔用（`colliding` → `isCollidedTrain`）在 `END_WORLD_TICK` 更新（方塊實體 tick 之後，等同 RTM 核心的 update）。
+
+### 規則（使用者決定 2026-11-12）
+1. **對向分岐**：從節點另一側離開的軌道 ≥ 2 條時選線。排序：index 0 = 最直（離開節點 8 m 處的轉角絕對值最小，同值取較短、再取 id），
+   其餘依轉角**由左到右**（以行進方向看；x 東 z 南座標下 cross < 0 為左）。節點方塊 `getBestNeighborSignal`：
+   2 條 → 有訊號走分歧；N ≥ 3 → band = 16/N，index = min(N−1, floor(strength/band))；無訊號 = 0。
+2. **背向通過開向不符的分岐**：照台車所在的軌道走（不模仿 RTM 剛性道岔的拉線/脫線）。
+3. **MTR 單向與速限**：忽略。
+4. **Phase 5**：RTM 列車所在（佔用中）的 MTR 軌道每 10 tick 在 MTR 執行緒上呼叫 `Rail#blockRail(空清單)`（MTR 網頁地圖「封鎖軌道」
+   同一功能：以該軌號誌色、vehicle id 0 保留整個閉塞 1000 ms），MTR 自動列車在其後方停車。只對有號誌色的軌道有效。
+5. **Phase 4**：ATC／列車偵測器／車檔可放在 MTR 軌道上並作用於其上的 RTM 列車。
+- 保持規則：預測點投影在目前軌道範圍內、橫向偏差 ≤ 0.125 m（AE 門檻）+ 位移²（高速時的弦誤差）即保持，不做空間查詢
+  ——分岐根部兩條分支幾乎重疊，空間查詢會亂跳。超出端點 → 依拓撲跨節點（一次最多 16 段）。
+- 線路終點：預測點一超過 MTR 終點節點中心就脫軌（FLY），與 RTM 相同（RTM 軌道端點在終點標記方塊外緣，軌道方塊到此為止，再往前查不到軌道）。
+
+### RTM ↔ MTR 接頭
+RTM 軌道端點在標記方塊外緣、MTR 端點在節點方塊中心，兩者之間有 0.5～1 m 沒有軌道。MTR 死路節點的下一格有 RTM 軌道端點
+（前方 0.25～1.75 m、橫向 ≤ 0.35 m、高差 ≤ 1 m、RTM 軌道往遠離節點的方向延伸）時，該 MTR 軌道的 RailMap 在這一端**沿切線延伸到 RTM 端點**
+（`RailMapMtr.extA/extB`，代理換成延伸版、保留 signal/佔用）：MTR→RTM 時走到延伸末端後由 RTM 查找接手；RTM→MTR 時從 RTM 端點直接
+接到延伸段（`fromRtmEnd`），兩個方向位置都連續。接頭在執行中才偵測（台車到達死路／RTM 端點時），RTM 軌道之後拆掉也會恢復成一般死路。
+
+### 與調查報告的差異
+- 終點：報告建議「預測點在終點後 0.5 m 內時停在終點」；查證後 RTM 軌道端點是方塊外緣，任何越過都脫軌 → 改為越過 MTR 終點節點即脫軌。
+- 台車已在 MTR 軌道上時，MTR 拓撲優先於 RTM 查找（報告原為一律 RTM 優先）：否則 MTR 軌道經過 RTM 軌道方塊（平面交叉、重疊）時列車會被拉走。
+  不影響只有 RTM 的情況（此分支只在 currentRailObj 是 MTR 代理時進入）。
+- 新增接頭延伸（報告只寫「對齊時可直接接續」，實際兩端點不重合）。
+- ATC 設定所有通過的 MTR 軌道；偵測器、ATC 的 MTR 後備用實體的精確位置（RTM 用方塊欄）。
+- Loom 1.6 拒絕 MTR jar → build.gradle 產生改了 manifest 的編譯用複本。
+- 設定即時生效（報告列為待定）。
+
+### MTR 軌道上不能用／不同的 RTM 功能
+RTM 軌道模型、道碴、軌道 render script；超高／cant、`cantRandom`；殘響接縫音（一律一般接縫音，每過一條 MTR 軌道響一次）；
+標記系（分岐標記、AE 分段軌道、SRBX 自由端點、軌道設定 GUI、`relocateRail`）、轉車台；道岔動畫、`setForcedReversed`（MTR 節點無此 API）；
+`TileEntityLargeRailBase.isTrainOnRail` 以外的方塊式偵測；MTR 號誌／MTR 列車感應器方塊／車站 PIDS 看不到 RTM 列車（只有 Phase 5 的閉塞佔用）；
+RTM 列車與 MTR 模擬列車互相穿過（MTR 列車不是實體）；MTR 速限與單向不強制。客戶端腳本呼叫 `getRailFromCoordinates` 在 MTR 軌道處仍回 null
+（相容只在伺服器端）。大型網路：每次 MTR `sync` 後第一次查詢會重建網格（O(總長度)）。
+
+### 測試結果
+（2026-11-12，rebase 到 master 6ce93ac（0.0.2-alpha）之後的最終一輪）
+- `runClient -PrtmMtrtest -PrtmWorld=<rtmtest 副本>`（MTR 4.0.5 在 dev runtime，`-Xmx8G`；4G 在全部追加包＋MTR 時於模型建構 OOM）：
+  **38 PASS / 0 FAIL**。內容：MTR 節點方塊註冊；RTM 軌道建置；11 條 MTR 軌道的 RailMap 與 MTR `RailMath#getPosition` 完全一致（全數解析式）；
+  yaw/pitch（坡道中段 11.309°＝2Δy/L）/roll 0；分岐索引規則表；3 分岐排序（直、左、右）；列車物品點軌道下方地面放置；
+  直線→曲線→坡道→直線→未通電 2 分岐（直走）→高速衝出終點脫軌，台車與 MTR 中心線偏差 0.0000 m；2 分岐通電走分歧；
+  開向改直後背向通過照所在軌道走；RTM 軌道→接頭→MTR→3 分岐（紅石 0/6/11/15 → 直/左/右/右）並各自倒車回到 RTM 軌道，
+  每 tick 台車位移最大 0.608 m（速度 0.6，無跳躍）；ATC 訊號傳到列車、列車偵測器佔用/清除；MTR 號誌閉塞被 RTM 列車佔用（相鄰同色軌道
+  被保留）、選項關閉後解除；NBT 重新生成（重載）後重新落軌並行駛；慢速衝終點脫軌；車檔放置並讓列車停下。截圖 `docs/mtrtest_*.png`。
+- 同一測試以**正式 jar**＋MTR 原始 jar＋fabric-api 的客戶端（無 Loom）執行：38 PASS / 0 FAIL。
+- 沒有 MTR 的回歸（同一 commit）：`runServer -PrtmAutostop`（Load errors: 0）、`-PrtmTrainServertest` 兩次（0 FAIL，編成重建 PASS）、
+  `runClient -PrtmTraintest`／`-PrtmRailtest`／`-PrtmSignaltest`（0 FAIL）、`-PrtmEntitytest` 103 PASS / 0 FAIL，皆 Load errors: 0、
+  皆用不含 entities/ 的 rtmtest 新副本。
+- 正式 jar 專用伺服器（scratchpad prodsrv，埠 25594）：＋MTR 4.0.5 → 啟動正常、`MTR 4.0.5 found: MTR rail compat loaded`、
+  `/rtm mtr probe` 顯示三個維度的快照（Data#sync mixin 在 intermediary 環境生效）；不含 MTR → 啟動正常、`inactive: MTR not installed`。
+- 測試中發現並修正：MTR 的 90° 曲線會留下長 1e-6 m、方向相反的直線段（RailMath 數值殘留），端點切線因此反向 → 該節點被當成死路；
+  幾何現在忽略 < 1e-3 m 的段。測試建的 MTR 軌道一開始看不見：`Rail.newRail` 的 styles 為空時 MTR 什麼都不畫（MTR 的軌道工具會設 "default"），
+  與 RTM 無關；測試現在設 "default"，截圖中可見 MTR 軌道。
+
+## 聲音距離感：立體聲 RTM 音效（2026-11-12，wip/sound-parity）
+
+使用者回報：同一台中捷運世界，1.12.2 的站內音樂／月台門／廣播有遠近感，1.20.4 不論多遠都一樣大聲。
+
+### 原因（引擎差異，非 RTM 程式移植錯誤）
+- 追加包的音檔大多是**立體聲**：台中 staMusic 41 檔中 40、廣播 38/38、TaiwanPlatformDoor 2/2、RTM-Machine 22/22；
+  bench 全部包 762 立體聲 / 279 單聲道（`OggChannels.java` 讀 vorbis 標頭）。
+- 1.12（paulscode SoundSystem + LibraryLWJGLOpenAL，ATTENUATION_LINEAR）：距離衰減是**軟體算的**
+  （`Source.calculateGain`：`gain = clamp(1 - d / distOrRoll)`，`distOrRoll = 16 * max(volume, 1)` 開始播放時決定），
+  寫進 `AL_GAIN = gain * sourceVolume`，OpenAL 本身 `AL_ROLLOFF_FACTOR 0`。聲源或聽者移動時重算。純 AL_GAIN，所以立體聲也有效。
+- 1.20.4（`com.mojang.blaze3d.audio.Channel#linearAttenuation`）：同一條曲線改交給 OpenAL（`AL_LINEAR_DISTANCE`、
+  `AL_MAX_DISTANCE` = 同距離、rolloff 1、reference 0）。OpenAL Soft 只對**單聲道**做距離衰減與定位
+  （`AL_SOURCE_SPATIALIZE_SOFT` 預設 AUTO），立體聲在任何距離都是原音量。
+- 結果：例如月台門（volume 1、16 格）在 1.12 是 4 格 0.75、8 格 0.5、16 格無聲；1.20 是 0～16 格全音量，
+  之後還照 AppleExtended `SoundRangeHelper`（crossingSoundRange 64）慢慢降，到 64 格才消失。站內音樂（machine SoundPlayer，volume 4、64 格）
+  1.12 線性 1→0，1.20 到 52 格都是全音量。列車音（MovingSoundEntity，16 格）同樣問題。
+
+### 修正
+- `jp.ngt.ngtlib.sound.LegacyAttenuation` + client mixin `ChannelLegacyAttenuationMixin`、`ListenerLegacyAttenuationMixin`、
+  `SoundEngineLegacyAttenuationMixin`、`SoundBufferAccessor`：對 **RTM 的聲音**（`MovingSoundCustom` 全部：列車、機器、喇叭、腳本；
+  或檔案 namespace 是 rtm/mcte/ngtlib/追加包 namespace 的 vanilla 聲音實例）且**緩衝區多於 1 聲道**時，
+  照 paulscode 公式自己算增益寫入 `AL_GAIN`（`SoundEngine#play` 設定完 channel 後交給它 1.12 的距離；`setVolume`、
+  `setSelfPosition`、聽者移動時重算；全部在聲音執行緒）。
+- 單聲道不動：OpenAL 線性模型 reference 0 時就是同一條 `1 - d/max`，而且 1.12 也由 OpenAL 定位單聲道。其他模組／vanilla 聲音不動。
+- A/B 試聽用：`-Drtm.sound.noLegacyAttenuation=true` 回到原本 1.20 行為（預設開啟修正）。
+
+### 驗證（同場景數值比對，不靠耳朵）
+- 探針：port `jp.ngt.rtm.client.bench.SoundProbe`（`-Drtm.soundprobe=out.csv`，平常不啟動）；1.12 對應版本在
+  AppleExtended 暫存分支 `wip/sound-probe`（scratchpad worktree，未推送，不進 main）。台中世界 station_yuzumi 附近的 RTM 喇叭方塊上
+  播 5 個聲音（站內音樂 vol 4、月台門 vol 1、廣播 vol 1、單聲道 taichungmrt_out vol 1／4），聽者沿 +X 0～72 格，記錄 OpenAL 實際值
+  （1.12：paulscode gain/sourceVolume/distOrRoll + `AL_GAIN`；1.20：`AL_GAIN`、`AL_MAX_DISTANCE`、距離模型、聲道數）。
+- 結果（有效增益 = OpenAL 對聲源套用的倍率，不含主音量）：
+
+| 聲音 | 距離 | 1.12 | 修正前 | 修正後 |
+|---|---|---|---|---|
+| 站內音樂 立體聲 vol 4 | 8 / 32 / 56 | 0.875 / 0.500 / 0.083 | 1.000 / 1.000 / 0.665 | 0.875 / 0.500 / 0.083 |
+| 月台門 立體聲 vol 1 | 4 / 12 / 24 / 48 | 0.75 / 0.25 / 0 / 0 | 1.00 / 1.00 / 0.83 / 0.33 | 0.75 / 0.25 / 0 / 0 |
+| 廣播 立體聲 vol 1 | 同上 | 同上 | 同上 | 同上 |
+| taichungmrt_out 單聲道 vol 1／4 | 全部 | — | 與 1.12 相同 | 與 1.12 相同 |
+
+  60 列中修正前 27 列不同（全是立體聲），修正後 0 列不同（差 < 0.002）。
+
+### 仍與 1.12 不同（引擎本身，未改）
+- 聽者位置：1.12 是玩家眼睛，1.20 是攝影機（只有 F5 第三人稱時不同，所有聲音皆然）。
+- 1.20 的 OpenAL Soft 版本較新（重取樣器、選項「定向音訊」HRTF 開啟時單聲道會經 HRTF）；1.12 無此選項。
+- 同時發聲數：1.12 fixRTM `expandPlayableSoundCount` 要求 1024 一般 + 32 串流，實際受 OpenAL 上限（約 255）；1.20 是 247 一般 + 8 串流。
+  RTM 聲音都不是串流（SoundCustom 與追加包 sounds.json `"stream": false`），一般情況不會用完。
+- AppleExtended `SoundRangeHelper` 用玩家腳的位置（兩邊相同照搬）。探針中 1.12 在 16、24 格回報的實例音量仍是 base（1.20 是照公式降低），
+  原因未查明；但該距離下 vol 1 的聲音已被線性衰減歸零、vol 4 的聲音被夾到 1，聽不出差別。
+## 網路 / 事件 / 工具類剩餘部分（wip/port-net，2026-11-12）
+範圍：port-wip 的 rtm/network、rtm/event、ngtlib/event、ngtlib/util、ngtlib/world、ngtlib/protection、rtm/util、
+modelpack 殘餘、rtm/ngtlib 根目錄殘餘，以及 useServerModelPack。指令（rtm/command、ngtlib/command）改由 wip/port-cmd 負責；
+本分支提供它們依賴的程式庫（簽名同 1.12：`ItemProtectionKey.getKey(String)`、`Usage.INSTANCE.requestUsage(Player)`、
+`NGTCertificate.registerKey(Player, String)`）。
+
+### 已移植
+- 封包（rtm/network 14 個）：src 中已有且逐一比對過（只差 1.20 型別名稱），port-wip 的原檔刪除。
+- NGTLib 保護系統：`ProtectionManager`、`ProtectionData`（overworld `data/ProtectedObjects.dat`，檔名與 NBT 版面同 1.12，舊世界資料可直接讀）、
+  `ItemProtectionKey`（`ngtlib:protection_key`，不在創造分頁，同 1.12）、`PacketProtection` 接上。
+  事件位置同 Forge：RightClickBlock＝Fabric UseBlockCallback（只在伺服器取消，同 1.12「客戶端取消就不會送封包」）；
+  LeftClickBlock＝AttackBlockCallback，命中點用 1.12 `ForgeHooks.rayTraceEyeHitVec`（距離＝觸及距離＋1，客戶端 4.5/5、伺服器 5）；
+  BreakEvent＝PlayerBlockBreakEvents.BEFORE；EntityInteract／AttackEntityEvent＝`NGTPlayerEventsMixin`（Player#interactOn 旁觀者檢查之後、Player#attack 開頭，
+  與 Forge 相同：客戶端在封包送出後、伺服器端各觸發一次）。Fabric 的實體回呼在客戶端送封包前執行，用它會讓鑰匙右鍵實體永遠到不了伺服器，所以不用。
+  `allowPlacingVehiclesOnProtectedRail`（fixRTM MainConfig）照原本例外處理。
+- `Usage`（/usage 與 L_Shift 工具提示）、`RTMTooltip`（1.12 的全部條目）、ItemCustom/BlockCustom/BlockContainerCustom 的工具提示 TODO。
+- `MCWrapper`（NGTOBuilder 等包用 `getPosX/getEntities/breakBlock…` 約 260 處）。`getRandom` 回傳以世界亂數為來源的 `java.util.Random`
+  （1.20 的 RandomSource 方法名在正式環境被混淆，腳本叫不到）。
+- `NGTCertificate`（/ngt 認證；網址、key 檔 `mods/ngt/data.ngt` 同 1.12）、ngtlib `PacketNoticeHandlerClient` 的 regKey。
+- NGTLib 設定 `config/ngtlib.cfg`（Mod / version check、shadersmod name、debug log，同 1.12 鍵名）。
+- NGTEventHandler／NGTEventHandlerClient：登入時同步保護資料、世界載入讀保護資料、資源重新載入時 `GLHelper.initGLList()`（1.12 TextureStitchEvent.Post）、
+  連線時版本更新訊息＋「/usage」提示（1.12 ClientConnectedToServerEvent）。版本檢查：NGTLib ClientProxy preInit/postInit、RTM ClientProxy#versionCheck（mods 內 pack*.json）。
+- NGTLib ClientProxy#zoom（GameRenderer#fov＝1.12 fovModifierHand，`GameRendererFovAccessor`）。
+- RTMEventHandler：登入時 `SpeakerSounds.syncSoundList`；「delete bat」（`EntityJoinMixin`：PersistentEntitySectionManager#addEntity，涵蓋生成與區塊載入）；
+  GetCollisionBoxesEvent → `CollisionHelper`（`CollisionPartsMixin`：Entity#collide 存入實體碰撞清單時，對玩家加上模型 collisionParts 的碰撞箱，
+  使用者決定 #9 A「collisionParts 生效」此前實際上沒有接上）。
+- RTMEventHandlerClient 殘餘：寢台座位（seat type 3）玩家旋轉（`SleeperSeatRenderMixin`，連 1.12 在平移前旋轉的矩陣順序一起重現）、
+  NPC 持槍的槍口火光（RenderLivingEvent.Post → RenderNPC 預設模型路徑）。其餘（FOV、手、NVD、HUD、聲音網域）先前已移植。
+- `useServerModelPack`（RTMConfig「Model / use ServerModelPack」）：照 1.12，客戶端載入執行緒每 500 ms 送 "getModelPack" 直到 "setConnected"，
+  等 ModelPackWriter 收到 "finish" 才開始讀包；伺服器（同一設定為 true 時）把 mods 內 `ModelPack_*.zip` 以 512 bytes 封包、每包間隔 100 ms 送給所有人，
+  客戶端寫成 mods 內的 `Temp#<名稱>`。為此 `RTMConfig.ensureLoaded()` 改在 RTMCore#onInitialize 一開始讀設定（1.12 preInit 先讀設定；
+  先前 port 的設定在載入執行緒啟動後才讀，useServerModelPack 永遠是 false）。
+  port：等待伺服器期間 `ModelPackWaitScreen` 不攔開世界（1.12 沒有這個等待畫面；單人世界要先開，內建伺服器才能回應）。
+- 已取代／未使用而刪除：WorldProviderDummy、SaveHandlerDummy（1.20 NGTWorld 不是 World）、MirrorFrustrum、DummyViewer、RTMResourceManager
+  （由 RTMPackResources 取代；fixrtm 的 RTMResourceManager.kt 只服務它）、ModelPackMngGUI（1.12 沒人用）、RTMAdvancement（1.12 為空）。
+
+### 保留的 1.12 行為／bug
+- useServerModelPack 的下載在 1.12 本身就不會傳檔：伺服器用 `NGTFileLoader.findFile` 找 `ModelPack_*.zip`，但它只比對 zip/jar「裡面」的項目，mods 內的 zip 本身永遠找不到（巢狀的會因 FileInputStream 開不了而略過），所以只送 "finish"（-PrtmUsmptest 實測：連線、等待、finish、模型載入皆照 1.12，未寫任何 Temp# 檔）。就算找到，`ModelPackWriter` 每個封包用非附加模式開檔（只留最後一塊），且每包都送整個 512 bytes 陣列（最後一塊後面是上一塊的殘留）；
+  伺服器沒開 useServerModelPack 時客戶端永遠等不到 "finish"，模型永遠不載入；未連上伺服器前一直等待。照搬。
+- 保護：鎖定訊息在客戶端與伺服器各送一次（方塊左鍵在 port 只有一次：Fabric 客戶端取消後不送封包，結果相同）；登入時保護資料用 sendToAll 送給所有人；
+  對方塊的上面點擊時命中點落在上一格（1.12 以 hitVec floor 取座標）。
+- 寢台座位的旋轉在相機座標下、平移之前套用（他人看到的位置會偏移），1.12 同。
+- delete bat：1.12 被取消的區塊內蝙蝠仍留在區塊實體清單（會再存檔、不會 tick）；port 不加入世界，之後存檔就消失。
+
+### 安全性（回報；已於 wip/security 修正，見「多人安全性強化」）
+- PacketSyncItem（C→S）：任何客戶端可依「玩家名稱」改寫任一玩家目前開啟容器的任一格物品（等同無權限給物品）。
+- PacketCollisionObj（C→S）：任何客戶端可改伺服器上任一模型組的碰撞面（collisionParts），影響所有玩家的碰撞。
+- PacketMarkerRPClient（C→S）：任何客戶端可對任意座標的標記寫入 RailPosition 並觸發建軌（無距離/權限檢查）。
+- PacketNotice "getModelPack"（C→S）：伺服器開 useServerModelPack 時，每次請求都開一個上傳執行緒把全部 ModelPack_*.zip 送給所有玩家（可被重複觸發）；
+  "isConnected"/"getModelPack" 也會對全體廣播。
+- /ngt <key>：伺服器對固定網址（Dropbox）發 HTTP 請求（權限 0，任何玩家可觸發）。版本檢查也會依包內 pack*.json 的 updateURL 連線。
+
+### 未移植（不屬本分支）
+- RTMRecipe（工作台/合成，wip/port-world）、RTMFluid（流體方塊）、RTMChunkManager 回呼、DecorationStore 登入載入、ClientProxy 粒子（ParticleSpark、EntityMeltedMetalFX）與相機 FOV、
+  `RenderUtil` 的 GL 點光源、MCTETooltip（兩者已於 wip/gaps-client 完成，見「用戶端剩餘缺口」）。
+
+### 測試
+- `./gradlew runServer -PrtmNettest`（兩次；專用伺服器、FakePlayer）：保護鎖定/解鎖（方塊、實體，經真實 ServerPlayerGameMode#destroyBlock、Player#interactOn/attack）、
+  重開後 ProtectedObjects.dat 讀回仍保護、Usage/RTMTooltip、MCWrapper（含 breakBlock 掉落）、delete bat、PacketProtection/PacketNotice/PacketModelPack 往返、ngtlib.cfg。
+- `./gradlew runClient -PrtmUsmptest`（run/config/rtm.cfg use ServerModelPack=true、run/mods 只放一個 ModelPack_test.zip，**不要用 mods junction**：會寫 Temp# 檔）。
+  結果：useServerModelPack 生效、載入執行緒等待伺服器、等待中可進單人世界、setConnected、finish 後模型載入（Load errors 0）；上傳 0 個檔（同 1.12，見上）。
+
+## 10010 型（TIMS 試作）低 FPS（2026-11-12，wip/perf-10010）
+使用者回報 Toukou「10010型_TIMS試作」在移植版 FPS 極低。結論：**主要是移植版的問題**（另有包本身偏重，1.12 也慢）。
+
+### 量測（RenderBench 私有副本，台中捷運 yuzumi 月台，6 節車廂，1920x1080、視距 12、20 秒；客戶端關閉 Windows 電源節流；
+同時有其他 agent 的客戶端在跑，雜訊大，列兩輪）
+| | 空月台 | 10010 ×6 | EMU800 ×6（對照） |
+|---|---|---|---|
+| 1.12.2 AppleExtended | 500 / 424 fps | 134 / 52 fps | 254 / 114 fps |
+| 移植版 0.0.3-alpha（修正前） | 235 / 204 | **14.6 / 12.9**（中位 69–76 ms） | 160 / 86 |
+| 移植版（修正後） | 231 / 205 | **113 / 85**（中位 7.9–10.9 ms） | 160 / 100 |
+- 同一輪內 10010/EMU800 比：1.12 為 0.53 / 0.46，修正前 0.09 / 0.15，修正後 0.71 / 0.85。
+- 1.12 用的包副本：T/M/Mp 的 `panel_2-1` 改為普通 Parts（原包在 1.12 會 NPE、模型載入無法完成）。
+- 不依賴 ATSAssistMod（只有 importPackage，實際用 DataMap）。需要 MugenTrainSoundLib。
+
+### 原因與修正
+1. **`jp.ngt.ngtlib.util.MCWrapper` 未移植**（之後 master 的 wip/port-net 也移植了，合併時採用 master 版）。包內 RTMBodyMotion（車體晃動）
+   每幀每節車呼叫 `MCWrapper.getWorld/getEntities`；名稱不存在時 mozilla_compat 的 `__noSuchProperty__` 對 ~20 個 importPackage
+   各試 `Java.type`（每個再試 5 種巢狀類別名）→ **每秒約 12～30 萬個 ClassNotFoundException**（JFR jdk.ExceptionStatistics），
+   外加 ReferenceError。乘客載重晃動功能也因此被停用（現在與 1.12 相同可用）。
+2. **車體（mat1）完全不顯示**：`Parts` 第一次 render 時才編譯 display list；有 ActionParts 的模型（10010 全部 4 種）在材質 0 的 NORMAL 前
+   先跑 PICK pass（GL_SELECT），於是材質 0 的 list 在選取模式中編譯，`LegacyGL.Mesh` 把幾何拿去做選取測試而沒錄進 list → 永遠是空 list。
+   GL 的 glNewList 不受 render mode 影響，改為：錄製 display list 時一律照常錄幾何（選取測試只用於直接繪製的幾何）。
+3. **`net.minecraft.client.renderer.OpenGlHelper` 沒有別名**：RTMBodyMotion 在每次畫行先前後讀寫 lightmap（`lastBrightnessX/Y`、
+   `func_77475_a(field_77476_b, …)`），失敗後靠 try/catch 退回，每節車每幀數個例外；NGTOBuilder / SuperRailBuilderX / NPCCarsPack 的
+   `func_148821_a` 也因此失效。新增 `compat.OpenGlHelper`（MCP 名＋5 個 SRG 名：field_77476_b、func_77475_a、func_148821_a、func_77473_a、
+   func_148822_b）；`lastBrightnessX/Y` 由 `LegacyGL.lightmap` 鏡像（Java 端記錄，編譯 list 時也記、replay 不記，同 1.12）。
+   glBlendFunc 的 alpha 分離因子不模擬（同既有 GlStateManager#tryBlendFuncSeparate）。
+- 修正後剩下約 1.5k 例外/秒，皆與 1.12 相同（RTMBodyMotion 探測 Angelica 類別；TIMS 呼叫 `t.getModelName()`＝KaizPatchX 專屬 API，1.12 AE 也沒有）。
+
+### JFR 比較（修正後）
+- 1.12 與移植版 render thread 的 Java 取樣都約 2/3（1.12 67%、移植 51%）落在包的 render script（RTMBodyMotion、TIMS、每材質呼叫一次 render）。
+  移植版另有約 17% 是台中世界的 RenderRailroadSign 立即模式幾何（場景，與列車無關）。
+- 包的已知開銷（1.12 同樣存在，給包作者的建議）：每節車都註冊 ActionParts → RTM 每幀多跑一次完整 render()（PICK pass，1.12 是真正的
+  GL_SELECT，很貴）；RTMBodyMotion 每個材質都重畫一次行先（每幀 4 次）；lightmap 讀取每次先探測 Angelica 類別（例外）；TIMS 用例外判斷車種。
+
+### 未處理／待決定
+- 提案（未實作，會改變 1.12 行為）：KaizPatchX 的 `EntityVehicleBase.getModelName()`（TIMS 用來判斷編成車種；1.12 AE 沒有 → 顯示「?」）。
+- 觀察：移植版車體整體比 1.12 暗（EMU800 也一樣，非 10010 特有），另案調查。
+## AppleExtended Groovy 腳本、GIF 腳本 API、追加包重新載入（wip/port-ae-script，2026-11-12）
+來源：`jp.apple.appleextended.script.*`（GroovyScriptEngine / GroovyScriptExecuter / GroovyScriptUtil / ScriptLoader）、
+`script.api.gif.*`（GifAnimation / ScriptGifRenderer）、`reloader.*`（PackReloader / ReloadGuiHandler）。
+
+### Groovy
+- 函式庫：`org.apache.groovy:groovy` + `groovy-jsr223` **4.0.27**（jar-in-jar，Apache-2.0，約 7.7 MB）。AppleExtended 的 Forge 版用
+  groovy-all 2.4.15（不支援 Java 17 的強封裝），其 Cleanroom（新版 Java）版用 groovy-jsr223 4.0.27，故採 4.0.27。
+  語言差異：2.4 → 4.0 之間 Groovy 本身的少數語法/語意變更（例：`===`、新 parser）只影響極少數寫法；未發現使用 Groovy 的實際追加包
+  （run/mods、RTM_RenderBench/packs 共約 110 包掃描 `.groovy` / `setGif` / `appleextended` 皆 0）。
+- 路徑：`ScriptLoader.load` 依副檔名 `.groovy` 分流（render / server / gui / sound 腳本皆同），同 AE：每個追加包（`assets/minecraft/` 根）
+  一個 `GroovyClassLoader`（zip 用 `jar:file:...!/assets/minecraft/`，資料夾包另設 resourceLoader），包內 `.groovy` 類別可 import；
+  編譯以全域鎖序列化；`ModelPackManager.clearCache` 關閉並丟棄這些 loader（載入完成時與重新載入時，同 AE）。
+- **舊名稱（與 JS 同一套表）**：`compat.script.GroovyLegacyNames`
+  - 類別：pack GroovyClassLoader 的 parent 改為 `AliasClassLoader`（AE 是 mod class loader 本身）：先查 `LegacyClassAliases`、
+    未命中經 `ScriptClassLookup` 負快取。Groovy 編譯器以回傳的類別建 ClassNode，所以 bytecode 寫的是實際（正式環境 = intermediary）類別名。
+    Groovy 會先以 ASM 讀 `.class` 資源解析類別：有別名的名稱其 `.class` 資源對 Groovy 隱藏（否則 `org.lwjgl.opengl.GL11` 會編譯成 LWJGL3 的
+    真類別、執行時 loader 又回傳 compat GL11 → NoClassDefFoundError）；別名優先，同 Nashorn 的 findClass mixin。
+  - 成員：Groovy 不走 dynalink，改用 `MetaClassCreationHandle`：MC 類別、其子類、舊名稱表有登錄的類別、`jp.ngt.*`/`jp.apple.*`/`com.anatawa12.*`
+    的 MetaClass 外包一層 `DelegatingMetaClass`，順序同 `LegacyMemberLinker`：`LegacyMembers` 手寫表 → （正式環境）`MojmapIndex` → Groovy 原本行為。
+    方法呼叫、靜態呼叫、屬性讀寫、`.@field` 都適用；傳給表的參數 GString→String、BigDecimal/BigInteger→double（表是依 Nashorn 值寫的）。
+  - 限制：`@CompileStatic` 腳本、`import static` 舊名稱方法（編譯期檢查成員）不適用（JS 沒有對應情況）。
+- GroovyScriptExecuter：照搬（AE 本身也沒有任何地方使用它；`ScriptExecuter` 以 `Invocable` 呼叫，Groovy 引擎本來就可用）。
+- PartsRenderer：render 腳本例外時記錄 Groovy class loader（同 AE）。
+
+### GIF 腳本 API（`ScriptGifRenderer.setGif([[x,y,z]×4], "path.gif")`）
+- 只接受 JS 陣列（`ScriptObjectMirror`，standalone Nashorn 版），同 AE：Groovy 的 List 傳進去會被吞掉例外而不畫（AE 相同）。
+- GIF 由 MC ResourceManager 讀（`PackPaths.toMinecraft`），合成（disposal restoreToBackgroundColor、偏移）、時間（delay≤1 → 100 ms）、
+  四頂點 UV、GL 狀態（關光照/剔除、blend SRC_ALPHA/ONE_MINUS_SRC_ALPHA、alpha GREATER 0.1、glColor 白）同 AE；經 LegacyGL 的
+  GlStateManager/Tessellator 替身繪製；DynamicTexture 以 NativeImage（ABGR）上傳（NEAREST/REPEAT 同 1.12）。
+- 快取：`clearCache` 在 render thread 釋放貼圖（AE 只丟 map，貼圖洩漏）；map 改 ConcurrentHashMap（AE 的 HashMap 被載入執行緒與 render thread 同時用）。
+  `ScriptGifRenderer` 本身不是 client-only 類別（`ModelPackManager.clearCache` 兩端都會呼叫），client 類別只在 setGif 與非空快取時接觸。
+- `setCurrentModelObject` / `clearCurrentModelObject` 照 AE 在 PartsRenderer.render 前後設定（AE 也沒有讀它的地方）。
+
+### 追加包重新載入（標題畫面右上「§bReLoad Packs」）
+- 按鈕：TitleScreen 的 (width-105, 5) 100×20，忙碌時灰色「§7Loading...」不可按（1.12 DrawScreenEvent.Post → Fabric `ScreenEvents.afterRender`）。
+- 只在標題畫面（沒有世界）。流程：清 `UnconstructSetsQueue`（count/backed，原本以反射，改為 `resetForReload()`/`pendingCount()`）→
+  清 allModelSetMap/smpModelSetMap、`clearCache`（Groovy loader、GIF 貼圖）、`modelLoaded/modelConstructed=false` →
+  執行一次與開遊戲完全相同的 `ModelPackLoadThread`（Swing 進度視窗、fixRTM 平行建構）→ 等待完成 → 旗標設 true（同 AE）。
+  失敗模型略過＋清單、VirtualMachineError 重拋都由同一個建構執行緒處理，因此與開遊戲時一致；新模型的 display list / VertexBuffer 在第一次繪製時建立。
+- **與 AE 的差異（port:）**：
+  1. AE 在重設的同時啟動載入執行緒，且自己又把所有 json 再登錄一次（executeReloadLogic）：與重設（清 map、fileCache）互相競態，每個模型組建構兩次。
+     移植版先重設、再只跑一般載入（AE 的第二次登錄唯一的不同是「路徑含 block/item 的 json 也登錄」，開遊戲時不會登錄這些）。
+  2. AE 等 120 秒就強制 modelConstructed=true（建構可能還在跑，此時開世界會用到半建好的模型組）；移植版等載入執行緒結束。
+  3. `isReloading` 在啟動執行緒前就設定（AE 在新執行緒裡設，兩次快速點擊可能啟動兩次重新載入）。
+  4. `PackLoadReport`（移植版診斷）在重新載入開始時清空並遞增世代：/rtm packs 與略過清單反映新的載入；進入世界的「載入不完全」提示每次載入後一次。
+  5. 舊模型的 GL display list 與 1.12 一樣不釋放（AE 也洩漏）；新開的 zip 包不會被發現（FIXFileLoader 的包清單在啟動時決定，AE 相同；資料夾包的檔案修改會反映）。
+
+### 測試
+- `runServer -PrtmAutostop`（`-Drtm.selftest=true`）：`[groovyselftest]` 8 例（別名 import、SRG/MCP 方法與欄位、靜態欄位、GString/BigDecimal 參數、
+  Mojang 名稱、EnumFacing、AxisAlignedBB、RTM 類別、一般 Groovy 行為）。
+- `runClient -PrtmAEScripttest`：gradle 把 `tools/testpacks/RTM_AEScriptTest` 打包到 `run/jar-mods-cache/v1/mods/`（其他執行會刪除）。
+  測試包：`AEGroovyTest01`（Groovy render：GL11 別名、SRG 欄位/方法、包內 Groovy 類別 `rtmtest.AETestHelper`；Groovy server：BlockPos 別名、
+  `func_174877_v`/`field_145850_b`/`field_72995_K`）、`AEGifTest01`（JS render + `setGif`，4 格 GIF，`tools/GenTestGif.java` 產生）。
+  進世界放置 → 檢查 → 回標題 → 按重新載入 → 比對 /rtm packs 摘要、錯誤、略過清單 → 再進世界 → 檢查。docs/aescript_*.png。
+- 結果（2026-11-12）：`-PrtmAEScripttest` **32 PASS / 0 FAIL**（docs/aescript_world.png、_title.png、_title_loading.png、_title_after.png、
+  _world_reload.png）：重新載入約 15 秒（55 包＋測試包），/rtm packs 摘要 18 行前後一致、Load errors 0、略過 0；GIF 4 格皆有繪出；
+  重新載入後 Groovy 引擎與模型組為新物件，回到世界後 render/server 腳本照常執行。
+  **正式 jar** 專用伺服器（自有副本，埠 25597，LiPackS＋ScriptsSoundLib＋測試包）：`[groovyselftest]` 8/8（intermediary 名稱下的 MojmapIndex
+  後備 `MathHelper.floor/clamp`、`BlockPos.above` 也通過）、Groovy server 腳本建構、Load errors 0。
+- 開發中發現：Groovy 編譯器的 ASM 解析會讀到 LWJGL3 的 `org/lwjgl/opengl/GL11.class`（見上方「有別名的 `.class` 資源隱藏」）。
+
+## 伺服器指令：NGTLib / RTM（wip/port-cmd，2026-11-12）
+- 已移植（1.12 AppleExtended 行為）：`/rtm`（door/pan/speed、delAllTrain/dat、drf、dismount、flyspeed、說明文字；權限 4）、`/mctrl`（notch/dir/dm:/state:/move/addYaw/addPitch/fire，
+  目標 @a/@n/@r:N/名稱；權限 0）、`/ngt`（clearMedia、認證金鑰；1.12 為 0，port 改 2，見「多人安全性強化」）、`/permit`（list/myname/add/remove＋fixRTM 的 tab 補全；3）、`/protect`（3）、`/usage`（0）；
+  既有 `/npc`、`/trec` 改由 `RTMCommand.init` 註冊；`/rtm packs`、`/rtm mtr probe`（移植版追加，權限 2）與 1.12 的 `/rtm` 掛在同一個 Brigadier `rtm` 節點。
+  fixRTM 權限 API（`com.anatawa12.fixRtm.PermissionManager`、`api.IPermissionManager`/`ApiBridge`）一併移植，`registerBuiltinPermissions` 在 RTMCore 初始化時呼叫（1.12 FixRtm#preInit）。
+- `jp.ngt.ngtlib.command.LegacyCommand`：1.12 CommandBase/CommandHandler 在 Brigadier 上的轉接。每個指令 = literal＋一個 greedy 參數，以 1.12 規則
+  `"name args".split(" ")` 切分（連續空白 = 空參數）；補全用 `split(" ", -1)` 並取代最後一個字；`getListOfStringsMatchingLastWord`（不分大小寫前綴）同 1.12。
+  1.12 ICommandSender：執行實體（玩家、指令方塊礦車、execute as），否則來源本身（主控台/指令方塊/rcon，經 `CommandSourceStackAccessor`）；
+  `getPosition`：實體 (x, y+0.5, z)、主控台/rcon 原點、指令方塊其方塊（同 1.12）。`PermissionManager.getName` 也改用它（rcon "Rcon"、指令方塊 "@"）。
+- 保留的 1.12 行為／bug：`/mctrl @n` 實際取最後一個符合的實體（距離從未更新）；`dm:` 對不存在的鍵給無型別值 → 例外；`state:` 錯誤值每個目標各印一次 "Illegal argument." 與堆疊；
+  轉向架生成後 100 tick 內 setDead 無效（delAllTrain 後轉向架晚一點才消失）；同一 tick 生成的兩節車編成 id 相同（currentTimeMillis），連結後該編成不在 FormationManager 中（1.12 同）；
+  `dat`/`drf`/`door`… 不區分大小寫；玩家專用子指令由非玩家執行時無任何輸出；`/ngt <key>` 在伺服器執行緒連線認證網址。
+- 與 1.12 的差異（port:）：
+  - 權限不足：1.20 Brigadier 顯示「Unknown or incomplete command」/「Incorrect argument for command」（1.12「You do not have permission…」）；指令丟出例外時為 1.20 的
+    「An unexpected error occurred…」（1.12 commands.generic.exception）；`/help` 顯示 Brigadier 用法，不是 `commands.*.usage`。
+  - 結尾空白：1.12 忽略；Brigadier 視為錯誤（1.20 聊天畫面會先修剪，只有指令方塊會遇到）。
+  - `/ngt clearMedia`：1.12 在整合伺服器執行緒直接呼叫 client 的 MediaBase.clear()（無 GL context），改排到 client 執行緒。
+  - `/rtm dat`、`/mctrl` 走訪實體清單的複本（1.20 setDead 立即移除實體；1.12 只標記，清單仍含它）——迭代結果與 1.12 相同。
+- **KaizPatchX 行為（使用者 2026-11-12 決定，`port (user decision 2026-11-12: K)`）**：
+  1. `/rtm` 權限 2（1.12 為 4）：指令方塊可執行；bare `/rtm` 也以 2 判斷。`/rtm packs`、`/rtm mtr probe` 仍為 2。
+  2. K 專屬子指令：`summon <ModelTrain:EC|DC|Test|CC|TC> <model> x y z [yaw] [NBT]`（任何執行者；K 只有 5 個參數時讀 args[5] → 例外，保留；
+     訊息同 K："Type/SubType named %s not found."、"Model named %s not found in %s."、"Rail not found."；notifyOperators → sendSuccess(…, true)；
+     NBT 用 1.20 SNBT 解析（1.7.10 JsonToNBT）；tagError 以 1.7.10 英文為後備；成功訊息為 1.20 的 "Summoned new %s"（1.7.10 "Object successfully summoned"）；
+     K 單一 EntityTrain → 依子類型用 1.12 類別（同 ItemTrain）；位置/角度 = ItemTrain#computePosRotation 帶入指定 yaw，Y 用 1.12 實體慣例（K 加 TRAIN_HEIGHT）。
+     `delRidingFormation`：乘坐列車時刪除整個編成，"Deleted N" + "trains."（K 原文無空格）；沒乘坐則無輸出。不加 use1122marker。
+  3. delAllTrain（含 1.12 別名 `dat`，不分大小寫，任何執行者）：刪執行者世界的列車、轉向架、EntityFloor（未死者），再清空 FormationManager（新增 `clearFormations`），
+     三行 "Deleted N" + "trains." / "entities." / "formations."；不再刪放在地上的貨物/砲台（1.12 會）。
+  4. 其餘維持 1.12：door/pan/speed（小數、"Applied … to N trains."）、flySpeed 0.1..10、未知子指令顯示說明、無 tab 補全（2026-11-13 起所有指令都有補全，見「指令 Tab 補全」）、/mctrl。
+- 原 K/A 差異清單（供參考）：
+  1. `/rtm` 權限：K 2、A 4（指令方塊權限 2：K 可用、A 不可）。調查：東杏/自撞/Niura/台中副本共 3895 個指令方塊，**沒有任何一個**使用 rtm/mctrl/ngt/permit/protect/usage。
+  2. K 專屬子指令：`use1122marker`（client 端 K 標記設定，移植版無此設定）、`delRidingFormation`（≈ A 的 drf，訊息不同）、`summon <ModelTrain:EC|DC|Test|CC|TC> <model> x y z [yaw] [NBT]`。
+  3. K 的 tab 補全：`/rtm` 子指令清單、`/mctrl` 的 @a/@n/@r 與 notch/dir/dm:/state:。
+  4. door/pan/speed：K 只接受整數、剛好 2 個參數、不回訊息；A 接受小數並回 "Applied … to N trains."。
+  5. delAllTrain：K 也清除 FormationManager 並回 3 行（列車/實體/編成數）、刪 EntityFloor；A 刪孤立的 EntityVehiclePart、回 1 行，另有 `dat`。
+  6. flySpeed：K 夾在 0..10、無訊息；A 0.1..10、有訊息。未知子指令：K 無輸出、A 顯示說明。
+  7. `/mctrl state:` 對象：K 只有列車、A 所有載具；K 無 move/addYaw/addPitch/fire。`/permit` 說明：K "<player>"、A "<player or -all>"；`/ngt clearMedia`、`/usage` 只有 A。
+- 測試：`./gradlew runServer -PrtmCommandtest`（`CommandServerSelfTest`，tools/regress.sh 已加入；K 決定後 **121 PASS / 0 FAIL**，含 summon 各分支、delRidingFormation、主控台 summon/delAllTrain、權限 1/2）：專用伺服器上建軌道、2 節編成（第一節設為控制車）、汽車、127mm 砲台，
+  以可攔截訊息的 ServerPlayer（Fabric FakePlayer 不能乘坐）與主控台執行全部指令/分支、權限 0/2/3/4、`/permit` tab 補全 → **105 PASS / 0 FAIL**，Load errors 0。
+- 剩下：`MediaBase` 仍是暫時 stub（wip/port-media 移植後刪除）；`/ngt <key>` 未在測試中執行（會連外部網址）。
+## AppleExtended 方塊：ARSE 聲音方塊、ARTPE 編成製作器、車輛模型方塊（2026-11-12，wip/port-ae-blocks）
+1.12 這三部分是各自的 `@Mod`（appleextended / arse / artpe），移植版併入 RTM；**註冊名、方塊實體 id、網路頻道沿用 1.12 的 namespace**，
+舊世界與舊物品 1:1 對應。入口 `jp.apple.appleextended.AppleLibContent.init()`（RTMCore，RTMEntity.init 之後）／`initClient()`（RTMClient）。
+- 創造分頁 `appleextended:applelib_tab`（1.12 AppleLib.tabAppleLib，圖示＝編成製作器）。AppleLib 其餘 preInit（設定、日誌、ReplaySync、TrainTickHandler、proxy）不在此分支。
+- **ARSE**（`arse:sounder`、`arse:sound_remover`；BE `arse:sounder`、`arse:tile_remover`；頻道 `arse:main`，PacketArsePlaySound 0／PacketArseSetSound 1）：
+  Sounder 每 tick 對範圍（方塊 -3..+4）內的 RTM 列車，若其 Forge 實體資料 `arse_sound` 與目標不同就送播放封包；RSIF 模式依紅石選 A/B；GUI（Sounder、聲音選擇：
+  已註冊聲音事件＋RTM 包 ogg、搜尋、捲軸拖曳、找不到時用輸入字串）。SoundRemover 把 `arse_sound` 設為 none 並停止該列車所有 MovingSoundTrain（含列車自己的運轉音，同 1.12）；
+  右鍵切換「需要紅石」（日文訊息照 1.12）。
+- **ARTPE**（`artpe:trainplacerblock`、`artpe:artpe_train`；BE `artpe:tile_train_placer`；GUI handler／頻道 `artpe`，PacketFinishEditing 1、PacketPreloadModels 2（只在客戶端註冊，同 1.12））：
+  編成編輯器（最多 20 輛、右鍵切換方向、名稱、出力）、EC/DC 模型篩選、編成物品沿軌道（跨相連軌道最多 16 段）放置整列並組成一個編成；SoundGuard（客戶端實體載入時 no_name→Root.Train.Kiha600、名稱表補 rtm）。
+- **車輛模型方塊**（`appleextended:train_model_block`、BE `appleextended:tile_train_model`）：ItemWithModel 物品放置（伺服器端放置、45° 吸附、點在 RTM 軌道上 +0.2325、創造模式也消耗，同 1.12）；
+  潛行＋空手＝模型選擇、撬棍＝偏移 GUI（A）；車體＋兩個轉向架以 TESR 繪製（entity = null）；方塊不掉落物品（物品不是 ItemBlock，1.12 相同）。
+- 移植上的實作：
+  - Forge `Entity#getEntityData()` → `ForgeEntityData` ＋ `EntityForgeDataMixin`（所有實體，NBT `ForgeData`，同 Forge；舊存檔的 ForgeData 讀得回來）。
+  - 停止聲音：`SoundManagerAccessor`／`SoundEngineAccessor`（1.12 以反射讀 sndManager.playingSounds）；MovingSoundEntity.entity、GuiSelectModel 私有成員、Formation#reallocation/sendPacket、
+    MovingSoundMaker.NAME_COMPATIBLE_MAP 照 1.12 用反射（RTM 自己的名稱，正式環境不重新對應）。
+  - 普通 1.12 Block + TE → `AppleTileBlock`（方塊模型、1.12 預設掉落＋爆炸機率、ITickable 兩端 tick）。礦石/鐵材質需鎬 → `mineable/pickaxe` 加三個方塊。
+  - TileEntityTrainPlacer：1.12 無更新封包、更新 tag 只有 id/x/y/z（客戶端 readFromNBT 得到一個空格）；編輯中的清單是客戶端 TE 的，照搬。
+  - 1.12 lang（rtm_builtin 的 arse/artpe/appleextended .lang）經 LegacyLang 提供；新增 `assets/artpe/lang/zh_tw.json`（全部）與 en_us（1.12 缺的 2 個鍵）。
+  - 世界轉換：`LegacyIds.isAeName`／`AE_TE_IDS`／`tileId`，方塊、BE、物品（含 formations / State）原樣對應。
+- 與 1.12 的差異（port:，待使用者確認）：
+  1. Sounder 預設聲音 `minecraft:block.note.pling` 在 1.13 改名，1.20 不存在 → **播放時**把 `minecraft:block.note.X` 轉成 `block.note_block.X`（存檔值不變）；其他改名的原版聲音未轉換。
+  2. 車輛模型方塊的裁切範圍：1.12 為 INFINITE（不做視錐裁切，但只在所在區段可見時畫）→ 依車體＋轉向架幾何（+1 格餘裕）計算（同 TileEntityLight 的處理）。
+- 保留的 1.12 行為：PacketArseSetSound 無權限/距離檢查；GuiSelectModelFilter 反射 `resourceState` 欄位失敗（1.12 也不存在）→ 印出 NoSuchFieldException 後由 GuiSelectModel 處理點選；
+  Sounder 與 SoundRemover 範圍重疊且都作用時每 tick 互相覆寫；字串以平台預設編碼傳送（ARSE 封包）。
+- 測試：`runClient -PrtmAeblockstest`（`jp.ngt.rtm.client.AeBlocksSelfTest`，已加入 tools/regress.sh）46 PASS / 0 FAIL，docs/aeblockstest_*.png；合併 master（port-ae-script、perf-10010）後 `tools/regress.sh` 全部 rc=0、Load errors 0；
+  entityserver 的 load run 在累積多次測試的 run/world 上出現不定 FAIL（移動機械／貨櫃／司機），換成 master 的 run/world 新副本後 41 PASS / 0 FAIL（master 本身同樣 41/0），屬測試世界狀態，非本分支。
+# RTM (AppleExtended 1.12.2 base) → Fabric 1.20.4 移植筆記
+
+## 原則
+- 主體：AppleExtended（`..\AppleExtended`，RTM/NGTLib/MCTE 1.12.2 + fixRTM，LGPLv3）。
+- KaizPatchX（`..\ReplayMod_RTM\KaizPatchX`）特有功能做成相容層，以東杏包驗收。
+- 保留 `jp.ngt.*` 套件/類別/公開方法名稱：追加包 JS 直接呼叫它們。
+- 行為等價：不改 RTM 遊戲邏輯語意。
+- 舊世界轉換：本體完成後內建於 Mod，偵測到舊版 RTM 存檔時自動轉換。
+
+## 腳本相容層（已驗證，見 docs/proto-dynalink）
+舊包 JS 會用 1.7.10 / 1.12.2 的 SRG（`field_70177_z`、`func_70040_Z`）與 MCP 名稱存取 MC 物件。
+
+1. **成員名稱**：Nashorn 15.4 透過 `GuardingDynamicLinkerExporter`（ServiceLoader）掛自訂 dynalink linker，
+   把舊 SRG/MCP 欄位與方法導到 1.20.4 成員或轉接方法。原型已通過：SRG 欄位讀、MCP 欄位寫、SRG/MCP 方法呼叫。
+2. **類別名稱**：自訂 ClassLoader 回傳不同名稱的類別會被 JVM 拒絕（已實測 ClassNotFoundException）。
+   改用 Mixin 攔截 `org.openjdk.nashorn.internal.runtime.Context#findClass` 查別名表
+   （Nashorn 是 jar-in-jar，由 Knot 載入，可被 Mixin）。退路：ASM 動態產生同名轉接類別。
+3. **GL11 / Tessellator / RenderHelper**：提供同名 shim，狀態轉成 PoseStack / BufferBuilder / RenderSystem。
+4. 名稱對照表來源：MCP 1.7.10 (stable_12) 與 1.12.2 (stable_39) 的 SRG→MCP，再人工對到 1.20.4 Mojang 名；
+   範圍以掃描實際追加包 JS 用到的成員為準。
+5. `importPackage` 需要 `load("nashorn:mozilla_compat.js")`（RTM 原本就會載入）。
+
+## 階段
+0. 骨架 ✅、套件包掃描/載入、cfg/state/模型解析器
+1. 車輛實體、轉向架、靜態渲染
+2. 軌道、鋪設、行駛
+3. 腳本相容層（上面 1–3）
+4. 聲音、號誌、ATS、設置物、看板
+5. 多人同步、效能
+6. 舊世界自動轉換
+
+## 建置
+JAVA_HOME = JDK 17，`./gradlew build`。Loom 1.6 / Gradle 8.8（新版 Loom 需 Java 25，不要升級）。
+
+## 追加包盤點（2026-11-10，五個伺服器 mods，去重 298 包）
+- 工具：`java tools/PackInventory.java docs/pack-inventory <mods>...`（`-Djsdump=<dir>` 匯出全部 JS），
+  `java tools/ResolveSrg.java tools/mappings docs/pack-inventory` → `srg-resolved.tsv`（SRG→MCP→1.7.10/1.12.2 owner）。
+- JS 1740 支、SRG 名稱 295 個（全數可解析）、Java 類別參照 328 個。
+- **版本判斷**：大量腳本以 `RTMCore.VERSION` 分支（含 "1.7.10" / "2.4" / "KaizPatch"）。
+  方針：VERSION 回報 1.12.2 風格（含 "2.4"）讓雙版本腳本走 1.12.2 分支；
+  名稱轉接器同時收 1.7.10 與 1.12.2 對照，讓只寫 1.7.10 的腳本也能動；KaizPatchX 專屬 API 另外實作。
+  若之後遇到需要「每包不同人格」的情況，可在 linker 以呼叫端腳本類別判斷所屬包。
+
+## 結構決定（2026-11-10）
+- **單一 source set**：`@SideOnly(Side.CLIENT)` → `@Environment(EnvType.CLIENT)`（Fabric 會在伺服器端剝除，等價）。
+- **Kotlin**：fixRTM 是 Kotlin，加入 `org.jetbrains.kotlin.jvm 1.9.22` + `fabric-language-kotlin`；.kt 放 `src/main/kotlin`。
+- **移植流程**：`port-wip/` = 尚未移植的原始碼（main/fixrtm/cr/main-resources；2026-11-14 已全部清空並刪除，見文末「port-wip 清空」）。`tools/port.sh <path>` 搬檔並套 `tools/remap.sed`，
+  `tools/cj.sh [N]` 編譯並列錯誤。**不要對已搬過的路徑重跑 port.sh**（會把檔案清空）。
+
+## 正式環境名稱（重要）
+正式環境 MC 類別/成員是 intermediary 名（`class_1657`、`method_xxxx`），字串名稱不會被 Loom 轉換。
+因此**別名表與成員表一律用 Java 程式碼表達**（`Blocks.class`、`Entity::getYRot`、lambda），絕不用字串反射。
+副作用：開發環境中 Mojang 名稱可能「剛好」能被腳本呼叫到，正式環境不行；驗收以正式 jar 為準。
+
+## 舊 GL 模擬層（`jp.ngt.ngtlib.renderer.compat`）
+- `LegacyGL`：modelview/texture/projection 矩陣堆疊、固定管線狀態（顏色、enable bits、blend、alpha test、depth、
+  polygon offset、lightmap 座標、綁定貼圖）、attrib stack。
+- display list = op 序列；其中的幾何體上傳成 GPU `VertexBuffer`，replay 時以當下矩陣繪製（效能特性同 glCallList）。
+- immediate（glBegin/Tessellator）→ 共用 DYNAMIC VertexBuffer 立即繪製。
+- shader `rtm:legacy_gl`（NEW_ENTITY 格式）：貼圖×頂點色×glColor、GL_LIGHTING（MC 雙光源）、lightmap（uniform 或每頂點）、
+  alpha test（GL_GREATER）、texture matrix（`GLHelper.preMoveTexUV`）、霧。
+- 入口：原版 renderer 呼叫 RTM 時 `LegacyGL.begin(poseStack.last().pose())` … `end()` + `restoreVanillaState()`。
+- `compat.GL11` 繼承 LWJGL3 GL11（常數與未模擬函式照常可用），以 LWJGL2 簽名覆寫固定管線函式。
+  移植 Java 程式碼時 `org.lwjgl.opengl.GL11` import 改指向它；腳本透過類別別名取得。
+- 尚未處理：半透明排序、GL_SELECT（滑鼠拾取）、glGetTexImage。
+
+## 腳本相容（`jp.ngt.rtm.compat.script`）
+- `LegacyClassAliases` + `mixin/NashornContextMixin`（攔截 `Context#findClass`）→ Java.type / Packages / importPackage 都吃別名。
+- `LegacyMembers`（表）+ `LegacyMemberLinker`（dynalink）+ `LegacyLinkerExporter`（META-INF/services）。
+- `LegacyMappings`：依 `srg-resolved.tsv` 使用次數逐步補齊；目前先放 TileEntity/BlockPos/Entity/World 常用項。
+
+## 追加包資源橋接（`jp.ngt.rtm.compat.pack`）
+- 實測（`tools/AssetPathCheck.java`）：貼圖 35790 中 21004、聲音 4145 中 2638、腳本 1632 中 1357 的路徑
+  不合 1.20.4 ResourceLocation 規則（多為大寫，少數 `()+`、空白、非 ASCII）。
+- `PackPaths.sanitize`：合法路徑不變；否則轉小寫（同 1.12 RL）並把剩餘非法字元換成 `_uXXXX_`。逐字元轉換，
+  前後綴合法時可組合。**RTM 由追加包名稱建 ResourceLocation 時一律經過它。**
+- `RTMPackResources`：以 fixRTM `FIXFileLoader` 的包清單（mods 內 zip/資料夾）建立 sanitized→原始 entry 索引，
+  作為一個常駐的 client resource pack（`ClientPackSourceMixin` 掛在 `BuiltInPackSource#loadPacks`）。
+  - 同名檔案：先找到的包優先（同 1.12 資源順序）。
+  - `sounds.json`：同 namespace 全部合併（重複事件串接 sounds、`replace` 覆蓋），事件名與音檔名 sanitize。
+  - `listResources` 只列出 `sounds/**.ogg`（1.20 SoundManager 需要），其餘刻意回空，並封鎖 `shaders/ font/ blockstates/ models/block/ models/item/ texts/`：
+    避免 1.20.4 掃目錄的載入器吃到 1.12 格式檔。其餘以精確查找提供。
+- TODO：1.12 `.lang` 翻譯檔 → 自行解析後注入（1.20.4 只讀 json lang）。
+
+## 第 0 階段（2026-11-10 完成）
+- `./gradlew runServer -PrtmAutostop`（埠 25599，載入完自動停）→ 東杏 Train/Rail、LiPackS、台中捷運 共 1534 資源、0 錯誤。
+  `/rtm packs`（op 2）列出各類型數量與錯誤（`PackLoadReport`）。
+- 給 Minecraft 查找（TextureManager/SoundManager）的位置一律 `PackPaths.toMinecraft(raw)`；RTM 自己經 FIXFileLoader 的查找保留原始名。
+- `NGTJson` 加了 `File` 的 Gson adapter（Java 17 無法反射 File），序列化格式同原本。
+- 決定：client 端仍在 onInitialize 開始讀包（平行、較快）；需要 GL 的 model 建構必須在 render thread 進行（render 移植時處理）。
+- 待辦：RTM.cfg / fix-rtm.cfg 讀取（沿用 Forge cfg 格式以便伺服器設定照用）；RTM 內建資源（預設模型等）放入 src/main/resources；
+  construct thread 改 daemon（失敗時不必等 watchdog 60 秒，崩潰語意不變）。
+
+## 網路層（`jp.ngt.rtm.compat.net`）
+- Forge `SimpleNetworkWrapper` / `IMessage` / `IMessageHandler` / `MessageContext` / `ByteBufUtils` / `TargetPoint` 同 API 替身；
+  每個 wrapper 一個 Fabric play channel（`<name>:main`），payload = 1 byte discriminator + toBytes。
+- 處理器在網路執行緒上直接執行（同 Forge 1.12 的時序）；回傳非 null 會回送給發送端。
+- 追加包 JS 會呼叫 `RTMCore.NETWORK_WRAPPER.sendToAll(new PacketFormation(...))`，名稱與簽名不可改。
+- `tools/remap.sed` 已加入 import 對應；`TargetPoint` 的 int 維度改為 `ResourceKey<Level>`（或傳 Level）。
+
+## 舊方塊表（`jp.ngt.rtm.compat.legacy.LegacyBlocks`）
+- 1.7.10/1.12 的「方塊 id + meta」↔ 1.20.4 BlockState，用原版 `BlockStateData`（flattening 表）＋ DataFixer
+  BLOCK_STATE 升級到目前版本產生——與原版升級舊世界的結果完全一致。舊世界轉換器也用這張表。
+- 舊方塊以 `LegacyBlock` 物件代表（`Blocks.stained_glass` 等），讓腳本 `getBlock(..) == Blocks.X` 照常成立；
+  `getBlockMetadata` 由 BlockState 反查（無法精確表達的狀態取屬性最相符者）。
+- `tools/GenLegacyFields.java` 由 MCP 資料產生 `LegacyVanillaFields`（Blocks/Items 的 SRG 與 1.7.10/1.12 名稱）。
+- 驗證：4080 狀態、254 方塊、683 個 Blocks 欄位全數解析；stained_glass:14→red_stained_glass、wool:5→lime_wool、
+  oak_stairs:2→facing=south、getIdFromBlock(stained_glass)=95。
+- 待辦：Items 同樣處理（染料 meta 等）；dynalink 型別轉換 LegacyBlock→Block（腳本把 Blocks.X 傳給要 Block 的 Java API 時）。
+
+## Mojang 名稱後備查找（正式環境）
+- 問題：正式環境成員名是 intermediary，連「1.12 MCP 名 = 1.20.4 Mojang 名」的成員（getFloat、getX…）腳本也找不到。
+- `tools/GenMojmapIndex.java` 由 Loom 的 1.20.4 tiny mappings 產生 `rtm/mojmap-index.txt.gz`（named≠intermediary 的 62571 成員，520KB）。
+  **升級 MC 版本時要重新產生。**
+- `MojmapIndex`（僅正式環境載入）+ `ReflectiveCall`（多載以參數數量/型別選擇，JS 數字/字串轉換）接在 `LegacyMemberLinker`
+  的手寫表之後：手寫表優先（名稱不同或語意不同者），其餘 MC 類別及其子類（RTM 實體等）走後備。
+- 正式伺服器驗證：MathHelper.sin/floor/clamp(int/float 多載)、NBTTagCompound.putFloat/getString/contains、
+  BlockPos.distManhattan/above()/above(int) 全部正確。
+- 因此手寫的 `LegacyMappings` 只需要涵蓋「改名或語意改變」的成員。
+
+## 第 1 階段：註冊骨架（2026-11-11）
+- 方塊 44、物品 84、BlockEntity 型別 44、創造分頁 3（名稱與 1.12 相同，modid rtm）。meta → `meta` IntegerProperty，
+  完整對照見 `docs/block-meta-map.md`；所有 RTM 方塊實作 `ILegacyMetaBlock`（1.12 getStateFromMeta）供轉換器使用。
+- BlockEntity id：1.12 存 `minecraft:<key>`，現為 `rtm:<key 小寫>`（轉換器對應）。
+- 決定：TE 驅動的亮度 → 方塊狀態的 light 屬性由 TE 同步；`ItemUtil.writeToNBT` 存字串 id（轉換器處理舊數字 id）。
+- **與 1.12 的已知差異（平台限制）**：有耐久的物品（鋼鋸、船槳）1.20 不能堆疊，只能 1 個。
+- 測試環境：東杏/台中包引用 `RTM-ScriptsSoundLib` 的聲音腳本，run/mods 必須一併放入（1.12 缺腳本同樣報錯）。
+
+## 第 1b 階段：封包 + 軌道（2026-11-11）
+- 封包：NGTCore.NETWORK_WRAPPER("ngtlib")、RTMCore.NETWORK_WRAPPER("rtm") 依 1.12 順序註冊；未移植的以 `RTMPacket.skipPacket()` 保留 id。
+  網路層修正：同一訊息類別在兩端用不同 id 註冊（PacketNotice 0/1）時依 Forge 方式處理。
+- 軌道：標記、直線、曲線、分段、道岔可在遊戲中建造並正確渲染（docs/railtest.png、railtest_switch.png；`./gradlew runClient -PrtmRailtest`）。
+- y<0（1.12 不存在）：RailMap 方塊 Y 改用 floor；PacketCustom 的 y<=0 判斷改用世界最低高度；座標查找延伸到最低高度。
+  決定：`PacketSelectResource` 以 y<0 表示「實體」的約定改用專用標記值（Integer.MIN_VALUE），因為 1.20 方塊可在 y<0。
+- 道碴 NBT 寫 1.12 方塊名 + meta，經 `LegacyBlocks` 解析（1.12 snow 方塊 vs 1.20 snow 層的歧義），舊世界資料可原樣讀取。
+- **已採用 KaizPatchX 修正（使用者決定 2026-11-11）**：原 AppleExtended `createSectionedRail` 先放所有 base 再放 core，core 落在前一段 base 上時
+  `breakLogicalRail` 刪掉整條軌道。現依 KaizPatchX 27c0295 改為 core 先放、base 後放（與 1.12 AppleExtended 的已知差異）。
+
+## 第 1c 階段：車輛（2026-11-11）
+- 東杏 TK5000、內建 223 可放置、渲染（含 render script、駕駛台儀表）、運轉、乘坐、發聲；專用伺服器可生成/存檔/讀檔。
+  `-PrtmTraintest`（docs/traintest*.png）、`-PrtmTrainServertest`。軌道順序修正後 `-PrtmRailtest` 重驗通過。
+- 實體：rtm:floor/bogie/electric_car/diesel_car/test_car/freight_car/tanker（追蹤範圍 1024、間隔 2 tick，同 1.12）。
+- LegacyGL：alpha test 支援全部 glAlphaFunc 模式（8-bit 精度比較）；lightmap 開關旗標。
+- 決定：
+  - PacketVehicleMovement 的「已移除」標記改 Integer.MIN_VALUE（y<0 合法），同 PacketSelectResource。
+  - PacketVehicleMovement 改在 client 主執行緒處理（1.20 的 client world 不允許網路執行緒存取實體，否則會有並行修改崩潰）。
+  - `EntityVehiclePart.getVehicle` → `getParentVehicle`（與 1.20 `Entity#getVehicle` 衝突）；腳本仍可用舊名。
+- 保留的 1.12 bug：轉向架生成後至少存活 100 tick；區塊重載後 floor 重複；NotifyUntracked 的 "entry not found" 日誌；
+  聲音系統數個（hornSoundRange 無效、fixSoundName 不比對無 domain 名稱、名稱表不清除、音量淡出重複套用）。
+- 1.12 崩潰改為記錄：座位被生物佔用時右鍵 → 1.12 NPE 崩潰，現僅記錄。
+- 待辦：Java class 模型（ModelBase 層，kiha600 與內建轉向架依賴）、下車找空位（1.12 有，未重現）、設置物/貨物/NPC/汽車等實體、
+  GUI、ATS（需 ARIS）、電線（集電弓高度）、車內燈光（GL lights）、光照漸層、chunk loader 存檔。
+
+## KaizPatchX / AppleExtended 行為選擇（使用者逐項決定 2026-11-11，全域套用）
+調查：`docs/kaizpatchx-compat-survey.md`。K = KaizPatchX、A = AppleExtended。
+| # | 項目 | 採用 |
+|---|---|---|
+| 1 | JSON `offset` 套用到號誌/機械 | A（號誌、機械也套用；使用者 2026-11-11 由 K 改為 A） |
+| 2 | 對準時 outline pass 253、燈光/方向幕所在 pass | K（燈光、方向幕在主 pass；不傳 253 給腳本） |
+| 3 | 車體搖晃、逐節光照漸層、車輛 Y 偏移 | K（無） |
+| 4 | 軌道 renderRailStatic | K（display list 快取、分段全域索引、max(length*2, minimumSplit) 取樣） |
+| 5 | useCustomColor 染色 | A |
+| 6 | 號誌旋轉/縮放順序 | A |
+| 7 | 座位 | 先 `seatPosF`，沒有才 `slotPos`，再沒有才舊 `seatPos` |
+| 8 | `vibration` | K（無效果） |
+| 9 | `collisionParts` | A（生效） |
+| 10 | 號誌值 -1 | K（-1..127） |
+| 11 | SoundUpdaterTrain 細節（ATS 鈴只在控制車等） | K |
+另外不衝突的補齊項目一律加入：K 專屬聲音欄位、getModelSet 等舊 API、VecHelper、Loader.isModLoaded("fix-rtm")=true。
+世界資料差異（Transponder、坡道軌道、markerStraight/Void、TEConnector、DataMap Namespace/List）於第 4 項世界轉換處理。
+- 實作備註（KaizPatchX 行為代理，2026-11-11）：
+  - 第 3 項保留 `getVehicleYOffset`：K 的列車 posY 已含 TRAIN_HEIGHT、A 沒有，移除會讓列車下沉 1.19 格；保留才與 K 畫面一致。
+  - 第 2 項：`PartsRenderer.shouldRenderOutline` 恆為 false（號誌/機械的 ModelObject 一併適用），ActionParts 的高亮在 LIGHT pass 畫（同 K）。
+  - 第 4 項：腳本錯誤拋出 "On init script : <name>"，與 K 一樣會讓客戶端崩潰。
+  - `sound_Reversal` 只在有設定時播放（K 會退回撥桿聲；照 K 會改變 1.12 包的行為，故不採用）。
+  - `Loader.isModLoaded`：`fix-rtm` 與 `appleextended` 皆回傳 true（本移植以 AppleExtended 為基礎，SRBX 走其 AE 分支，所需類別已移植）。
+  - `setGettingPower` 不存 NBT（同 A）；StopMarkerLED 每 tick 校正，重開後即恢復。
+  - Keyboard 替身補上 `getKeyName` / `getKeyIndex`（NGTOBuilder 用 39 次）。
+
+## 第 2 段：號誌、電線、設置物（2026-11-11）
+- `-PrtmSignaltest`：列車經過偵測器 → 兩個號誌（LiPackS shokuto3、內建 3color）0→1→5；集電弓讀實際電線高度；
+  ATC、車檔、平交道遮斷桿、探照燈（通電後方塊亮度 0→15）。docs/signaltest_*.png。`-PrtmTrainServertest` 含號誌鏈與架空線存讀檔。
+- 已移植：電線網路（Connection、ElectricalWiring/ConnectorBase/Connector、DummyEW、WireManager）、ATC/偵測器/車檔實體與放置、
+  PacketWire/PacketSignalConverter、無線轉換器 chunk loader、PermissionManager 的 EDIT_ORNAMENT 檢查、各類渲染。
+- 移植決定：
+  - 已載入的配線 TE 用每個 Level 的集合追蹤（1.20 沒有全域 TE 清單）；同理標記方塊。
+  - Dummy 配線 TE 借用絕緣子的 BlockEntity 型別（1.20 拒絕未註冊型別）。
+  - TE 驅動亮度用 `light` 方塊狀態屬性，每次變化一次方塊更新；隨機亮度看板（-16）可能接近每 tick 更新。
+  - BE renderer adapter 跑 pass 0 與 pass 1（pass 1 開 blend、不寫深度，同 1.12）。
+  - chunk loader ticket 隨每個 Level 存檔（data/rtm_chunk_tickets.dat，RTMChunkTicketData），載入時同 Forge 1.12 交還 loader
+    （ENTITY 票等實體載入，找不到即丟棄；不會存檔的實體＝轉向架的票不存）；有 RTM 票時世界不因無玩家 300 tick 後停止實體更新
+    （Forge 持久區塊行為）。每張票用獨立的 1.20 ticket key（列車與轉向架不再共用、互相解除）。測試：-PrtmTickettest（跑兩次）。
+- 保留的 1.12 bug：新接線的號誌在偵測器狀態改變前維持 0；WireManager 不會因方塊破壞/卸載移除電線；WireManager 在單人時
+  伺服器與客戶端執行緒共用未同步的 map；RenderSignal 把方塊方向當 partialTicks 傳給底座 TE renderer；TileEntityLight 丟棄旋轉後法線；
+  設置物破壞音不會播；移除的無線轉換器留在頻道表。
+- 待觀察：兩個相鄰新標記偶爾建軌失敗（"no suitable switch type"）。可能是測試場景殘留標記被當成道岔；搜尋結果排序用
+  hashCode 相減（AppleExtended 原寫法）順序不固定。尚未判定為移植問題。
+- 內建 223 的集電弓頭距電線約 0.8 格：模型比 config 的 pantoPos 短約 1 格，屬內建內容本身（1.12 相同）。
+- TODO：Connector/ElectricalWiring/Signal/SignalConverter/Speaker/TicketVendor/設置物的 GUI、售票機物品欄、號誌下方原版 BE（箱子等）不繪製、
+  PacketMovingMachine/MoveMM、ARIS 版 ATS。
+
+## ATSAssistMod（使用者指示 2026-11-11）
+- 不包含、不模擬 ATSAssistMod（`jp.kaiz.atsassistmod.*`）；先前加的 `getTCC` 替身已移除。
+- 需要為 ATSAssistMod 另外適配的追加包（E233 and E133_v3.96、E133-NL、10010型_TIMS試作的相關部分等）不列入測試；
+  其行為等同於在未裝 ATSAssistMod 的 1.7.10 伺服器上執行。
+- 之後（第 5 項，2→3→1→4 完成後）：把 ATSAssistMod（github.com/Kai-Z-JP/ATSAssistMod，GPL-3.0；另有 C-TREC 的 1.12.2 非官方移植可參考）
+  移植為**獨立的** Fabric 模組（依賴本移植、不併入 RTM 本體），完成後再把依賴它的包納入測試。
+
+## 第 3 段：GUI（2026-11-11）
+- `-PrtmGuitest` 12 項全 PASS（伺服器端確認效果），docs/guitest_*.png：模型選擇（列車/號誌/軌道、3D 預覽）、駕駛面板
+  （物品欄/設定/機能、customButtons → DataMap）、標記、號誌轉換器、看板、材質選擇、貨車物品欄、售票機、喇叭、車站、偏移 GUI、
+  車內 HUD、腳本 GuiScreen（SRBX 式 Java.extend）。專用伺服器 0 錯誤、不載入客戶端類別。
+- 相容層 `jp.ngt.rtm.compat.gui`：GuiScreen→Screen、GuiContainer→AbstractContainerScreen（共用 LegacyScreen），
+  drawScreen 等在 LegacyGL 區段內執行；LWJGL2 式輸入事件；GuiButton/GuiTextField/FontRenderer/RenderItem 等替身；
+  1.12 版面貼圖（widgets/tabs/stats_icons）由 1.20 sprite 每次重載重組；openGui 路由同 FML（IGuiHandler、id 同 1.12、`rtm:open_gui`）；
+  GL_SELECT 以 CPU 模擬（標記錨點拖曳可用）。腳本別名：GuiScreen、GuiButton、FontRenderer、GlStateManager（22 方法）等。
+- 修正：JS 數字轉 int 用 ToInt32 規則（`0xC0…` 顏色不再被截斷）。
+- 決定：Swing 視窗（載入進度/顏色/DataMap/字型）照 1.12 只用 Swing、不做備援。1.20 client Main 會無條件設 java.awt.headless=true，
+  且 AWT 快取第一次 isHeadless() 結果 → 在 RTMCore.onInitialize 最前面改回 false（macOS 除外，AWT 與 GLFW 主執行緒不相容）；
+  關閉容器時手持物品依 1.20 放回物品欄（原版容器行為，非 RTM 邏輯）。
+- 偏離：預設 transferStackInSlot 回傳 EMPTY（1.12 會無限迴圈）；物品欄鍵只在按下瞬間送出。
+- 保留的 1.12 bug：模型選擇 "cansel" 按鈕在畫面外、`Inventory_FreightCar` 未翻譯、自訂按鈕文字溢出／空陣列 "Out of range"、
+  InventoryVendor remove 無效；transferStackInSlot 回傳 null（1.12 NPE）改記錄略過。
+- TODO：工作台（RecipeManager）、移動機械、油漆工具、裝飾方塊、NPC/Motorman、貨櫃、相機、砲台 HUD、瞄準鏡/NVD、MacroRecorder、
+  AppleConfig GUI、MCTE、ARTPE/ARSE；選擇模式下顯示清單幾何不繪製也不參與命中。
+- K/A GUI 差異：待使用者逐項決定。
+- **GUI 的 K/A 選擇（使用者逐項決定 2026-11-11）**：1 駕駛面板 K；2 按鍵 K（集電弓鍵、終點前後鍵、跳躍＋A/D 開門）；
+  3 模型選擇 K（不分大小寫搜尋、鍵盤捲動、固定預覽角度、軌道/標記物品設定畫面）；4 標記 GUI K（無 Line Script 欄）；
+  5 材質選擇 K（顯示名稱、選完關閉）；6 車站 K（寬/高/深欄）；7 喇叭 A；8 售票機 K（價格畫面）→ 2026-11-14 改為 A（見文末「售票機 GUI 改為 AppleExtended 行為」）；9 車內 HUD K；
+  10 偏移 GUI A；11 K 專屬 GUI（DataForm、設定畫面）加入。
+
+## 第 1 項：class 模型與 NGTO（2026-11-11）
+- `-PrtmModeltest`（docs/modeltest_*.png）：kiha600、標準 class 轉向架、礦車、BigChest、cross seat、missing 模型、
+  NGTO 列車（モ1600）、NGTZ（含 render script）、NGTOBuilder2.3.1 的樹/花草、NGT-100/SteveCar/musashi。
+- 相容層 `jp.ngt.ngtlib.renderer.compat.model`：1.12 ModelBase/ModelRenderer/ModelBox/TexturedQuad 等（1.12 頂點順序、box UV、
+  鏡像、Z→Y→X 旋轉；renderWithRotation 保留 1.12 的 Y→X→Z）；每個 renderer 的 display list = 一個 static mesh。`remap.sed` 已加模型類別對應。
+- 包內 `.class` 模型：AppleExtended 只載入 4 個內建；不做通用載入（1.7.10 編譯的類別本來也無法在 1.20 執行）。
+- NGTO 方塊：調色盤存 1.12 名稱+meta → `minecraft:` 經 LegacyBlocks、其他 mod 名稱經 1.20 註冊表＋1.12 meta 規則、數字 id 經 byId；
+  未知名稱 → air（同 1.12）。鄰接相依形狀（柵欄、玻璃片、樓梯、門/雙格植物）依結構重算；光照依 1.12 規則（全亮）。
+- `ModelSetContainer` 改在 client 建模型。
+- 決定：MCTE 需要移植（NGTO Builder v1.x 的 render_Liner.js 依賴 MCTE，缺少時模型載入崩潰）→ 提前與第 4 項並行。
+  BigChest：1.15 起原版箱子貼圖排列改變 → 執行時重排成 1.12 排列（TODO，貨櫃尚不能生成）。
+- 已知限制：NGTO 內的方塊實體掛在真實 client world（1.20 無法建立假 Level），雙箱子可見差異。
+- 保留的 1.12 bug：NGTO 第一幀不顯示；已載入 NGTO 清單無上限（K 上限 256，僅效能）且 hashCode 近乎常數；南北向光照取上方方塊；
+  sculpture 模式面檢查多一格；box 模型只以第一次的 scale 編譯；NGTZ 大小框只取最後一個部件。
+- TODO：NGTO 內存的實體不生成；`NGTObject.toTemplate` 回傳空；`TileEntityCustom.setPos` 到其他位置；方塊渲染失敗只記錄一次。
+- 待觀察：複製來的世界第一次跑時，傳送後約 10 tick 內放標記偶爾建軌失敗（改動前就有，重跑通過）。
+- **GUI K 版完成（2026-11-11）**：11 項全部實作，`-PrtmGuitest` 36 項全過（docs/guitest_k_*.png）。新封包（RTM 頻道接在舊 id 後）：
+  PacketRailItemSettings 21、PacketMarkerItemSettings 22、PacketStationData 23、PacketDataForm 24；新 GUI id 在 `KaizGuiIds`。
+  車站同時寫 `station_name` 與 `StationName` + Width/Height/Depth（舊資料預設 8/3/8）；DataMap 加 List 型別。
+  `config/rtm.cfg` 以 Forge 格式讀寫（第二個 main entrypoint `RTMConfig`）；K 的設定畫面經 Mod Menu 開啟（列出 1.12 RTM.cfg 項目）。
+  Swing 實測：client 端 isHeadless()=false，讀包進度視窗、DataMap 編輯器、顏色選擇、看板字型清單皆可開啟。
+  與 K 的細節：套用軌道設定時 AutoSplit 重設為 true（同 K）；shift 點道碴只顯示一次（K 會無限遞迴）；新按鍵名無翻譯（同 K）；
+  notDisplayCab 時腳本 renderGui 仍執行。
+
+## 新增 K/A 決定（使用者 2026-11-11）
+- 設置物（TileEntityPlaceable 系）的變換順序 = K：offset 在依方塊朝向旋轉之後套用，旋轉 Rz·Rx·Ry。（JSON config `offset` 仍為 A，見第 1 項。）
+- 編成重建 = K：讀檔時找不到所屬編成（或 EntryPos ≥ Size）→ 依列車記錄的 FormationSize 重建，而非變成單節新編成。
+
+## 建置與整合（2026-11-11）
+- Mod Menu 必須 `modCompileOnly(...) { transitive = false }`：否則它帶入的 fabric-api 模組讓 Loom 不再套用 Fabric API 的
+  transitive access wideners（BlockEntitySupplier、BlockEntityRenderers.register 等變成無法存取）。
+- 第 4 項轉換器 WIP（`wip/world-converter`）已合併（1e3a4ec）；自創二代目副本：RTM 方塊/BE/實體數量與 1.7.10 原檔一致。
+- MCTE 已在 master（a11e9c3）。選取高度決定（使用者 2026-11-11）：1.12 以 y ≤ 0 表示「無選取」，改為以 1.20 世界底部為界
+  （可選取/編輯負高度區域）。
+
+## 修補（2026-11-11）
+- **GL11 常數（重大）**：Nashorn 只看得到類別自身宣告的 static 成員，compat `GL11` 繼承 LWJGL GL11 的常數對腳本不可見，
+  `GL11.GL_*` 全是 undefined→0（glEnable/glDisable(0) 約 2 萬筆 GL_INVALID_ENUM；BasicWire 以 mode 0 繪製→號誌接線不可見）。
+  現在 compat GL11 重新宣告全部 528 個常數（`tools/GenGL11Constants.java`）；core profile 不支援的 enable 能力與查詢參數存於 LegacyGL 狀態；
+  補 glTexParameteri / glGetTexEnvi / glGetFloat(pname)。各測試 GL debug 訊息 0。**同理：腳本可見的 shim 類別不能只靠繼承提供 static 成員。**
+- 電線接點 = K 的 updateWirePos（安裝面旋轉→X(pitch)→Y(yaw)→Z(roll)→offset，不套 scale；每次讀 NBT 後重算）。
+  K 本身的限制照搬：有 pitch/roll/scale 時線頭偏離模型。
+- MCTE：補 ItemStack.func_77978_p / NBTTagCompound.func_74764_b（`jp.ngt.mcte.MCTEScriptMembers`）；`-PrtmMctetest` 26/26；
+  負高度選取依決定改為世界底部。undo = K（使用者 2026-11-11）：寫回方塊時同步 client（1.12 不同步，client 殘留已撤銷方塊）。
+- **模型包 construct 競態／專用伺服器啟動卡住（2026-11-11）**：fixRTM 以執行緒池平行 construct，`ModelPackManager` 的
+  resourceCache / scriptCache / modelCache 是 HashMap，擴容中 `containsKey` 成立但 `get` 回 null → `getResource` 回 null →
+  `FIXFileLoader.getInputStream` NPE（BR2000 等，偶發）。改 ConcurrentHashMap，`RTMClassModels.getModel` 加 synchronized
+  （1.12 AppleExtended 有同一競態；非行為變更）。construct 失敗照 1.12 fixRTM：交出 crash report、modelConstructed 維持 false；
+  但 port 的專用伺服器在載入世界前等待模型（1.12 是下一個 tick 才 crash），所以等待迴圈改為重拋該 crash
+  （存 crash-reports 後停止，世界未載入／未轉換），並記錄「N of M model sets failed to construct」；
+  載入執行緒放棄等待，免得非 daemon 執行緒讓 JVM 不結束（1.12 專用伺服器靠 System.exit）。
+  驗證：166 包 `-PrtmAutostop` 8/8 完成（修改前 8 次也未重現，屬偶發）；故意壞包 → crash report、程序結束。
+
+## 第 4 項：舊世界轉換結果（2026-11-11，3d4b08f）
+- 四個世界副本：RTM 方塊實體/實體數量與原檔一致（Niura 10 種、自撞 23 種、台中 1.12.2 全部、東杏 27 種）。
+  東杏載入後少 31 個（26 軌道底座+核心於 -367 23 -218 `baru1067mm_pit`（在指令方塊上）、閘機 -2255 37 2754、平交道 463 44 -5875 / -5755），原因待查。
+- 修正：未對應的數字 id 移除（不再被原版依數字誤讀：東杏 165→黏液塊、21 萬地獄方塊→半磚/柵欄門）；MCTE → `mcte:`；
+  專用伺服器等追加包讀完才載入世界（否則 13 個看板 NPE 被丟）；模型建構中開世界改為等待；Java 17 下非 UTF-8 檔名 zip 以 MS932 重試；
+  fixRTM dummy model set 移植。腳本別名：AxisAlignedBB、func_177228_b、Vec3/Vec3d、EnumFacing、EnumDyeColor 等約 90 個成員。
+- 其他模組方塊（docs/world-conversion/other-mod-content_*.tsv）：UpToDate（Niura 3.7 億、自撞 9.1 億、東杏 1430 萬）→ 對照到 1.20.4 原版（進行中）；
+  chisel 與 asphaltmod **轉成空氣**（數量過大，使用者 2026-11-11 改變決定；做成資料驅動規則，日後可改）；
+  其餘模組（oe、h10bm、stationsMod/eki、ForgeMultipart、C&B、ATSAssistMod、未對應數字 id）**保留為佔位方塊**
+  （使用者決定 2026-11-11）：佔位方塊不帶 BE，原始資料按區域另存，可日後還原（ATSAssistMod 移植後自動還原）。
+- 不支援資料：Transponder、installedObject meta 24、坡道軌道、markerStraight/Void 在四個世界皆 0；佔位：子彈（自撞 4、東杏 197）、
+  東杏汽車 7（建設用載具）與飛機 2、台中 NPC 5；東杏孤立轉向架 10 丟棄。
+- 東杏世界需要自撞地圖 mods 裡的 `MhnElecSoundlib` 才能啟動（東杏伺服器 mods 中沒有）。
+- 東杏世界的驗證延後到「完全移植」後的總體檢驗（使用者 2026-11-11）；在那之前只用 Niura / 自撞 / 台中副本測試。
+- `-PrtmWorldshot -PrtmWorldshotF3 -PrtmWorld=<save>`：保留 HUD 並開 F3（證明 1.20.4/Fabric）；鏡頭自動找空曠視點。台中捷運 F3 截圖：docs/f3/。
+- 轉換器待修：1.12 的 `data/map_*.dat`（地圖物品）讀取失敗 "Invalid map dimension: null"（資料檔沒加 DataVersion，原版未升級）。
+- 台中捷運發車標腳本 `[EditableDepSign] File Not Found`：使用者確認是測試環境沒有提供其 JSON 設定檔所致，不是移植問題，不處理。
+
+## 排定：渲染效能對照測試（使用者要求 2026-11-11；UpToDate 對照表完成後執行）
+- 1.12.2 端：AppleExtended 開發環境（`..\AppleExtended`，runClient），未轉換的台中捷運原始世界**副本**＋台中 mods 的包。
+- 1.20.4 端：**正式 jar**（含 MojmapIndex 反射後備的成本）＋轉換後副本＋同一組包。
+- 相同條件：同位置/視角、同解析度與視距、關垂直同步；有列車／無列車兩種情境；量平均 fps、1% low、frame time。
+- 若差距來自 LegacyGL 每網格繪製或腳本反射呼叫 → 優化（合併網格繪製、為腳本常用方法建立快取呼叫路徑），且不得改變行為。
+- 原版 bug 修補（使用者同意 2026-11-11）：1.20.4 `IOWorker#loadAsync` 對尚未寫入的 pendingStore 直接回傳同一份 tag，
+  與 IO 執行緒寫檔並行修改時造成 CME / 區塊損壞（EOFException → 區塊重新生成）。以 IOWorkerMixin 改為回傳複本
+  （`ChunkStorage#upgradeChunkTag` 對任何區塊都會 put/remove `__context`；Mojang 後續版本同樣改成複本）。其餘原版行為不變。
+  驗證（自撞地圖新副本、`-PrtmWorldtest -PrtmWorldtestAll`、203384 區塊）：修補 2 輪 store/read 失敗皆 0；
+  同時並行的未修補對照 1 次（CME → 同區塊 EOF），先前未修補 3 輪為 5 / 11 / 0 次（偶發）。
+
+## 合併（2026-11-11 晚）
+- IOWorkerMixin（09a0a9a，另開對話）：只在 loadAsync 讀到 pending store 時回傳複本；已檢查。
+- 裝飾物渲染（wip/ornament → 31a2fd3）：RenderOrnament（日光燈、管線、鷹架、鷹架樓梯、架線柱 linepole/framework、植物）、
+  RenderSignBoard（含 FontImage 的 AWT 文字繪製與貼圖上傳）、RenderRailroadSign、RenderFlag、RenderPaint；ModelSetOrnament 現在會建模型
+  （之前從未建構，這類方塊全部隱形；台中轉換後 3977 個架線柱）。旋轉順序依 K。`-PrtmOrnamenttest`、docs/ornamenttest_*.png、
+  docs/f3/taichung_poles_*.png。修正：`ItemWithModel.getModelState` 對 meta≠0 的創造模式物品讀成空 State（顏色 0 → useCustomColor 模型全黑）。
+  仍未綁定渲染器：Effect、MovingMachine、Mechanism、Decoration（需 DecorationStore）、Mirror、Converter（A 本身也不畫）。
+  TODO：大型 BE 未依 render box 做 culling（大型裝飾物在其區段離開畫面時會消失）。
+- UpToDate 對照＋其他模組佔位（wip/legacy-mod-content → 4157aac）：145 種 UpToDate 方塊／476 組（13 億方塊）＋33 物品，
+  `docs/world-conversion/uptodate-mapping.tsv`、`-PrtmModcontenttest`；海磷石磚牆 → prismarine_wall（使用者決定），深色海磷石牆維持佔位；
+  chisel／asphaltmod 移除（資料驅動規則）；其他模組 → `rtm:legacy_block`（無 BE）／`rtm:legacy_air`，原始資料存 `<world>/rtm_legacy/placeholders/`，
+  `LegacyPlaceholderStore` 提供查詢/還原；`-PrtmWorldtestAll`：Niura 82k 區塊 202 秒、自撞 203k 區塊 559 秒，數量全部一致。
+- 植物裝飾物隨機大小 = A（使用者 2026-11-11）：依 minRandomScale 隨機縮放無腳本的植物模型（K 存值但不套用）。現行即為 A。
+- AO 陰影修正（2026-11-11）：1.20 依碰撞形狀決定 AO（整格碰撞的架線柱/鋼骨會在周圍壓出方形陰影），改用 1.12 規則
+  `getAmbientOcclusionLightValue`＝material.blocksMovement && isFullCube ? 0.2 : 1.0（LegacyBlockProps.getShadeBrightness，
+  BlockCustom／BlockContainerCustom 覆寫）。docs/ao_fix_compare.png。
+- 效能對照準備完成（2026-11-11）：`..\RTM_RenderBench`（viewpoints.txt、run_1122.sh、run_1204.sh、packs/、pristine/、results/）。
+  1.12.2＝AppleExtended `perf-baseline` 分支（4977105，以 reobf jar 直接啟動，因為 dev 名稱下包腳本的 SRG 呼叫會崩）；
+  1.20.4＝正式 remapJar＋免啟動器 Fabric 0.15.11 client（`jp.ngt.rtm.client.bench`、`-PrtmBench`）。
+  6 個視點（台中捷運：車站外、捷運高架車站、機廠道岔約 2.9 萬軌道格、台鐵架空線號誌、月台內、月台內＋2 輛列車），1920x1080、視距 12、
+  無垂直同步/上限、10G heap 同 G1 參數。正式量測（無其他工作時）：`BUILD=1 ./run_1204.sh measure r1 && ./run_1122.sh measure r1`，再跑 r2/r3 並交替先後。
+  可比性限制：Java 8 vs 17、LWJGL2 vs 3、原版渲染器不同；EkiMod/C&B/ForgeMultipart 在 1.20.4 為佔位方塊、1.12 端缺；BE 數量約差 5%。
+- 設定畫面標示需重開項目（使用者要求 2026-11-11，port 追加）：Property#setRequiresMcRestart（use ServerModelPack、do smoothing、version check、
+  mirror texture size / render frequency），名稱後紅色 *、畫面下方說明列，Done 時若改到這些項目跳出 toast（zh_tw/ja_jp/en_us）。
+  其餘項目按 Done 後立即生效（RTMConfig.syncConfig）。
+- GUI 測試的「駕駛面板車門按鈕」檢查偶發失敗（按下後隔一步就檢查伺服器狀態，時間差）；重跑 36/36 通過。
+
+## 第 5 項 ATSAssistMod（2026-11-11，獨立模組 `..\ATSAssistMod_Fabric1204`，ad3b1ce）
+- 移植 1.8.0-rc.2（與伺服器上的 SNAPSHOT jar 類別一致）；modid `atsassistmod`，依賴 `rtm`；GPL-3.0、保留 Kaiz_JP 署名。
+  jar：`ATSAssistMod_Fabric1204/build/libs/ATSAssistMod-1.8.0-rc.2-fabric1204.jar`（對 RTM 46bda46 建置）。
+- 全部功能：地上子 14 種、IFTTT、車站廣播、保安裝置選擇、DataMap 編輯器；ATC/TASC/ATO/保安（ATACS、R-ATS、Rn-ATS、構內）；16 個封包同 id；
+  `jp.kaiz.atsassistmod.api` 不變（E233 的 getTCC/isTASC 腳本可用）。
+- 舊世界還原：用 RTM 佔位方塊存檔 API 在區塊載入時還原方塊與 TE（自撞副本 107/107 一致）；玩家物品欄的佔位物品也還原（箱子內的尚未）。
+- 測試：專用伺服器 26/26、客戶端 E233 21/21（ATO、構內 25km/h、ATC 30km/h 自動煞車、TASC 停車誤差 0.10 m）。docs/atsatest_*.png（在該 repo）。
+- 偏離／待決定：封包處理改在遊戲執行緒（1.20 不允許網路執行緒改世界）；列車控制器每 tick 執行兩次（同 1.7.10）；VoiceText 無位置音效；
+  IFTTT SetBlock 舊數字 id 無對應時不放置；保安畫面缺「隱藏 HUD」核取框；**原版行為保留（使用者 2026-11-11 決定保留）**：任何客戶端可用封包把任意位置設成地上子、IFTTT JS 在伺服器執行。
+- 回報的 RTM bug：「10010型_TIMS試作」缺零件名稱 → ActionParts.setupOutlineModel NPE 讓全部模型載入失敗（已修正，見下方「alpha 修補」）。
+
+## 其餘實體（wip/entities → 3f33893，2026-11-11）
+- 汽車/船/飛機/台車/升降機（item_vehicle 0–4）、移動機械（mmbb、PacketMovingMachine/MoveMM）、機構模擬、槍砲（子彈、彈匣、瞄準鏡/夜視）、
+  貨物（貨櫃含物品欄、砲台、tie）、流體、NPC/司機（AI、選單、GUI、/trec、/npc、巨集錄製）。id `rtm:<1.12 名>`，NBT 同 1.12。
+- `-PrtmEntitytest` 103/0（docs/entitytest_*.png），`-PrtmEntityServertest` 兩輪 20/0、41/0；回歸通過。
+- K/A 差異：使用者 2026-11-11 決定全部採 A（1.12），以下 K 行為不採用：K 對載具/NPC/貨櫃/砲台存 ModelName；K 的 NPC 死亡掉落物品（A 不掉）；K 的槍每發都要換彈匣；
+  K 的 NPC EntityData、子彈 inData。
+- 模型建構失敗略過（使用者 2026-11-11 決定保留）：`PackLoadReport.failedModel` 記錄，載入完成時在 log 依追加包分組列出完整清單（「RTM 列車包載入不完全 / model packs loaded incompletely」區塊，含模型名、類型、json 路徑、原因），開遊戲後第一次進入世界時聊天欄提示一次（`rtm.packload.incomplete`）。log 用系統預設編碼（原版 Java 17 行為）。JSON 登錄階段的錯誤仍照 1.12 整個停止。
+- 偏離 1.12（使用者 2026-11-11 決定保留）：升降機的伺服器碰撞箱固定在升降機位置（1.12 會漂走，在 1.20 會導致無法使用）。
+- 轉換器已補 1.7.10 實體 id（13db3f4，尚未實測）；TODO：子彈 inTile 數字 id、已轉換世界中這些實體的佔位物件還原。
+
+## alpha 修補：正式版軌道測試失敗、TIMS 包（2026-11-11）
+- 正式 jar「標記不變軌道」查明**不是名稱對應問題**：正式 jar 在全新/重跑/玩家存在遠處的世界上皆可建軌。原因是 traintest 的時序假設：
+  測試世界存檔的玩家在 (452,-57,322)，傳送到 base 後區塊要 6–15 tick 才開始 tick 方塊實體、載入實體；舊測試傳送後 10 tick 就放標記、
+  5 tick 後啟動 → 標記 TE 還沒 tick（RailPosition 為 null，同 1.12 語意）→ rail 0 找不到標記，rail 1 時 4 個標記都在 → 「沒有適合的分岐」；
+  舊列車在清場後才載入，擋住新列車。正式版較慢所以較容易踩到。
+  - 修正：`SelfTestGate`（客戶端 tick 驅動測試等待伺服器端條件）：traintest 先等區域 tick+實體載入再清場，放標記後等標記 tick 過再啟動；
+    失敗時列出附近標記的 RailPosition 狀態。Rail/Model/Signal/Gui 測試仍是固定 tick 間隔（同樣風險，目前通過）。
+  - 全面搜尋同類正式環境問題（字串反射 MC 成員、Class.forName MC 類別、類別名稱邏輯、未 remap 的覆寫、mixin remap=false）：
+    無新發現（TileEntityMarker clearRemoved/setRemoved 在正式 jar 已正確 remap 為 method_10996/method_11012）。
+- 「10010型_TIMS試作」：共用腳本 `ActionParts(..., "panel_2-1")`，此物件只在 Tc 模型。**1.12 AppleExtended 同樣 NPE 且整個模型載入無法完成**。
+  - 偏離 1.12：`ActionParts` 採 KaizPatchX b5ee8c0 行為（缺少的物件不建外框、記錄 error，該零件在此模型無法點選）。
+  - 偏離 1.12（使用者要求：一個壞包不能讓其他包失敗）：模型組建構失敗時記錄錯誤（/rtm packs）並移除該模型組（查找得到 dummy，同未安裝），
+    其餘照常完成載入；1.12 是 crash report 且載入永遠不完成。兩種建構執行緒（fixRTM / UseOriginal）都適用。
+  - 注意：TIMS 包需要 `MugenTrainSoundLib.zip`（缺少時該 4 個模型被略過並記錄，其他包不受影響）。
+
+## 大型模型裁切（wip/be-culling → 892bf81，使用者同意 4 項偏離 2026-11-11）
+- `BlockEntityCulling`（TESR adapter）：1.12 距離判斷 → 以 `WorldRenderEvents.AFTER_SETUP` 取得的 Frustum 測渲染範圍；範圍超出原點 16³ 區段者
+  `shouldRenderOffScreen`；範圍快取在 TileEntityCustom（每 20 tick 與 load 時重算）；全域 BE 每幀只畫一次（1.20 原本畫兩次）。
+  `-Drtm.cullmode=1.12` 可切回 1.12 規則。
+- 偏離 1.12（皆經使用者同意）：(1) 機械/裝飾物原本只在原點區段可見時畫（Forge RenderGlobal:716-736）→ 範圍超出區段者改全域；
+  (2) TileEntityLight 無限範圍忽略 renderAABB → 用模型範圍；(3) Machine/CrossingGate/Ornament 範圍未旋轉縮放偏移 → 依實際渲染變換、含模型幾何；
+  (4) 全域 BE 不重複繪製。
+- 調查：`tools/RenderBoxSurvey.java` → `docs/render-box-survey.tsv`（7050 設定；包只用 renderAABB；98 個 >16 格多為月台門）。
+- 效能（粗測）：機廠道岔 20.3→30.8 fps；台鐵架空線 297→325 fps。
+- TODO：號誌/門型架依模型大小算範圍；腳本動畫部件的邊界餘裕；全域 BE 的遮蔽判斷。
+
+## 使用者實測回報（2026-11-11 晚）
+- Prism 實例（98 個模組，含 Sodium/Iris/Indium/Lithium/MTR 4/JCM/ANTE）啟動崩潰：`resourcepackupdater-2.0.1` 的 MinecraftMixin 找不到
+  `reloadResourcePacks(Z)`（1.20.3 起改成 `(Z, GameLoadCookie)`），該 jar 只支援到 1.20.2，與 RTM 無關。
+- **Lithium 啟動崩潰（已修正）**：Lithium 0.12.1 的 `entity.collisions.movement.EntityMixin` 先 @Redirect 了 `Entity#collide` 的 `getEntityCollisions`，
+  RTM 的 `EntityCollisionMixin` 被略過；rtm.mixins.json 是 `defaultRequire: 1`，所以略過就是致命錯誤（客戶端與專用伺服器都會崩潰；第一次回報被 resourcepackupdater 先擋住）。
+  修正：`EntityCollisionMixin` 加 `require = 0`；新增 `LithiumEntityCollisionsMixin`（@Pseudo，目標 `LithiumEntityCollisions$1$1#computeNext*`，
+  從 `canCollideWith` 起的 slice 把 `getBoundingBox()` 換成 1.12 碰撞框，不動移動實體自己的世界邊界檢查）。Lithium 也用同一個迭代器做 hard-entity 檢查，
+  因此有 Lithium 時那裡也用 1.12 碰撞框（與 1.12 的 getCollisionBoxes 一致）。由另一個 session 分析，本 session 套用並驗證：refmap 映射成
+  method_30949/method_5829；正式 jar＋Lithium 專用伺服器啟動正常，`-Dmixin.debug.export` 確認 redirect 套在 canCollideWith 之後那次。
+- 使用者整包（154 個模組：Sodium/Iris/Indium/Lithium/MTR 4/JCM/ANTE/yuushya…，用 Prism 的函式庫與 Loader 0.20.1、FLK 1.14.2）正式版客戶端 traintest：
+  模型 0 錯誤，列車放置/運轉/乘坐正常，Sodium 下渲染正常。20 個「ogg does not exist」是追加包 sounds.json 路徑寫錯（與 1.12 同）。
+- 語言：新增 zh_cn（載入失敗提示、設定畫面），現有 en_us / zh_tw / ja_jp / zh_cn。
+
+## 半透明（AlphaBlend）pass 1 的繪製時機（2026-11-12，wip/alphablend）
+- 使用者回報（TR-EMU800）：車底假陰影（alpha1 / mat2，AlphaBlend）下方的軌道消失；車窗後方的月台門等 BE 也看不到（窗內變成天空色）。
+- 原因：1.12 Forge 的順序是 實心/cutout 地形 → renderEntities pass 0（weatherEffects＝RTM 車輛、實體、TESR）→ 粒子 → 半透明地形 →
+  renderEntities pass 1（同順序；blend SRC_ALPHA/ONE_MINUS_SRC_ALPHA、alpha GREATER 0.1、**不寫深度**，EntityRenderer#renderWorldPass 1450-1466；
+  1.7.10 也一樣不寫深度）。移植版在每個 render 呼叫裡緊接 pass 0 跑 pass 1，而 1.20.4 先畫實體再畫 BE ⇒ 車輛的 pass 1 畫在軌道 BER 之前；
+  而且 `RenderVehicleBase` 的 pass 1 還開著深度寫入（`beginLegacyEntityState` 是 pass 0 狀態）⇒ 半透明面寫進深度，之後的軌道/BE/半透明地形全被擋掉。
+  BE 轉接器（TileEntitySpecialRenderer）與 LegacyEntityRenderer 的 pass 1 不寫深度，但同樣畫得太早（在後畫的 BE 與半透明地形之前）。
+- 修正：`ngtlib.renderer.compat.LegacyTranslucentPass`。各轉接器在自己的 render 呼叫只畫 pass 0，pass 1 交給 `renderOrDefer`：繪製世界期間排入佇列，
+  在 Fabric `WorldRenderEvents.AFTER_TRANSLUCENT`（BE、半透明地形、粒子之後，雲之前＝1.12 pass 1 的位置）依 1.12 順序 GLOBAL（車輛、台車）→ ENTITY → BLOCK_ENTITY 畫；
+  世界繪製之外（GUI/物品預覽）立即畫。每筆保存自己的相機 pose 與 packedLight，用 1.12 pass 1 的 GL 狀態開始。
+  使用處：RenderVehicleBase、RenderTrolley、LegacyEntityRenderer、TileEntitySpecialRenderer（Ornament/Machine/Signal/Wire/Mechanism/MovingMachine/Paint…皆經它）。
+- 與 1.12 的差異（port:）：1.12 在 pass 1 的各呼叫之間只重設 lightmap 與顏色（TESR 另開 item lighting），其餘 GL 狀態會從前一個渲染器漏過來
+  （例：車輛 renderLightEffect、PartsRenderer.renderLightEffect、RenderPaint 結尾 glDepthMask(true) ⇒ 之後的 pass 1 全部寫深度）；移植版每筆都從乾淨的 pass 1 狀態開始，
+  與既有 pass 0 轉接器的做法一致。
+- 未變：K 的 pass 分配（車輛燈光/方向幕在主 pass，使用者決定）。Fabulous 畫質下 pass 1 畫進主 framebuffer（與實體相同），未特別處理。
+- 驗證：RTM_RenderBench 台中捷運 yuzumi 月台 TR-EMU845_1（使用者的 [RTM] TR-EMU800 Pack.zip），docs/alphablend_front(_crop).png（車頭下方軌道）、
+  alphablend_side(_crop).png（車側：車底軌道）、alphablend_side_windows.png（窗後月台門）、alphablend_cab.png（駕駛室；擋風玻璃從內側被背面剔除，1.12 相同）。
+  traintest / culltest / ornamenttest 無錯誤、Load errors: 0、截圖與 master 相同（植物大小為隨機）。
+- 使用者 2026-11-12 決定：玻璃後面燈光看不見（1.12 在 pass 1 內 depthMask 狀態外洩造成）**不做切換開關**，維持移植版每次呼叫重設 1.12 pass-1 狀態的行為（燈光在半透明後面也看得到）。
+
+## 模型包載入效能（wip/loadperf，2026-11-12）
+目標：縮短載入時間、降低記憶體與 CPU，**行為不變**（模型組、幾何、腳本、錯誤清單與原本相同）。
+
+### 量測方式
+- 大型包組：RTM_RenderBench/fabric1204/game/mods 的 55 個包（4547 json → 4621 模型組），正式 jar、無啟動器 Fabric 客戶端
+  （同 run_1204.sh 的 classpath，私有遊戲目錄 scratchpad/loadbench），G1、-Xms/-Xmx10G（同 bench_common.sh），i7-13700K。
+- `-Drtm.loadbench=true`（`jp.ngt.rtm.client.bench.LoadBench`，平常不啟用）：json 登錄完成／模型建構完成／標題畫面的 JVM uptime、
+  各執行緒 CPU、full GC 後常駐 heap，`ready` 後由腳本取 `jcmd GC.class_histogram`，再自行結束。
+  `-Drtm.loadbench.dump=<file>`：每個模型組一行（類型、名稱、json md5、每個 ModelObject 的模型類別＋整個幾何的 hash＋材質/貼圖），用來比對兩個版本的載入結果。
+  `-Drtm.loadbench.timeline=true`：每秒的建構執行緒／整個程序使用核心數。`-Drtm.loadbench.world=true`：quick play 進世界 400 tick 後記錄 heap 並結束。
+- **Windows 電源節流（EcoQoS）**：客戶端視窗在背景時，Windows 11 把整個程序排到 E-core，載入慢約一倍（建構期間只用約 7 核）。
+  量測一律對自己啟動的那個程序關掉節流（等同前景視窗；scratchpad/loadbench/nothrottle.ps1，只改該程序屬性）。1.12 同樣受影響。
+- JFR（`settings=profile`）＋ thread dump 找熱點。
+
+### 基準（b5c336c，2 次）與 1.12
+| | 基準 port | 最佳化後 port | 1.12 AE（cache 關 / 開） |
+|---|---|---|---|
+| Model load time | 24.3 / 26.7 s | 18.7 / 19.5 s | 31.4 s / 20.7 s（節流下 27.6 / 16.1–17.3 s） |
+| 建構完成（JVM uptime） | 37.1 / 39.6 s | 30.3 / 34.8 s | （Forge 啟動另計） |
+| 標題畫面 | 28.1 / 32.8 s | 23.9 / 29.8 s | |
+| 程序 CPU（至建構完成） | 430 / 422 s | 306 / 297 s | 420 s / 274 s |
+| 建構執行緒 CPU | 210 / 207 s | 154 / 150 s | |
+| 載入執行緒 CPU（json 登錄） | 3.8 / 4.2 s | 0.8 / 0.9 s | |
+| 載入後常駐 heap | 5.6 GB | 2.8 GB | 5.3–5.6 GB |
+| 載入中 GC 後最大值 | 6.7–7.0 GB | 3.6–3.9 GB | 7.6–8.1 GB |
+| -Xmx4G | heap 耗盡（約 100 s 起 full GC 不停，手動停止） | 到標題 18.6 s；台中世界 400 tick 後 3.1 GB | （常駐 >5 GB，同樣不行） |
+
+- 執行緒：fixRTM WorkStealing（= 邏輯核心數 24）不變；程序峰值約 76 個執行緒。
+- 固定建構順序（`-Dfixrtm.modelPackLoadSpeed=1`，單執行緒）：基準 90.9 s → 60.7 s，**兩版的模型組 dump（4621 組含幾何 hash）逐位元組相同**。
+
+### 熱點（基準 JFR）
+- json 登錄（單執行緒 4–17 s）：每個 json 都重新開 zip 並線性掃描全部 entry 找同檔名。
+- 建構 CPU：MQO 解析約 65%（每行的 regex 約 25%、文字編碼判定 7%、Float.parseFloat 8%、頂點法線 10%，其中有一個算完不用的 acos 是 JNI 呼叫，
+  thread dump 中 24 個建構執行緒有 8–9 個停在裡面）；Nashorn 編譯/執行約 20%（每個引擎各自編譯、定義類別）。
+- Knot 類別查找爭用：importPackage 腳本的未命中查找每次都讓 Knot 掃全部 jar，並以類別名稱鎖序列化（JFR 12–23 s 阻塞）。
+- 同一模型檔被並行建構的多個模型組各解析一次（各留一份）：3462 個 MqoModel 中約 350 個是重複。
+- 常駐記憶體：MQO 幾何以物件保存（每面約 300 bytes：Face、Vertex[]/TextureCoordinate[]、每個法線一個 Vertex、每個角一個 TextureCoordinate），
+  8.3M 面約 3 GB；Nashorn 每個引擎的 PrintWriter 緩衝等約 0.3 GB（[C，1.12 亦同）。
+
+### 變更（各為一個 commit，皆不改行為）
+1. e072a7d json 登錄期間每個 zip 只開一次並建立「檔名 → 第一個同名 entry（entry 順序）」索引，即原迴圈會回傳的 entry；登錄 4–17 s → 1–3 s。
+2. 8f37935 Nashorn `Context#findClass` 的 `Class.forName` 經 `ScriptClassLookup`：某 loader 找不到的名稱記住，之後直接丟同樣的 ClassNotFoundException
+   （Knot 的 code source 固定，找不到的類別之後不會出現）；命中不快取。
+3. 6a48b9b / 1207d75 MQO 每行的 `\s+` 摺疊＋trim 與 `V(…)`/`UV(…)`/`M(…)`/物件名 regex 改為等價的字串處理（`ParseText`）。
+   `tools/ParseTextCheck.java`：bench＋使用者包全部 5657 個 .mqo 的 9761 萬行（原始與 trim 後）＋300 萬隨機字串（含各種換行字元、控制字元、代理對）0 差異。
+4. bf0c790 移除 `Face.calcVertexNormals` 中算完不用的 `v1.getAngle(v2)`（純函式）。
+5. 23ae15e 文字編碼判定：bytes 能無錯解碼為 UTF-8 且不含 U+FFFD、至少 10 字元時，原迴圈第一圈就回傳 UTF-8；改為不建 String 直接判定，其他情況照原迴圈。
+   `tools/CharsetDetectCheck.java`：99,769 個包內文字檔＋200 萬隨機 byte 字串 0 差異。
+6. a214d08 包的 sha1（fixRTM 模型快取用，未移植）改為讀取時才算（啟動時不再讀完 1 GB 的包）。
+7. 5d816d2 模型快取：正在載入的模型檔，其他模型組等它完成並取得同一個模型（= 快取命中時本來就拿到的結果）；先載入者失敗時各自重新載入（各自的例外）。
+   MqoModel 3462 → 3112，常駐 5.5 → 4.6 GB，建構 CPU −18%。
+8. 3f6e784 **MQO 幾何打包**（`PackedGeometry`）：解析完立刻把各 GroupObject.faces 換成 `PackedGeometry.FaceList`，幾何存成 int/short 陣列
+   （原物件的 raw float bits / short，共用的物件只存一次）。繪製（GroupObject.render、NGTRenderHelper.renderCustomModelEveryParts、
+   BlockEntityCulling 的範圍）直接讀陣列並發出相同的 renderer 呼叫；其他任何用到該 list 的地方（腳本、collisionParts、ActionParts 外框、
+   軌道 renderer…）先把那個 group 還原成物件：同類別、同欄位值、同樣的共用關係，之後就是普通 ArrayList（size/isEmpty 不需還原）。
+   常駐 4.6 → 2.8 GB，-Xmx4G 可到標題並進世界。
+   - 驗證：`-Drtm.packcheck=true` 對 3142 模型 / 40,870 group / 831 萬面比對 renderer 呼叫（全部與逐材質、smooth/flat，共 14.3 億個值）、
+     裁切範圍、還原後物件圖（類別、raw 值、一對一共用關係）：0 差異。固定順序 dump 與基準相同（見上）。
+   - 迴歸：`runServer -PrtmAutostop`（Load errors 0）、`-PrtmModeltest`、`-PrtmTraintest`（行駛/駕駛/座位正常）、`-PrtmGuitest` 36/0、
+     `-PrtmEntitytest`（無實體的 rtmtest 副本）103 PASS / 0 FAIL、`-PrtmOrnamenttest -PrtmReloadtest`（F3+T 重新載入前後的畫面相同，只差雲）。
+   - 軌道 renderer（RailPartsRenderer*）逐面讀取，世界中用到的軌道模型會還原成物件（只限用到的型號）；未改軌道檔案。
+9. 開發用：bbc8fba / 363fba4 / f117db9（LoadBench、-PrtmReloadtest）、76cf660（`-Dfixrtm.<名稱>=N` 覆寫 fixRTM int 設定預設值，未設定時不變）。
+
+### 載入結果的不定性（基準本身就有）
+- 模型快取只以檔名為 key：同一模型檔被 accuracy 不同（LOW/MEDIUM）的模型組使用時，先載入者的精度勝出（1.12 同）。並行建構順序不定，
+  所以 dump 中這幾組（yukiSignalATC 系列、ft1 轉向架的 NM-23/chiki7000/koki100…、siki1000 轉向架、NGTOBuilder2 電線）每次執行可能不同，
+  基準兩次執行之間也會不同（例：NM-23 的 ft1 在基準第 1 次是 adff…，第 2 次是 20ce…）。固定建構順序時兩版完全相同。
+
+### 未實作（會改變行為，需使用者決定）
+- Nashorn：多個模型共用一個 Context（各自 Global）或 fixRTM 的 better-with-nashorn / cache-with-sai，可省下每個引擎的重新編譯與類別定義（建構 CPU 約 20%、JVM 類別定義鎖）；
+  引擎/Context 身分與快取語意不同。
+- fixRTM 多邊形模型磁碟快取（1.12 預設開，1.12 cache 開 16–21 s / 關 28–31 s）：快取模型的 getType/檔名與解析結果不同，且需 1.5 GB 磁碟。
+- 以值共用 TextureCoordinate / 法線 Vertex：VoxelUtil 以 identity 比較 UV、Vertex 可變，結果會變。
+- 繪製上傳後丟棄幾何：碰撞、外框、腳本、重新載入都還會讀，所以改採上面的可還原打包。
+- RTM 自行關閉 Windows 電源節流（SetProcessInformation）：背景載入快約一倍，但屬於改變 OS 排程行為；目前建議載入時讓視窗在前景。
+- 模型快取 key 加上 accuracy（消除上述不定性）：會改變目前「先載入者勝出」的結果。
+## MTR 軌道相容：RTM 列車行駛於 MTR 軌道（2026-11-12，wip/mtr-compat）
+設計依據 `docs/MTR_RAIL_COMPAT_research.md`；對象 MTR（Minecraft Transit Railway）4.0.5 for 1.20.4（MIT）。只在伺服器端作用，客戶端照舊只做插值（無新封包）。
+
+### 結構與建置
+- `jp.ngt.rtm.compat.mtr`（**不引用任何 MTR 類別**）：門面 `MtrRailCompat`、快照 `MtrNetwork`／`MtrRail`、純 Java 幾何 `MtrRailGeometry`
+  （`Analytic` = MTR `RailMath` 的逐行複製；`Sampled` = 讀不到欄位時每 0.25 m 取樣）、`RailMapMtr extends RailMap`、
+  不放進世界的代理核心 `MtrRailCore extends TileEntityLargeRailNormalCore`（每個 (level, MTR rail id) 快取一個）。
+- `jp.ngt.rtm.compat.mtr.impl`（唯一引用 MTR 的套件）：`MtrBackendImpl`（快照、`Rail#blockRail`）、開發用 `MtrRailSelfTest`。
+  門面在 `FabricLoader.isModLoaded("mtr")` 且版本為 4.0.5（`-Drtm.mtrcompat.anyversion=true` 可略過版本閘）時以 `Class.forName` 載入。
+  MTR 側或相容程式本身任何例外 → `MtrRailCompat.disable`：本次執行停用相容、log 一次，RTM 軌道不受影響。
+- Mixin：`rtm.mtr.mixins.json`（`required: false`、`defaultRequire 0`、`MtrMixinPlugin` 只在裝了 MTR 時套用），`@Pseudo` 目標
+  `org.mtr.core.data.Data#sync` TAIL（`remap = false`，MTR 名稱不經對應，refmap 不需要）。後備：每 100 tick 以反射取得
+  `Init.main` → `Main.simulators`，用 `Simulator#run` 在 MTR 自己的執行緒上比對指紋、必要時重建快照。**伺服器執行緒從不等待 MTR 執行緒。**
+- `fabric.mod.json`：`suggests: {"mtr": "4.0.5"}`，不加 depends。
+- 建置：impl 以 `modCompileOnly` 編譯在 MTR jar 上。jar 不進 git：預設 `libs/MTR-fabric-4.0.5+1.20.4.jar`（`.gitignore` 已排除 `libs/`），
+  或 `-PmtrJar=<路徑>`。**沒有 jar 時建置照樣成功，但 impl 套件被排除**（gradle 警告；執行時 log「MTR compat implementation not included
+  in this build」，相容不啟用）——**正式發佈的 jar 必須在有 MTR jar 的環境建置**。
+  MTR 4.0.5 是 Loom 1.10.5 建置的，Loom 1.6 會拒絕（「Mod was built with a newer version of Loom」）：build.gradle 在
+  `.gradle/mtr-compat/` 產生一個只把 manifest 的 `Fabric-Loom-Version` 改成 1.6.12 的複本給編譯／開發執行用（MTR 的 mixin 用傳統 refmap，
+  Loom 1.6 能處理）；正式 jar 不含 MTR。
+- 開發執行：`-PrtmWithMtr`（`-PrtmMtrtest` 隱含）把 MTR 加進 dev runtime（`modLocalRuntime`）。MTR 4.0.5 執行期只依賴 fabric（API）。
+  開發用 `run/config/mtr.json` 設 `"server": {"webserverPort": 0}`（≤0 不開 8888 網頁伺服器）。
+- 設定（`config/rtm.cfg`，Rail 分類，Mod Menu 設定畫面自動列出，滑鼠移到名稱上顯示 en_us/zh_tw/ja_jp/zh_cn 說明；**即時生效、不需重開**）：
+  `mtrRailCompat`（預設 true；關閉後在 MTR 軌道上的 RTM 列車下一 tick 脫軌）、`mtrSignalOccupancy`（預設 true，Phase 5）。
+- 偵錯：`/rtm mtr probe`（OP 2）：相容狀態、各維度快照（軌道數、版本、年齡），玩家 3 m 內的 MTR 軌道（s、距離、軌頂、精確/取樣、
+  RTM 側 signal／佔用／接頭延伸）、3 條以上的節點與其紅石強度、MTR 側號誌色與閉塞狀態。
+  `-Drtm.mtrcompat.debug=true`：在 MTR 軌道上的台車找不到軌道（死路、橫向脫離）時記錄原因（前 50 次）。
+
+### 快照與執行緒
+- `Data#sync` 在修改 MTR 資料的同一執行緒（threaded simulation 的模擬執行緒，或關閉時的伺服器主執行緒）結束時，把
+  `positionsToRail` 中 `TransportMode.TRAIN`、非 CABLE、`isValid()`、長度 ≥ 0.5 的軌道複製成不可變的 `MtrRail`，以 volatile 發佈。
+  MTR 修改軌道時會換新的 `Rail` 物件，所以以 identity 快取沿用未變的紀錄（成本 ≈ O(軌道數) 的參照比對）。
+- 伺服器執行緒只讀快照；空間網格（8×8 格、登錄中心線 2 m 內）在快照換新後第一次查詢時懶建。
+- 解析幾何讀 `RailMath` 的 private 欄位（MTR 自有名稱的反射，正式環境不會被重新對應），並在 9 個點與 `RailMath#getPosition` 比對
+  （誤差 > 1e-6 → 該軌改用取樣）。
+
+### 幾何對應（`RailMapMtr`）
+- 軌頂 = 節點方塊 Y + 0.0625（與同一方塊、標記高度 0 的 RTM 軌道相同；MTR 自己畫在 +0.065625）；yaw = RTM 的 atan2(dx, dz)；
+  pitch = atan(dy/水平距離)；roll 恆 0（MTR 沒有超高）；索引 i/split = 沿線水平距離比例；最近點為解析投影（直線段內積、圓弧段角度）。
+- `equals/hashCode` 用 MTR rail id（基底版只比起點方塊，同一節點出發的兩條 MTR 軌道會被當成同一條）。
+- 不放置／破壞／檢查任何方塊（`setRail`、`breakRail`、`canPlaceRail` 等為 no-op）。
+
+### 整合點（全部是「RTM 結果為 null 後的後備」，沒有 MTR／選項關閉時與原本完全相同）
+| 位置 | 內容 |
+|---|---|
+| `EntityBogie.getRail` | 台車目前在 MTR 代理上 → 先依 MTR 拓撲走（保持／跨節點／分岐），死路才查 RTM（接頭）；其餘情況照原本 RTM 查找（AE free endpoint resolver＋`getRtmRailFromCoordinates`），找到 RTM 軌道時 `joinFromRtm`（RTM 端點後面接 MTR），找不到才 `findMtrRail`（RTM 端點→MTR 接頭、空間查詢） |
+| `TileEntityLargeRailBase.getRailFromCoordinates` | 原本的實作改名 `getRtmRailFromCoordinates`（台車用）；公開版在 RTM 為 null 時查 MTR：方塊中心 1.25 m 內、軌頂方塊在 minY..floor(py)，取最高、再最近（玩家呼叫時同距離以視線方向決定） |
+| `getRailMapFromCoordinates` | RTM 為 null 時：台車在 MTR 軌道上 → 它自己的 RailMap；否則同上 |
+| `ItemTrain.onItemUse`、`ItemInstalledObject.setEntityOnRail` | RTM 為 null 時 `getRailMapForPlacement`：點 MTR 節點方塊（軌頂方塊 = y）或軌道正下方的方塊（y+1），1 m 內，同距離以玩家視線 |
+| `EntityATC.setSignalToRail` | 下方 8 格沒有 RTM 軌道時，設定通過 ATC 位置（0.3 m 內）的**所有** MTR 軌道的 signal（分岐根部兩條都設） |
+| `EntityTrainDetector.onUpdate` | 下方 8 格沒有 RTM 軌道時，通過偵測器位置的 MTR 軌道是否被 RTM 列車佔用 |
+| `EntityTrainBase.updateBlockCollisionState` | 不改，經 `getRailFromCoordinates` 後備讀 MTR 代理的 signal（ATC） |
+| 車檔 | 不改（以實體距離判定，與軌道無關），只需能放置 |
+
+代理核心的佔用（`colliding` → `isCollidedTrain`）在 `END_WORLD_TICK` 更新（方塊實體 tick 之後，等同 RTM 核心的 update）。
+
+### 規則（使用者決定 2026-11-12）
+1. **對向分岐**：從節點另一側離開的軌道 ≥ 2 條時選線。排序：index 0 = 最直（離開節點 8 m 處的轉角絕對值最小，同值取較短、再取 id），
+   其餘依轉角**由左到右**（以行進方向看；x 東 z 南座標下 cross < 0 為左）。節點方塊 `getBestNeighborSignal`：
+   2 條 → 有訊號走分歧；N ≥ 3 → band = 16/N，index = min(N−1, floor(strength/band))；無訊號 = 0。
+2. **背向通過開向不符的分岐**：照台車所在的軌道走（不模仿 RTM 剛性道岔的拉線/脫線）。
+3. **MTR 單向與速限**：忽略。
+4. **Phase 5**：RTM 列車所在（佔用中）的 MTR 軌道每 10 tick 在 MTR 執行緒上呼叫 `Rail#blockRail(空清單)`（MTR 網頁地圖「封鎖軌道」
+   同一功能：以該軌號誌色、vehicle id 0 保留整個閉塞 1000 ms），MTR 自動列車在其後方停車。只對有號誌色的軌道有效。
+5. **Phase 4**：ATC／列車偵測器／車檔可放在 MTR 軌道上並作用於其上的 RTM 列車。
+- 保持規則：預測點投影在目前軌道範圍內、橫向偏差 ≤ 0.125 m（AE 門檻）+ 位移²（高速時的弦誤差）即保持，不做空間查詢
+  ——分岐根部兩條分支幾乎重疊，空間查詢會亂跳。超出端點 → 依拓撲跨節點（一次最多 16 段）。
+- 線路終點：預測點一超過 MTR 終點節點中心就脫軌（FLY），與 RTM 相同（RTM 軌道端點在終點標記方塊外緣，軌道方塊到此為止，再往前查不到軌道）。
+
+### RTM ↔ MTR 接頭
+RTM 軌道端點在標記方塊外緣、MTR 端點在節點方塊中心，兩者之間有 0.5～1 m 沒有軌道。MTR 死路節點的下一格有 RTM 軌道端點
+（前方 0.25～1.75 m、橫向 ≤ 0.35 m、高差 ≤ 1 m、RTM 軌道往遠離節點的方向延伸）時，該 MTR 軌道的 RailMap 在這一端**沿切線延伸到 RTM 端點**
+（`RailMapMtr.extA/extB`，代理換成延伸版、保留 signal/佔用）：MTR→RTM 時走到延伸末端後由 RTM 查找接手；RTM→MTR 時從 RTM 端點直接
+接到延伸段（`fromRtmEnd`），兩個方向位置都連續。接頭在執行中才偵測（台車到達死路／RTM 端點時），RTM 軌道之後拆掉也會恢復成一般死路。
+
+### 與調查報告的差異
+- 終點：報告建議「預測點在終點後 0.5 m 內時停在終點」；查證後 RTM 軌道端點是方塊外緣，任何越過都脫軌 → 改為越過 MTR 終點節點即脫軌。
+- 台車已在 MTR 軌道上時，MTR 拓撲優先於 RTM 查找（報告原為一律 RTM 優先）：否則 MTR 軌道經過 RTM 軌道方塊（平面交叉、重疊）時列車會被拉走。
+  不影響只有 RTM 的情況（此分支只在 currentRailObj 是 MTR 代理時進入）。
+- 新增接頭延伸（報告只寫「對齊時可直接接續」，實際兩端點不重合）。
+- ATC 設定所有通過的 MTR 軌道；偵測器、ATC 的 MTR 後備用實體的精確位置（RTM 用方塊欄）。
+- Loom 1.6 拒絕 MTR jar → build.gradle 產生改了 manifest 的編譯用複本。
+- 設定即時生效（報告列為待定）。
+
+### MTR 軌道上不能用／不同的 RTM 功能
+RTM 軌道模型、道碴、軌道 render script；超高／cant、`cantRandom`；殘響接縫音（一律一般接縫音，每過一條 MTR 軌道響一次）；
+標記系（分岐標記、AE 分段軌道、SRBX 自由端點、軌道設定 GUI、`relocateRail`）、轉車台；道岔動畫、`setForcedReversed`（MTR 節點無此 API）；
+`TileEntityLargeRailBase.isTrainOnRail` 以外的方塊式偵測；MTR 號誌／MTR 列車感應器方塊／車站 PIDS 看不到 RTM 列車（只有 Phase 5 的閉塞佔用）；
+RTM 列車與 MTR 模擬列車互相穿過（MTR 列車不是實體）；MTR 速限與單向不強制。客戶端腳本呼叫 `getRailFromCoordinates` 在 MTR 軌道處仍回 null
+（相容只在伺服器端）。大型網路：每次 MTR `sync` 後第一次查詢會重建網格（O(總長度)）。
+
+### 測試結果
+（2026-11-12，rebase 到 master 6ce93ac（0.0.2-alpha）之後的最終一輪）
+- `runClient -PrtmMtrtest -PrtmWorld=<rtmtest 副本>`（MTR 4.0.5 在 dev runtime，`-Xmx8G`；4G 在全部追加包＋MTR 時於模型建構 OOM）：
+  **38 PASS / 0 FAIL**。內容：MTR 節點方塊註冊；RTM 軌道建置；11 條 MTR 軌道的 RailMap 與 MTR `RailMath#getPosition` 完全一致（全數解析式）；
+  yaw/pitch（坡道中段 11.309°＝2Δy/L）/roll 0；分岐索引規則表；3 分岐排序（直、左、右）；列車物品點軌道下方地面放置；
+  直線→曲線→坡道→直線→未通電 2 分岐（直走）→高速衝出終點脫軌，台車與 MTR 中心線偏差 0.0000 m；2 分岐通電走分歧；
+  開向改直後背向通過照所在軌道走；RTM 軌道→接頭→MTR→3 分岐（紅石 0/6/11/15 → 直/左/右/右）並各自倒車回到 RTM 軌道，
+  每 tick 台車位移最大 0.608 m（速度 0.6，無跳躍）；ATC 訊號傳到列車、列車偵測器佔用/清除；MTR 號誌閉塞被 RTM 列車佔用（相鄰同色軌道
+  被保留）、選項關閉後解除；NBT 重新生成（重載）後重新落軌並行駛；慢速衝終點脫軌；車檔放置並讓列車停下。截圖 `docs/mtrtest_*.png`。
+- 同一測試以**正式 jar**＋MTR 原始 jar＋fabric-api 的客戶端（無 Loom）執行：38 PASS / 0 FAIL。
+- 沒有 MTR 的回歸（同一 commit）：`runServer -PrtmAutostop`（Load errors: 0）、`-PrtmTrainServertest` 兩次（0 FAIL，編成重建 PASS）、
+  `runClient -PrtmTraintest`／`-PrtmRailtest`／`-PrtmSignaltest`（0 FAIL）、`-PrtmEntitytest` 103 PASS / 0 FAIL，皆 Load errors: 0、
+  皆用不含 entities/ 的 rtmtest 新副本。
+- 正式 jar 專用伺服器（scratchpad prodsrv，埠 25594）：＋MTR 4.0.5 → 啟動正常、`MTR 4.0.5 found: MTR rail compat loaded`、
+  `/rtm mtr probe` 顯示三個維度的快照（Data#sync mixin 在 intermediary 環境生效）；不含 MTR → 啟動正常、`inactive: MTR not installed`。
+- 測試中發現並修正：MTR 的 90° 曲線會留下長 1e-6 m、方向相反的直線段（RailMath 數值殘留），端點切線因此反向 → 該節點被當成死路；
+  幾何現在忽略 < 1e-3 m 的段。測試建的 MTR 軌道一開始看不見：`Rail.newRail` 的 styles 為空時 MTR 什麼都不畫（MTR 的軌道工具會設 "default"），
+  與 RTM 無關；測試現在設 "default"，截圖中可見 MTR 軌道。
+
+## 多人連線：LAN／伺服器加入者拿不到模型清單（2026-11-12，wip/mp-fix）
+### 原因
+- 使用者回報：開放區網後，第二位玩家加入 → 模型選擇 GUI 顯示「Can't get list」、放不出東西。
+- 伺服器端同步與 1.12 相同且正常：JOIN 時（`RTMCore` 的 `ServerPlayConnectionEvents.JOIN`，條件 `isSMP() || openedLANWorld()`）
+  `sendModelSetsToClient` 逐一送 `PacketModelSet`（名稱），最後 fixRTM `SentAllModels`。各執行緒的判斷實測：
+  LAN 主機 Server thread `isSMP=false, openedLANWorld=true`；加入者 Render thread `isSMP=true`。
+- 加入者端 `ModelPackManager#addModelSetName` 只收「自己已註冊的模型組」中找得到的名稱（`allModelSetMap.get(type).get(name)`）。
+  **1.12 在主選單出現前就讀完模型包**，名稱一定找得到；本移植版的模型包在背景讀取，標題畫面先出現。
+  若加入者在自己的模型包註冊完成前就連線（區網清單／伺服器清單／直接連線），伺服器只送一次的名稱全部被丟掉 →
+  SMP 模型表為空：所有模型選擇 GUI「Can't get list」、物品只能用預設模型，放置的東西在客戶端查不到模型（dummy，看不見），直到重新連線。
+  單人世界早已用 `ModelPackWaitScreen` 等待（WorldOpenFlowsMixin），多人連線沒有。
+- 重現：加入者延後註冊模型包 90 秒（`-Drtm.mptest.packdelay`，僅測試用）→ 正式 jar LAN：加入者 SMP 表 0／4627、3 個 GUI 皆空、
+  放下的列車／號誌／燈都是預設模型（3 PASS／12 FAIL）。
+### 修正
+- `mixin/client/ConnectScreenMixin`：`ConnectScreen.startConnecting`（伺服器清單、直接連線、區網清單、quick play 共用入口）在
+  模型包建構完成前改顯示 `ModelPackWaitScreen`，完成後才連線 —— 與單人世界相同，等同 1.12「模型包讀完才能進遊戲」的時序。
+  `addModelSetName`／`PacketModelSet`／`sendModelSetsToClient` 本身不變（1.12 語意）。
+- `NGTUtil.openedLANWorld()`：專用伺服器上直接回傳 false（原本會載入 client 類別而丟例外；1.12 同樣會丟
+  NoClassDefFoundError，但 RTM 只在 `isSMP()` 為 false 時才問，所以原本的呼叫點不受影響）。
+### 多人自我測試（可重複執行）
+- `sh tools/mptest.sh lan`：開發用客戶端開 rtmtest 副本並開放區網（埠 `MPTEST_PORT`，預設 25594；測試中關閉正版驗證），
+  再啟動第二個客戶端（同一 JVM 參數的分身，遊戲目錄 `run_mp1`，mods 以 junction 指向主客戶端，結束後只移除 junction）加入。
+- `sh tools/mptest.sh server`：`runServer -PrtmMptest`（世界 `run/mptest_world`）＋ `runClient -PrtmMptest=join` 與其分身，共 2 位加入者。
+- `sh tools/mptest.sh prod-lan <遊戲目錄>`：正式 jar（`build/libs`）的無啟動器客戶端（RTM_RenderBench 的 classpath）；
+  `MPTEST_PROPS=-Drtm.mptest.joinerpackdelay=90000` 讓加入者在模型包讀完前加入。
+- 加入者做的事（都經由真正的客戶端操作與封包）：等 `SentAllModels` → SMP 表數量與伺服器比對 → 標記方塊 ×2 ＋ 空手右鍵建軌道 →
+  列車物品開 GUI（清單數）選 TK5000、放上軌道 → 放原版石頭、號誌 GUI 選型、點石頭側面變號誌 → 燈（ModelMachine Light）GUI 選型、放置 →
+  每項以 `/rtmmptest check` 由伺服器端確認。`[mptest] PASS/FAIL`，截圖 `docs/mp_<lan|server|prodlan>_*.png`。
+- 已加入 `tools/regress.sh`（mptest_lan、mptest_server）。
+- 專用伺服器上非 OP 玩家建軌道／放車輛會被 RTM 權限擋下（「need permission (editRail)」，1.12 行為），測試會在記憶體中給加入者
+  editRail／editVehicle／changeModel／editOrnament／driveTrain（等同管理員 `/rtm permission add`，不寫入 permission.txt）。
+### 結果
+| 測試 | 修正前 | 修正後 |
+|---|---|---|
+| 開發 LAN（主機＋1 加入者，正常時序） | 模型 4627/4627、軌道、列車 PASS（號誌 FAIL 為測試本身錯誤，已修） | 全 PASS |
+| 正式 jar LAN（＋MTR 4.0.5） | 15 PASS / 0 FAIL | — |
+| 正式 jar LAN，加入者模型包延後 90 秒 | 3 PASS / 12 FAIL（SMP 表 0、GUI 空） | 15 PASS / 0 FAIL（等待畫面後才連線） |
+| 開發專用伺服器＋2 加入者 | 加入即被踢（測試的 log 呼叫 `openedLANWorld` → client 類別例外，已修） | 伺服器 10 PASS / 0 FAIL，加入者 16＋15 PASS |
+### 其他觀察（未改）
+- 列車移動封包 `PacketVehicleMovement` 以 `sendToAll` 送給所有玩家（1.12 相同），遠處玩家的客戶端大量 debug log「[PVM] Entity is null or dead」。
+- `NGTUtil.isSMP()` 在專用伺服器的非 Server thread／Netty 執行緒上會走 client 分支（1.12 Forge `getEffectiveSide` 同樣行為，會 NoClassDefFoundError）；目前未見觸發。
+- Linux 專用伺服器若用 epoll（`use-native-transport=true`），Netty 執行緒名為「Netty Epoll Server IO」，`isServer()` 判斷為 false（1.12 Forge 同樣）。
+
+## 多人安全性強化（wip/security，使用者決定 2026-11-12）
+原則：只擋濫用，正常遊玩與 1.12 相同。程式中以 `port (security, user decision 2026-11-12):` 標註。
+- PacketSyncItem（`rtm/network/PacketSyncItem#doMessage`）：唯一的送出者是 GuiSalesperson（只改自己的 ContainerNPC）。
+  現在只接受「名稱＝送出者本人」、送出者正開著 ContainerNPC、且格子編號在該容器內；否則忽略（debug 記錄一次）。
+  1.12 以名稱在送出者的世界找玩家，正常使用時找到的就是送出者本人，結果相同。
+- PacketCollisionObj（`#accept`）：1.12 沒有 GUI，是每個客戶端在收到模型組名稱時自動送出碰撞面，伺服器採用最先送完的一組。
+  現在只接受 RTM 視為 OP 的玩家（`PermissionManager#isOp`：專用伺服器的 OP；單人／區網同 1.12 全部視為 OP），且只限真實模型組、
+  collisionParts 列出的零件（或 "-all"）；解碼時頂點數超過封包內容即拒絕（不再能讓網路執行緒配置巨大陣列）。
+  **差異**：專用伺服器上，伺服器端的 collisionParts 碰撞要等開機後第一位 OP 進服才生效（客戶端自己的碰撞不受影響）。
+- PacketMarkerRPClient（`#some`）：送出者有兩個——GuiRailMarker（右鍵標記開啟，送該標記）與 RenderMarkerBlock 拖曳錨點
+  （送群組的核心標記，玩家可能離核心很遠；標記在 64 格內才會繪製、才能拖曳）。現在：目標必須是已載入區塊中的標記、
+  玩家可修改（原版 mayInteract：出生點保護／世界邊界）、且未被 NGTLib 保護鎖為不可編輯；每個 RailPosition 只寫入已載入、
+  可修改、位置相符、且在目標的標記群組範圍內（±2×railGeneratingDistance、高差 ≤2×railGeneratingHeight）的標記；
+  玩家須在目標或其中一個標記的 72 格（64＋8 餘裕）內。不再對任意座標 getTileEntity（會載入／生成區塊）。editRail 權限照舊由 onMarkerActivated 檢查。
+  客戶端 railGeneratingDistance 設得比伺服器大時，超出伺服器群組範圍的標記不會被寫入（伺服器本來也不會用它們鋪軌）。
+- "getModelPack"（`ModelPackUploadThread#acceptRequest`，PacketNoticeHandlerServer 只加一個 if）：同一玩家的上傳仍在進行中、
+  或距上次接受的請求未滿 5 秒時忽略。回覆仍照 1.12 協定廣播 "setConnected"／上傳給所有人。客戶端每 500 ms 重送到收到 "setConnected" 為止，所以不會卡住。
+  "isConnected" 的全體廣播未改（mp-fix 負責該處理）。
+- `/ngt`（`ngtlib/command/CommandNGT#canUse`）：權限 0 → 2（`/ngt <key>` 會讓伺服器在伺服器執行緒連線 Dropbox）。
+  單人世界的擁有者不開作弊也可用（1.12 單人可用；`/ngt clearMedia` 本來就只在單人有效）；區網訪客需要 2。
+- 新增輔助：`PacketCustom#getTargetPos`（不查方塊實體就取得座標）、`ProtectionManager#isUneditable`（不送聊天訊息的鎖定查詢）。
+- 尚未處理（回報）：其他以 PacketCustom 指定方塊座標的 C→S 封包仍會對任意座標 getTileEntity（可能載入區塊）；
+  "isConnected" 每次都對全體廣播；PacketCollisionObj 仍在網路執行緒寫入模型組（1.12 同）。
+
+### 測試
+- `./gradlew runServer -PrtmSectest`（新，SecurityServerSelfTest；FakePlayer，測試期間暫時 op "sectest_op"，結束時 deop）：
+  26 項 PASS（連跑兩次）。濫用：改他人容器、超出範圍格子、無商人容器、非 OP 碰撞面、collisionParts 以外零件、未知模型組、偽造頂點數、
+  遠距標記、未載入區塊（確認未載入）、非標記／群組外座標、保護鎖、出生點保護皆被擋；正常：自己的商人容器付款／取貨、OP 碰撞同步、
+  GUI 改標記、離核心 85 格拖曳 60 格長軌另一端的錨點、OP 在出生點保護內編輯、用改過錨點的標記實際鋪軌、getModelPack 首次／他人／5 秒後重試。
+- `-PrtmCommandtest`：/ngt 期望改為 0、1 無法使用，2 可用（107 PASS）。
+
+## 免費車票與其他 C→S 封包強化（wip/vendor-sec，使用者決定 2026-11-14）
+原則同 2026-11-12：只擋偽造封包，正常操作與 1.12 相同。程式中以 `port (security, user decision 2026-11-14):` 標註；
+共用檢查在 `rtm/network/PacketGuard`（`canSee`＝已載入區塊且水平距離 ≤（伺服器視距＋1）×16；`inReach`＝已載入且 10 格內；
+都先檢查區塊，不會因偽造座標載入／生成區塊）。
+- **"vendor:ticket"／"vendor:ticketbook"**（PacketNoticeHandlerServer）：AE 行為（使用者決定，GUI 由另一個分支改），
+  但只在送出者正開著 ContainerTicketVendor 且 `stillValid`（售票機方塊還在、8 格內）時才掉落；否則忽略（debug）。
+  此 notice 改用 `server.execute`（與原版的關閉容器封包同一個佇列，順序不變），GUI 按鈕後立刻關閉也不會被誤擋。未加速率限制。
+- **ThreadUtil 伺服器佇列**：任務丟出例外會離開 Fabric tick 事件而使伺服器當機（1.12 的 addScheduledTask 會攔截並記錄）。
+  現在逐一 try/catch 並記錄。以前任何格式錯誤的封包（"setTrainTab,x"、"vendor"、未開工作台的 "StartCrafting"、
+  "speaker,999,x"、沒有目標的 notice）都能讓專用伺服器停機。
+- **PacketNBT（C→S）**：1.12 對任意實體（包括玩家：可改背包）、任意方塊實體（箱子內容）、任意玩家的手持物品套用客戶端 NBT。現在只接受：
+  實體＝10 格內的 EntityNPC，且只套用 "menu"（GuiSalesperson 唯一改的欄位；NPC 背包、位置維持伺服器的）；
+  方塊實體＝10 格內的 TileEntityPlaceable（撬棍偏移畫面）或 TileEntityMovingMachine（核心或其配對 10 格內，配對最遠 128 格）；
+  手持物品＝送出者自己的、且是有設定畫面的物品（ItemWithModel、油漆工具、裝飾、MCTE painter／miniature），
+  `Enchantments`/`AttributeModifiers`/`BlockEntityTag`/`EntityTag`/`Unbreakable`/`CanDestroy`/`CanPlaceOn`/`Damage` 保留伺服器原值。
+- **PacketFilter（MCTE）**：未知濾鏡名稱會在找編輯器之前就編譯並執行封包內的 JavaScript（EditFilterCustom）＝任何客戶端可在伺服器執行程式。
+  現在只接受送出者本人、有 MCTE 編輯器且有 useEditor 權限（1.12 沒有編輯器時本來就不會編輯）。
+- **以封包內玩家名稱行動的封包**：PacketRTMKey（喇叭、ATS、升降、控制面板、開火）、PacketMCTEKey、PacketEditor、PacketResetSlot
+  只接受送出者本人的名稱（名稱找不到時 1.12 傳 null，PermissionManager 會把 null 當 OP）。PacketResetSlot 另檢查格子編號。
+  PacketEditorBlockData 只匯入送出者自己的編輯器。
+- **PacketGenerator（MCTE）**：任何人可在任何已載入位置放任何方塊。現在需手持 MCTE generator（GuiGenerator 由使用它開啟，按鈕當下一次送完）。
+- **"decoration:"**：模型名稱直接當檔名（`../../x` → 寫入伺服器任意位置的 .json）。名稱含 `/ \ :`、`..`、控制字元或超過 128 字即忽略。
+- **"StartCrafting"**：須開著該工作台的 ContainerRTMWorkBench（1.12 未檢查就強制轉型）。**"setTrainTab"**：只改送出者自己。
+  **"TMacro"**：司機 NPC 須在 10 格內。**"notch"／PacketSetTrainState／"DM"（DataMap）／PacketSelectResource**：目標須 `canSee`
+  （客戶端只會知道視距內的列車／方塊；腳本照常）。**"speaker"**：編號 1–64。
+- **PacketSignalConverter／PacketStationData／PacketArseSetSound**：目標須是對應方塊實體且在 10 格內（1.12 強制轉型、任意座標）。
+  PacketMovingMachine 同上（核心或配對在 10 格內；目前 GUI 改用 PacketNBT，未送此封包）。
+- **PacketFinishEditing（ARTPE）**：須開著 ContainerTrainPlacer，且其放置台方塊在 10 格內（容器本身 AE 永遠有效）。
+### 需要使用者決定（未改）
+- 售票機（AE 行為）與 ARTPE 放置台都會免費給物品（車票／編成物品）；只限開著容器時，但開著時可無限領取。是否加付款或速率限制？
+- "speaker"：任何玩家都能改全伺服器共用的廣播音源清單（不需在喇叭旁、無權限）。
+- "decoration:"：任何玩家都能以同名覆蓋他人的裝飾模型。
+- MCTE：有 useEditor 權限的玩家可透過自訂濾鏡在伺服器執行任意 JavaScript（1.12 設計）；painter／generator 物品取得方式決定誰能大量改方塊。
+- 撬棍偏移畫面的 PacketNBT 送整個方塊實體 NBT，因此也能改模型名稱（不檢查 changeModel 權限，1.12 相同）。
+- GuiSalesperson：非擁有者按 ESC 也會送 menu（1.12 相同，仍接受）。
+### 測試
+- `runServer -PrtmSectest`：新增 29 項（偽造售票 notice 無容器→無物品、開著→車票＋回數券各 1、超出距離／方塊被拆→無；
+  格式錯誤 notice 不中斷 tick；StartCrafting；RTM 按鍵他人名稱；NBT：NPC menu-only、遠距、箱子、原版劍附魔、油漆工具、他人手持；
+  DataMap 遠距實體／未載入方塊；裝飾路徑；MCTE 濾鏡腳本未執行、generator；號誌轉換器距離；車站未載入區塊；ARTPE），
+  合計 57 PASS / 0 FAIL 與 56 PASS / 1 FAIL（既有的不穩定項「marker: rail built with the edited anchors」）。
+
+## 軌道不隨環境光變暗（2026-11-12，wip/rail-light）
+- 使用者回報：高架橋下的軌道和露天處一樣亮，1.12 在陰影下會變暗（使用者截圖：左 1.12、右移植版）。
+### 1.12 / KaizPatchX 的作法（兩者相同，沒有 texgen、沒有平滑光照）
+- `RailPartsRenderer(Base)#tessellateParts`：整條軌道（所有段）在**一個** `PolygonRenderer.startDrawing(GL_TRIANGLES)`（＝glBegin）裡，
+  每一段先 `tessellator.setBrightness(brightness[i])`（→ `GLHelper.setBrightness` → `OpenGlHelper.setLightmapTextureCoords` ＝ glMultiTexCoord2f）再畫該段的面。
+  glBegin/glEnd 之間的 glMultiTexCoord 是**逐頂點屬性**，所以每段各用自己位置的光照（段內平坦、段與段之間階梯式），編進 display list。
+- 每段亮度：K `getLightBrightnessForSkyBlocks(x,y,z,0)`、AE `getCombinedLight(pos,0)`（＝天光<<20|方塊光<<4，晝夜由 lightmap 貼圖處理）；
+  0 時取上一格；K 另有「區塊光照未就緒就延後編譯」與 static render key（移植版已是 K 版，見 RailPartsRendererBase）。
+- 重新編譯：核心位置天光每 200 tick 檢查一次，有變才重編（K/AE 相同，移植版相同；之後才蓋的屋頂要等核心天光改變或重新載入才反映，同 1.12）。
+- 道碴（RenderRailBlock）：AE / 移植版為每個軌道方塊 `setBrightness`（NGTTessellator 本來就逐頂點）；K 是 ISBRH 的 `getMixedBrightnessForBlock`。未改。
+### 原因（移植版）
+- `LegacyGL.lightmap`（`compat/LegacyGL.java` 416–422）只改 uniform 狀態（`LegacyLightUV`）；`GL11.glBegin` 的 Mesh 沒有逐頂點 lightmap
+  → 編譯 display list 時錄成「lightmap(b0)…lightmap(bn)、draw」，**整條軌道用最後一段的亮度**。
+  月台屋頂下的雙線：左線最後一段在屋簷下＝整條暗、右線最後一段在外＝整條亮（docs/raillight_roof.png 中圖）。
+### 修正（`compat/GL11`、`compat/LegacyGL`）
+- glBegin/glEnd 之間的 `LegacyGL.lightmap` 同時寫入目前 Mesh 的逐頂點 lightmap（Mesh `brightness`，shader 走 `LegacyFlags & 2` 的 UV2），
+  ＝GL 的 current texcoord 語意；狀態 uniform 照舊更新（glEnd 之後的繪製同 GL 沿用最後值）。glBegin 時以 `OpenGlHelper.lastBrightnessX/Y`
+  作為 Mesh 的初始值（只有在 glBegin 內真的改了 lightmap 才切成逐頂點，否則與原本完全相同）。
+- 只影響 glBegin 內改 lightmap 的繪製（軌道靜態部分；腳本若在 glBegin 內改亮度也同 1.12 變成逐頂點）。Tessellator/BufferBuilder 路徑不受影響
+  （1.12 也是在 draw 時才送出，lightmap 屬於狀態）。未合併 wip/vehicle-brightness（軌道不使用 texgen 漸層）。
+### 驗證（RenderBench 私有副本 p10010，yuzumi 月台屋頂下，無列車，1920×1080，正午，兩邊 gamma 同）
+| 區域平均亮度（0–255） | 1.12 AE | 修正前 | 修正後 |
+|---|---|---|---|
+| 左線近處 | 103.3 | 52.7 | 102.0 |
+| 右線近處 | 107.6 | 128.6 | 105.3 |
+| 左線遠處 | 114.8 | 79.0 | 110.8 |
+- 圖：`docs/raillight_roof.png`、`raillight_roof_down.png`（上：1.12、中：修正前、下：修正後）。
+- FPS（15 秒，修正前 → 修正後）：rail_roof 638.7 → 626.1、rail_roof_down 320.2 → 314.3、switch_depot（軌道多）49.8 → 51.4，在誤差內
+  （display list 頂點格式本來就含 UV2，沒有額外成本）。
+- worktree `runClient -PrtmRailtest`、`-PrtmTraintest`、`-PrtmCulltest`、`-PrtmSignaltest`：0 FAIL（signaltest 2 PASS），Load errors 0 ×4；
+  例外只有既有的（advertisement.json、minecraft:sounds.json、Lithium 類別、Swing NPE）。截圖與「同一 worktree 不含修正」的 railtest 差 0.04%（遠景）；
+  與已提交的 docs/railtest.png 相比，第三軌包軌道相對道碴的位置不同，但修正前的程式也一樣（master 既有差異，非本修正）。
+
+## 道碴／路基生成改為 KaizPatchX（使用者決定 2026-11-12：K，wip/rail-light 第 2 個 commit）
+### K 與 AE 的差異（全部列出）
+| # | 項目 | KaizPatchX 1.7.10 | AppleExtended 1.12（移植版至今） | 現在 |
+|---|---|---|---|---|
+| 1 | 佔用格（`RailMap#createRailList`）取樣 | 0..split-1 全部（split＝長度×4） | 1..split-2（頭尾各少一點） | K |
+| 2 | 橫向寬度 | 中心＋左右距離 1..w 整格（w＝`ballastWidth>>1`） | 左右距離 i+0.25，i＝0..w（含 ±0.25，最遠 w+0.25） | K |
+| 3 | yaw 換算 | `Math.toRadians`（double） | `NGTMath.toRadians(float)` | K |
+| 4 | y | `(int) height` | `(int) height` | 兩者同；移植版用 floor（1.20 有負 y） |
+| 5 | 同一欄只留最低 y、不放在起終點相鄰格、轉車台清單 | 同 | 同 | — |
+| 6 | 地形轉寫（`setBaseBlock`，起點斷面沿線複製） | 只在起點標記 **Line2 開啟**時 | **每次**鋪軌 | K（含分段軌道路徑） |
+| 7 | 道碴高度（`getBlockHeights`） | 軌道高度 + cant 項 **+ (Height − 0.0625)**；標記**不**抬高軌道 | 軌道高度 + cant 項；標記把軌道抬高 Height − 0.0625（`BlockMarker#onMarkerActivated` addHeight） | K |
+| 8 | 坡道階梯、四角取最近點（SPLIT 128）、cant 左右 | 同 | 同 | — |
+| 9 | 碰撞框 | getBlockHeights(0.0625) 平均、最低 0.0625 | 同（傳 THICKNESS） | 不變（傳 0.0625 時 K 公式加 0） |
+| 10 | 繪製方式 | 每個軌道方塊各自在區塊網格畫（ISBRH），用**該方塊所屬軌道**的設定 | 軌道核心的 display list 畫自己清單上的每一格（重疊軌道會畫兩次、用畫的那條的材質） | K：核心只畫屬於自己的方塊 |
+| 11 | 雪方塊道碴 | 無加厚（程式碼被註解） | +0.125 | K |
+| 12 | 找不到核心／資料 | 整塊基岩方塊 | 清單位置沒有軌道 TE → 0.0625 高的平面基岩，並每 100 tick 重畫 | K：沒有核心的軌道方塊畫整塊基岩；沒有軌道方塊的位置不畫（區塊未載入時照舊稍後重畫） |
+| 13 | 面、顏色、側面剔除、底面 | 側面：相鄰非不透明且非軌道才畫；底面：下方非不透明；上面必畫；0.8/0.6/1.0/0.5 | 同 | — |
+| 14 | 光照 | `getMixedBrightnessForBlock` | 方塊位置的 combined light | 同值（軌道方塊不透光），不變 |
+| 15 | 更新時機 | 區塊重建（旁邊放方塊立刻反映） | 核心 display list 只在重畫旗標時重建 | **未改**（需要改成區塊網格繪製，待決定） |
+| 16 | canPlaceRail / breakRail / addRailBlock 規則 | 同 | 同 | breakRail 改用下述聯集清單 |
+- railtest 方塊數（AE → K）：直線 48→48、曲線（1067mm_Wood）69→62、追加包曲線 32→23、分岐 112→105、坡道 12→12、高道碴直線 48→48。
+### 已存在的軌道（不改世界中的方塊）
+- 新增 `RailMap#getExistingRailBlockList`＝K 清單 ∪ AE 清單（`createLegacyRailList`，轉車台兩者相同、MTR 回傳空）。
+  繪製（RenderRailBlock）與拆除（`breakRail`、AE 的 `clearBallast`）用聯集，只處理**屬於該核心**（或無核心）的方塊。
+  - 1.7.10 KaizPatchX 轉換來的軌道（Niura／自撞／東杏）：之前用 AE 清單畫，K 才有的格子**沒畫道碴**、AE 才有的空位畫**平面基岩**並每 100 tick 重建
+    display list；現在依實際方塊全部畫出、不再有假基岩。
+  - 1.12.2 與移植版 ≤0.0.5 放的軌道：方塊不變，畫面相同（`-PrtmRailtestKeep`：AE 放的軌道用新程式畫，railtest/switch/slope 差異 ≤0.9%，
+    全在高道碴那條），拆除時 AE 才有的格子也會清掉（不留孤兒方塊）。
+  - **例外（待決定）**：Height ≠ 0.0625 的 1.12／舊移植版軌道，軌道當初已被 AE 抬高，現在道碴再加 (Height − 0.0625) → 道碴蓋過軌道
+    （`docs/ballast_k_existing_height.png`，Height 0.5：道碴高 0.875、軌道被埋）。可選：維持（全 K）、或在世界轉換器標記 1.12 來源的核心沿用 AE 高度
+    （移植版 ≤0.0.5 自己放的無法區分）。
+  - 雪方塊道碴不再加厚 0.125（既有也一樣）。地形轉寫只影響新鋪的軌道。
+- 新鋪軌道的 Height：照 K，軌道留在標記高度、道碴往上加厚；Height 大於枕木高度（約 0.3）時軌道會被埋（`docs/ballast_k_height.png` 右）。
+### 驗證
+- `runClient -PrtmRailtest` 新增坡道（終點高 4 格）與 Height 0.5 石頭道碴兩條、`railtest_slope.png`／`railtest_height.png`；
+  `-PrtmRailtestKeep`（不清場、不鋪軌，只截圖現有軌道）。對照圖 `docs/ballast_k_{overview,switch,slope,height}.png`（左 AE、右 K）。
+- 無法執行 1.7.10 客戶端；K 的對照依 KaizPatchX 原始碼（RailMap、TileEntityLargeRailBase、RenderBlockLargeRail、BlockMarker）逐行比對。
+- 回歸（worktree，本 commit）：`-PrtmRailtest`、`-PrtmTraintest`、`-PrtmCulltest`、`-PrtmSignaltest`（2 PASS）0 FAIL、Load errors 0；
+  `-PrtmMtrtest -PrtmWorld=<rtmtest 副本> -PmtrJar=…MTR-fabric-4.0.5+1.20.4.jar` **38 PASS / 0 FAIL**。train/cull/signal 截圖與已提交版差 ≤0.8%。
+
+## 車體比 1.12 暗（2026-11-12，wip/vehicle-brightness）
+- 使用者回報：台中捷運 yuzumi 月台的 TR-EMU845/846、10010 型，車體明顯比 1.12.2 AppleExtended 暗。
+### 量測（RenderBench 私有副本 `p10010`，兩邊 gamma 0.0、正午晴天、8G；車尾端面 35×80 像素平均亮度，0–255）
+| 視點 | 1.12 AE | 移植版（修正前＝K） | 移植版（`vehicleLightGradient=true`） |
+|---|---|---|---|
+| yuzumi_emu800 左車／右車 | 96.1 / 95.5 | 38.8 / 23.5 | 96.0 / 96.4 |
+| yuzumi_10010 左車／右車 | 91.6 / 98.8 | 38.2 / 23.7 | 94.6 / 97.7 |
+| emu800_far（車在均勻天光處）左／右／側面 | 93.8 / 97.2 / 70.6 | 120.7 / 123.5 / 81.5 | 95.4 / 97.6 / 68.5 |
+- 圖：`docs/brightness_emu800.png`、`brightness_10010.png`、`brightness_far.png`（上：1.12、中：修正前、下：開啟漸層）。
+### 原因：K/A 第 3 項「逐節光照漸層」
+- AppleExtended `RenderVehicleBase.java:199,286`（`beginLightGradient` 378-460）：車體的 lightmap 座標不是單一實體亮度，而是取車頭／車尾
+  （`trainDistance`，軌道高度 `floor(posY+0.5)`，`enableSmoothLight` 時 2×2 雙線性）的光照，以 lightmap 單元的 GL_EYE_LINEAR texgen
+  沿車長線性內插。KaizPatchX（1.7.10）沒有漸層，整節車用實體位置的亮度；移植版依使用者決定（2026-11-11，第 3 項 K）採後者。
+- yuzumi 月台：車體中心剛好在屋頂樑下（天光 9／右車 6），車端是 14 ⇒ K 整節用 9／6，比 1.12 暗很多；車在均勻光照處時反而略亮（中心 15、車端 14）。
+- 其餘著色與 1.12 相同（emu800_far 開啟漸層後差 ≤2%）：MC 雙光源方向（世界固定）、環境 0.4／漫射 0.6、lightmap 取樣、法線都不是原因。
+  裝飾物／設置物（月台柵欄）1.12 55.5 / 43.1、移植版 53.7 / 42.7，一致（不走漸層）。原版方塊（月台地面）1.12 96.9、1.20 87.6 是原版地形光照的差異，非 RTM 繪製，未處理。
+- 注意：1.20 預設亮度（gamma）0.5、1.12 預設 0.0；比較兩邊畫面時要設成一樣。
+### 修正（預設不改變行為）
+- `LegacyGL.lightmapTexGen` / `lightmapTexGenPlane`：lightmap 單元的 GL_TEXTURE_GEN_S/T（GL_EYE_LINEAR，平面在呼叫時轉成 eye 座標，繪製時轉回物件座標）；
+  shader `legacy_gl` LegacyFlags bit5：逐片段雙線性取樣 lightmap（＝1.12 lightmap 貼圖矩陣 1/256、+8 與 GL_LINEAR）。可錄進 display list，屬於 attrib 狀態。
+- `GLHelper` 的漸層暫停／恢復（setBrightness / setLightmapMaxBrightness 暫停、enableLighting 恢復）改為實際切換 texgen（原本是 TODO 空函式）。
+- `RenderVehicleBase`：移植 AE 的 `beginLightGradient` / `endLightGradient` / `isBodyMaxBright`（主體 NORMAL pass 與不亮燈的 LIGHT pass，同 AE），
+  只在設定 `config/rtm.cfg` → `Model` → `vehicleLightGradient=true` 時生效（客戶端，即時）。**預設 false＝維持使用者的 K 決定**；要 1.12 的亮度請開啟，
+  是否改成預設開啟待使用者決定。例外中斷時在 render 的 finally 關閉漸層，不會漏到下一個渲染器。
+- 除錯：`-Drtm.debug.vehicleLight=true` 每台車每 200 幀記錄 packedLight、中心／車端光照、`getLightValue`、室內燈狀態（`[vehlight]`）。
+### 測試
+- 上表三個視點（1.12 / 修正前 / 修正後；開啟漸層的正式 jar 執行無新增錯誤）。
+- worktree（預設設定＝漸層關閉）`runClient -PrtmTraintest`、`-PrtmModeltest`、`-PrtmOrnamenttest`、`-PrtmCulltest`、`-PrtmSignaltest`、`-PrtmGuitest`：
+  0 FAIL（signaltest 2 PASS、guitest 36 PASS），Load errors 0 ×6；截圖與 master 的差異只有時序（列車位置、燈光效果）與隨機植物，亮度相同。
+  例外只有既有的（authlib 401、advertisement.json、Lithium 類別、guitest 載入視窗的 Swing NPE，master 的 regress 紀錄也有）。
+
+## 剩餘 GUI：工作台、油漆工具、裝飾方塊、相機、NGTLib 物品（wip/port-gui，2026-11-12）
+- **NGTLib 配方系統**（`ngtlib.item.craft`）：1.12 把 RecipeManager 的配方註冊進原版配方表，所以 RTM 配方在原版工作台／玩家 2x2 也能合成，
+  RTM 工作台（5x5）也能合成原版配方。移植：`RecipeManagerMixin` 在每次資料包載入後把 RTM 配方接在 CRAFTING 的資料包配方之後
+  （同 id 的資料包配方優先，可用資料包覆寫）；序列化器 `rtm:shaped55`／`rtm:repair`（沿用 1.12 RecipeSorter 名稱）同步到客戶端。
+  `ShapedRecipes55`（5x5，鏡像、位移比對同 1.12）、`RepairRecipe`（彈匣＋子彈補 1 發）、`LegacyIngredient`（每格：1.12 物品＋meta／多個 1.20 物品／物品標籤）。
+- **RTMRecipe** 移植（1.12 → 1.20 材料對照寫在類別開頭）：Blocks.STONE／DIRT 任意 meta → 扁平化後的各變種（花崗岩、粗泥土…）；
+  砂岩（礦物辭典 sandstone）→ 砂岩＋紅砂岩全部；Blocks.PLANKS（plankWood）→ `#minecraft:planks`；鏡子配方的 GLASS／GLASS_PANE meta 0
+  （blockGlass／paneGlass）→ 含 16 色；染料依 1.12 精確 meta（0 墨囊、4 青金石…）。煤→焦炭熔爐配方 = `data/rtm/recipes/coke.json`。
+- **工作台**：ContainerRTMWorkBench（TransientCraftingContainer 5x5／5x1、64 tick 製作、生存消耗材料、軌道工作台道碴/高度/模型）、
+  ContainerRecipe（客戶端：物品清單／配方頁）、GuiRTMWorkBench、SlotWorkBench、InventoryUneditable；方塊 openGui、TE startCrafting、
+  PacketNotice "StartCrafting"／"workbench,..."。1.12 GUI 會把 `inventorySlots` 換成配方容器 → `client.AbstractContainerScreenAccessor`
+  （@Mutable menu）；1.12 dragSplitting = 1.20 isQuickCrafting。
+- **油漆工具**：PaintProperty、ItemPaintTool（潛行右鍵開 GUI、按住右鍵塗色，伺服器端）、GuiPaintTool。
+- **裝飾方塊**：DecorationStore（世界 `ngt/rtm/decoration/*.json`，登入時讀取並廣播，同 1.12）、RenderDecoration（方塊＋物品）、
+  GuiDecorationBlock、GuiSelectIcon、ItemDecoration 開 GUI、"decoration:" 封包。`deco*.png` 貼圖：1.12 TextureStitch 掃 mods 資料夾 →
+  `client.SpriteSourceListMixin` 在方塊圖集來源清單載入時加入（RTM jar 內建 4 張直接列出）；GUI 的貼圖清單把 1.20 `block/x` 以 1.12 形式 `blocks/x` 列出。
+- **相機**（view mode 4）：Camera（縮放 FOV、殘影、景深）、CameraKey/KeySet、GuiCamera、ItemCamera。1.12 的 dof.vsh/fsh 是舊 GLSL（gl_TexCoord、ftransform、ARB），
+  1.20 core profile 無法編譯 → 同演算法改寫成 GLSL 150 全螢幕四邊形（深度讀回與曲線、高斯權重、8 層深度、2 pass、混合皆同 1.12），GL 綁定經 GlStateManager。
+- **NGTLib 物品**：IItemRendererCustom／ItemRenderHandler（Fabric BuiltinItemRendererRegistry＋LegacyGL 區段）。ItemProtectionKey 採用 master（wip/port-net）的版本。
+- 新 mixin：RecipeManagerMixin、client.AbstractContainerScreenAccessor、client.TextureAtlasAccessor、client.SpriteSourceListMixin。
+  客戶端註冊集中在 `gui/RTMGuiClientInit`（RTMClient 一行）。
+- 與 1.12 的差異／決定（port:）：
+  - 保留 1.12 行為：同名配方後者覆蓋前者（Forge registry override）→ 補彈配方與 rtm:magazine_handgun／_rifle／_smg／_amr 同名，這 4 種彈匣在 1.12 只能補彈、不能合成（工作台清單仍列出）；alr／sr 可合成。→ 2026-11-13 使用者決定修正（補彈配方改名，見「配方調整、新配方、JEI／REI」）。
+  - 保留 1.12 怪癖：RTM 工作台配方 "III/ICI/III" 的 I 未定義 → 只需正中央一個工作台（玩家 2x2 也可合成）。
+  - 染料嚴格同 1.12：1.20 的藍色／黑色染料不能代替青金石／墨囊。→ 2026-11-13 使用者決定放寬（見「配方調整、新配方、JEI／REI」）。木板用 `#minecraft:planks`（含 1.20 新木材）。其他模組的礦物辭典成員不模擬。
+  - 彈匣（有耐久）配方產出 3 個在 1.20 無法堆疊（平台限制，同既有耐久物品）。
+  - 1.12 崩潰改為不崩潰：配方頁顯示補彈配方（1.12 null 格 NPE）、ShapelessRecipe 顯示（1.12 ClassCastException）、無 NBT 的保護鑰匙提示框（NPE）、
+    deco 貼圖路徑不含 assets/（ArrayIndexOutOfBounds）。
+  - 工作台在配方頁時調整視窗大小：1.12 會把配方容器設成玩家開啟的容器（之後不再同步），移植版維持工作台容器。
+  - 相機：1.12 每個 RenderGameOverlayEvent.Pre（每幀約 12 個 HUD 元素）都呼叫一次殘影計數 → 以「頭盔前 2 次＋HUD 後 10 次」模擬；
+    啟用中改變視窗大小時重建緩衝（1.12 會 GL 錯誤）；GL_CLAMP → CLAMP_TO_EDGE（NEAREST 下相同）。
+  - 舊世界裝飾模型若引用 1.13 後改名的原版貼圖（如 `blocks/stone_granite`），顯示為缺失貼圖。
+  - 1.12 FMLCommonHandler.firePlayerCraftingEvent／PlayerDestroyItemEvent（Forge 事件）無對應，略過。
+- 與其他分支重疊：DecorationStore／RenderDecoration（wip/port-world 的裝飾方塊渲染也需要）、
+  NGTCore／RTMCore／RTMClient／rtm.mixins.json／atlases/blocks.json／PacketNoticeHandler* 各為小幅集中修改。
+- 測試：`-PrtmGuitest` 新增 30 項（GuiPortSelfTestSteps：原版 3x3／2x2 合成 RTM 配方、補彈、任意 meta 石頭、1.12 同名覆蓋、客戶端同步、
+  生存模式工作台製作／取出／清單頁／配方頁／軌道工作台、油漆 GUI 與塗色、裝飾編輯器／貼圖選擇／存檔同步／放置、相機 HUD／景深／GUI、保護鑰匙），
+  全部 66/66 通過，docs/guitest_gui_*.png。`tools/regress.sh`（合併 master 4597b65 後）：全部 rc=0、Load errors 0；sectest 1 FAIL
+  （「marker: rail built with the edited anchors」）master 本身同樣失敗，與本分支無關。
+- 修正（共用）：`NGTUtilClient.getIcon` 依 1.12 ResourceLocation 轉小寫、非法名稱回傳缺失貼圖（裝飾方塊預設模型的 "rtm:blocks/fireBrick" 曾讓物品渲染崩潰）。
+- 景深效果的畫面未與 1.12 實機對照（無 1.12 參考截圖）。
+## 軌道多的視點 FPS（2026-11-12，wip/rail-perf）
+- 量測：RenderBench 私有副本 `switch_depot`（約 2.8 萬個 RTM 方塊實體），1920×1080、視距 12、20 秒。1.12 AE 197–217 fps，移植版 40–45 fps。
+- JFR（render thread，含 native 取樣）：約 6 成時間在軌道腳本的 `renderRailDynamic` → 每個點每個零件 `glCallList` → `LegacyGL.draw`。
+  1.12 的 glCallList 只是一次驅動呼叫；移植版每個網格用 `VertexBuffer#drawWithShader`：每次 glUseProgram＋上傳全部約 20 個 uniform
+  （1.20 `Uniform#upload` 不看 dirty）＋以字串查 sampler 位置＋綁定／清除 sampler，結束再 `ShaderInstance#clear`（glUseProgram(0)、解綁貼圖）；
+  另外每次 `LightTexture#turnOnLightLayer`（在 unit 0 綁 lightmap＋兩次 glTexParameteri）與 glBindVertexArray(0)。
+- 修正（`LegacyGL.drawBound`，畫面不變）：
+  - legacy_gl 程式畫完不清除；只要其間沒有別的 shader 被套用（`ShaderInstance.lastProgramId`，accessor mixin `ShaderInstanceAccessor`），
+    下一次繪製只上傳**數值有變**的 uniform、經 GlStateManager 快取重綁 sampler 貼圖；否則照原本完整 `apply()`。uniform 值與 drawWithShader 相同。
+    重新載入 shader（`setShader`）時先 clear，避免刪掉的程式仍為 current。
+  - `turnOnLightLayer` 只在 shader texture 2 不是 lightmap 時呼叫。
+  - begin()/end() 區段內不在每次繪製後解綁 VAO，區段結束與 `restoreVanillaState` 時才解綁。
+- 結果（20 秒，兩次）：switch_depot 40.5／42.2 → **139.7／141.2 fps**（1.12：197–217）；rail_roof 301／348 → 689／555、rail_roof_down 351／198 → 258／245
+  （輕量視點本身起伏大，修正後不低於修正前的範圍）。三個視點截圖與修正前相同（差異像素 ≤0.023%）。
+- 其餘差距：每個網格仍是一次 glDrawElements（1.12 的 display list 在驅動內）；客戶端每 tick 走訪 2.8 萬個方塊實體 ticker（1.12 也有同樣的
+  `update()`，1.20 每個 ticker 的額外成本較高），兩者都屬引擎差異，未改。
+
+## 道碴隨相鄰方塊立即更新（使用者決定 2026-11-12：K 第 15 項，wip/rail-perf）
+- K 的道碴在區塊網格（ISBRH）裡，區段重建時（旁邊放／拆方塊、光照變化）就重畫；移植版畫在核心的 display list。
+- 作法（最便宜且觸發條件與 K 相同）：mixin `LevelRenderer#setSectionDirty(IIIZ)`（原版所有「區段需要重建」的入口：方塊變化會標記
+  周圍 3×3×3 區段、光照更新也走這裡）→ `RailBallastInvalidator` 記下區段；每幀 `WorldRenderEvents.START` 時對每個區段走訪該區塊的方塊實體，
+  位於該區段的軌道方塊所屬核心設 `shouldRerenderBlock`（下次繪製重建該核心的道碴 list）。軌道模型本身（K 也是 TESR）不受影響。
+- 驗證：railtest 在鋪 rail 0 前於其 -X 側放一排石頭（側面被剔除），tick 190 拆掉，tick 199 檢查道碴 list 已重建
+  （`[railtest] PASS ballast rebuilt after the neighbouring stone was removed (8 lists)`）；`docs/ballast_k_neighbor.png`。
+- 效能：switch_depot 的 JFR 中道碴重建 1.2%（只在區段變動時）；同一時段交替量測 77.1 vs 77.5 fps（本機當時有其他負載）。
+## 媒體方塊與 MSIMS（wip/port-media，2026-11-12）
+- 「媒體方塊」＝內建包的 Light 機械：PictureMonitor、PictureMonitor1x1、ThinEBB、ThinMonitor、CameraMonitor、TweetMonitor
+  （`_ModelMachine_MapMonitor.json` 檔名以 `_` 開頭，1.12 本來就不登錄）。方塊/TE/GUI/封包沿用既有的 Light 機械與 DataMap 編輯器，
+  新移植的是腳本呼叫的 `NGTRenderer.renderPicture / renderEBB / renderMap / renderDesktop / renderWebCamera / renderTweet`
+  與 `jp.ngt.ngtlib.renderer.media.*`（MediaBase、ImageBase、Picture、AnimatedPicture、GIF、ElectricBulletinBoard、MapRenderer、ScreenCapture）。
+  KaizPatchX 沒有這些 API（1.7.10 呼叫會報錯），依 A 實作。
+- `LegacyTextureUtil`：1.12 `TextureUtil` 的 glGenTextures / allocateTexture / uploadTexture（RGBA 儲存、只有 mip 0、GL_NEAREST、GL_REPEAT、
+  ARGB int 以 GL_BGRA＋UNSIGNED_INT_8_8_8_8_REV 上傳）。偏離（平台）：不做 1.12 的 glDeleteTextures（core profile 刪除後同名無法再綁定），
+  改由 glTexImage2D 重新配置，結果相同。
+- MapRenderer：1.20 的 MapRenderer 以地圖 id 與 RenderType 繪製，故重現 1.12 `MapItemRenderer.Instance`：128×128 動態貼圖只在建立時依地圖顏色填一次
+  （全部水色，1.12 ARGB 0xFF2D2DB4）、1.12 的 POSITION_TEX 四邊形與 blend/alpha 狀態；斷線（1.12 `clearLoadedMaps`）後貼圖變成全 0（1.12 同樣變透明）。
+- ScreenCapture：macOS 上 1.20 客戶端維持 headless（見 GUI 段），`new Robot()` 丟 AWTException → 桌面螢幕不顯示（1.12 可以）。**與 1.12 的差異**。
+- MSIMS：`MSIMS.registerLoadComplete()`（客戶端 CLIENT_STARTED、專用伺服器 SERVER_STARTING ≒ 1.12 FMLLoadCompleteEvent）建立 `mods/rtm/msims`；
+  `TileEntityStation.setName` 在伺服器執行緒登錄車站（1.12 同樣只存不用、不移除）。
+- `/ngt clearMedia` 呼叫 `MediaBase.clear()`（CommandNGT 屬 wip/port-cmd；1.12 只在非 SMP 時、在伺服器執行緒呼叫）。
+
+### 修正（wip/media-fix，使用者決定 2026-11-13：「只加強大小限制與圖片檢查，其他不做」）
+- **json `defaultData` 生效**：`ModelConfig#init` 先呼叫 `ResourceConfig#init`（1.12／AE 從未呼叫）。defaultData 只在 json 沒有 `defaultValues`
+  時轉成 defaultValues（ThinEBB/ThinMonitor 不變）；`DataFormatter#initDataMap` 只補 DataMap 沒有的鍵，所以已放置的機械保留自己設定的值，
+  只補上缺少的鍵（例：已設 scale 的 PictureMonitor 會多一個預設 url）。新放置的 PictureMonitor/CameraMonitor/TweetMonitor scale＝1、
+  PictureMonitor1x1 UV 0–1、TweetMonitor keyword `@ngt5479`。影響所有追加包 json 的 defaultData（1.12 設計上的用途）。
+  內建包 PictureMonitor／PictureMonitor1x1 json 的預設 url 原為已失效的 dropbox 連結（2026-11 為 404，依不變的重試規則會每幀重抓），使用者決定（2026-11-13）
+  改為空字串 `url=(String)`：DataMap 仍有 url 鍵可在編輯器填寫；空 url 不發任何請求（腳本 `urlStr != ""` 才繪製，`Picture.create("")` 回傳 null，不快取、不重試、不崩潰）。
+  CameraMonitor 通電時會顯示桌面擷取（1.12 原意；以前 scale 0 看不到）。
+- **所有圖片型別都上傳**：`ImageBase` 其他型別（RGBA PNG TYPE_4BYTE_ABGR、RGB PNG／JPEG TYPE_3BYTE_BGR、灰階、16 bit…）以
+  `BufferedImage#getRGB` 轉成 ARGB 上傳；TYPE_CUSTOM 只有 3 byte RGB 排列時走原本的 webcam 路徑，否則同樣用 getRGB。原有型別的路徑不變。
+- **大小限制＋圖片檢查**（`MediaLimits`）：rtm.cfg 新分類 `Media`：`maxDownloadKB`（預設 4096 = 4 MB）、`maxImageSize`（寬／高上限，預設 4096 px），
+  立即生效（客戶端）。Picture：先看 Content-Length，再邊讀邊數（chunked 也擋），超過即斷線；解碼前先由標頭讀寬高；
+  非圖片、超過上限、解碼失敗 → 記一行警告（`[media] <url> rejected: …`），該圖片不顯示、**不崩潰**，且不再重抓（直到 `/ngt clearMedia`；
+  1.12 對非圖片也只在第一幀 NPE、之後不再讀）。http GIF（.gif 圖片、EBB）同樣限制位元組數與每一幀的寬高，失敗回傳 null（AnimatedPicture 不重抓，EBB 照舊每幀重試）。
+  正常圖片的解碼與 `ImageIO.read` 相同（第一個 reader、seekForwardOnly／ignoreMetadata、預設參數）。
+
+### 保留的 1.12 行為（含安全相關，未修改）
+- **網址讀取**：Picture 讀取 java.net.URL 能開的所有協定（http、https、ftp、`file:`、`jar:`）；
+  GIF（.gif 圖片、EBB）以 "http" 開頭者讀網址，否則讀追加包資源。全部在**繪製執行緒同步**進行，**沒有逾時**（大小上限見上）。
+  網址來自機械的 DataMap（GUI／PacketNotice 可設定），附近每個客戶端都會去抓：會洩漏客戶端 IP、可讓客戶端對其區網發 GET、慢速伺服器可讓客戶端卡住；
+  `file:` 只能讀到本機並顯示給自己。
+- 失敗重試：Picture 遇到 IOException（404、連不上）時貼圖 id 仍為 -1，**每一幀重新連線**（測試中 404 在約 5 秒內被請求 300–570 次）；EBB 讀取失敗也每幀重試。
+- GIF：delayTime 0 → 除以零；缺 GraphicControlExtension → NumberFormatException；只取第 1 幀的延遲；忽略幀位移與 disposal；資源串流不關閉；
+  幀數不限（每幀寬高與總位元組數有上限，但很多幀的大 GIF 仍可能用掉大量記憶體）。
+- ScreenCapture（CameraMonitor、camera < 0、通電）每幀擷取整個桌面上傳為貼圖（只在本機顯示）。Java 17 （Windows）擷取結果的 alpha 位元組為 0，
+  在 1.12 TESR 的 alpha test（GREATER 0.1）下很可能整面被捨棄；Java 8 上的 1.12 是否相同未驗證（測試刻意不把桌面畫進截圖）。
+- CAMERA（網路攝影機）與 TWEET 在 AppleExtended 中 `create` 回傳 null（無函式庫），不繪製。
+- MediaBase 快取（static HashMap）只由 `/ngt clearMedia` 清除；clear 從伺服器執行緒清除繪製執行緒使用中的 map（1.12 同樣無同步）。
+- MapRenderer 的 render 不 push matrix，平移/縮放留給呼叫端（腳本自己 pop）。
+
+### 測試
+- `./gradlew runClient -PrtmMediatest`（`MediaRenderSelfTest`）：在 127.0.0.1 隨機埠起 HTTP 伺服器（調色盤 PNG、RGBA PNG、JPEG、內建 ebb_creeper.gif、404、文字檔）
+  與 `file:` 網址，玩家在 600 格外放置 11 台機械並設定 DataMap（第 11 台 PictureMonitor 保留預設的空 url），再移過去；每張貼圖以 glGetTexImage 讀回與應上傳的圖比對。
+  wip/media-fix：45 PASS / 0 FAIL：defaultData 生效（PictureMonitor scale 1＋空 url、PictureMonitor1x1 空 url＋UV 0–1、TweetMonitor scale 1＋keyword `@ngt5479`）、
+  已有 scale 2.5 的 DataMap 保留 2.5 只補缺少的鍵、ThinEBB/ThinMonitor 的 defaultValues 不變；調色盤 PNG（http、file:）、RGBA PNG、JPEG、RGB PNG、
+  寬 4096 的 PNG（剛好在上限）貼圖＝圖片（0 個像素不同）；寬 4097 PNG、高 4097 JPEG、4 MB+1 回應（有 Content-Length／chunked）、截斷的 PNG、文字檔
+  皆被拒絕：兩次繪製都無例外、只請求 1 次；寬 4097 GIF 與非 GIF 的 .gif 網址：無幀、無例外、只請求 1 次；每個網址只抓一次；GIF 17／8 幀、250 ms、
+  貼圖＝其中一幀；EBB（內建、http）；404 每幀重抓（不變）；預設空 url 的 PictureMonitor 不建立圖片媒體、不發請求；通電 TweetMonitor 無媒體；地圖全為 0xFF2D2DB4；桌面擷取（只在記憶體檢查，不截圖）；
+  `MediaBase.clear` 後重新建立並再抓一次；MSIMS 資料夾與車站登錄。截圖 docs/mediatest_overview.png、_pictures（RGBA PNG／JPEG 現在有畫面）、_ebb、_map_404。
+  （修正前 master 的 34 PASS 版本斷言的是 1.12 的失敗行為：RGBA/JPEG 不上傳、非圖片 NPE、沒有 defaultData。）
+- 開發環境：run/mods 以 hard link 建立（不是 junction），因為 MSIMS 會在 mods 底下建立 `rtm/msims`，不應寫進主工作目錄的 mods。
+  媒體機械都在內建包，所以 mods 可以是空資料夾（wip/media-fix 即如此；mods 為空時 MSIMS 資料夾建在 build/classes 底下，仍 PASS）。
+
+## 追加包管理：載入模式與遊戲中重新載入（第 1 階段「載入核心」，wip/packmgr-1，2026-11-13）
+使用者決定（2026-11-13）：新增 `config/rtm.cfg` 的 `ModelPack/packLoadMode`，預設 `mods`（與以前完全相同），`resourcepacks` 為新模式；
+切換立即生效（觸發重新載入，不需重開）。第 2 階段（追加包畫面、多人重送、OP 指令）會接在下列 API 上，本階段不做 UI。
+
+### 模式
+- `mods`（預設）：fixRTM `FIXFileLoader.getModsOrJars` 掃 mods/ ＋ jar-mods-cache，與 master 相同。
+  驗證：固定建構順序（`-Dfixrtm.modelPackLoadSpeed=1`）下 master 與本分支的模型組 dump（LoadBench 格式，4627 組含幾何 hash）**逐位元組相同**，Load errors 0。
+- `resourcepacks`：`<gameDir>/resourcepacks/rtm/` 內的 zip / jar 檔與資料夾（直接子項目，id = 檔名）。切換到此模式時、以及此模式啟動時自動建立資料夾。
+  mods/ 內的追加包不載入；RTM 內建內容（BuiltinModelPack / rtm_builtin）一律載入。
+- `config/rtm_modelpacks.json`：`{"version":1,"enabled":["最上面.zip", ...]}`，啟用的追加包與順序（同原版資源包畫面的「已選取」清單，第一個 = 最上面 = 優先度最高）。
+  - **同名規則**：同名模型組（json 的 name）與同路徑資源（貼圖、腳本、聲音、sounds.json 以外的檔案），**較上面的包勝出**；內建內容在所有包之下（包可以蓋掉內建）。
+    實作：json 登錄順序 = 內建 → 最下面的包 → … → 最上面的包（後登錄者覆蓋，同 1.12 的 map put）；資源查找（FIXFileLoader.getResource、RTMPackResources）依優先度順序，先找到者勝。
+    `mods` 模式維持原本行為（掃描順序 / HashSet 順序，未改）。
+  - **新發現的包預設停用**（出現在清單但不載入，直到啟用）。例外：rtm_modelpacks.json 還不存在時（第一次使用此模式）資料夾內已有的包依字母順序啟用並寫檔；
+    一般情況是切換時資料夾才剛建立、是空的，所以之後放進去的包都從停用開始。
+  - 清單中但檔案不存在的 id 會保留（檔案放回來就會再載入），不載入。id 不得含路徑分隔字元。
+  - resourcepacks/rtm 內的 `.jar` 視為追加包（橋接到資源包），不是 Fabric 模組。
+- 設定畫面（Mod Menu → RTM）：`packLoadMode` 為循環按鈕（`LegacyConfiguration.Property#setValidValues`），四語系 tooltip（`rtm.config.packLoadMode.tooltip`）。
+
+### 遊戲中重新載入（`jp.ngt.rtm.compat.pack.RtmPackManager`）
+1. 背景執行緒「RTM pack reload」：`FIXFileLoader.rescan()`（依模式重建包清單；未變更的 zip 沿用已開啟的 instance，新增／移除的檔案會被發現，
+   移除或在磁碟上被改過的包先留著，等重新載入結束才關閉）→ `PackLoadReport.resetForReload()` → `ModelPackManager.beginStaging()`
+   （json 登錄與失敗模型移除寫到新的暫存 map，`allModelSetMap` 照常提供目前的模型組）→ 與開遊戲相同的 `ModelPackLoadThread`（reload 模式：
+   不等伺服器包、失敗不出 crash report（VirtualMachineError 例外）、不動 modelConstructed）與 fixRTM 平行建構。這段期間世界中的列車／設置物照舊用舊模型繪製與運作。
+2. 提交（一步完成，`ModelPackManager.commitStaging()`：各類型的 map 以新 map 取代、`generation` +1）：
+   - 單人／LAN 主機：在 client thread 上把提交丟給 integrated server thread 執行並等待（兩個執行緒都停在安全點，伺服器不會看到半套狀態；60 秒沒回應時改在 client thread 提交並記錄警告）。
+   - 沒有 integrated server（標題畫面、連線到多人伺服器）：client thread。
+   - 專用伺服器（`reloadServer(server, …)`）：server thread。
+3. 提交後（client，`PackReloadClient.afterCommit`）：連線到多人伺服器時以伺服器送來的名稱重建 smpModelSetMap（`addModelSetName` 現在會記住名稱）；
+   刪除被取代那一代的 display list（`PackGLTracker`）；包清單有變動時重建 `RTMPackResources`、釋放只由被移除的包提供的貼圖（`TextureManager.release`），
+   再做一次資源重新載入（新貼圖／聲音；SoundEngine 重新初始化，停止從舊包串流的聲音）；完成後 `FIXFileLoader.closeRetired()` 關閉不再使用的包。
+- 失敗時 `abortStaging()`，舊模型組保留（包清單已是新的掃描結果）。重新載入中的再次要求合併為結束後的一次。
+- **物件跟上新模型組**：`ResourceSet.packGeneration`（登錄時的世代）與 `ModelPackManager.generation` 不同時，`ResourceState.getResourceSet()` 重新查找。
+  沒有重新載入時 generation 永遠是 0，行為不變。軌道（`TileEntityLargeRailCore.checkPackGeneration`）在世代改變後釋放並重新編譯自己的 display list。
+- **模型不見的物件**：查不到時拿到 RTM / fixRTM 的 dummy 模型組（不顯示或顯示佔位），**模型名稱不變**；伺服器端也不會改寫。檢查過的路徑：
+  `ResourceState.readFromNBT`（只在 NBT 名稱非空時設定）、`getResourceSet`（從不改名稱）、`writeToNBT`（寫原名）、`ResourceStateRail` / `WithBlock` / `Signboard`
+  （只呼叫 super）；其他 `setResourceName` 只出現在放置物品、舊版 NBT 轉換（NPC version<1、Connection 舊 type id、旗／號誌牌／招牌舊 key）、
+  號誌設定、貨車從物品生成時（`EntityFreightCar`：新生成的貨櫃若是 dummy 才設成預設），都不依模型組是否存在而改寫已存在的物件。重新啟用包即恢復。
+- `PackReloader`（標題畫面 ReLoad Packs）改走同一個重新載入（保留 1.12 Swing 進度視窗）；`-Drtm.legacyPackReload=true` 可回到 AE 的「清空再載入」。
+  `AEScriptRenderSelfTest` 的「重設」檢查改為「出現新世代」。
+
+### 釋放檔案（停用的包可在遊戲執行中刪除／改名）
+- `FIXModelPack.close()`：ZipModelPack 關閉 ZipFile（關閉後查找回傳 null，不丟例外）。啟用中的包保持開啟。
+- `NGTFileLoader`：json 登錄期間的 archive 索引在登錄結束且其所有串流關閉後關閉（原本等 GC 的 cleaner）；非索引的 `getStreamFromArchive`
+  回傳的串流關閉時一併關閉 ZipFile（原本同樣留給 cleaner）。內容位元組不變。
+- Groovy class loader：原本就在載入結束時關閉（`clearCache`）。資源包橋接本身不持有 handle。聲音串流：資源重新載入時 SoundEngine 重新初始化而關閉。
+
+### 第 2 階段可用的 API（`RtmPackManager`）
+- `listPacks()` → `PackInfo(id, file, displayName, builtin, enabled, order, present, modelCount, errorCount, failedModels)`（只列檔案，不開檔；
+  modelCount 依模型組的 json 路徑歸屬、failedModels 來自 PackLoadReport）。
+- `setEnabledPacks(ids 由上而下)`（不存檔不套用）、`apply(progress)` = 存 rtm_modelpacks.json + 重新載入；`reload(progress)`；`reloadServer(server, progress)`；
+  回傳 `CompletableFuture<Result>`（在 client／server thread 完成），`addReloadListener`（第 2 階段：完成後重送模型清單給 LAN／伺服器玩家）、`isReloading()`、`lastResult()`。
+  progress（`Status(bar, value, max, label)`）在重新載入執行緒上呼叫，UI 需自行切到 render thread。
+- `onModeChanged`（由 `RTMConfig.syncConfig` 呼叫；啟動時第一次 sync 只設定模式）。
+
+### 測試（2026-11-13）
+- `runClient -PrtmPackmgrtest`（`jp.ngt.rtm.client.PackManagerSelfTest`，rtmtest 世界不存在時立即結束，25 分鐘看門狗）：
+  1. mods 模式啟動：4627 組（mods/ 4346）、57 個包檔、Load errors 0；`-Drtm.packmgrtest.dump=<file> -Dfixrtm.modelPackLoadSpeed=1` 的 dump 與 master 逐位元組相同。
+  2. 遊戲中把設定改為 resourcepacks：資料夾建立、mods/ 的模型組 0、只剩內建 281 組、rtm_modelpacks.json 寫出（空清單）。
+  3. 從 run/mods 複製 Toukou 列車包、台鐵機械包與其相依包（ScriptsSoundLib、Wire51）：列為停用 → 啟用並 apply：模型出現、各包模型數、開啟的 zip 只有這 4 個；
+     放置 TK5000-1 列車與 SignalPole_1A 號誌柱（docs/packmgr_enabled.png）。
+  4. 停用列車包：列車模型組消失，伺服器實體（存檔 NBT）與 client 都保留名稱、使用 dummy；號誌柱不受影響；該 zip 在遊戲中改名／改回／刪除／放回皆成功
+     （docs/packmgr_train_disabled.png）。再停用機械包：號誌柱同上，存到磁碟的 chunk 內 block entity 仍是原名稱（docs/packmgr_all_disabled.png）。
+  5. 重新啟用：兩者恢復使用包內模型（docs/packmgr_reenabled.png），伺服器端模型組恢復。
+  6. 連續 apply ×5：LegacyGL display list 116 → 116、追蹤中的包 list 102 → 102、貼圖數不變、開啟的包 4；被取代的模型組（408 組）GC 後全部回收（WeakReference）。
+  結果：**51 PASS / 0 FAIL**。每次重新載入約 1.4–3 s（4 個包）。
+- 迴歸（mods 模式預設）：`runServer -PrtmAutostop` 8 PASS / 0 FAIL、Load errors 0；`-PrtmTraintest`（TK5000-1 與 223-2000 放置、行駛、駕駛、座位正常）、`-PrtmModeltest`（done，noShader 0）、
+  `-PrtmGuitest` 66 / 0、`-PrtmAEScripttest`（標題畫面 ReLoad Packs 改走新的重新載入）33 PASS / 0 FAIL，皆 Load errors 0。
+- 開發環境：worktree 的 run/mods 以 hard link 建立；rtmtest 世界為主工作目錄的副本。
+
+### 未處理／第 2 階段
+- 重新載入後 heap（GC 後）每次約增加 5 MB：舊模型組都已回收，增加的是 Nashorn dynalink 的 `BiClassValue` / `ClassValue` 連結快取
+  （每個新腳本引擎在長壽類別上留下的項目）與一般世界資料；需要時改為共用 Context 或釋放連結快取（會改變腳本引擎語意，需使用者決定）。
+- 渲染腳本自己用 `GLHelper.generateGLList` 建的 list 不追蹤（隨舊引擎不再使用，但 LegacyGL 中仍留著；1.12 的 deleteGLList 也從未真正刪除）。
+  車輛 NGTO（`vngto`）等每個實體自己的 list 不會因重新載入而重建。
+- **記憶體**：遊戲中的重新載入在新模型組建好前保留舊的，峰值約為兩份模型資料（55 包約 2.8 GB × 2，-Xmx4G 不夠）。
+  標題畫面（沒有世界、沒有連線）時先丟掉舊模型組再載入（同 AE；期間 modelConstructed=false，世界不會在這時開啟），-Xmx4G 下 55 包可重新載入。
+  大型包組在遊戲中重新載入需要足夠的 heap；第 2 階段 UI 可在 heap 不足時提示回標題畫面再套用。
+- 停用的包的物件以 fixRTM dummy 顯示（紫黑佔位方塊，與未安裝模型相同），docs/packmgr_all_disabled.png。
+- 重新載入失敗時舊模型組保留，但包清單已是新掃描結果（重新載入期間舊模型組的延遲讀取會查新清單）。
+- 多人：LAN／伺服器重新載入後重送模型清單給玩家（`addReloadListener` 掛點）、專用伺服器 OP 指令、client 端以 `useServerModelPack` 下載的包仍放在 mods/
+  （resourcepacks 模式下不會載入）。
+- 追加包畫面（原版資源包畫面樣式、拖曳排序、pack.png / 說明顯示）。
+
+## 追加包管理 第 2 階段：畫面、多人、指令、語系（wip/packmgr-1，2026-11-13）
+
+### 「RTM 追加包管理（ModelPackManager）」畫面（`compat.pack.gui.PackManagerScreen`）
+- 版面與操作同原版資源包畫面（PackSelectionScreen / TransferableSelectionList）：左「可用」、右「已啟用（越上面越優先）」，兩個清單同為半透明面板、標題在清單上方。
+  每列：32×32 圖示（滑鼠移上時顯示原版的箭頭精靈 `transferable_list/select|unselect|move_up|move_down` 及其 highlighted；左清單 → 啟用到最上面，
+  右清單左半 → 停用、右上／右下 → 上移／下移），名稱（過長以「…」截斷），第 2 行模型數（左清單為「未載入」、檔案不存在為紅字），
+  有失敗模型時第 3 行紅字「N 個載入失敗－點選查看詳情」：滑鼠移上列出前 10 個、點選開啟 `FailedModelsScreen`（模型、類型、檔案、原因）。
+  鍵盤同原版：Enter 啟用／停用、Shift+↑／↓ 移動；雙擊在兩清單間移動。清單高度取整數列，不會有半列被切掉（其餘捲動）。
+- 圖示：同原版規則讀取包根目錄的 `pack.png`（必須是正方形，否則記錄警告並用預設圖示；大小不限，畫在 32×32），在背景執行緒讀進記憶體後
+  立刻關閉 zip（停用的包不會被佔用），在 render thread 註冊 DynamicTexture；畫面關閉／重新掃描時釋放。預設：`assets/rtm/icon.png`
+  （注意：目前這張是 Fabric 範本的「Mod ID」圖，需要換成 RTM 圖示）。
+- 下方按鈕只有：開啟資料夾（tooltip 顯示絕對路徑；標題下只顯示相對路徑 `resourcepacks/rtm/`）、重新掃描、完成、取消。
+  完成 = 有變更時 `RtmPackManager.apply`，顯示 `PackReloadProgressScreen`（render thread 讀取重新載入執行緒發布的不可變狀態；
+  階段名稱有翻譯，模型名稱等 1.12 進度文字照舊），結束後顯示結果並回到原畫面。進度畫面不暫停遊戲（提交需要 integrated server thread）。
+- mods 模式：唯讀列出 mods 內的包，按鈕「在這裡管理追加包（resourcepacks 模式）」確認後切換設定並重新載入。
+- 記憶體：在世界中、可用 heap < 目前模型資料估計（`ModelPackManager.estimateModelDataBytes`：載入的面數 × 340 bytes，依 55 包 830 萬面 ≈ 2.8 GB 校正）時，
+  先警告並建議回標題畫面再套用（可選「仍要重新載入」）。
+- 開啟方式：暫停選單左上「RTM 追加包」按鈕、標題畫面右上（ReLoad Packs 下方）、按鍵 `key.rtm.packmanager`（RTM 分類，預設未設定）。
+
+### 多人
+- (a) 伺服器（專用伺服器或開放 LAN 的 integrated server）的重新載入成功後，`RtmPackManager.installServerListResend` 對每位連線玩家（主機本人除外）
+  重送模型清單（`sendModelSetsToClient`：count 0 清空 → PacketModelSet… → SentAllModels）。
+- (b) 加入者自己重新載入後，以 PacketNotice `rtmRequestModelSets` 向伺服器要清單；伺服器每位玩家 5 秒最多受理一次（同 getModelPack 的限流），
+  只在會送清單的伺服器（專用／LAN）回應。
+- (c) 收到完整清單（SentAllModels）時：`ModelPackManager.resolveEpoch` +1（ResourceState 重新查找一次；軌道重編），比對伺服器的名稱與本地模型組，
+  缺少的在聊天欄以黃字提示「此伺服器使用的 N 個模型未安裝：前 5 個…（完整清單見 latest.log）」，完整清單寫入 log（`type: name`）。
+- `ResourceState` 改為比較 `resolveEpoch`（重新載入提交與每次完整清單時 +1；沒有這兩件事時永遠 0）。
+
+### 伺服器指令（`compat.pack.PackCommands`，權限 2，同 `/rtm packs`）
+- `/rtm packs`：載入摘要（不變）。`/rtm packs list`：模式與各包（`[*]` 內建、`[n]` 啟用順序、`[x]` mods 模式、`[ ]` 停用、`[?]` 檔案不存在）、模型數、錯誤數。
+- `/rtm packs enable <pack>`（加到最上面）／`disable <pack>`：存到 rtm_modelpacks.json，以 `/rtm packs reload` 套用；mods 模式時回覆如何切換。
+  `<pack>` 以 greedy string 接受含空白的檔名，Tab 補完（enable：停用中的包；disable：啟用中的包）。
+- `/rtm packs reload`：專用伺服器在 server thread 提交；LAN 主機經 client 重新載入；完成後回覆時間、包數、模型組數、略過數。
+- 訊息用 `Component.translatableWithFallback`（客戶端顯示翻譯，伺服器主控台顯示英文）。
+
+### 語系
+- 新增鍵（en_us / zh_tw / zh_cn / ja_jp）：`rtm.packmgr.*`、`key.rtm.packmanager`。
+- 稽核（scratchpad/langaudit：REPORT.txt、matrix.tsv、hardcoded.txt）：四語系合併後的 477 個使用中的鍵，補上 en_us 115、zh_tw 12、zh_cn 28、ja_jp 8 個
+  （只補程式實際用到的鍵；1.12 的 en_US.lang 多是 1.7.10 舊鍵名，所以英文缺最多），包含任何語系都沒有的 `key.rtm.pantograph`、
+  `key.rtm.destination_prev/next`、`rtm.legacyWorld.backupQuestion/backupWarning`。
+- 修正：zh_CN `key.rtm.chime_next/prev` 互換、zh_TW `gui.npc.can_not_sell` 仍是英文、四個 json 的 `vehicleLightGradient.tooltip` 含原始換行（改為 `\n`）。
+- 保留：ngtlib en_US.lang 的 `gui.done=Apply & Done`（1.12 同，英文時原版的 Done 也顯示這個）；zh_TW `bullet.6`「40cm 彈」（1.12 原文，未確認）；
+  `message.converter.mode<N>` 任何語系都沒有（1.12 同）。
+- 寫死的文字：208 處，其中 200 處 1.12 / KaizPatchX 原本就寫死（指令回覆、GUI 標籤等，保留原樣），移植新增 8 處：
+  CommandMCTE 的 MEGA_CITY 說明、RTMConfigGuiFactory 的 Reset / Undo / Apply globally、資源包名稱「RTM add-on packs」×2、「legacy placeholder」×2。
+
+### 測試（2026-11-13）
+- `-PrtmPackmgrtest`：第 1 階段全部項目＋空的畫面（docs/packmgr_screen_empty.png）、256×256 pack.png 顯示為圖示、非正方形用預設圖示、
+  畫面開著時可刪除該 zip、暫停選單按鈕開啟畫面（docs/packmgr_screen.png）、以滑鼠點圖示箭頭停用／啟用（最上）／下移兩次（docs/packmgr_screen_moved.png）、
+  完成 → 進度畫面（docs/packmgr_progress*.png）→ 重新載入成功、順序已存檔。**59 PASS / 0 FAIL**。
+- `runServer -PrtmCommandtest`：新增 `/rtm packs list`（等級 1 不可用）、mods 模式 enable 回覆、Tab 補完、reload。
+  128 PASS / 0 FAIL（以主工作目錄 run/world 的副本執行。在 worktree 新建的世界上 `/rtm dat` 的 formation 數檢查即使不執行 reload 也失敗，換成主工作目錄世界的副本就通過，屬於測試世界的差異）。
+- mptest（tools/mptest.sh，加入者最後多做：要求伺服器重新載入 `/rtmmptest reloadpacks` → 再收到一次完整清單；自己切到 resourcepacks 模式且不啟用任何包 → 重新載入後向伺服器要清單 → 聊天提示缺少的模型）：
+  lan：主機 3 PASS / 0 FAIL、加入者 17 PASS / 0 FAIL（伺服器端 5 PASS）；LAN 主機在遊戲中重新載入 55 包需要兩份模型資料，mptest 的 LAN 主機改用 -Xmx7G。
+  server：伺服器 10 PASS / 0 FAIL，兩個加入者 18 / 17 PASS、0 FAIL；兩者都在伺服器重新載入後再收到清單（4627 → 4627），切換後提示缺少 4346 個模型。
+- `-PrtmGuitest` 66 / 0。`-PrtmCommandtest` 的 `/usage` 期望值改為伺服器的翻譯（語系稽核把 `usage.none` 加進 en_us.json 後，伺服器端也會翻譯）。
+
+### 發行說明用文字
+- **RTM 追加包管理畫面**：暫停選單／標題畫面的「RTM 追加包」按鈕（或自訂按鍵）開啟，操作同原版資源包畫面：啟用、停用、調整順序（越上面越優先）、
+  查看載入失敗的模型；按「完成」後在遊戲中直接重新載入，不需重開。
+- **新的追加包載入模式**：`config/rtm.cfg` → `ModelPack` → `packLoadMode=resourcepacks`（或在畫面中切換）後，追加包改放在 `resourcepacks/rtm/`，
+  只載入啟用的包；停用的包可在遊戲執行中刪除或替換。預設 `mods` 與以前相同。
+- 多人：伺服器重新載入後自動重送模型清單；自己沒有安裝伺服器使用的模型時，聊天欄會提示缺少哪些。
+- 伺服器指令：`/rtm packs list | enable <包> | disable <包> | reload`（OP）。
+- 語系：補齊英文、繁中、簡中、日文的缺漏翻譯。
+
+## 玩家下車位置：原地下車（使用者決定 2026-11-13，wip/dismount）
+- 新設定 `config/rtm.cfg` → `entity` → `dismountInPlace`（預設 true，伺服器端，立即生效）：玩家從列車（駕駛座＝列車本體、座位＝EntityFloor）下車時
+  留在原本坐的位置，由列車地板（EntityFloor／模型 collisionParts）接住。該位置（站立的玩家碰撞箱）與方塊重疊時改用 1.12 的車旁位置。
+  false = 1.12 `EntityVehicleBase#fixRiderPosOnDismount`（碰撞箱 maxX+0.5／minX-0.5，依視線選邊）。
+- 只影響「玩家 × 列車」：生物、NPC（EntityAITravelByTrain 的 `floor.onDismount`）、汽車／船／飛機維持 1.12。
+- 用戶端不再執行玩家的位置修正（1.12 在用戶端的 removePassenger 也會跑）：由伺服器以自己的設定決定，1.20 在乘客變更封包之後立刻重送該玩家位置
+  （ServerEntity#sendChanges／ServerEntityMixin），所以用戶端的設定值不影響結果。
+- 調查結果：原先推測「teleportTo 的位置封包比 SetPassengers 先到，用戶端仍在騎乘而被拉回座位」**不成立**。master（d6d1221）上以真實潛行鍵下車，
+  單人與專用伺服器（mptest）都確實移到車旁，用戶端＝伺服器（駕駛座離座位 3.17／4.05 格，座位 1.02～2.72 格），因為伺服器在 SetPassengers 之後
+  會再送一次位置。原地下車因此是新加的行為，不是修正。
+- 測試：`runClient -PrtmDismounttest`（DismountSelfTest：停止的 TK5000，駕駛座與座位，原地／座位被方塊填滿→車旁／設定 false→車旁，
+  40 tick 後比較用戶端、伺服器、座位）6 PASS / 0 FAIL；`tools/mptest.sh server` 主加入者多做 4 項下車檢查（`/rtmmptest dismountmode`、`/rtmmptest pos`），
+  伺服器 10 / 0，加入者 22 / 0、17 / 0。`-PrtmEntitytest` 103 / 0。`-PrtmTraintest` 正常結束（下車後的位置現在是座位）。
+- 追加調查（EMU800，2026-11-13）：使用者回報的 TR-EMU845_1（[RTM] TR-EMU800 Pack_ATPver，`collisionParts: ["imr_2"]`）座位下車。
+  以 master 的 `EntityVehicleBase`（d6d1221）＝ 1.12 路徑測試：空地上 22 個座位 × 左右兩個視線方向、駕駛座，全部移到車旁（車體外側 local x ±1.93），
+  用戶端＝伺服器。imr_2 的尺寸箱 x ±1.43、z -10.42～5.99（地板面，y 0.18～0.25），|vec| 最大 8.5，未超過 16，沒有略過 teleport；
+  座位位置是 1/16 格（seatPos 92 → 5.75 格），沒有異常的偏移。專用伺服器上單一零件的模型永遠不會算出尺寸箱（伺服器端只在 status 1 時
+  initAABB，單一零件的面全是 status 2），getSizeBox() 為 null → 預設箱 ±1.5，同樣在車旁；與 AE 1.12 程式相同，不是移植錯誤。
+  唯一重現「回到座位旁」的情況：車旁的 1.12 位置在方塊裡（測試：2 格高的月台，頂面高於座位）。1.12 照樣 teleport 進方塊（getDismountY 的結果
+  未使用，AE 原樣），用戶端把玩家往空處推出 → 推回車內，停在座位旁 0.13 格、軌道高度。這是忠實的 1.12 行為，未修改。
+  dismountInPlace=true 時 EMU845_1 的所有座位、駕駛座、方塊填滿、月台情況都在原地（或回退到車旁）正確。
+  測試只載入 RTM-Toukou_Train、[RTM] TR-EMU800 Pack_ATPver、RTM-ScriptsSoundLib（兩者的聲音腳本）：`-PrtmDismounttest` 83 PASS / 0 FAIL（＋3 筆 1.12 月台 NOTE）。
+
+## 指令 Tab 補全（wip/cmd-tab，2026-11-13）
+- 問題：1.12 指令移植成 Brigadier 的 greedy string 參數後，只有 `/permit`（fixRTM）與 `/rtm packs` 有補全，其餘按 Tab 沒有任何建議。
+- 作法：只加補全，指令的解析、權限、輸出完全不變。`LegacyCommand.suggestions(name, completer)` 把 1.12 式的 `getTabCompletions(source, args)`
+  掛到 greedy 參數上；自訂 provider 在指令樹封包中是「ask server」，用戶端（含連到專用伺服器的一般用戶端）把輸入送到伺服器，由伺服器計算，
+  用戶端不需要任何東西。completer 丟出例外時回傳空清單（不影響聊天輸入）。比對規則同 1.12 `getListOfStringsMatchingLastWord`（不分大小寫前綴）。
+- 各指令補全內容（1.12 AE 只有 /permit；KaizPatchX 另有 /rtm 子指令、/mctrl 的 @a/@n/@r 與 notch/dir/dm:/state:）：
+  - `/rtm`（權限 2，未達權限時不給 1.12 子指令）：door、pan、speed、delAllTrain、dat、delRidingFormation、drf、dismount、flyspeed、summon（＋既有 literal packs、mtr）；
+    `door` 0–3、`pan` 0–1；`summon` → `ModelTrain:EC|DC|Test|CC|TC` → 該子類型的列車模型名（伺服器的 ModelPackManager；含空白的名稱不列，1.12 的
+    split 無法傳給 summon）→ x y z。座標 = 1.12 `getTabCompletionCoordinate`：玩家視線所指的方塊（伺服器自己做射線，創造 5／其他 4.5 格）；
+    沒有指到方塊時用執行者所在方塊（1.12 為 "~"，但 summon 用 Integer.parseInt，不接受相對座標）。x 位置另給 "x y z"、y 位置給 "y z"（同 1.20 方塊座標參數）。
+  - `/rtm packs list|enable <停用中的包>|disable <啟用中的包>|reload`、`/rtm mtr probe`：維持原本（literal）。
+  - `/mctrl`：目標 help、@a、@n、@r:，以及世界中可控制實體（任一 ModelCtrl 的對象）的名稱（不含空白）；命令 notch、dir、dm:、state:、move、addYaw、addPitch、fire；
+    `dm:` → 目標實體 DataMap 的鍵（`dm:<鍵>`，目標解析同執行時，`@r:` 未完成時不列）；`state:` → 有具名狀態的類型（Door、Light、Pantograph、Role、InteriorLight）；
+    值：notch -8～5、dir 0/1、`state:<類型>` 的 TrainState 名稱（如 Door_OpenAll）、fire 1。
+  - `/mcte`：clear、minesweeper、tp、clr_m（clr_m 只在單人/整合伺服器，同其作用範圍）；minesweeper 難度 1–9。
+  - `/ngt`：clearMedia（只在單人/整合伺服器；金鑰為自由文字）。`/permit`：沿用 fixRTM（子指令、玩家名＋-all、權限類別）。
+  - 無參數可補全：`/protect <code>`（自由文字）、`/usage`、`/trec`、`/npc`（1.12 未實作，忽略參數）。
+- 測試：`runServer -PrtmCommandtest` 新增「tab completion」步驟（48 項 `PASS tab:`）：各指令 args 節點有伺服器端 provider；`dispatcher.getCompletionSuggestions(parse(...))`
+  在代表性游標位置的結果（子指令、前綴/大小寫、權限 1 看不到 /rtm 子指令、door/pan 值、summon 類型→模型（Toukou_TK5000-1 在 EC、不在 CC）→ 視線方塊座標／無視線時的所在方塊、
+  /mctrl 目標/命令/dm: 鍵/state:/值、`@r:` 未完成不丟例外、/mcte、/ngt 在專用伺服器為空、/permit、無參數指令為空）。
+  worktree 自建世界、只載入 RTM-Toukou_Train：167 PASS / 1 FAIL。FAIL 為「artillery fired」，master（ef0835f）在同一環境也同樣 FAIL（127 / 1），與本變更無關；
+  另一次執行時 `/rtm dat` 的 formation 數檢查曾失敗一次（時序不定，見上方 pack manager 段落的說明），重跑通過。
+
+## 配方調整、新配方、JEI／REI 配方查詢（使用者決定 2026-11-13，wip/recipes-jei）
+- **染料放寬**（與 1.12 不同）：1.12 依精確 meta 比對染料。現在 `RTMRecipe` 的 `DYE_BLACK`＝墨囊或黑色染料、`DYE_BLUE`＝青金石或藍色染料
+  （`DYE_BROWN` 可可豆／棕色、`DYE_WHITE` 骨粉／白色已備好，目前沒有配方使用）；紅／綠／黃／橘本來就是 1.20 的染料物品。舊物品仍可用。
+  影響的配方：rail_marker_switch、rail_marker2_switch、connector_in（藍）；crossing_gate、ticket（黑）。
+- **4 種彈匣可合成**（與 1.12 不同）：1.12 的補彈配方與 rtm:magazine_handgun／_rifle／_smg／_amr 同名，Forge registry 覆蓋後只能補彈。
+  補彈配方改名 `rtm:magazine_handgun_refill`／`_rifle_refill`／`_smg_refill`／`_amr_refill`；alr／sr 沒有撞名，沿用 1.12 id。
+  guitest 的「1.12 同名覆蓋」檢查改為檢查新 id。
+- **新配方**（1.12 沒有，原本只有創造模式；id 一律 `rtm:port_*`，不與既有 id 衝突）。S＝鋼板（material 8）、I＝鋼錠、E＝柴油引擎（material 2）、
+  W＝車輪（material 1）、A＝軸（material 0）、G＝玻璃片（車輛）／玻璃（相機）、T＝任意石頭（同 wire_pillor：石頭／花崗岩／閃長岩／安山岩含磨製）。
+  車輛為 5x5（只能用 RTM 工作台／軌道工作台）；相機、油漆工具、裝飾方塊為 3x3（原版工作台、2x2 不行、RTM 工作台都可）。
+
+  | id | 產物 | 配方 | 材料 |
+  |---|---|---|---|
+  | port_vehicle_car | 汽車（item_vehicle 0，預設 CV33） | ` SGS ` / `SSESS` / `WS SW` | S×8、G×1、E×1、W×2 |
+  | port_vehicle_ship | 船（1，WoodBoat） | `  G  ` / `S E S` / `SSSSS` / ` SSS ` | S×10、G×1、E×1 |
+  | port_vehicle_plane | 飛機（2，NGT-1） | `  G  ` / `SSESS` / `  S  ` / ` SSS ` / ` W W ` | S×8、G×1、E×1、W×2 |
+  | port_vehicle_trolley | 台車（3，trolley，原版鐵軌用） | `I   I` / `SSSSS` / `W A W` | S×5、I×2、A×1、W×2 |
+  | port_vehicle_lift | 電梯車廂（4，lift_1seat，滑輪機構用） | `SSSSS` / `SG GS` / `SG GS` / `SSSSS` | S×14、G×4 |
+  | port_camera | 相機 | `SRS` / `SGS` / `SSS`（R＝紅石、G＝玻璃） | S×7、紅石×1、玻璃×1 |
+  | port_paint_tool | 油漆工具 | ` I ` / `RSY` / ` B `（紅、黃、藍染料或青金石） | I×1、S×1、染料×3 |
+  | port_decoration_block | 裝飾方塊（放置工具） | `STS` / `TIT` / `STS` | S×4、T×4、I×1 |
+
+  參考：既有列車（diesel_car 等）＝鐵磚×6＋玻璃×4＋轉向架×2＋引擎；轉向架＝鋼板×10＋車輪×4＋軸×2；鋼板 5 片＝鋼錠 5。
+  合成的車輛＝創造模式物品欄的同一個 stack（meta＝VehicleType id、無 State），第一次使用時 ItemWithModel 給該類型的預設模型（同創造模式物品）。
+  注意：裝飾方塊物品放置時不會減少（1.12 行為，ItemDecoration#onItemUse 不消耗），合成一個等於無限放置。**配方平衡待使用者確認。**
+- **JEI／REI**（選用，compile-only；沒裝時不載入任何相關類別）：
+  - `compat.recipeview.RTMRecipeViews`：把客戶端配方管理器（伺服器同步來的，含資料包覆寫）裡的 ShapedRecipes55／RepairRecipe 轉成純資料
+    （5x5 格、每格所有可用物品：標籤、礦物辭典對照、扁平化後的變種、新舊染料都列出；1.12 meta 32767 顯示為一般物品）。
+    能放進 3x3 的配方用 ShapedRecipes55#matches 相同的位移／鏡像規則算出原版工作台的排列。
+  - 分類：`rtm:workbench`「RTM 工作台（5x5）」＝所有 5x5 配方＋補彈（無序），工作站＝RTM 工作台與軌道工作台；`rtm:rail_workbench`「軌道工作台」＝
+    rtm:rail（RTM 工作台會清空軌道產物，只有軌道工作台能做；顯示預設 1067mm_Wood 軌道與「道碴：5 個相同方塊」說明），工作站＝軌道工作台；
+    能放進 3x3 的 RTM 配方另外加入原版「合成」分類（JEI：crafting category extension；REI：DefaultCustomShaped／ShapelessDisplay）。
+    焦炭（coal→coke）是資料包熔爐配方，JEI／REI 原本就會顯示。
+  - 1.12 的 RTM 配方 getIngredients() 為空（1.12 沒有配方書）：JEI 自己會略過；REI 的預設 filler 會為每個未知的 CraftingRecipe 產生沒有材料的顯示，
+    以 visibility predicate 隱藏。RTM 物品以 damage（＝1.12 meta）區分子類型（JEI subtype interpreter／REI item comparator，耐久物品除外）：
+    「軸」與「車輪」不再混在一起。
+  - RTM 工作台畫面：箭頭（104,37,20,17）是 JEI／REI 的點擊區（只在合成頁）；JEI 的「+」可把材料搬進 5x5 格（JEI 的伺服器端處理，伺服器也要裝 JEI）。
+    REI 沒有配方搬移（需要伺服器端 menu info）。
+  - fabric.mod.json：entrypoints `jei_mod_plugin`、`rei_client`，`suggests` jei／roughlyenoughitems。build.gradle：modCompileOnly JEI 17.3.1.5（common-api、fabric-api）、
+    REI 14.1.786（api、default-plugin）、architectury 11.1.17，compileOnly cloth basic-math 0.6.1；版本在 gradle.properties。
+  - 共用修正 `compat.gui.GuiContainer`：renderBackground 改為經過原版 Screen#renderBackground＋renderBg（1.12 背景移到 renderBg，原版的變暗略過，
+    畫面與之前相同）。原本整個覆寫，architectury 掛在 renderBg 之後的 RENDER_CONTAINER_BACKGROUND 不會觸發，REI 在所有 RTM 容器畫面都不顯示物品清單。
+- 測試：`runClient -PrtmJeitest`／`-PrtmReitest`／`-PrtmRecipeviewtest`（RecipeViewSelfTest＋compat.jei.JeiSelfTestHooks／compat.rei.ReiSelfTestHooks）。
+  JEI／REI jar 不是依賴，只在測試時手動放進 worktree 自己的 run/mods（JEI：jei-1.20.4-fabric；REI：RoughlyEnoughItems-fabric＋architectury-fabric＋cloth-config-fabric）。
+  不載入任何列車包。檢查：外掛已註冊、分類內容＝客戶端配方管理器（102 個 RTM 配方：101 工作台、1 軌道、46 也能 3x3）、新配方 8 個都在、
+  每個 RTM 配方用自己的顯示物品放進 5x5（與 3x3）時找到的正是它自己（沒有被其他配方遮蔽）、新配方產物與車輛預設模型、查詢（手槍彈匣＝合成＋補彈、
+  藍色染料用途＝青金石用途、黑色染料＝墨囊、花崗岩→wire_pillor、樺木木板→軌道、軸的配方不含車輪、coal→coke）、點擊區、JEI 搬移後伺服器的樣本格＝3 支軸。
+  GuiContainer 修改的回歸：`-PrtmGuitest`（只載入 RTM-Toukou_Train＋KGuiTest_DataForm）64 PASS／7 FAIL，改回舊 GuiContainer 同樣 64／7
+  （7 項都是列車 customButtons，此測試環境缺少提供它的包，與本修改無關）；新舊截圖的 GUI 部分相同（差異只在世界畫面與隨機玩家外觀）。
+  結果：JEI 40 PASS／REI 36 PASS／無 22 PASS，0 FAIL；docs/recipeview_{jei,rei}_{lookup,workbench,rail,crafting,workbench_screen}.png、recipeview_none_workbench_screen.png。
+## AppleExtended 附加功能（wip/port-ae，2026-11-12）
+範圍：`jp.apple.appleextended` 的 AppleLib、AppleSound、ats、compat、config、highlight、log、proxy、render/item、train。
+（ARSE／ARTPE／車両ブロック → wip/port-ae-blocks；Groovy／GIF 腳本 API／PackReloader → wip/port-ae-script。）
+
+### 結構
+- `AppleLib`＝rtm 模組的第 4 個 main entrypoint（1.12 的 preInit＋init 依原順序）；`proxy.ClientProxy`＝client entrypoint。
+  IProxy／ServerProxy（空的 init 鉤子）不需要。Mixin 集中在 `rtm.ae.mixins.json`（`jp.apple.appleextended.mixin`），不改 rtm.mixins.json。
+- 翻譯放 `assets/appleextended/lang/*.json`（不動 rtm 的 lang 檔，避免合併衝突）。
+- 創造分頁沿用 port-ae-blocks 的 `AppleLibContent.tabAppleLib`（不另外註冊）；車両ブロック的高亮直接用 BlockTrainModel／ItemBlockTrainModel。
+
+### 各功能
+| 原類別 | 移植 |
+|---|---|
+| config.AppleConfig | `config/appleextended.cfg`（1.12 檔案原樣可讀）；Forge getInt／getFloat（S: 字串）／getBoolean 的註解尾巴 `[range: …, default: …]` 與範圍夾限照做 |
+| AppleConfigGui／GuiFactory／Handler／ButtonHandler | 暫停選單「AppleExtended Config」按鈕（放在最下面一顆按鈕下方 4 px；1.20 選單高度不同）→ 分類按鈕（不含 security）→ 各分類用 K 設定畫面的同一個 GuiConfig 仿製畫面（`RTMConfigGui` 加了通用建構子：標題第 2 行、同步回呼、提示文字＝Forge 格式的名稱／註解／預設值），按完成即 `AppleConfig.sync(false)` |
+| log.BlockLogHandler | `AppleLib/log/blockchange-*.log`（AppleLogger，1.12 一樣在讀設定前就開檔）。放置＝Forge 的 BlockSnapshot 擷取：伺服器端 `ItemStack#useOn` 期間記錄 `Level#setBlock` 的第一個變更，結果 consumesAction 時記一筆（多格＝MultiPlaceEvent 記第一格；水桶不記）；破壞＝`PlayerBlockBreakEvents.BEFORE` |
+| highlight.* | `WorldRenderEvents.LAST`，每幀掃描玩家周圍 33³（同 1.12），DEBUG_LINES 不做深度測試；車両ブロック的條目以 id `appleextended:train_model_block` 判定 |
+| train.TrainSafetyManager／TrainTickHandler | 伺服器每個世界 tick 結束時：脫軌（onRail=false）的列車速度與 motion 歸零並同步，司機收到一次「§cRail not found」 |
+| train.SoundBlocker | `SoundEngine#play` HEAD（PlaySoundEvent 的位置），enableJointSound／enableNotchSound 關閉時擋掉 `sounds/train/joint*`／`sounds/train/lever` |
+| train.PlayerCameraTrain | `WorldRenderEvents.START`：站在車頂／車上的玩家隨列車轉向 |
+| train.PlayerCameraCant | `GameRenderer#renderLevel` 在相機 pitch 旋轉前乘上 Z(roll)·X(Δpitch)，與 1.12 CameraSetup 相同的矩陣 |
+| train.render.TrainFrontLightRenderer／TrainBeamState | L／H 鍵（類別 key.categories.appleextended）切換頭燈／遠近光（TrainState FrontLight／HighBeam，經 PacketSetTrainState）；`WorldRenderEvents.LAST` 的螢幕空間光照：GLSL 1.20 → 1.50 core（`assets/appleextended/shaders/core/`，數學不變）、VAO 全螢幕四邊形、深度用 glCopyTexSubImage2D 複製；1.20 把晃動放在投影矩陣，所以 view＝perspective⁻¹·projection·pose、uProj＝當幀 fov 的純透視（等同 1.12 的兩個矩陣）；Iris 光影包使用中不畫（1.12 ShadersMod 時不畫；`NGTUtilClient.usingShader`） |
+| render.item.* | 每個 ItemWithModel（client 初始化時遍歷註冊表）登錄 DynamicItemRenderer；`ItemRenderer#getModel` RETURN 的 mixin 在 model 設定有 `customIconTexture` 時換成 built-in 空模型，由它畫 16×16 圖示（1.12 為 ModelBakeEvent 包一層 item overrides，結果相同） |
+| ats.AtsAeTickHandler／AtsAeUtil | 全部移植。ARIS（AE 另一個 1.12 模組 jp.apple.aris，無 1.20 版、jar 無授權資訊）經 `ats.ArisBridge`：未移植時每列車都不在任何區間 → 不會制動，DataMap atsLimit／atsPattern 為 -1 |
+| compat.ReplaySyncManager | 全部移植：`FabricLoader.isModLoaded("replaymod")`，ReplayModReplay.instance.getReplayHandler() 以反射取（ReplayMod 自己的名稱，正式環境不變）。兩個同步資料鍵改宣告在 EntityTrainBase／EntityCargoWithModel（`REPLAY_SYNC_MODEL`；1.12 在外部類別建立，可能撞到尚未初始化父類別的 id），仍只在有 ReplayMod 時註冊。**未以實際 ReplayMod 測試**（開發環境沒有 jar） |
+| AppleSound | 註冊 `rtm:ats.chime`（sounds.json 已在 rtm_builtin） |
+
+### 與 1.12 的差異（port:）
+- 1.12 未裝 ARIS 而開啟 ATS → NoClassDefFoundError 崩潰；移植版不崩潰、ATS 不作用。
+- AE 設定無法從 Mod Menu 開（Fabric 沒有 appleextended 這個模組項目）；暫停選單按鈕同 1.12。
+- enableBodySway／enableSmoothLight 照讀照存但沒有效果：K 決定第 3 項（無車體搖晃、無逐節光照漸層）。PlayerCameraCant 裡 1.12 會更新搖晃狀態但不使用結果，保留。
+- 頭燈：1.12 送最多 16 盞燈給長度 8 的陣列（GL 忽略超出部分）→ 最近 4 輛車亮燈，照做。
+
+### 需要使用者知道／決定
+- **TrainSafetyManager（AE 行為，已照做）**：脫軌列車會在伺服器端被停住（每 tick 只受一次重力，幾乎停在原地）並通知司機；KaizPatchX 沒有此功能（脫軌後照物理飛出／落下）。不在已記錄的 K/A 清單中，目前採 A。
+- **PlayerCameraCant（AE，已照做）**：乘車時視角隨超高傾斜（enableCantCamera 預設 true）；K 無此功能，不在清單中，採 A。
+
+### 測試
+- `./gradlew runClient -PrtmAetest -PrtmWorld=<不含 entities/ 的 rtmtest 副本>`：**24 PASS / 0 FAIL**，Load errors 0。
+  設定檔內容、暫停選單按鈕、分類畫面、經畫面改值後欄位與檔案、方塊紀錄 PLACE／BREAK、高亮（持絕緣子時 1 個框、空手 0）、
+  頭燈 L／H 鍵處理（伺服器與客戶端狀態、光照 pass 2 盞）、超高視角角度、聲音阻擋（關→擋、開→放）、ATS（假 ARIS 區間：限速 75、型樣速度 35，關閉後 -1）、
+  自訂圖示（有／無 customIconTexture 的模型）、脫軌停止＋「Rail not found」一次。截圖 docs/aetest_*.png（夜間頭燈 aetest_frontlight_high/low.png、高亮、設定畫面、熱鍵列的自訂圖示、脫軌）。
+
+### 發佈說明用（使用者向）
+- 新增 AppleExtended 附加功能：設定檔 `config/appleextended.cfg` 與遊戲內設定畫面（暫停選單「AppleExtended Config」）。
+- 列車頭燈：駕駛時按 L 開關、H 切換遠近光，夜間會照亮前方。
+- 乘車時視角隨軌道超高傾斜；站在車上時視角隨列車轉向。
+- 可在設定中關閉 RTM 標準的接縫聲／手把操作聲，並調整行駛聲／平交道聲／喇叭聲的聽得到距離。
+- 拿著絕緣子、電線、平交道、燈具、迷你模型等物品時，周圍 16 格內的對應方塊會顯示外框。
+- 脫軌的列車會停住，並提示司機「Rail not found」。
+- 方塊放置／破壞紀錄寫到 `AppleLib/log/`（可在設定檔 security 分類關閉）。
+- 追加包模型可用 `customIconTexture` 指定物品圖示。
+
+## 舊世界轉換收尾（wip/port-convert，2026-11-12）
+### 地圖資料（`data/map_*.dat`）
+- 原因有兩個（舊地圖全部變空白：東杏 37/37、台中捷運 252/252 讀取失敗 "Not a string" / "Invalid map dimension: null"）：
+  1. **原版 1.20.3/1.20.4 的 bug**：沒有 DataVersion 的檔案當 1343 處理，`DataFixTypes.SAVED_DATA_MAP_DATA` 跑在整個檔案上；其中
+     `MapIdFix`（1925）把輸入包成 `{data: 輸入}`，原本是給 data compound 用的 → `{data:{data:{...}}}`，欄位全找不到。
+  2. Forge 存任何維度的數字 id；地圖畫工具寫不存在的維度（台中捷運全部是 dimension -128b，舊版因此永不重畫）。`parseLegacy` 只認 -1/0/1。
+- `DimensionDataStorageMixin`（MixinExtras `@WrapOperation` 包 `readTagFromDisk` 的 `DataFixTypes#update`）→ `LegacyMaps.beforeFixers`：
+  1925 以前的檔案交給 fixer 的是 data compound（MapIdFix 包回正確結構）；-1/0/1 以外的數字維度 → `rtm:legacy/dim<N>`（沒有這個 level：
+  地圖保留原圖、不重畫＝舊版行為）。對所有 1925 以前的地圖都生效（原版 bug 的修正，port:）。
+- `-PrtmWorldtest` 新增 `[worldtest] maps:` 行（載入/失敗/維度/有圖數）。
+### 子彈 inTile
+- 舊版以世界 Forge id 表的 id 低 8 位存落點方塊，讀回時用同一張表（模組方塊 <256 也成立）。轉換器用世界的 id 表解析（同一格舊方塊相同時取其 meta），
+  寫 `inTileName`（1.20.4 方塊 id）。`EntityBullet` 存讀 `inTileName`（優先），port: 修正移植版只靠 1.12 原版 id 表時，RTM 軌道等模組方塊與
+  扁平化方塊（萊姆綠羊毛讀回白羊毛）落點在存讀後遺失。K 專用的 `inData` 移除。
+- 實測：自撞 4 發（3 發 air、1 發 inTile=255→該世界 255 號是模組方塊→佔位方塊）；東杏部分副本 77 發（65 發 255 號＝`MCTE:miniature`）。全部 inGround=0，實際不影響行為。
+### 已轉換世界的佔位物件還原（`LegacyRestore`）
+- 有轉換紀錄的世界：區塊載入 → RTM 佔位方塊（`rtm:legacy_placeholder` BE，名稱現在可轉換時）與容器 BE 的佔位物品；實體載入 → RTM 佔位實體
+  （用與轉換相同的 `LegacyIds`/`LegacyNbt` 規則轉換，同 UUID 取代）、容器實體、物品展示框、掉落物、生物裝備；玩家加入 → 物品欄與終界箱；
+  `ItemLegacyPlaceholder.inventoryTick` 每秒一次。仍無對應的佔位物件保持原狀。
+- API：`LegacyRestore.registerItemRestorer(Function<ItemStack, ItemStack>)`（其他模組的佔位物品也能在箱子裡還原；ATSAssistMod 目前只處理玩家物品欄，
+  可改用這個）。`LegacyPlaceholderStore` API 未變（ATSAssistMod / SignalControllerMod 使用）。
+- 實測：以 3758f5a（實體移植前）轉換的副本再用本分支開啟：自撞 4 個佔位子彈 → 4 `rtm:bullet`；台中 5 個佔位 NPC → 5 `rtm:npc`；RTM BE 數量不變。
+  物品：測試世界中沒有 RTM 佔位物品，以 `[worldtest] restore item` 自我檢查（RTM:handgun、RTM:itemVehicle:1 還原；installedObject:24＝Transponder 保持佔位）PASS。
+- RTM 方塊佔位目前仍無可還原者（流體、坡道軌道、markerStraight/Void 等尚未移植），日後移植後自動還原。
+### 其他模組佔位物件的通用還原（`LegacyMappings`，使用者決定 2026-11-14）
+- 問題：轉換後才安裝某模組的 1.20 版，佔位方塊不會變回原方塊。現在：資料驅動對照表，所有佔位模組（含尚無 1.20 版者）都保留自動還原能力，原始資料永不刪除。
+- 對照表來源（先找到的優先）：Java `LegacyRestore.registerBlockRestorer/registerEntityRestorer/registerItemRestorer` →
+  `config/rtm_legacy_mappings/*.json` → 任何模組／資料包的 `data/<ns>/rtm_legacy_mappings/*.json` → `rtm.cfg` `legacy/autoRestoreSameName`（預設 false）。
+  目標未註冊的對照保留不啟用（模組裝上後生效）。格式與範例：`docs/legacy-mappings.md`。
+  例：`{"from": "eki:tessera@7", "block": "eki:tessera_gray_fossil", "withItem": true}`；
+  `{"from": "somemod:machine", "when": {"tile": "SomeTile"}, "block": "minecraft:barrel", "properties": {"facing": "up"}, "nbt": [{"copy": "OldLock", "to": "Lock"}]}`。
+- 套用：區塊載入（區段 palette 有 `rtm:legacy_block/legacy_air` 且有任何對照時才查存檔，存檔先比對 palette 名稱再解碼）、容器、物品展示框、掉落物、
+  生物裝備、玩家物品欄／終界箱、佔位實體。還原的方塊條目移到存檔檔案的 `Restored` 清單（含原 TE、原因、時間）；物品／實體寫入
+  `<world>/rtm_legacy/restored/items_entities.snbt`。破壞／取代佔位方塊也改為封存（以前是刪除）。ATSAssistMod / SignalControllerMod 呼叫的
+  `LegacyPlaceholderStore.remove` 也變成封存，API 不變。
+- 即時生效：`/rtm legacy reload`（重讀 rtm.cfg＋對照表）、原版 `/reload`、`autoRestoreSameName` 改成 true（設定畫面，或改檔後 reload）
+  → 已載入區塊與線上玩家重新處理；未載入區塊在載入時處理，或 `/rtm legacy restore`。
+- 指令（等級 2，Brigadier 補完）：`/rtm legacy scan`（從存檔統計，不載入區塊；`<world>/rtm_legacy/scan.tsv`）、
+  `/rtm legacy restore [modid]`（先備份受影響的 `region/*.mca` 與佔位存檔到 `<world>/rtm_legacy/backup/<時間>/`，再逐 tick 載入還原；
+  modid 只選擇要載入的區塊，被載入的區塊照常套用所有對照）、`/rtm legacy reload`。
+- 內建對照（RTM 自己的 `data/rtm/rtm_legacy_mappings/`，模組沒裝時不啟用；放在 RTM 是因為舊 id 屬於轉換器的知識，且移植版不需要改）：
+  - `eki_mod_1122.json`：Eki Mod 1.12.2-LTS（`chaos.mod`，台中世界 `eki:*`）→ Eki Mod 2.0.2 的 Fabric 移植（178 條）：建材＋樓梯（原版樓梯 meta）＋
+    半磚（meta 8＝top、double）＋側半磚、琺瑯牆 top/bot/s → `<色>_top/bottom/center`、tessera 16 色、月台（`platform_edge`→`platform_common` 等 13 種）、
+    車站柱、車站樓梯（gentle_bot→gentle_bottom）、燈具（四向／六向 facing）、扶手（新模型，facing 相反）、rangefinder 物品；物品同 meta。
+    方向依兩版 blockstate 的模型旋轉對照（相同），材質 hash 確認 `platform_edge`＝`platform_common`、`enamel_wall_s`＝`center`。
+    無法還原（1.20 版沒有）：`panel_beam_*`（台中 26 個）及其他樑、長椅、`handrail_corner`、immersive 扶手／擋土牆、舊 `retaining_wall`（1.16 改為多方塊）、
+    `retaining_wall_side_slab`、鐵絲網、ticket_vendor/ticket_gate/anchor（1.12 車站資料存在世界資料與 TE anchor，與 Eki Lib 1.16 格式不同；四個世界都沒有）、ticket/wrench/station_manager。
+  - `signal_controller_mod.json`：`SignalControllerMod:ATSController` / `signalcontrollermod:signalcontroller` → 方塊＋TE 原樣複製（與 SCM 自己的還原相同結果，先跑者勝）。
+  - 1.7.10 NotoMod `stationsMod:NotoMod.*`（東杏／自撞）不是 Eki Mod：沒有內建對照（要不要對到 Eki 方塊需使用者決定）。
+- 測試：`-PrtmLegacyrestoretest`（跑兩次，新世界，run/mods 放 Eki Mod＋Eki Lib）43/43 PASS：內建 Eki／資料包（TE 條件＋NBT 規則）自動還原、
+  不符條件／無對照／無 1.20 方塊者保留、存檔封存、箱子物品、無佔位區塊 0.5 µs、只有無對照佔位的區塊 54 µs（palette 過濾）、config 對照＋reload、
+  同名選項即時切換（設定畫面路徑與改檔＋reload 路徑）、scan、restore eki（未載入區塊、備份 mca＋存檔）、restore、補完。實體對照只有程式，四個世界沒有其他模組的佔位實體。
+### Chisels & Bits 雕刻方塊還原（`LegacyChiselsAndBits`，wip/cnb-restore）
+- 需求：裝 **Chisels & Bits for Fabric 1.20.4 1.4.157**（mod id `chiselsandbits`，需要 scena 1.0.141；C&B jar 內已含 scena 與 lz4-pure-java）。
+  RTM 不依賴 C&B（不編譯 C&B 類別、不隨附 jar）；沒裝 C&B 時不註冊任何東西，佔位維持原狀。伺服器設定 `style.bit-size` 須為預設 1/16
+  （其他大小時不還原並警告一次）。
+- 來源：1.12.2 C&B（原版 14.x 與使用者的 14.33.1-retro）、1.7.10 Chisels & Bits: Retro（`chiselsandbitsretro`，舊 alpha 的 `chiselsandbits`）
+  的 `chiseled_<材質>` 佔位方塊（14 種材質，1.12 小寫／1.7.10 原大小寫）。轉換器存下的原始 TE NBT 直接解碼，不需 C&B 1.12 類別。
+- 1.12／1.7.10 格式（`LegacyCnbBlob`，純 Java）：TE `X` = zlib(varint 格式；調色盤；varint byteOffset；varint byteCount；位元串)。
+  格式 0 數字 state id（1.12 `id | meta<<12`，1.7.10 Retro `id | meta<<16`，依世界 Forge id 表）；1 名稱＋meta；2 cross-world 字串
+  （1.12 `minecraft%3Astone?variant=granite`，1.7.10 `name?meta=N`）＋空字串；3／4＝0／2 加 Retro 細位元段（1/32～1/128）。
+  位元串：每格 max(1, bits(調色盤−1)) 位、高位先、int 由 bit 0 填起、big-endian int、省略開頭全 0 的 int；格子索引 `x | y<<4 | z<<8`。
+  `v` = 更舊格式（gzip 4096 個 big-endian short 數字 id）。`b`/`lv`/`s`/`nc` 為衍生值，不使用。
+- 1.20.4 格式（從 jar 反編譯）：方塊 `chiselsandbits:chiseled`（單一方塊，不分材質）、BE `chiselsandbits:chiseled_block` =
+  `{version:0, data:{compressed:1b, data:<LZ4 frame>}}`（`VersionedStorageEngine.serializeNBTInto` 的外層；物品 `tag.chiseledData` 同），內容 NBT `{chiseledData:{palette:[{state:"<BlockState.CODEC json>"}…], data:long[]},
+  statistics:{primary_block_information, blockStates:[{block_information,count}], column_statistics…}}`；資料位元：索引 `x*256+y*16+z`、
+  每格 ceil(log2(調色盤大小)) 位、低位先（BitSet.toLongArray）。RTM 自己寫 LZ4 frame（未壓縮區塊，lz4-java 可讀）。
+  statistics 寫完整（`LegacyCnbStatistics`，見下方 0.0.20.1 修正；舊版不寫 `column_statistics`/`collision_data` 讓 C&B 重算）；全部同一種狀態的方塊
+  C&B 會變回該普通方塊、空的變空氣（RTM 對單一狀態直接放普通方塊，結果相同）。
+- 狀態對照（與世界轉換同規則）：數字 id → 世界 id 表名稱；原版 → `LegacyBlocks`（原版 datafixer 表）；1.12 cross-world 原版狀態 →
+  原版 flattening 表的舊狀態字串（`BlockStateData.upgradeBlockStateTag`）再跑後續 datafix；RTM 方塊 → `LegacyIds`；其他模組 →
+  `LegacyModContent`（UpToDate 等）→ json 對照表。座標軸不變（1.12 與 1.20 都是 x 東、y 上、z 南，只有索引順序不同）。
+- 物品（佔位物品）：雕刻方塊物品（`BlockEntityTag`）→ `chiselsandbits:chiseled_block`（`tag.chiseledData`，單一狀態 → 該方塊物品）；
+  `block_bit`（tag `id`）→ `block_bit`（`block_information`）；鑿子 4 種、`wrench_wood`→`wrench`、`tape_measure`→`measuring_tape`。
+- 限制：1.20.4 只有 1/16 位元 → Retro 細位元取每格最多的細位元（同數優先實心）；沒有 1.20.4 方塊的位元 → `minecraft:stone`
+  （記錄一次、計入轉換紀錄 stats）；沒有世界 id 表的數字格式不還原；cross-world 格式的模組方塊屬性無法轉 meta（以 meta 0 對照）；
+  位元袋（內容）、正／負／鏡像印、位元鋸、位元槽、Retro 文字工具與細位元佔位方塊維持佔位；亮度／防水等由 C&B 重算。
+- 檢查（不開遊戲）：`tools/CnbBlobCheck.java`（classpath：`build/classes/java/main` + C&B jar 內的 `lz4-pure-java-1.8.0.jar`，參數＝世界資料夾，唯讀）：
+  1.12 cnb_autotest／cnb_loadbench＋obf 測試世界、1.7.10 Retro cnb_autotest／cnb_loadbench 共 95,231 個雕刻 TE：解碼失敗 0（格式 0 與 3），
+  與舊模組存的主狀態 `b` 比對 94,731 個 0 不符、側面旗標 `s`（6 面中央 7×7 實心數，檢查軸向）95,231 個 0 不符、1.20.4 打包往返 0 錯、
+  lz4-java `LZ4FrameInputStream` 讀回 RTM 的 frame 正確、合成的格式 1／2／4 blob 正確 → PASS。依使用者指示未做遊戲內測試。
+- **0.0.20-alpha 的錯誤（wip/cnb-fix 修正）**：寫出的 BE 少了 `{version, data}` 外層。C&B 讀到沒有 `version`（警告 "did not contain a
+  versioned storage data entry"）→ 用版本 0 的處理器讀 `data`，但 `data` 是位元組陣列 → `getCompound` 得到 `{}` →
+  "Received uncompressed data" → "does not contain the required data ... NBT: {}" → 空方塊 → C&B 的 `updatePrimaryState` 把它設成空氣
+  （方塊消失）。另外 `be.load()`＋`setChanged()` 對已放置的 BE 會和 C&B 的非同步讀取競爭（C&B 先序列化了空的 storage）；
+  改為 `BlockEntity.loadStatic`（沒有 level → C&B 只排隊）再 `setBlockEntity`（`setLevel` 時由 C&B 自己讀取），即 C&B 讀區塊的流程。
+  測試者日誌的 "17064" 不是位元數，而是一個調色盤鍵（1.12 數字 state：id 680、meta 4；台中原始世界 id 表的 680 =
+  `rojiuramod:tatami_double_old`，沒有 1.20.4 版 → 依設計變石頭）。現在改為以「名稱:meta (#鍵)」記錄，並在伺服器停止／restore 完成時
+  輸出前 20 名（位元數、方塊數），轉換紀錄 stats 也按名稱計數。
+- **已被 0.0.20-alpha 弄壞的世界（自動修復）**：舊版先放雕刻方塊才歸檔，所以封存（`Restored`）理由是
+  `replaced by chiselsandbits:chiseled`（新版先歸檔，理由 `restored: chiselsandbits v2`）。伺服器啟動後在背景讀取所有封存，找出這類
+  C&B 條目；所屬區塊載入時（或 `/rtm legacy redo chiselsandbits`：先備份區域檔，再逐 tick 載入區塊）從封存的原始 TE 重新轉換，
+  **只在該位置仍是空氣、或仍是帶壞資料（無 `version`）的雕刻方塊時放回**；之後被玩家放了別的東西的位置不動；單一狀態（當時已正確放成普通方塊）的不動。
+  每個條目處理後加上 `Redo` = 結果（`restored again`／`skipped: changed since (<方塊>)`／`skipped: plain block ...`）＋`RedoTime`，只處理一次。
+  已被 C&B 改寫成空資料的雕刻方塊「物品」無法還原；仍保有舊錯誤格式（未被 C&B 碰過）的物品在容器／玩家背包等處會自動補上外層。
+- 遊戲內驗證（正式版專用伺服器：Fabric 0.15.11、fabric-api 0.97.3、C&B 1.4.157 jar，cnb_autotest 1.12 副本，`forceload` 雕刻區塊；
+  離線比對工具在 scratchpad `cnbfix/Verify.java`：每個原始雕刻 TE 位置的新方塊、BE 的 `version`／LZ4 內容、非空氣位元數＝原始）：
+  舊 jar 重現：23 個空氣（C&B 錯誤 23 組）；新 jar 全新轉換：24/24 正確（23 個雕刻方塊位元數完全一致且已由 C&B 以自己的格式重存
+  ＋1 個單一狀態普通方塊），C&B 錯誤 0；壞世界＋新 jar：區塊載入自動重還原 23/23；`/rtm legacy redo chiselsandbits`（未載入區塊、
+  先備份）：22 個重還原、1 個事先放了金磚的位置保留金磚（`skipped: changed since (minecraft:gold_block)`）。
+- **0.0.20.1-alpha 的碰撞箱／方塊消失（wip/cnb-collision 修正）**：
+  - 原因 1（碰撞）：RTM 寫的 statistics 沒有 `column_statistics`／`collision_data`／`totalLightBlockLevel` → C&B 標記需重算；但它在
+    storage 同步進來時（`syncPayloadOnGameThread` → `setChanged`）就先送出 `UpdateChiseledBlockPacket`，其中的碰撞表是惰性填的
+    （常常還是空的，和 C&B 背景存檔執行緒競爭，所以只有「部分」方塊）。用戶端從不自己算碰撞位元（`getCollideableEntries` 在
+    非 ServerLevel 回傳空 BitSet），得到空形狀 → `SingleBlockVoxelShapeCache` 把空碰撞變成**整格方塊**；而且
+    `VoxelShapeManager` 以「位元內容」為鍵快取（所有相同內容的雕刻方塊共用），用戶端的每 BE 快取也從不在收到封包時重設 →
+    玩家踩到看不見的整格方塊被卡住，直到用戶端重開。伺服器存檔中的資料是正確的（C&B 重算後自己重存；離線檢查 23/23）。
+  - 原因 2（離開再回來後消失）：C&B 載入一個 BE 後會送兩次更新（同步時＋載入後步驟），還原時用戶端早已顯示該區塊，第二個封包的
+    `SimpleStateEntryPalette.deserializeFrom`（先清空再填）和第一個封包的背景建模執行緒競爭 → 測試者日誌的
+    "Failed to update model data ... Index 0 out of bounds for length 0"；建模讀的是即時 BE 而快取鍵是建模前的內容快照，
+    半途的（空／不完整）模型會以該內容為鍵存進 `ChiseledBlockBakedModelManager` 快取 → 之後區塊重新送到用戶端時命中壞模型而看不見。
+    C&B 自己的方塊兩個封包通常在用戶端還沒有該區塊時送達（被丟棄），之後只收到區塊送出時的一個封包，所以少見。
+    "Empty NBT tag received, ignoring." 是 `VersionedStorageEngine` 收到空 tag（日誌中只出現一次、在轉換之前），與此無關。
+  - 修正：`LegacyCnbStatistics` 依 C&B 1.4.157 `MutableStatistics.recalculate`＋`serializeNBT` 與 scena `FabricLevelBasedPropertyAccessor`
+    （原版 `isRedstoneConductor`／`getLightEmission`／`getLightBlock`／`propagatesSkylightDown`／`getFriction`、草地判斷）寫出**完整**
+    statistics（主狀態、數量、256 欄 column_statistics、光、collision_data 三種）→ C&B 不再重算，第一個封包就有完整碰撞表。
+    `place()` 以反射設 C&B 的 `isInitialized = true`（缺欄位時略過）→ 只送載入後那一個完整封包；並立即送 `ClientboundBlockUpdatePacket`
+    給追蹤該區塊的玩家，確保用戶端先有雕刻方塊再收到 C&B 封包（區塊的方塊變更要到下一個 level tick 才廣播，C&B 封包若先到，
+    用戶端那格還是佔位 BE 會被丟棄）。新還原的封存理由改為 `restored: chiselsandbits v3`。
+  - 既有世界：啟動時的封存掃描另外找 `restored: chiselsandbits v2`（0.0.20.1 還原）與 0.0.20.1 `Redo = restored again` 的條目，區塊載入時
+    讀該 BE 目前的資料（lz4-java 經反射），用其自身位元算出完整 statistics 比對；相同 → `Stats = ok`（不動，避免多餘封包）；不同
+    （仍是 RTM 不完整的或過期存檔）→ 同位元＋完整 statistics 重設 BE（`Stats = completed`）；已不是雕刻方塊 → `skipped`。各一次。
+    已中毒的是**用戶端**記憶體快取：玩家需重開遊戲一次（F3+T 只清模型快取，不清碰撞快取）。
+  - 驗證（不開用戶端）：`StatCheck`（scratchpad `cnbcol`）把 C&B 自己重算後存的 statistics 與 `LegacyCnbStatistics` 由同一位元算出的
+    比對：23/23 完全相同（含 column_statistics、光、collision_data）。專用伺服器：壞世界（0.0.20-alpha）redo 23/23，存檔碰撞表與位元
+    相符 23/23、statistics 相同 23/23；0.0.20.1 世界：檢查 ok 22＋人工刪掉一個 BE 的統計 → `completed` 1、skipped 1（單一狀態），
+    之後 23/23 相符。用戶端競爭（封包／建模）無法無頭重現，需遊戲內確認。
+- 還原穩定性（`LegacyRestore`）：區塊內每個 BE／儲存條目／C&B redo 各自 try/catch（一個失敗不影響其餘）；有對照卻沒還原成功（例外或
+  回傳 null）的條目使該區塊在之後的 tick 重試（最多 3 次，之後警告並提示 `/rtm legacy scan`／`restore`）；沒有「已處理」旗標，
+  `/rtm legacy restore [modid]` 依儲存中仍存活的條目列出區塊，任何時候都會重新處理。
+### 1.7.10 實體 id（13db3f4）與 BE 數量（轉換前原始檔 vs 轉換後存檔，`cv/Count.java`，全部維度）
+- 1.7.10 存的是 `RTM.RTM.E.<名>`（FML modid + 名稱），對照正確。自創二代目、自撞、Niura、台中捷運、東杏部分副本（15 個區域檔＋DIM1 1 個：
+  有汽車/飛機/子彈與先前「遺失」位置）：**所有 RTM/MCTE BE 種類與 RTM 實體數量和原始檔一致**（1.7.10 TEConnector = in + out）。
+  東杏副本：汽車 7 → `rtm:car` 7、飛機 2 → `rtm:plane` 2、子彈 77 → 77；台中 NPC 5 → `rtm:npc` 5；自撞子彈 4 → 4。
+- 東杏先前少 31 個 BE（-367 23 -218 軌道、-2255 37 2754 閘機、463 44 -5875/-5755 平交道）：在目前程式的部分副本中這些位置的 BE 全部存在，
+  無法重現（推測已被之後的 IOWorker 修正／等待模型包修正解決，或是舊 worldtest 的計數時機）。完整東杏留待總體檢驗。
+### 其他
+- `ItemUtil.writeToNBT` 的 TODO(port) 已過時（轉換器早已處理數字 id），改為說明。
+- 未處理：`ForgeChunkManager` 的 ticket 不隨世界保存（執行期功能，不屬轉換器）；Forge 自訂維度（DIM100 等）的區塊不轉換（原版也不載入）。
+
+## fixRTM 其餘部分、cr、main-resources（wip/port-fixrtm-mcte，2026-11-12）
+`port-wip/fixrtm`、`port-wip/cr`、`port-wip/main-resources` 已清空（移入 src 或判定為無效／已被取代並刪除）。MCTE 世界類型與轉換器遺留項目改由其他分支處理。
+
+### 設定檔 `config/fix-rtm.cfg`
+- `MainConfig` 改為真的讀寫 `config/fix-rtm.cfg`（Forge 1.12 格式，經 `LegacyConfiguration`）；`ForgeConfiguration` 重現 Forge 的
+  getInt（範圍夾住、`[range: a ~ b, default: x]` 註解）、getBoolean／getString（`[default: x]`）、無效值回預設；
+  舊鍵 `multiThreadConstructEnabled=false` → `modelPackLoadSpeed=0` 的遷移照搬（同 1.12：之後該鍵又以預設值被重新加入）。
+  1.12 伺服器的 fix-rtm.cfg 可直接放入使用。`LegacyConfiguration.Category` 增加 `remove`／`get`。
+- 保留的 1.12 行為：`addModelPackInformationInAllCrashReports` 每次啟動都被重設為 false（Forge 不讀回註解，原程式以註解判斷版本）。
+- 開發用 `-Dfixrtm.<名稱>=N` 現在是「本次執行覆寫 int 值（不寫入檔案）」。
+
+### 模型磁碟快取（fixRTM caching，1.12 預設開）
+- `caching/FileCache`、`ModelPackBasedCache`、`TaggedFileManager`、`CachedPolygonModel`、`ModelLoader`（fixRTM 版）照 1.12：
+  `cachedPolygonModelEnabled=true`（預設）時，OBJ/MQO 模型以「`cached-model:<精度>:<位置>`」的 sha1 存在
+  `<遊戲目錄>/fixrtm-cache/polygon-model/<包檔名>/`，包的 sha1 變了就整包丟棄；啟動時背景預讀全部快取。
+  與 1.12 相同：快取讀出的模型 `getType()` 為 `fixrtm-cached-polygon-model-file`、沒有檔名。
+- 偏離（不改結果）：(1) 序列化在呼叫端執行緒（檔案寫入仍在背景）——模型載入後立刻被 PackedGeometry 打包，背景序列化會與打包同時讀寫；
+  (2) 已交出的快取值不再留在記憶體 map（1.12 整個 session 都留著，相當於每個模型多一份）；再要一次就重讀檔案（內容相同、非同一實例）；
+  (3) 讀快取檔的串流會關閉（1.12 沒關，Windows 上檔案被鎖住）；快取命中時未使用的模型串流也關閉。
+  (4) 快取讀出的模型也做 PackedGeometry 打包（同 MqoModel）。
+- 內建資源包（rtm_builtin）的 sha1 原本是常數 "rtm-builtin"，改為 jar（或開發環境資料夾）的實際摘要——1.12 的 mod jar 本身就是一個包，摘要隨 jar 改變；
+  否則更新 mod 後內建模型的快取不會失效。
+
+### 腳本模式（`scriptingMode`）
+- `use-rtm-normal`（預設，同 1.12）／`better-with-nashorn`／`cache-with-sai`（別名 `cache-with-rhino`）全部移植：
+  `IScriptRuntime`、`ScriptImporter`（`//include <...>` → 匯入函式）、`nashorn/*`（每執行緒一個共用引擎、每個腳本自己的 Global）、
+  `sai/*`（Rhino 分支 sai 0.0.2，編譯成類別存 `fixrtm-cache/script-compiled-class`，執行後的 scope 存 `fixrtm-cache/excluded-script`）。
+  `build.gradle` 加入 `com.anatawa12.sai:sai:0.0.2`（implementation + include，MPL 2.0）。
+- port：better-with-nashorn 的引擎以 mod 的 class loader 建立（同 `ScriptUtil.doScript`），因此舊類別名（NashornContextMixin）與
+  SRG/MCP 成員名（LegacyMemberLinker）照常可用；選項同 1.12（不加 `-doe`/`--language=es6`）。
+- port：sai 的 class loader 也回答 `LegacyClassAliases`（1.12 類別名），且所有 sai Context 都用它（1.12 只有部分 Context 設定）。
+  **限制**：SRG/MCP **成員**名稱轉接只有 Nashorn 版（dynalink）；cache-with-sai 模式下腳本若用到改名的 MC 成員會失敗（該模型組被略過並記錄，
+  一個包失敗不影響其他包）。1.12 fixRTM 本身也標示此模式「不穩定」；預設不是此模式。
+- `scriptRuntime` 改為 lazy（只有選到 sai 才建立 sai 的快取）；選到的 runtime 相同。
+
+### FixRtm 生命週期（`FixRtm.construct/preInit/initClient`，由 RTMCore／RTMClient 依 1.12 順序呼叫）
+- construct：FIXFileLoader、crash callable、`useThreadLocalProperties`（預設 true：`System.setProperties(ThreadLocalProperties)`，同 1.12）、腳本模式初始化。
+- crash report：`RTMSmall/AllModelPackInfoCrashCallable` 經 `jp.ngt.rtm.mixin.fixrtm.CrashReportMixin` 在每份 crash report 的 System Details 加
+  「RTM Model Status」（Forge ICrashCallable 的時機：寫出報告時）；Forge `TextTable` 移植為 `utils/TextTable`（同輸出格式）。
+- preInit（權限登錄由 port-cmd 在 RTMCore 呼叫 `PermissionManager.registerBuiltinPermissions`）：
+  `fix-rtm:test` 除錯方塊（BlockEntity 型別 `fix-rtm:test`；1.12 只在客戶端以 `minecraft:test` 登錄 TE）、登入提示
+  （客戶端沒有 fixRTM 頻道 `fix-rtm:main` 時，黃字「In this server, fixRTM is enabled...」；Fabric 無 FML 模組清單，以頻道判斷）。
+- 客戶端：測試列車物品貼圖產生器（`changeTestTrainTexture`：item_ec 疊上 TEST 字樣）——1.12 為虛擬資源包，port 由
+  `RTMPackResources` 提供 `fix-rtm:textures/generated/items/item_test_train.png`，atlas 加一行；之前此物品是缺貼圖。
+- `expandPlayableSoundCount`（預設 true）：1.12 把 paulscode 聲道設為 1024 一般／32 串流。1.20 依 OpenAL 給的 mono source 數決定
+  （原版約 247／8）；`SoundLibraryMixin` 向 OpenAL 要 1056 mono＋32 stereo source，上限放寬到 1024／32；OpenAL 拒絕時照原版建立。
+- `Utils.kt` 補齊：`modList`／`hasFixRTM`（以頻道判斷）、`rayTraceBothSide`（Level#clip OUTLINE、無流體）、`arrayOfItemStack`、`isItemOf`。
+- `api/ApiBridge`、`ApiBridgeImpl`（`IPermissionManager`／`PermissionManager`／`CommandPermit.kt` 已由 port-cmd 移植，合併時採用其版本）、
+  `OreDictionaryUtil`（1.20 無礦物辭典 → 以 item tag 編號）。
+
+### 無效／已被取代（已刪除）
+- `asm/*`：AppleExtended 的 manifest 只登錄 `FixRtmCorePlugin`（不含任何 transformer，只有 TransformerExclusions）；
+  `HookingFixRtmCorePlugin`／`PatchingFixRtmCorePlugin` 未登錄 ⇒ `HookingTransformer`（EntityTrackerEntry 替換、FML readData 提示、版本檢查）、
+  `PatchApplier`（bsdiff 修補 RTM 類別）在 1.12 AE 根本不執行。AE 直接改了原始碼（VehicleTrackerEntry 等），已在 src。
+  `FixHooks.onFMLReadData`、`versionCheck/VersionCheck` 因此一併無效；port 本來就在模型載入完成前不載入世界。
+- `DeflateByteBuf`：AE 內沒有任何呼叫者。`Deprecation.kt`、`ThreadUtil.kt`：src 已有（只有 Forge→Fabric 的改寫）。
+- `rtm/RTMResourceManager.kt` 與 `port-wip/main/jp/ngt/rtm/modelpack/RTMResourceManager.java`：1.12 RTMSound 用來讀包內聲音，
+  已由 `RTMPackResources`（sounds.json 合併）取代。`FIXFileLoader` 對資料夾包的 `Launch.classLoader.addURL` TODO 同理已取代。
+- `port-wip/cr`：AppleExtended 的 Cleanroom（GraalJS）建置變體專用（AppleCoreMod／WorldClientTransformer 為 GraalJS 補 `getEntityByID(Object)`、
+  GraalJS 版 ScriptUtil）；行為目標 Forge 1.12 版使用 Nashorn，不適用。
+- main-resources：`LICENSE.txt`、`README.txt`、`NOTICE.txt`（依實際內含的 Nashorn／sai 改寫）放入 jar 根目錄；
+  `mcmod.info` → fabric.mod.json；`fix-rtm_at.cfg`（AT 欄位）由 mixin／accessor 取代；`META-INF/services` 的 webp ImageIO SPI 不需要。
+  語言檔與 fix-rtm 貼圖已在 `rtm_builtin`（.lang 經 ClientLanguageMixin）。
+- WebP（fixRTM 內含 webp-imageio）：818 個伺服器追加包 zip 中沒有任何 .webp，且 1.20 貼圖由 NativeImage（PNG）讀取，未移植。
+
+- 偏離（不改結果）：`fixRTMCommonExecutor` 改為 daemon 執行緒——1.12 Forge 伺服器以 System.exit 結束，Fabric 專用伺服器要等非 daemon 執行緒結束；
+  cache-with-sai 模式下閒置的快取執行緒讓伺服器 stop 後不結束。
+
+### 測試（2026-11-12）
+- `FixRtmSelfTest`（開發環境 `-Drtm.selftest` 的伺服器啟動後自動執行，`[fixrtmtest] PASS/FAIL`）：設定檔（getInt 夾住、遷移、無效值、註解格式）、
+  TextTable 格式、crash report 含 RTM Model Status、/permit 補完、權限清單、FileCache 往返與摘要失效、better-with-nashorn（含舊類別名與 SRG 成員）、
+  cache-with-sai（含舊類別名）——16/16 PASS（三種 scriptingMode 下皆同）。
+- 模型快取（全部 57 包、4627 模型組、`-Dfixrtm.modelPackLoadSpeed=1` 固定順序、LoadBench dump）：
+  A 快取關 vs B 快取開（空快取，寫入 3217 檔 1.5 GB）**逐位元組相同**；C 讀快取：packcheck 3158 模型／836 萬面 0 差異，
+  模型類別為 CachedModel；幾何 hash 與 A 不同者皆為 **LOW 精度模型**：`VertexShort` 以 floor(x*2000) 編碼，float 解碼後再編碼對約 1.9 萬個值會少 1
+  （0.0005 單位）——fixRTM 快取格式存 float，1.12 同樣如此（行為等價）。單執行緒載入時間 A 564 s → C 388 s。
+- scriptingMode：better-with-nashorn → 專用伺服器 Load errors 0、traintest（render script、駕駛台）正常；
+  cache-with-sai → Load errors 62（24 個 `Java is not defined`：`Java.type` 是 Nashorn 專有、4 個 importPackage 參數為類別等，Rhino 本身的差異，1.12 同）。
+- traintest 記錄 `Sounds: 0/1024 + 0/32`：OpenAL 接受擴充要求，聲道池同 1.12 fixRTM。
+## 世界內容：流體、裝飾、效果、鏡子、輸送帶等（wip/port-world，2026-11-12）
+範圍：rtm/block + block/tileentity、rtm/entity、渲染器綁定盤點。（GUI／相機／油漆工具／工作台 → wip/port-gui；媒體方塊／MSIMS → wip/port-media。）
+
+### 已移植（依原類別）
+- **RTMFluid / BlockLiquidBase / BlockFurnaceFire / BlockMeltedMetal**（rtm:furnace_fire、exhaust_gas、pig_iron_l、steel_l、slag，含 ItemBlock，方塊名同 1.12）：
+  Fabric 沒有 Forge 流體方塊 → 一般 Block＋`meta`（= Forge LEVEL 0–15），流動邏輯照 RTM 自己的（1.12 本來就整個覆寫 Forge 的流動）。
+  Forge 基底提供的部分逐項重現：無碰撞、一般射線打不到（canCollideCheck(hitIfLiquid)）、可被取代、無掉落、硬度 0、random tick 呼叫 updateTick。
+  繪製：方塊帶一個只供繪製的 fluid state（`LegacyLiquidFluid`），由原版流體 renderer（Fabric FluidRenderHandler、半透明層）畫，
+  高度 = Forge `getFluidHeightForRender`（meta 0 = 8/9，其餘 (8−meta)/8×8/9；meta>8 在 Forge 為負值、1.12 幾乎看不到 → 這裡畫成 0.01 高：1.20 流體 renderer 遇到負值／0 高度會崩潰），流向 = Forge `getFlowVector`。
+  Material.LAVA 的三種熔融金屬加入 `minecraft:lava` 流體 tag（= 1.12 `isInLava`：岩漿傷害／著火、岩漿中移動、岩漿霧）。
+  meltBlock 依 1.12 方塊材質（`MeltMaterial` 對照表：1.12 原版方塊名 → 材質；RTM 方塊用 LegacyMaterial；1.12 沒有的方塊依 1.20 tag 推定）。
+- BlockFireBrick（熱風爐：產生爐火、吸收排氣）、BlockSlot（液體往上堆）、TileEntityConverterCore（吸入液態生鐵、倒出液態鋼、粒子）。
+- **ParticleSpark** → 粒子型別 `rtm:spark`（`NGTParticle.spawnParticle(id 100)`，集電弓火花；貼圖 = 1.12 particles.png (0,0) = `minecraft:generic_0`，四邊形用 1.12 ActiveRenderInfo 公式）。
+- **EntityMeltedMetalFX**（見下方 1.12 崩潰）。
+- **DecorationStore**：模型同步（PacketNotice "decoration:"）、存檔 `<world>/ngt/rtm/decoration`、玩家登入時載入（ServerPlayConnectionEvents.JOIN）、
+  `deco*.png` 加入方塊圖集：由追加包資源橋接（`RTMPackResources.GENERATED`）在每次資源重載時產生 `minecraft:atlases/blocks.json` 來源；
+  `getAllIcon` 用 TextureAtlas accessor mixin（1.12 反射 mapUploadedSprites）。開發環境沒有 RTM jar 在 mods 裡，另外掃內建資源（1.12 會從 mods 裡的 RTM jar 找到）。
+- **RenderDecoration**：方塊實體＋物品（Fabric BuiltinItemRenderer，取代 1.12 ItemRenderHandler 的註冊）。`NGTUtilClient.getIcon` 修正：只有 minecraft 命名空間的 `blocks/` 改成 `block/`（RTM／追加包貼圖保留 1.12 名）。
+- **TileEntityEffect（原子彈）＋RenderEffect**：傷害型別 `rtm:nuclear`（is_fire tag）；1.12 的 y 0–256 限制改為世界高度範圍。手持 effect 物品時顯示紅色球。
+- **RenderConverter**：照 1.12 綁定但**不畫任何東西**——1.12 的繪製方法是 1.11 以前的 `renderTileEntityAt`，在 1.12 沒有覆寫到任何方法（bytecode 確認 1.12 只有 `render(…, float alpha)`）。
+- **輸送帶**（BlockScaffold／BlockScaffoldStairs 的 Forge `isEntityInsideMaterial`／`modifyAcceleration`）：`ConveyorEntityMixin` 在 1.20 水狀態更新之後
+  做 1.12 `handleMaterialAcceleration` 同樣的格子掃描（實體框 grow(0,−0.4,0).shrink(0.001)）：推動實體，並設為「在水中」（1.12 一樣：水中移動、落下距離歸零、滅火、進入時水花）。
+- BlockTurnstile 用車票開閘（IC 卡不消耗、用過的票掉在上方）；ItemMirror 放置鏡子／鏡面方塊（1.12 的放置音效是只在客戶端有效的多載、在伺服器上呼叫 → 1.12 沒有聲音，這裡也沒有）。
+- **MirrorComponent / MirrorObject / MirrorFace**、TileEntityMirror 生命週期：**AppleExtended 1.12 的 MirrorComponent / MirrorObject 是「ダミー」空殼、
+  鏡子沒有綁定 renderer → 鏡子方塊是隱形的**。本移植同 A。（KaizPatchX 1.7.10 有真正的鏡面：用 DummyRenderer/SubRenderGlobal 從鏡像相機再畫一次世界，見下方待決定。）
+  RTMConfig 的 mirror texture size／rendering frequency 在 A 沒有作用（設定項目保留）。
+- CollisionHelper／CollisionPartsMixin：與 wip/port-net 重複，合併時採用 master（port-net）版本；wctest 以內建 223 驗證碰撞部件有作用。
+- **WeatherEffectDummy / RenderWeatherEffectDummy**：master 已由 RenderVehicleBase 本身取代（不做距離／視錐裁切、pass 1 在 LegacyTranslucentPass GLOBAL 組）；
+  剩下的差異是 1.20 不畫「所在區段尚未編譯」的實體 → `VehicleChunkRenderMixin`（MixinExtras WrapOperation）對 EntityVehicleBase 略過這個檢查。兩個 1.12 類別不再需要（未移植為類別）。
+- EntityRopeway：1.12 未完成也未註冊（無實體 id、無 renderer）；照樣移植為未註冊類別。
+- 刪除 port-wip 中已完成的 `.rest`（Block*：FireBrick、Flag、Fluorescent、Light、MachineBase、MovingMachine、Paint、RailroadSign、Scaffold、ScaffoldStairs、SignBoard、Slot、Station、Turnstile；
+  TileEntityConverterCore、TileEntityEffect；ItemBucketLiquid、ItemMirror）與重複的 RenderStation.java（src 已有 K 版）。
+
+### 1.12 崩潰／當機 → 記錄（同既有方針）
+- **EntityMeltedMetalFX**：1.12 `ClientProxy.spawnModParticle` 對 FX layer 2 的粒子呼叫 `setParticleTexture`，1.12 Particle 對 layer≠1 直接丟 RuntimeException（bytecode 確認）
+  → 轉爐倒鋼時客戶端崩潰。現在同樣呼叫、例外記錄一次、粒子不加入。（KaizPatchX 1.7.10 layer 2 可設圖示，會顯示粒子。）
+- **轉爐倒出液態鋼**：1.12 `while (block(x1,y1,z1) == AIR || == 液態鋼) { --y; }` 減的是 y 不是 y1 → 一進入就無窮迴圈，伺服器卡死（watchdog）。
+  出口在空中時必定發生，所以 1.12 實際上從來倒不出鋼。現在記錄一次並略過該次倒出。修正方式（改成 `--y1`）待使用者決定。
+
+### 與 1.12 的差異（平台限制，port: 註解）
+- 流體角落高度用 1.20 原版平均（加權規則與 Forge 相同；Forge 的「上方有任何液體 → 1」改為「上方是同一流體」）；不同流體（爐火／排氣）之間會畫出交界面（Forge 依材質判斷）。
+- 熔融金屬在 lava tag 下，1.20 岩漿會依流向推動實體（1.12 岩漿不推）；流向向量是 Forge 公式。
+- 爐火內的白色霧（Forge 依流體顏色）未重現。空桶不能舀起 RTM 流體（1.12 會因屬性不符崩潰）。
+- 原版方塊硬度用 1.20 值（meltBlock、原子彈）。
+- `furnaceF_fire`、`steel_l`、`meltedMetal` 貼圖 AppleExtended 本來就沒有 → 與 1.12 一樣顯示缺貼圖。
+- 原子彈的範圍上下限改為世界高度（1.12 0–256）。
+
+### 渲染器綁定盤點
+所有已註冊的 RTM 實體型別（23＋MCTE editor）都有 renderer。沒有綁定的方塊實體型別：TileEntityConverter（基座）、LargeRailBase／SwitchBase、
+SC_RSIn/RSOut/Increment/Decrement/Wireless、Slot、TrainWorkBench、MCTE Minesweeper（1.12 都沒有 TESR，用方塊模型）、TileEntityMirror（A 沒有，見上）、
+TileEntityLegacyPlaceholder（移植專用）。新綁定：Effect、ConverterCore、Decoration。
+
+### 未完成／不在範圍
+- 鏡子真實渲染（K）：需要以鏡像相機再畫一次世界到 render target（1.20 LevelRenderer 狀態與區段可見性、Sodium 都會受影響），工作量大，待決定是否要做。
+  port-wip 的 DummyViewer、MirrorFrustrum 在 A 是死碼，保留未移植。
+- BlockTrainWorkBench 開 GUI、ItemDecoration/ItemPaintTool/ItemCamera → wip/port-gui。
+- 次要：BlockTurnstile `isSideSolid`（依 meta 的側面固體，1.20 由形狀決定）、BlockSlot `rotateBlock`（Forge 扳手 API，無 1.20 對應）、BlockPaint `isReplaceableOreGen`（Forge 礦物生成）。
+- 不在此範圍但發現的缺口：ItemCrowbar（鐵塊開轉換 GUI、圓石建轉爐、清理孤立軌道底座）、ItemHacksaw（鋸鋼板）、ItemTicket 說明文字與 IC 卡光澤、
+  ItemWithModel 自訂圖示（ClientIconSetup）、RenderUtil 自訂光源（車內燈）、RTMRecipe（合成表全無）。
+
+### 測試
+`./gradlew runClient -PrtmWorldcontenttest -PrtmWorld=<rtmtest 無 entities 的副本>`（原子彈會破壞方塊，務必用副本）：**31 PASS / 0 FAIL**。
+  流體（流動、熱風爐由鐵礦＋焦炭產生液態生鐵、排氣與爐火交換、熔渣＋水爆炸、lava tag、實體在熔融金屬中 isInLava）、轉爐吸入、火花粒子、熔鐵粒子（記錄不崩潰）、
+  裝飾模型同步／存檔／圖集（deco_*、hoge:blocks/deco_test、流體貼圖）／getAllIcon、鏡子兩種、閘機車票、手扶梯輸送、effect 標記、原子彈（爆炸、遠處不受影響、實體被推）、
+  223 碰撞部件、VehicleChunkRenderMixin 已套用、renderer 綁定。截圖 docs/wctest_fluids.png、wctest_effect_marker.png、wctest_decoration.png、wctest_bomb_flash.png、wctest_bomb_cloud.png。
+  過程中修正：Forge 負高度讓原版流體 renderer 崩潰（Tesselating liquid）→ 最小高度 0.01。
+
+### 發佈說明（草稿）
+- 新增：RTM 流體（爐火、排氣、液態生鐵／鋼、熔渣），熱風爐煉鐵與轉爐的吸入；熔融金屬與岩漿相同（傷害、著火）。
+- 新增：裝飾方塊（decoration）的模型與貼圖、原子彈效果方塊（effect）、手扶梯／輸送帶推動實體、閘機刷車票、鏡子物品可放置（與 1.12 相同，鏡面不顯示）。
+- 新增：集電弓火花粒子（雪地夜間）。
+- 修正：列車所在區段剛載入、尚未編譯時不再暫時消失（同 1.12）。
+
+## 整合分支 wip/integrate-1：port-ae＋port-convert＋port-fixrtm-mcte＋port-world（2026-11-13／14）
+依序合併到 master 7165d83 之上，每次合併後建置＋相關自我測試；四個分支的 docs/WIP_STATUS.md 都在合併 commit 中刪除。
+- **port-ae**：衝突只在 PORTING.md（兩邊都在尾端追加，全部保留）、build.gradle（clienttest 條件＝master 的清單＋`rtmAetest`）、
+  fabric.mod.json（master 的 JEI／REI entrypoint＋AE 的 AppleLib／ClientProxy，mixins 加 rtm.ae.mixins.json）。`-PrtmAetest` 24 / 0。
+- **port-convert**：只有 PORTING.md。2nd 與東杏小世界（tk）重新完整轉換，TE／實體計數與分支時的結果逐行相同，地圖 37/37（36 有圖）。
+  分支註記的「delAllTrain via the 1.12 alias」FAIL **不是回歸**：同一環境的 master 也會失敗（見下），原因是時序——兩節車的編成 id 不同時，
+  FormationManager 裡有該編成，但 1.20 的 setDead 立即移除實體並帶走編成，`clearFormations` 回 0；測試以刪除前的數量為期望值。未修改（待決定是否改為先數編成）。
+- **port-fixrtm-mcte**：ModelPackManager 衝突（master 的 pack manager 世代／面數估計＋fixRTM 快取模型）→ 保留 master 的程式，快取讀出的
+  `CachedModel` 也像 MqoModel 一樣 PackedGeometry 打包；mixins 加 rtm.fixrtm.mixins.json。伺服器測試改用空閒埠重跑（25591）：autostop、
+  trainserver、entityserver、commandtest、sectest 結果與 master 相同（fixRTM 自我測試 16 PASS 計入每個伺服器測試）。
+- **port-world**：裝飾方塊與 port-gui（master）重複實作 → **全部採用 master**（DecorationStore、RenderDecoration、TextureAtlasAccessor、
+  NGTUtilClient.getIcon、RTMPackResources；放置消耗物品、破壞掉落帶模型的行為不變）；RTMWorldClient 不再註冊裝飾 renderer 與產生的
+  atlases/blocks.json 來源。rtm.mixins.json 兩邊的 mixin 合併（TextureAtlasAccessor 只留一個）。wctest 的「hoge:blocks/deco_test 在圖集」
+  一項移除：master 的裝飾實作照 1.12 從 mods 裡的 RTM jar 找 deco*.png，開發環境沒有該 jar（正式環境有）。
+
+### 合併後發現並修正：fixRTM 模型快取讓 4 GB 客戶端記憶體不足（ce183ad）
+- 現象：regress 的 aescripttest（-Xmx4G）與 mptest 加入者（4 GB）OutOfMemoryError；wip/port-fixrtm-mcte 自己的 regress 也是如此
+  （當時被當成埠被占用）。LoadBench（58 個項目的 regress 包組，進入世界 400 tick 後 GC）：快取關 2937 MB、快取開 **4902 MB**。
+- 原因 1：`ModelPackBasedCache` 建立時呼叫 `FileCache.loadAll()`，在背景把**所有**快取檔反序列化成未打包的模型物件，沒被要求的也一直留在 map 裡。
+  → 不再預先載入；模型被要求時才讀檔（getCachedValue 本來就會讀檔，同一檔案、同樣的模型）。→ 3510 MB。
+- 原因 2：1.12 的快取格式（tag 0）每個面角都存一份頂點／法線／UV，讀回時沒有共用物件，打包後的陣列也跟著變大。
+  → 新格式 tag 1：不同的 Vertex／TextureCoordinate 物件（依原模型的物件身分）存成表，面只存索引，讀回後共用關係與剛解析的模型相同；
+  數值同 1.12（float，再套用精度）。tag 0 的檔案（例如從 1.12 環境複製來的快取）讀取時當成未命中、重新解析並以新格式寫入。
+  → **2905 MB**（快取關 2937 MB），快取目錄 1.9 GB → 1.4 GB。
+- 驗證：單執行緒載入 dump（4627 模型組）與分支時的「讀 1.12 格式快取」dump 比較：只有 EMU800 系列 19 組與 PictureMonitor 2 組不同
+  （這兩個包在分支之後有更新：EMU800 使用者實測、port-media），其餘逐行相同。aescripttest 33 / 0、mptest_lan 27 / 0。
+
+### 使用者決定的兩項（2026-11-13）
+- **鏡面反射：畫**（`port (user decision 2026-11-13)`）：照 KaizPatchX 1.7.10 的 RenderMirror／MirrorObject／MirrorComponent／DummyRenderer
+  （A 1.12 是空殼、鏡子隱形）。每個鏡面（同一平面、同一方向的元件集合）一個 TextureTarget（RTMConfig mirror texture size），
+  在客戶端 tick 開始時（未暫停、有世界；每幀最多一次，每 mirror render frequency tick）從鏡像視點繪製：投影 glFrustum(左右下上＝鏡面範圍,
+  近平面＝鏡面距離, 遠＝2×視距)，旋轉 yaw+180 後 pitch（K 的順序）；天空、**主畫面可見的區段**（K 的 SubRenderGlobal 也只呼叫主畫面視錐內的
+  display list）、鏡像視錐內的實體（含玩家）與方塊實體（K renderEntities）、半透明地形、pass 1（LegacyTranslucentPass.beginNested／endNested）、
+  雨雪、雲。不畫粒子、方塊外框、手（K 同）；鏡子裡不畫其他鏡子（K 會讀到正在寫入的貼圖）。鏡面方塊（Hexa_Cube）在 pass 1 以 alpha 混合，
+  鏡面以方塊亮度調光（K 的 TESR 同樣啟用 lightmap，所以夜間鏡中影像較暗）。
+  差異（port:）：視點用主相機位置（第一人稱同 K 的 renderViewEntity；第三人稱跟著實際畫面的相機）；離開世界時清除所有鏡面。
+  未在 Sodium 下測試（區段繪製經 LevelRenderer#renderSectionLayer，Sodium 會改成自己的可見清單）。
+- **鋼水澆注：修**：1.12 的倒鋼迴圈減的是 y 不是 y1，出口在空中就無窮迴圈（伺服器卡死），所以 1.12 從來倒不出鋼。改成 KaizPatchX 1.7.10 的
+  寫法：倒出點往下移到第一個不是空氣（含 cave／void air）也不是液態鋼的方塊上方；低於世界底部則不倒（1.7.10 在那裡會無窮迴圈）。
+  熔鐵粒子照舊不顯示（使用者：particle 不顯）。
+- 測試：`-PrtmWorldcontenttest` 新增：牆面鏡（從 framebuffer 讀回貼圖、取樣顏色數）、地面鏡與鏡面方塊截圖、高 3 格的轉爐倒鋼落到地面
+  ——34 PASS（docs/wctest_mirror.png、wctest_mirror_texture.png、wctest_mirror_floor.png）。
+
+### 測試結果（regress 同等範圍，regress 用的完整 58 項包組；同一台機器上的 master 7165d83 worktree 為對照）
+- 全部 rc=0、Load errors 0。與 master 相同或 0 FAIL：autostop、trainserver×2、entityserver×2、commandtest（整合 193/0；master 176/1＝上述 delAllTrain 時序）、
+  railtest、traintest、signaltest、ornamenttest、modeltest、mctetest 26、guitest 70、entitytest 104、culltest、mediatest 46、aeblockstest 47、
+  packmgrtest 60、aetest 24（＋fixRTM 16）。快取修正後：aescripttest 33/0、mptest_lan 27/0、mptest_server 52/0（修正前三者 OOM）。
+- sectest「marker: rail built with the edited anchors」1 FAIL：master 也會失敗（本次對照 2 次中 1 次，之前 pw_gui／master 也有記錄），未處理。
+- dismounttest：完整 regress 83/0；重跑 1 次「TR-EMU845_1 inPlace seat#3 yaw -90 platform 2: did not dismount」1 FAIL（間歇，未深入）。
+- wctest：完整 regress 33/1（火花粒子數 183→167：完整包組下場上粒子多、計數間歇）；重跑時（master 對照同時在跑、機器滿載）tick 60 的
+  客戶端檢查時方塊尚未同步（液態生鐵、鏡子為 null，接著 getRenderer(null) NPE）——時序問題，最小包組下 34–37 / 0 多次通過。
+
+
+## MCTE 世界類型：pictorial、script、MEGA_CITY 維度（wip/port-mcte-world，2026-11-13）
+- 原始碼：AppleExtended `jp.ngt.mcte.world.*`、`gui.GuiCreatePictorialWorld`（1.12.2 forge jar 反編譯對照）。移植為 1.20 的 world preset／ChunkGenerator／BiomeSource：
+  - **pictorial**（`mcte:pictorial`，建立世界的「世界類型」按鈕，文字沿用 1.12 語系 `generator.pictorial`）：`ChunkProviderPictorialCustom`＋`ChunkManagerPictorialCustom`。
+    「自訂」＝ GuiCreatePictorialWorld（地形圖、生態域圖、底座方塊、Y 最小值、Y 倍率、海平面、顏色→生態域清單）；設定檔與圖片在建立世界時移到 `<世界>/mcte/`（同 1.12）。
+    有地形圖時逐方塊重現 1.12 的 generateChunk（layout 1.12.2；新世界改用 1.7.10，見下方決定 B）：底座地形、`genBiomeTerrain`（1.12 雜訊、1.12 區塊亂數、岩床）、開啟結構時的 1.12 洞穴與峽谷（`gen.LegacyMapGen`）。
+    沒有地形圖時 1.12 退回原版 1.12 地形，這裡改用 1.20 原版主世界雜訊產生器（無法逐方塊相同）。
+    裝飾（礦物、樹、湖、地牢）、結構、生物生成使用 1.20 系統（1.12 BiomeDecorator／MapGenStructure 不存在）；結構限於 1.12 pictorial 世界有的種類（村莊、廢棄礦坑、要塞、沙漠神殿、叢林神廟、女巫小屋、雪屋）。
+    沒有生態域圖時全部 PLAINS（1.12 GenLayerPictorialCustom），不是原版生態域。
+  - **script**（`mcte:script`）：曼德盒（mandelbox）石頭 y 0–127、生態域 OCEAN、不裝飾、無結構、無生物、出生高度 150；運算與 1.12 相同（double、`MathHelper.sqrt` 的 float）。
+  - **MEGA_CITY**（`mcte:mega_city`，1.12 維度 id 100，每個世界都有）：y 0 棋盤地板（(x%2)+(z%2)==1 → 石頭，其他砂岩），從 `mods/mcte/structure/*.ngto`
+    隨機放置建築（`NGTObject.toTemplate`，同 1.12：各軸少最後一列、忽略空氣、不放實體）；`/mcte tp`（權限 0）。高度 0–256、地平線 16。
+    1.12 的 MCTEBiome.MEGA_CITY 從未註冊（id -1 → 區塊生態域 255 → PLAINS），所以這裡固定為 plains（1.12 的 0x500000 天空從未出現）。
+    死在 MEGA_CITY 時在 MEGA_CITY 重生（1.12 canRespawnHere＝true，`PlayerListRespawnMixin`）；1.20 把第 4 個維度視為「實驗性」，MEGA_CITY 不計入（`WorldDimensionsMixin`）。
+- 專用伺服器：`server.properties` 的 `level-type=pictorial`／`script`（1.12 寫法，不分大小寫）→ MCTE preset（`DedicatedServerLevelTypeMixin`）。
+- **舊世界**（`compat.world.convert.LegacyWorldGenerators`，`LevelStorageSourceGeneratorMixin`）：原版 WorldGenSettingsFix 會把不認得的 `generatorName` 改成預設主世界，
+  所以在原版修正之後把主世界產生器換成 MCTE 的：`pictorial` → `mcte:pictorial`（options＝1.12 `generatorOptions`；layout：level.dat 有 DataVersion＝1.12 → "1.12.2"，
+  沒有＝1.7.10 → "1.7.10"），`script` → `mcte:script`。第一次存檔後 level.dat 已是 1.20 格式，之後直接讀到 MCTE 產生器。
+  1.12 世界的 MEGA_CITY 存在 `DIM100`：舊世界（`rtm_legacy_world.dat` 為 1.12 且 id 表有 `mcte:` 方塊）且 `dimensions/mcte/mega_city` 不存在時繼續使用 `DIM100`
+  （`DimensionTypeStorageMixin`；1.7.10 的 DIM100 是別的模組的，不使用）。非原版雜訊產生器的舊區塊由原版 ChunkHeightAndBiomeFix 在 y<0 補空氣。
+
+### 1.12 的地形圖錯誤與新世界的演算法（使用者決定 2026-11-13：B）
+- **1.12 pictorial 的地形圖實際上沒有作用**：AE `setBlocksInChunk` 呼叫 `ChunkPrimer.setBlockState(i, j, k)`＝(x, y＝z 索引, z＝高度)，原始碼註解「jとk逆では?(動作未確認)」。
+  1.12 的索引是 `x<<12 | z<<8 | y`，所以全部底座地形落在 y 0–15（高度 ≥16 的部分 OR 進 x 位元），形成一層 16 格厚、與圖片無關的石頭／水平板，
+  再由 genBiomeTerrain 鋪上表層（截圖：`docs/mcteworld_pictorial_1122_ae.png`＝1.12、`mcteworld_pictorial_1122_port.png`＝移植版，同種子同視點）。
+  KaizPatchX 1.7.10 的版本（Block[] 索引 `k + j*256 + i*4096`）是正確的：地形照圖片高度（`docs/mcteworld_gui_world_1710.png`）。
+- **決定 B（與 1.12 不同）**：新建立的 pictorial 世界（建立世界畫面、GuiCreatePictorialWorld、`level-type=pictorial`）使用 KaizPatchX 1.7.10 的正確演算法，
+  地形照圖片產生（preset `data/mcte/worldgen/world_preset/pictorial.json` 與 GUI 的預設 layout＝"1.7.10"）。1.7.10 轉換世界同樣使用它。
+  1.7.10 版另外：不論結構設定都產生洞穴／峽谷、表層替換的是底座方塊、海平面取自 mcte.cfg（K 原樣）。
+- 產生器欄位 `layout` 的 `"1.12.2"`（AE 原樣，地形在 y 0–15）只保留給 **1.12 開過的舊世界**（轉換時依 level.dat 自動選擇），讓之後的新區塊與既有區塊一致；
+  不是新世界的選項。codec 預設（欄位不存在時）仍是 "1.12.2"，新世界的 level.dat 一定寫入 `layout: "1.7.10"`（已確認）。
+- 其他照 1.12 保留：MapGenCaves／Ravine 的 `isTopBlock` 以 Block 與 IBlockState 比較（除海灘／沙漠（峽谷另含蘑菇島）外永遠 false）；
+  pictorial 的生態域表層只有 1.12 欄位值（Hills／Taiga MEGA／SavannaM 等的變化只在原版 genTerrainBlocks，pictorial 為草／泥土）。
+
+### 修正（範圍外的共用檔案）
+- `ngtlib.io.NGTImage.Thumbnail#bindTexture`：原本直接呼叫 LWJGL glBindTexture，NGTTessellator 以 LegacyGL 記錄的貼圖繪製，
+  GuiCreatePictorialWorld 的地形縮圖畫成 GUI 元件貼圖。改為經過 `compat.GL11.glBindTexture`（GuiGenerator 的縮圖同樣受益）。
+
+### 測試（2026-11-13）
+- 參考世界：`RTM_RenderBench` 的 AE 1.12.2 用戶端（bench prepare 模式）以相同種子產生的 pictorial（256×256 地形圖＋6 色生態域圖）與 script 世界。
+- `runServer -PmcteWorldtest=<1.12 產生的世界> [-PmcteWorldtestLayout=1.7.10]`（`MCTEWorldSelfTest`，level-name＝同一世界在 1.12 開啟前的副本，或整個 1.12 世界的副本）：
+  - pictorial 1.12.2：未被裝飾的 412 個 1.12 區塊（本身與 -x／-z 鄰區塊都未 populate；1.12 populate 會以 +8 偏移寫入鄰區塊）逐方塊相同 0 差異
+    （地形、表層、岩床、洞穴、峽谷）；地形只在 y 0–15（怪癖保留）；331776 欄生態域與 1.12 區塊生態域陣列相同；1.20 區塊流程（CARVERS 狀態）＝1.12 primer；
+    已裝飾區塊的差異只來自 1.12 BiomeDecorator 與 1.20 features（礦物、樹、雪等，只記錄）。15 PASS／0 FAIL。
+  - pictorial 1.7.10：65181／65536 欄頂端＝圖片高度（其餘為洞穴／表層），生態域同上。14 PASS／0 FAIL。
+  - script：每 8 個區塊取 1（曼德盒很慢，全部比較超過 60 秒 watchdog）170 個 1.12 區塊逐方塊相同；出生高度 150。10 PASS／0 FAIL。
+  - 整個 1.12 世界的副本（Forge id 表、DIM100、已產生區塊）：轉換後產生器＝pictorial layout 1.12.2、MEGA_CITY 存在 DIM100、3×3 都已 populate 的 36 個舊區塊
+    保留 1.12 方塊（0 差異、y<0 全為空氣；1.12 未 populate 的區塊被原版升級為 carvers 狀態，由 1.20 裝飾，其 features 會寫入相鄰的舊區塊，屬原版行為）；
+    第二次開啟（level.dat 已是 1.20 格式）同樣通過。17 PASS／0 FAIL。
+  - 每次都檢查：世界 lifecycle 為 stable、種子、MEGA_CITY 存在、高度 0–256、棋盤地板、16 區塊內有 ngto 建築、生態域 plains。
+- `runClient -PmcteWorldguitest=<mcte.cfg> [-PmcteWorldguitestLayout=1.7.10]`（`client.MCTEWorldGuiSelfTest`，不使用 quick play）：標題畫面→建立新世界→世界類型 Pictorial
+  （按鈕文字已翻譯）→ preset 的 layout＝"1.7.10"（決定 B）→自訂開啟 GuiCreatePictorialWorld→完成→建立；新世界使用 MCTE 產生器、layout 1.7.10，`mcte/` 有 mcte.cfg、
+  terrain.png、biomes.png。9 PASS／0 FAIL。`-PmcteWorldguitestLayout=1.12.2` 以轉換器相同的方式改成 1.12 舊世界的產生器（截圖用）：9 PASS／0 FAIL。
+  截圖：`docs/mcteworld_gui_editor.png`、`mcteworld_gui_world_1122.png`、`mcteworld_gui_world_1710.png`。
+- 1.12 與移植版同視點截圖（RenderBench，854×480、視距 4）：`docs/mcteworld_pictorial_1122_{ae,port}.png`、`docs/mcteworld_script_{ae,port}.png`（script 兩張相同；
+  pictorial 地形／表層／洞穴相同，差異只在裝飾與遠景霧）。
+- 回歸（只載入需要的包：mctetest 需要 3 個 NGTO Builder 包，其餘不載入任何包）：`-PrtmMctetest` 26／0；`-PrtmWorldtest -PrtmWorldtestAll`（1.12 測試世界副本，
+  4 個維度 1296 區塊，佔位方塊 0 不符）；`-PrtmModcontenttest` PASS；`-PrtmAutostop` Load errors 0。
+
+## 模型包載入不再佔滿電腦（使用者決定 2026-11-13，wip/load-throttle）
+- 問題：載入時 CPU 100%、電腦變慢；heap 不夠時 GC 反覆執行讓 CPU 一直滿載。原因：fixRTM `modelPackLoadSpeed` 預設 WorkStealing
+  （`Executors.newWorkStealingPool()`＝全部邏輯處理器，一般優先權）。
+- 決定 1：`config/fix-rtm.cfg` → `model_loading` → `modelPackLoadSpeed` 預設改為 **2（MultiThreaded，處理器的 1/3）**。只有新的或缺少的鍵用新預設，
+  已存在的值不變；說明文字的「Default」改標在 2。沒有另外的執行緒數設定（決定 5）。
+- 決定 2：載入用的執行緒一律 **低於一般優先權**（`LoadThreads.PRIORITY`＝Java 3；Windows HotSpot 3／4 → THREAD_PRIORITY_BELOW_NORMAL，
+  1／2 → LOWEST；Linux／macOS 預設忽略 Java 優先權）：RTM ModelPack Load／Reload／Construct、建構池（Single／Multi 的 ThreadFactory、
+  WorkStealing 改為同參數的 `ForkJoinPool`＋自訂 ForkJoinWorkerThreadFactory）、碰撞面同步執行緒（ModelPackManager／CollisionHelper）、
+  追加包管理與 AppleExtended 的重新載入執行緒、`fixrtm-common-executor`（模型／腳本快取檔案）。Render thread／Server thread 不變。
+  實測（Windows 11，jstack nid 對照 `Get-Process` 執行緒）：上述執行緒 BasePriority 7（BelowNormal），Render thread 8（Normal）。
+- 決定 3：記憶體不足時自動放慢（`MemoryThrottle`＋`ConcurrencyGate`＋`ThrottlePolicy`，rtm/modelpack/init/LoadThrottle.kt）。
+  建構工作在執行前取得許可；每 0.5 秒取樣 GC 通知（只算 heap 區的 GC 後用量、暫停時間、full GC；System.gc() 只更新用量）。
+  壓力＝近 3 秒內有 GC，且（GC 後 ≥ 90% -Xmx，或 4 秒內 GC 暫停 ≥ 30% 且 GC 後 ≥ 75%，或發生 full GC）→ 同時建構數減半（之後等 3 秒），最低 1；
+  GC 後 < 75% 且 GC 時間 < 10% 連續 2 秒 → 加 1，最多回到原本的池大小。變動時記錄 WARN／INFO，結束時記錄總結。
+  許可數最低 1、等待者只等持有者釋放，不會死結；同一批工作、同一段程式，只有同時執行的數量不同。
+- 決定 4：啟動時的記憶體檢查（`PackLoadMemory`）：載入開始時以追加包檔案大小估計需要的 heap（用戶端 1 GiB＋6×包大小，
+  專用伺服器 512 MiB＋2×包大小；55 包 626 MB 的測試組載入後常駐 3.3 GB、-Xmx4G 記憶體不足），-Xmx 低於估計時記錄 WARN，
+  用戶端進入世界後在聊天欄提示一次（`rtm.packload.low_memory`；載入中曾被放慢則 `rtm.packload.throttled`），en_us／zh_tw／zh_cn／ja_jp。不阻止載入。
+- 量測（i7-13700K 24 邏輯處理器，正式 jar，55 包 4621 模型組，G1；scratchpad/throttle_bench/run.sh＝loadbench 加上優先權傾印）：
+  | | 建構完成 | Model load time | 建構池 CPU | 程序 CPU | GC 暫停 |
+  |---|---|---|---|---|---|
+  | wip/integrate-1 WorkStealing，-Xmx10G | 40.2 s | 26.6 s | 117 s | 322 s | 4.8% |
+  | 本分支預設 MultiThreaded，-Xmx10G | 40.0 s | 25.6 s | 91 s | 323 s | 4.3% |
+  | 本分支 WorkStealing，-Xmx10G | 39.4 s | 24.9 s | 111 s | 331 s | 4.6% |
+  | wip/integrate-1 MultiThreaded，-Xmx5G | 42.9 s | 30.7 s | | 436 s | 19.2%（full GC 9） |
+  | 本分支 MultiThreaded，-Xmx5G（放慢 4 次，最低 1，共 53 s） | 77.7 s | 58.3 s | | 371 s | 8.4%（full GC 8） |
+  -Xmx10G 時不會放慢。建構本身只用約 5 個核心（24 執行緒的 WorkStealing 也一樣），所以 1/3 的預設幾乎不影響時間。
+  -Xmx5G 時放慢讓 GC 時間比例從 19% 降到 8%、程序 CPU 少 15%，但載入時間變長；-Xmx4G 兩者都記憶體不足（常駐量本身就超過 heap，放慢救不了）。
+- 驗證：`runServer -PrtmAutostop`（run/mods 58 個項目，57 包）整份 `/rtm packs` 摘要與 wip/integrate-1 相同（total 4627、Load errors 0），
+  `[fixrtmtest]` 23 PASS／0 FAIL（新增：ThrottlePolicy 5 項、ConcurrencyGate 64 工作 8 執行緒途中降到 1、執行緒優先權 3）。
+  用戶端 LoadBench dump（4621 組含幾何 hash，排序後）：integrate-1 SingleThreaded＝本分支 SingleThreaded＝integrate-1 MultiThreaded＝本分支 MultiThreaded
+  逐位元組相同；WorkStealing 的 dump 每次都不同（integrate-1 也一樣，快取／共用模型的競爭，非本分支造成）。
+
+## wip/gaps-gameplay：剩餘遊戲行為缺口（2026-11-14）
+- 轉車台：`TileEntityTurnTableCore#updateTrainYaw` 照 1.12（±5 格內列車繞中心轉 ROTATION_INC、yaw 同步、`updateBogiePos(YAW)` 兩台車）。
+- 撬棍（ItemCrowbar#useOn，照 1.12）：鐵塊→客戶端開模型轉換 GUI；圓石→`shouldCreateConverter`/`createConverter` 建轉爐；其他方塊→點擊高度 64×64 內 core 不存在的 LargeRailBase 清除。
+- 鋼鋸：冷卻完成（meta 0）的鋼板→掉 1 鋼錠、移除、耐久 1；僅鋼板為正確採集工具；創造模式不能用來破壞方塊（1.20 canAttackBlock 只擋創造）。流體切割不變。1.12 isFull3D（手持樣式）未重現。
+- 車票：回數票「剩餘次數:N」、已進站「Entered」灰字提示；IC 卡附魔光澤（isFoil）。
+- 雪道碴：客戶端轉向架經過道碴為雪片（1.12 Material.SNOW = snow_layer）的軌道且列車速度≠0 時噴 ITEM_SNOWBALL（1.12 SNOW_SHOVEL）粒子（BlockLargeRailBase#entityInside；轉向架本來就呼叫 checkInsideBlocks）。
+- 焦炭燃料：**1.12 AE 與 KaizPatchX 1.7.10 都沒有註冊燃燒時間**（只有礦物辭典 fuel_coke／fuelCoke），故不加 FuelRegistry（行為等價）；如要當燃料需另行決定。
+- `/rtm delAllTrain`（使用者決定 2026-11-14）：編成數改為刪除前計數（1.20 setDead 會立即帶走編成，之後計數為 0）；只有回報數字改變。
+- port-wip 刪除：ItemCrowbar／ItemHacksaw／ItemTicket／ItemInstalledObject／ItemWithModel 的 .rest、event/RTMEventHandler.java（皆已完整移植）。RTMEventHandlerClient／RTMTickHandlerClient 為客戶端渲染，保留。
+- 測試：`-PrtmCommandtest`（只載 Toukou 包）新增撬棍／鋼鋸／車票／焦炭／轉車台與 dat 編成數檢查：181 PASS / 1 FAIL；
+  FAIL 為「artillery fired: 0 bullets, ammo -1」，與本分支修改無關（只載 Toukou 包時砲台無彈藥；完整包組時 master 為 0 FAIL）。
+
+## 用戶端剩餘缺口（wip/gaps-client，2026-11-14）
+- **RenderUtil 自訂光源**（車內燈 interiorLights、`useShader` 模型、座席 RenderSeat）：1.12 是固定管線 GL_LIGHT4..7 點光源。
+  LegacyGL 現在追蹤 GL_LIGHT0/1 與 GL_LIGHT4..7 的開關（屬於 attrib 狀態）、`LegacyGL.pointLight`（位置依當下 modelview 轉成眼座標，同 glLight）；
+  `legacy_gl.vsh` 逐頂點計算（同 1.12 數值：全域環境 0.4、MC 光源漫射 0.6、點光源環境 0.2／漫射 0.7、鏡面＝光色×金色材質 (0.628,0.556,0.366)、
+  shininess 51.2、無衰減、非區域觀察者；GL_COLOR_MATERIAL＝頂點色；先乘色再截到 1，同固定管線）。
+  只有 GL_LIGHT0/1 都開且無點光源時走原本的 `minecraft_mix_light`（外觀不變）。
+  每個 LegacyGL 區段開始時（beginDepth 0→1）GL_LIGHT0/1 重設為開、點光源關（1.12 由原版 enableStandardItemLighting 每次重開）。
+  不另外支援腳本直接呼叫 glLight／glMaterial（1.12 只有 RenderUtil 用）。Iris 光影包下點光源不生效（見「Iris 光影包」）。
+- **Swing 視窗**（顏色選擇、DataMap 編輯器、看板字型清單）：Windows／Linux 用戶端本來就可用（RTMCore 設 headless=false，guitest 驗證）。
+  macOS 原本是記錄後不動作（AWT 與 GLFW 主執行緒不相容）；2026-11-14 起改由 Swing 輔助程序開同一個視窗（見下方「macOS Swing 輔助程序」）。
+- **MCTE 小模型穿戴**：`InventoryArmorSlotMixin`（InventoryMenu$1#mayPlace，同 Forge SlotArmor 問 isValidArmor）→ 小模型可放頭／胸欄（腿／腳不行，Shift 點擊不會自動穿，同 1.12）。
+  頭：原版 CustomHeadLayer 經 builtin item renderer 繪製（1.12 LayerCustomHead，變換相同）。胸：`MiniatureWornRenderMixin`（LivingEntityRenderer#render 開頭，
+  玩家＝1.12 RenderPlayerEvent.Pre、HumanoidMobRenderer 的 Mob＝RenderLivingEvent.Specials.Pre）→ `RenderItemMiniature#renderWorn`（1.12 程式碼）。
+  **與 1.12 不同**：1.12 玩家版沒有平移到玩家位置（畫在觀看者相機處，跟著看的人走）；port 畫在玩家身上（同 Mob 版）。待使用者確認。
+- **Usage**：MCTETooltip 啟用（port_in/out、editor 9 行、generator、painter），MCTE 版本檢查登錄（MCTerrainEditor 2.4.12，無網址）。
+- **NGTCertificate**：1.12 每次 `/ngt <key>` 在伺服器執行緒無逾時讀 Dropbox（現在 404 → message.regKey.1「無法連線」＋堆疊）。
+  port：每次遊戲執行最多連一次、在背景執行緒、連線／讀取逾時各 5 秒，結果（含失敗）快取，之後不再連線；訊息同 1.12，失敗只記一行 WARN。
+- 測試：`./gradlew runClient -PrtmGapstest`（只用內建模型，run/mods 空）**19 PASS / 0 FAIL**：LegacyGL 光源狀態 5、MCTE Usage 3、223-2000_Mc 夜間車內燈（有／無點光源同畫面 29.6% 像素差異 > 24）、
+  NGTCertificate（3 次請求只連 1 次、伺服器執行緒呼叫 7 ms）、護甲欄規則 5、胸／頭小模型繪製。截圖 docs/gapstest_interior_light.png、gapstest_interior_nolight.png、
+  gapstest_miniature_worn.png（第三人稱玩家）、gapstest_miniature_zombie.png（殭屍頭＋胸）。
+- port-wip 刪除：RenderUtil、RenderVehicleBase、RailPartsRenderer2（1.12 已棄用且不繪製）、rtm ClientProxy、RTMEventHandlerClient、RTMTickHandlerClient（逐方法比對皆已移植；
+  車體搖晃與 pass 分配差異是 K 決定）。過時的 TODO(port) 註解（粒子、實體／TESR 綁定、Swing、NGTCertificate、Usage、小模型穿戴）已更新。
+
+## macOS Swing 輔助程序（wip/mac-swing，2026-11-14）
+- 問題：macOS 上 AWT 與 GLFW 都要 AppKit 主執行緒（-XstartOnFirstThread），遊戲程序內開 Swing 會卡死／當掉，所以用戶端維持 headless，
+  1.12 的三個 Swing 視窗（顏色選擇、DataMap 編輯器、看板字型清單）原本只記錄後不動作。使用者決定（方案 A）：用 Swing、外觀與 1.12 相同，不做 Minecraft 畫面。
+- 做法：同一份 Swing 程式碼在**另一個 JVM** 開。
+  - 視窗程式碼抽成不依賴 Minecraft 的類別：`jp.ngt.rtm.gui.swing.SwingWindows`（顏色選擇＝1.12 GuiSelectModel#openColorChooser、
+    字型清單＝1.12 GuiSignboard#openFontGui／openListGui／ComboItemFont）、`jp.ngt.rtm.gui.DataMapEditor`（改成只收列資料、輸入候選、篩選與 OK 回呼）。
+    Windows／Linux 遊戲內照舊用這些類別開視窗（行為不變：顏色每次變更即時套用、DataMap OK 仍在 Swing 執行緒寫入 DataMap、字型清單關閉鈕無作用）。
+  - `jp.ngt.rtm.gui.SwingHelperClient`（遊戲端）：`useHelper()`＝`-Drtm.swingHelper=true` 或 AWT headless（macOS 用戶端一定是）。
+    啟動 `ProcessHandle.current().info().command()`（＝正在跑遊戲的 java；`-Drtm.swingHelper.java` 可覆寫）＋`-Djava.awt.headless=false -Xmx256m -XX:+UseSerialGC`，
+    macOS 另加 `-Dapple.awt.application.name=RealTrainMod`（**不加** -XstartOnFirstThread），classpath 只有 RTM 模組本身（FabricLoader 的 mod origin，開發環境是 classes／resources 目錄），
+    主類別 `jp.ngt.rtm.gui.swing.SwingHelperMain`，只載入不依賴 Minecraft 的類別。
+  - 通訊：stdin／stdout 純文字行，字串用 Base64（不需要 Gson）。顏色：每次變更送 `COLOR`，遊戲端在用戶端執行緒做 1.12 的 setColorToButton＋resetColor。
+    DataMap：儲存格編輯時輔助程序送 `CHECK` 問遊戲端的 DataFormatter 篩選（同 1.12 setValueAt；例外＝拒絕；3 秒沒回答＝接受），
+    OK 送回所有列，遊戲端在用戶端執行緒做 1.12 OK 的動作（dataMap.set SYNC|SAVE、argField、saveData）。字型：OK 送字型名稱 → GuiSignboard#setFont。
+  - 遊戲不會被卡住：讀輔助程序輸出在背景執行緒。同一種視窗同時只有一個輔助程序（再按一次＝送 `FRONT` 叫到最前面）。
+    關掉視窗＝取消（輔助程序的字型清單關閉鈕改成取消，1.12 遊戲內版本是無作用）。
+  - 遊戲結束時輔助程序一定會跟著結束：stdin EOF 就自行結束、每 2 秒檢查父程序還在不在、遊戲的 shutdown hook 會 destroy。
+  - 失敗：無法啟動，或在視窗出現前就結束 → WARN 記錄＋聊天欄訊息「[RTM] The … window (Swing) could not be opened …」，然後同以前不動作。
+- 測試：`./gradlew runClient -PrtmMacswingtest`（run/saves/rtmtest，只用內建 ThinMonitor 機械與看板，run/mods 空）**16 PASS / 0 FAIL**：
+  遊戲內路徑（Windows 預設不用輔助程序；顏色選擇 → 0x336699 到 GUI；DataMapEditor 填 999（超出 minmax 被篩掉）／48／1.5 → 伺服器 48/1.5；字型清單選字型 → 看板編輯器），
+  輔助程序路徑（`rtm.swingHelper=true` 強制；輔助程序測試模式自動填值、把視窗畫到 docs/macswing_color.png／macswing_datamap.png／macswing_font.png 再按 OK：
+  顏色 0x12ab34、DataMap 999 被遊戲端篩選拒絕／32／2.5 → 伺服器 32/2.5、字型 → 看板編輯器；第二次點擊不會開第二個程序；遊戲 JVM 沒開任何 Swing 視窗），
+  啟動失敗（不存在的 java）→ 記錄＋聊天訊息、不動作，測試啟動的輔助程序全部已結束。
+  註：單人遊戲開著 GUI 時內建伺服器是暫停的，DataMap 封包要關掉 GUI 後才會套用到伺服器（1.12 相同），測試因此先關 GUI 再讀伺服器值。
+  guitest 的三個 Swing 檢查（只確認視窗有開）需要 Toukou 列車包，沒有重跑；遊戲內路徑已改由 macswingtest 用同樣的按鈕驗證，而且檢查更多（值有套用）。
+- macOS 限制：**沒有在真的 Mac 上測過**（只在 Windows 強制走輔助程序測）。用的是同一個 java 執行檔，所以不會有 Gatekeeper／公證問題；
+  輔助程序第一次開時 Dock 可能會多一個圖示（名稱 RealTrainMod），視窗不一定會自動跑到遊戲前面。
+  每開一次視窗就多啟動一個 JVM（約 0.5–1 秒、最多 256 MB heap），視窗關掉就結束。字型清單列出的是輔助程序 JVM 看到的字型（同一台機器，與遊戲相同）。
+  若某些啟動器的 java 不含 java.desktop 模組（精簡 runtime），輔助程序會啟動失敗並走上面的失敗處理。
+
+## Iris 光影包（使用者決定 2026-11-14，wip/iris）
+- 現象（修改前）：Iris 開光影包時，非 Iris 的 shader 一經 apply 就被 Iris 鎖住顏色／深度寫入（MixinShaderInstance），
+  `rtm:legacy_gl` 為了效能畫完不 clear，於是從第一個 RTM 繪製起整幀都寫不進去 → 畫面只剩天空色（docs/iris_before_*.png）。
+- 作法（`compat/IrisCompat`、`LegacyGL.drawIris`）：Iris 覆寫原版程式時（GameRenderer getter 回傳的不是 ShaderInstance 本身；
+  不需編譯期依賴 Iris，API 用反射），LegacyGL 用 Iris 的 `rendertype_entity_cutout_no_cull`（blend 時 `entity_translucent`）
+  畫同一批 VertexBuffer（NEW_ENTITY 與 entity 程式同格式），display list／VBO 快取不變。GUI、物品預覽等 Iris 不覆寫時照舊 legacy_gl。
+  - ModelViewMat＝legacy 完整變換；ExtendedShader 由它導出 NormalMat／ModelViewMatInverse，物件空間法線因此正確。
+  - 沒有逐頂點亮度的網格：legacy 的 uniform 光照以常數頂點屬性（UV2，`glVertexAttribI2i`）給 Iris。
+  - alpha test：apply 前把 `ExtendedShader.alphaTest`（iris_currentAlphaTest）換成 legacy 狀態的參考值，車輛第 0 pass 的
+    `GL_EQUAL 1.0`（只畫不透明像素）因此有效（否則車窗變不透明，docs/iris_v1_close_noalpha.png）。
+  - GL_TEXTURE_2D 關閉：綁 1×1 白貼圖（Iris 程式一定取樣 albedo）。
+  - 陰影：Iris 陰影 pass 本來就呼叫實體／方塊實體 renderer，getter 這時回傳陰影程式。半透明第 1 pass 在陰影 pass 不畫
+    （否則被排進主 pass、套陰影矩陣）。BlockEntityCulling 在陰影 pass 不用相機視錐（畫面外的軌道／號誌也投影進畫面），
+    global 清單重複項以獨立標記（`legacyCullShadowFrame`）只畫一次，不影響主 pass。
+  - **大面細分**：光影包在陰影頂點著色器逐頂點做陰影扭曲（Complementary：xy / (|xy|·bias + 1 − bias)），光柵化在扭曲後線性內插；
+    RTM 一個車側面常常只有一個 20 m 的四邊形，於是陰影圖裡的車身彎曲、偏移（使用者看到的「弧形、脫離車體的陰影」，車下軌道沒陰影）。
+    原版幾何都是方塊大小。Iris 載入時 `LegacyGL.Mesh` 把 QUADS／TRIANGLES 切成邊長 ≤ 1 單位（`-Drtm.iris.subdivideLength`）的小面
+    （屬性雙線性／重心內插，繞序不變；Iris 未載入時不切，畫面與效能完全不變）。docs/iris_shadowbefore_*／iris_shadowafter_*
+    （正午，同視點；top 為俯視）、iris_lowsun_*（低太陽，參考白色方塊條的陰影落在車側）。
+  - 快速路徑：同一 begin() 區段內同一 Iris 程式只完整 apply 一次（綁 framebuffer、Iris uniform／sampler／image），其後每次繪製只上傳
+    ModelViewMat、ProjMat、ColorModulator、TextureMat、自算的 ModelViewMatInverse／NormalMat，albedo 以 Iris 的 bindTextureToUnit 重綁；
+    `ExtendedShader.lastApplied` 不是它（中間有別的程式）或 alpha 參考值變了就完整 apply；區段結束時 clear()。`-Drtm.iris.noFastPath=true` 可對照。
+- `NGTUtilClient.usingShader()`（1.12：裝了 ShadersModCore）＝Iris 光影包使用中（`IrisApi.isShaderPackInUse`，可即時切換）。
+  先前只要裝了 Iris 就算，連沒開光影時車輛光效、AE 頭燈也被關掉。
+- 光影包下的取捨：光照全由光影包計算 → 車內點光源（`enableCustomLighting`）、光照漸層（lightmap texgen）、AE 螢幕空間頭燈不生效；
+  亮度拉滿的燈（號誌燈、LED、頭尾燈）以方塊光 15 呈現，不會有光影包的發光／泛光（試過改走 gbuffers_spidereyes：Complementary
+  只寫 colortex0，燈面反而發灰，已放棄）；alpha test 只對應 GREATER／GEQUAL／EQUAL；半透明零件不投影。陰影 pass 會再畫一次 RTM 實體與
+  方塊實體（traintest 每幀 legacy draw 約 3.7 萬 → 6 萬）。
+- 測試：`./gradlew runClient -PrtmIristest [-PrtmIrisTag=x] [-PrtmIrisTime=6000]`（Iris／Sodium jar 與光影包需手動放進 run/mods、
+  run/shaderpacks，run/config/iris.properties 開啟；不是依賴）→ traintest 場景加上原版白色方塊條（陰影參照）、俯視鏡頭、頭燈／車內燈開啟，
+  docs/iris_<tag>_*.png；`-PrtmIrisArgs="-Drtm.iris.noSubdivide=true ..."` 傳除錯開關。signaltest／ornamenttest 在光影下的截圖：
+  docs/iris_signal_*.png、iris_ornament_*.png（ornament 的 TaiwanRailway SignalPole 洋紅色＝worktree 未放該包，非本修改）。
+- 效能（RenderBench tc_1204_prepared，正式 jar，1920×1080、視距 12、每視點 15 秒，Sodium 0.5.8 / Iris 1.7.2 / Complementary Reimagined r5.7.1 預設 HIGH）：
+
+  | 視點 | Sodium | Iris 未開光影 | 光影（快速路徑） | 光影（每次完整 apply） | 光影、不細分 |
+  |---|---|---|---|---|---|
+  | station_hibiki | 53.9 | 57.9 | 30.0 | 17.0 | 31.9 |
+  | mrt_viaduct_station | 227.7 | 286.6 | 99.6 | 70.9 | 100.3 |
+  | switch_depot（約 2.8 萬 RTM 方塊實體） | 161.0 | 162.5 | **132.2** | 13.9 | 130.8 |
+  | tra_catenary_signal | 521.6 | 582.6 | 175.1 | 154.1 | 179.4 |
+  | station_yuzumi | 416.8 | 456.0 | 174.6 | 110.9 | 180.1 |
+  | station_yuzumi_train | 316.6 | 353.9 | 156.8 | 90.7 | 165.9 |
+
+  光影包本身的成本（多重 gbuffer、陰影圖、合成）佔大部分；細分在誤差內（0–6%）；快速路徑讓軌道多的 switch_depot 從 13.9 → 132 fps。
+  實景截圖 docs/iris_bench_*.png。
+- 未驗證：遊戲中切換光影包（已編譯 list 的頂點格式：Iris 擴充格式前 6 個元素與 NEW_ENTITY 相同，理論上兩邊都能畫）、其他光影包（BSL 等）、
+  鏡子（MirrorWorldRenderer）在光影下。
+
+## port-wip 清空、TODO(port) 收尾（wip/cleanup，2026-11-14）
+- `port-wip/` 剩下的 1.12 原檔逐一與 src/main 比對方法後刪除，目錄已不存在（`tools/port.sh`／`port-gui.sh` 保留，只在重新放入原檔時使用）：
+  - `RTMCore.java`：設定項（RTMConfig，同鍵名）、GUI id、按鍵 id、權限名、初始化順序、ModelPackLoadThread、MSIMS、指令、ChunkManager 全在 `RTMCore#onInitialize`。
+    `RTMAdvancement.init` 在 1.12 是空的。
+  - `CommonProxy.java`：preInit／complete 為空，init 的伺服器端 ModelPackLoadThread 在 `RTMCore#onInitialize`；其餘方法一致。
+  - `RTMBlock.java.rest`：所有方塊註冊名、硬度／抗性（移入建構子）、方塊實體 id、方塊顏色一致；TESR 綁定在 RTMClient／RTMWorldClient／RTMGuiClientInit；
+    `registerBuildinModel`／`registerBlockModel` 由 1.20 模型 JSON 取代。
+  - `RTMItem.java.rest`：所有物品一致；OreDictionary `ingot_steel`／`fuel_coke` → `#rtm:steel_ingots`／`#rtm:coke`（含 c: 共通 tag）；
+    `MODEL_TO_ITEM` 由 CustomIconModelHandler 處理；焦炭燃料值經 FuelRegistry。
+  - `BlockTrainWorkBench`、`electric/`（BlockConnector、BlockElectricalWiring、BlockSignal、BlockSignalConverter、BlockSpeaker、
+    BlockTicketVendor、TileEntityTicketVendor）：逐方法一致。TileEntityTicketVendor 1.12 的 0 格 IInventory 不重現（漏斗無法存取、比較器輸出 0，與 1.12 結果相同）。
+  - `ngt/data.ngt`：NGT 開發者本機的金鑰檔（mods/ngt/data.ngt，Base64 版本＋玩家名＋develop_mode），不是資源、1.12 jar 也不含；
+    讀取邏輯在 `NGTCertificate`。`pack.json`：1.12 版本檢查用的 PackInfo 範例（"TestHoge"），同樣不打包；讀取 `pack*.json` 的邏輯在 `ClientProxy`。兩者直接刪除。
+- `TODO(port)` 全部清除：已完成的改為說明（CommonProxy、RTMItem 標籤、RTMConfig 槍、RenderVehicleBase 移動機械、BlockPaint、NGTUtilClient），
+  RTMPacket 未使用的 `skipPacket()` 刪除；確定不做的改為 `port (limitation)` 註解。
+
+### 已知限制（最終清單，`port (limitation)` 註解）
+1. 模型包自訂 shader（ModelObject 的 vsh/fsh，ARB／舊 GLSL）不支援，走無 shader 路徑（`GLHelper.getShaderProgram` 回傳 -1）。相機景深、AE 頭燈已另行改寫為 GLSL 150。
+2. `NGTUtil.getMethod` 不轉換 MCP／SRG 方法名（欄位 getField／setValueToField 有轉換）；只影響直接呼叫它的包腳本。
+3. sai（cache-with-sai）腳本模式沒有 SRG／MCP 成員名轉接（Nashorn 有）。
+4. NGTObject 內儲存的實體不會建立（1.20 實體需要真正的 Level）；NGTO 內的方塊實體掛在真實 client world。
+5. LegacyGL 選取（picking）模式不畫、不判定 GPU 端幾何（display list／static mesh）；RTM 只用即時幾何選取。
+6. LegacyBlockRenderer 不畫 ENTITYBLOCK_ANIMATED 方塊（箱子等）。NGTObjectRenderer 畫方塊失敗時記錄並略過（1.12 會崩潰）。
+7. TileEntityCustom#setPos 不能移到其他座標（1.20 方塊實體座標固定）。
+8. MCTE 迷你方塊：爆炸抗性／梯子／燃燒／火源不依方塊實體內容；紅石線一律連接（1.12 依輸出條件）。
+9. 剪票口（Turnstile）不重現 1.12 的 isSideSolid（側面固體依 meta）；1.20 由方塊形狀決定。
+10. 平台差異：有耐久的物品（鋼鋸、船槳、彈匣）不能堆疊；流體／原子彈相關差異見「與 1.12 的差異（平台限制，port: 註解）」。
+
+## 生存模式流程（使用者決定 2026-11-14，wip/survival-test）
+
+`./gradlew runServer -PrtmSurvivaltest`（全新平坦世界，假的生存玩家）從煤一路做到鋼錠、轉爐、電車，49 項 PASS；玩家指南草稿 `docs/survival-guide.md`。
+第一根鋼錠來自 1.12 的攪煉爐（`ItemPaddle` 攪拌生鐵流體，熱源焦炭 ≥ 1500°），轉爐（104 鋼鐵材料＋撬棍）需要先有鋼。
+
+- **風箱座標修正**：1.12 `ItemBellows#onItemUse` 寫成 `sy = x - ia[1]; sz = x - ia[2]`，只有送風口在 X = Y = Z 時才加熱得到焦炭，
+  一般玩家等於煉不了鐵。改為 `y - ia[1]`、`z - ia[2]`（加熱被點的面反方向那格起往上 3 格的焦炭），其餘 1.12 條件不變
+  （焦炭 300°～2000°、周圍空氣 ≤ 2 面、每次 +50°）。
+- **1.20 的鐵來源**：1.12 只認鐵礦石方塊（1.20 挖鐵礦會掉粗鐵，要絲綢之觸）。新增 `#rtm:smeltable_iron`
+  = 鐵礦石、深板岩鐵礦、粗鐵（＋選用 `#c:iron_ores`、`#c:raw_iron_ores`），`RTMItem.isSmeltableIron`。
+  用在 `EntityFluid`（丟進熱焦炭：每個物品 1 個鐵礦石流體，熔化後 2～3 個生鐵，同 1.12）與 `BlockFurnaceFire`
+  （丟進爐火：每個物品 1 單位液態生鐵、需 2 焦炭或 8 木炭，同 1.12）。鐵鋸切冷卻的鐵礦石流體仍給 `minecraft:iron_ore`。
+- 測試注意：1.20 只有 128 格內有真玩家的區塊才跑隨機刻（強制載入與 FakePlayer 不算），測試對熱風爐磚／鋼板／液態鋼直接呼叫 `randomTick` 模擬。
+
+## 遊戲內指南書 rtm:guide（Patchouli，使用者決定 2026-11-14，wip/guidebook）
+
+選用相依 Patchouli（`vazkii.patchouli:Patchouli:1.20.4-85-FABRIC`，maven.blamejared.com，`modCompileOnly`，fabric.mod.json `suggests`），
+和 JEI／REI 一樣：沒有 Patchouli 時 RTM 照常運作，不載入任何 Patchouli 類別。
+
+- `jp.ngt.rtm.compat.patchouli.RTMGuideBook`（不碰 Patchouli）：有 Patchouli 時註冊多方塊預覽，並在玩家加入時給書一次。
+  是否給過記在主世界的 SavedData `data/rtm_guide_book.dat`（UUID 清單），所以死亡、重新登入、把書丟掉都不會再給；
+  書可以合成：書 ＋ 鐵錠（無序，`data/rtm/recipes/guide_book.json`，`patchouli:shapeless_book_recipe`，
+  `fabric:load_conditions` = patchouli 已載入，沒有 Patchouli 時配方直接略過、不記錯誤）。
+- `PatchouliHooks`：多方塊 `rtm:converter`（直接用 `BlockConverter` 的 pos_iron／pos_brick，與 `shouldCreateConverter` 同一份資料）、
+  `rtm:puddling_furnace`（`ItemPaddle` FURNACE_PATTERN 方向 0 ＋ 生存測試的爐子；橘／黑地毯標示生鐵與焦炭位置，牆用任意實心方塊）。
+  自測把兩者以 4 個旋轉放進世界，分別通過 `shouldCreateConverter` 與 `ItemPaddle.matchingFurnaceDirection`（新增，只檢查煙囪／天花板）。
+- `Recipe55Component`（模板 `rtm:recipe55`）：RTM 配方頁，從用戶端配方管理器讀 `rtm:shaped55`／`rtm:repair`（經 `RTMRecipeViews`），
+  依配方實際寬高畫格子、工作台 → 成品、可否用一般工作台。Patchouli 內建的合成頁畫不出這些配方（1.12 起 `getIngredients()` 就是空的）。
+- 內容：`tools/guidebook/<lang>.txt`（zh_tw 為原文，en_us 完整翻譯，ja_jp／zh_cn 精簡版）→ `perl tools/guidebook/gen.pl`
+  產生 `assets/rtm/patchouli_books/guide/<lang>/{categories,entries}`（`book.json` 在 data/，`use_resource_pack`）。
+  8 類 31 篇 104 頁：入門、煉鋼（依 docs/survival-guide.md）、零件、軌道、列車、號誌與電力、車站設施、追加包。全部可見，未用進度鎖。
+- 自測 `./gradlew runClient -PrtmGuidetest`（Patchouli jar 放 run/mods；不用 quick play，從標題畫面建立新的平坦世界）：
+  給書一次、合成、多方塊 4 旋轉、4 種語言每篇每頁打開無 Patchouli 錯誤、實際切換遊戲語言（含沒有書資料夾的 fr_fr → en_us）後重開頁面、丟書後存檔重進不再給，`docs/guide_*.png`；
+  沒有 Patchouli 時檢查沒給書、沒有配方、沒有錯誤。
+
+## 售票機 GUI 改為 AppleExtended 行為（使用者決定 2026-11-14，wip/vendor-ae）
+- 取代 2026-11-11 GUI 選擇第 8 項（售票機 K）：K 的「Ticket」/「Ticket book」會開 20 個價格按鈕的畫面，但按價格什麼都不做。
+  現在照 AE 1.12（`VendorScreenSelectTicket`）：按鈕送 `PacketNotice("vendor:ticket")` / `("vendor:ticketbook")` 給伺服器，
+  `PacketNoticeHandlerServer` 在玩家位置丟出免費的單程票（`ticket` meta 1）/ 回數票（`ticketBook` meta 11）；畫面維持在選擇畫面。
+- 封包在售票機容器（`ContainerTicketVendor`）開著時送出（GUI 本身就是該容器畫面），與伺服器端「只在開著售票機容器且在附近時接受」的檢查相容。
+- 其餘不變：容器、方塊互動、模型選擇。`VendorScreenSelectPrice` 保留但不再被開啟。
+- 物品說明 `usage.item.istlobj.ticket_vendor`（en_us.json、內建 ja_JP/zh_CN/zh_TW.lang）由「未實裝」改為說明可免費取得車票/回數票。
+- 測試：guitest 售票機步驟改為按「Ticket」→ 伺服器端玩家附近/物品欄出現 1 張 meta 1 車票、按「Ticket book」→ 1 本 meta 11 回數票，
+  且按前檢查伺服器端玩家開著 `ContainerTicketVendor`；截圖 `guitest_ae_ticket_vendor.png`（取代 `guitest_k_ticket_price.png`）。
+
+## 高面數列車的繪製 FPS（2026-11-14，wip/fps-highpoly）
+畫面不變的前提下降低 RTM 每幀 CPU／GPU 成本。測試模型：500系（`500_full_v_v20231009.zip`，每節 MQO 9–13 MB）、E001（`[RTM]E001_v0.5_LITE.zip`＋MugenTrainSoundLib）。
+使用者說的 E7 系：PrismLauncher 各 instance 的 mods／resourcepacks 內 zip（492 個不重複檔）沒有任何 trainName 含 E7／W7 的 ModelTrain，未找到。
+
+### 量測工具
+- `jp.ngt.rtm.client.bench.HighPolyBench`（`-Drtm.hpbench=true`，量測專用）：平坦世界 (6000, -6000) 用 marker 一段一段鋪直線軌道（多條平行 `rtm.hpbench.tracks`），
+  依 `rtm.hpbench.models` 放一列車；固定視點（`name dx dy dz yaw pitch`），每視點依 `rtm.hpbench.modes` 輪流量測（`RenderPerf.applyMode`：`base`＝全部優化關＝舊路徑、`opt`、`opt-<名稱>`、`only-<名稱>`），
+  CSV：fps、中位／p99 幀時間、RTM CPU／GPU 時間、level GPU 時間、legacy draw 數；最後每個模式各截一張圖（同一 session，腳本內的亂數狀態——例如 500系的遮陽板——相同）。
+- `RenderProfiler`（`-Drtm.renderprofile=true`）：車輛 pass 0 與 LegacyTranslucentPass 區段的 CPU 時間與 GL timestamp query 的 GPU 時間。
+- `-Drtm.perf.dual=true`（量測用）：display list 同時存 arena 與 VertexBuffer 兩份，`arena` 可在執行中切換。
+- 腳本與工具在 scratchpad `hp/`（`hp_run.sh`：正式 jar、無啟動器 Fabric 用戶端，classpath 借用 RTM_RenderBench/fabric1204）。
+
+### 時間花在哪（基準，500系 8 節，1920×1080，視距 12，JFR 2 ms 取樣）
+- CPU 受限：幀 5–7 ms 中 RTM 約 4–5 ms，GPU（整個 level）約 2 ms。
+- 繪製腳本（Nashorn，每節車每幀 NORMAL 9 材質＋TRANSPARENT 6＋LIGHT 5 ≈ 20 次 render()）約佔 render thread 45%；其中一半是 `LegacyGL.draw`：
+  `glDrawElements` 與 **每個網格各自的 VAO 綁定**（`glBindVertexArray` 約 11%）各佔大頭，其餘為逐次 uniform／sampler 設定、HashMap 查 list、配置記憶體。
+  callList 每幀約 1 萬次，84% 是目前材質沒有幾何的空 list。
+- 另有非繪製部分（不改）：client tick 約 20%（車輛聲音腳本 SoundUpdater、500系 render 腳本寫 DataMap 造成的 PacketNotice 解析）。
+
+### 變更（都可用 `-Drtm.perf.<名稱>=false` 關閉；畫面相同）
+1. `arena`（`LegacyMeshArena`）：display list 的幾何（NEW_ENTITY、sequential index）改放進共用 32 MiB 緩衝區，一個緩衝區一個 VAO；
+   繪製用 `glDrawArrays(mode, first, n)`（＝原版 identity index 的 glDrawElements），QUADS 用原版共用的 quad index buffer ＋ `glDrawElementsBaseVertex`。
+   VAO 只在不是目前綁定的時候才綁（`GlStateManagerVaoMixin` 記錄 `GlStateManager._glBindVertexArray`；每個 legacy 區段開始、區段外的繪製一律重綁）。
+   list 刪除時範圍歸還（first-fit＋合併），chunk 不釋放。Iris 擴充頂點格式等不符合條件的照舊用 VertexBuffer。
+2. `drawpath`：list 以陣列表查（不再 boxed HashMap）；legacy_gl uniform 依 shader 實例快取（不再每次用字串查）；
+   sampler 單元只在 shader 貼圖或任何貼圖綁定（`_bindTexture`／`_deleteTexture(s)` 由 mixin 計數）改變後才重綁；uniform 比較與 shader color 備份不再配置陣列。
+3. `cull`：display list／static mesh 在上傳時記下物件空間包圍盒；繪製時若 8 個角都在 `ProjMat × ModelViewMat`（與 shader 用的同一組矩陣）
+   同一個裁切面外（含 1e-3 餘量；GL_DEPTH_CLAMP 開啟時不用近／遠面），就不送 uniform 與 draw call——GPU 本來就會把這些圖元全部裁掉。
+   只用於三角形類（線／點可比幾何寬）、只在 legacy 區段內、非 legacy 投影、非 Iris 程式。**腳本照常執行**（DataMap、動畫、聲音等副作用不變），只是不提交看不到的幾何。
+4. `stream`：immediate 幾何（glBegin/glEnd、Tessellator）寫進串流緩衝區（滿了 orphan），不再每次 glBufferData＋3 次 VAO 綁定。
+
+### 結果（同一 session 交替 base／opt，各 5 秒 ×3 輪，取第 2、3 輪平均；平均 fps）
+| 情境 | close | long | cab | interior | side |
+|---|---|---|---|---|---|
+| 500系 8 節，原版 | 188 → 221 (+18%) | 157 → 189 (+21%) | 186 → 278 (+50%) | 158 → 191 (+20%) | 159 → 239 (+51%) |
+| 500系 8 節，Sodium 0.5.8 | 215 → 255 (+18%) | 178 → 222 (+25%) | 213 → 331 (+55%) | 176 → 216 (+23%) | 180 → 276 (+54%) |
+| E001 10 節，原版 | 747 → 841 (+13%) | 557 → 674 (+21%) | 959 → 1348 (+41%) | 815 → 955 (+17%) | 795 → 1215 (+53%) |
+| 500系 8 節，Iris 1.7.2＋Complementary r5.7.1 | 114 → 118 (+3%) | 102 → 104 (+2%) | 119 → 120 (+1%) | 102 → 104 (+2%) | 104 → 105 (+1%) |
+
+| 32 節（4 列平行） | many（從車尾縱看） | many_mid（側面中段） |
+|---|---|---|
+| 原版 | 64 → 75 (+17%) | 48 → 70 (+45%) |
+| Sodium | 66 → 77 (+17%) | 49 → 73 (+47%) |
+- RTM CPU（500系原版）：close 3.90 → 3.23 ms、cab 4.04 → 2.47 ms；many_mid 的 RTM GPU 14.4 → 2.2 ms（畫面外車輛不再送出）。
+  全部在畫面內時 GPU 也略降（many 8.9 → 5.3 ms），應是共用緩衝區的頂點讀取較集中。
+- Iris 光影下幾乎沒變：光影包本身佔大部分，Iris 程式走 `drawIris`（不做裁切），光影開啟時編譯的 list 是 Iris 頂點格式（不進 arena）。
+
+### 畫面相同的驗證
+- HighPolyBench 每個視點在同一 session 截 base、opt、再 base：原版／Sodium／E001 全部 17 個視點 base 與 opt **0 像素差異**，
+  例外只有駕駛室視點擋風玻璃外遠方的原版村莊房屋（±1，base 與 base 之間、opt 與 opt 之間同樣出現，與 RTM 無關）與 E001 side 1 個像素（±1，base 對 base 也有）。
+  Iris 光影本身每幀不同（base 對 base 也有大量差異），無法逐像素比對。
+- 自測 traintest／modeltest／culltest／guitest／signaltest／ornamenttest：master 跑兩次（m、m2）與本分支比較，無缺少幾何；
+  差異都在 master 自己兩次之間就會變的地方（列車停車位置、軌道枕木相位、植物隨機大小、手持物品動畫、GUI 背後世界），guitest 同樣 72 PASS／1 FAIL（K 車站 NBT，master 也 FAIL）、Load errors 0。
+
+### 未做（會改變畫面或行為，需使用者決定）
+- 整節車在畫面外時連腳本都不跑：可再省下腳本成本（目前 cab 視點剩下的 RTM CPU 大多是 7 節看不到的車的腳本），但腳本在 render 裡寫 DataMap、算門／遮陽板動畫時間、播聲音（500系就有），
+  跳過會改變回到畫面時的狀態與多人同步——1.12 一律繪製（weather effect）。
+- 依距離降低細節（LOD）、半透明 pass 對全不透明材質略過（需逐 texel 判斷，取樣邊緣可能產生中間 alpha）：會改畫面或難以保證相同，不做。
+- 連續 draw 合併（相同狀態、相鄰 arena 範圍）：畫面相同，但腳本可在兩次 draw 之間直接呼叫未模擬的 LWJGL GL 函式，延後送出可能讓狀態套錯，暫不做。
+- tick 端：聲音腳本、DataMap 封包字串解析約佔幀時間 1 成，屬遊戲行為，未動。
+
+## 大型追加包貼圖不再卡住畫面（使用者決定 2026-11-14，wip/async-textures）
+- 問題：模型貼圖在第一次繪製時才由 `NGTUtilClient.bindTexture` → `TextureManager#getTexture` 建 SimpleTexture，在 render thread 上
+  從 zip 讀檔、解 PNG、上傳。8192×8192 的貼圖（84 MB 的 PNG）讓那一幀停 1.3 秒；F3+T 時所有已載入的包貼圖再同步讀一次（1.5 秒）。
+- 作法（`compat.pack.PackTextures`、`AsyncPackTexture`、`mixin.client.GameRendererTexturePumpMixin`）：
+  1. **對象**：由追加包橋接（`RTMPackResources.serves`，含內建 rtm_builtin）提供的 `.png`，`textures/gui/` 除外。其餘（原版、GUI、
+     模組 jar 的貼圖、`-Drtm.texture.async=false` 時全部）照舊同步。
+  2. 第一次 bind：render thread 上在原版 TextureManager 以同一名稱登錄 `AsyncPackTexture`（`release`、`getTexture(rl, null)`、
+     F3+T、追加包管理的釋放都照原版流程走到它）。
+  3. **背景解碼**：「RTM texture decode」執行緒（最多 2 條、處理器 1/4，`LoadThreads.PRIORITY` 低於一般、daemon）用的就是
+     SimpleTexture 原本的程式 `SimpleTexture.TextureImage.load`（同一 NativeImage.read、同一 .mcmeta blur／clamp）。等待上傳的解碼結果
+     超過 768 MB（`-Drtm.texture.pendingMB`）時解碼端等待。
+  4. **分段上傳**：每幀開頭（GameRenderer#render HEAD）在 2 ms（`-Drtm.texture.uploadBudgetMs`）內以 2 MB 為一段
+     （`-Drtm.texture.sliceKB`，8192 寬＝64 列）上傳：`TextureUtil.prepareImage(id, 0, w, h)` ＋ `NativeImage.upload(0, 0, y, 0, y, w, n, blur, clamp, false, false)`，
+     與 SimpleTexture#doLoad 的呼叫相同，只是分列；無 mipmap、RGBA、NEAREST／REPEAT（或 .mcmeta 指定）。最後一段上傳完才把 id 換給貼圖物件。
+  5. **載入中的替代物**：id 是共用的 1×1 透明貼圖；LegacyGL 在它綁定且 GL_TEXTURE_2D 開著時**不畫該網格**（與視錐裁切同一路徑，
+     狀態照樣設定／還原），所以用到該貼圖的部分在那幾幀不出現（docs/texhitch_after_transition.png：車體尚未出現、轉向架已出現）。
+     LegacyGL 以外直接拿 id 去畫的程式看到的是透明像素。這期間對它的 `glTexParameteri`／`setFilter` 記下來，上傳完成後套用在真正的貼圖上。
+  6. display list 中的 `bindTexture` 改為**重播時才查 id**（`LegacyGL.bindTexture(IntSupplier)`）：載入中編譯的 list 之後會綁到載好的貼圖，
+     F3+T 後也綁到目前的貼圖（1.12 是把編譯時的 id 烤進去）。
+  7. **重新載入**：F3+T／追加包管理的資源重新載入呼叫 `reset` → 背景重新解碼，**舊圖保持綁定直到新圖上傳完**（不出現替代物），
+     然後刪除舊的 GL 貼圖。`release`／被取代（失敗時換成 missing）→ `close` 刪除 GL 貼圖、丟棄進行中的解碼與上傳（NativeImage 一併 close）。
+     讀取失敗與原版相同：記錄「Failed to load texture」並在該名稱登錄 missing 貼圖（下次 F3+T 移除後重試）。
+  8. 腳本：`renderer.bindTexture`、`GLHelper`、`LegacyGui.bindTexture` 都經過 `NGTUtilClient.bindTexture`，同樣非同步；
+     腳本直接用 TextureManager（1.20 沒有 1.12 的 bindTexture）或 GL id 的程式不受影響（照原版同步）。
+  9. Iris：`drawIris` 前就略過，與一般路徑相同；陰影 pass 同樣不畫載入中的網格。
+- **預先載入**（`config/rtm.cfg` → `Model` → `preloadTextures`，預設 false，四語系 tooltip）：模型組建構時記下所有模型貼圖、
+  光源貼圖、號誌牌／旗等 TextureSetBase、車輛方向幕的名稱；開遊戲的模型包載入在建構完成後（Swing 視窗第 2 條進度「Preloading textures n/m」、
+  `modelConstructed` 之前，所以世界開啟時都已在顯示記憶體）全部背景解碼＋上傳（此時每幀上傳 30 ms）。依 PNG 標頭估計大小，
+  上限＝`-Drtm.texture.preloadBudgetMB`，否則專用顯示記憶體的一半（GL_NVX_gpu_memory_info／GL_ATI_meminfo），否則 2 GiB；超過時依名稱順序
+  載到上限為止，其餘照常第一次使用時載入，WARN 記錄＋進入世界時聊天欄提示一次（`rtm.texpreload.over_budget`）。
+  遊戲中打開會在背景預先載入；追加包管理重新載入（資源重新載入完成後）也會背景預先載入新的包。腳本自己指定的貼圖不在清單內，照常非同步。
+
+### 量測（`./gradlew runClient -PrtmTexhitchtest`，`TexHitchSelfTest`；i7-13700K、8 GB GPU、視窗 854×480、vsync 120 fps 上限，55 包＋測試包）
+測試包 `tools/testpacks/RTM_BigTextureTest`：內建 223 模型＋`tools/GenBigTexture.java` 產生的 8192×8192 PNG（223.png 放大＋固定雜訊，84 MB；gradle 產生、不入庫）。
+先讓內建 223-2000_M 出現（模型建構的基準），再在鏡頭前生成 BigTex8K_M；每幀時間以 WorldRenderEvents.END 記錄。
+before = 同一 jar `-Drtm.texture.async=false`（＝原本的同步載入）。
+
+| | before（同步） | after（非同步） | after＋preloadTextures |
+|---|---|---|---|
+| 8K 列車生成入鏡：最長一幀 | **1323–1338 ms**（3 次） | **55–65 ms**（4 次） | 107 ms |
+| 同上：> 50 ms 的幀 | 1 | 1（貼圖完成後第一次真正繪製該列車） | 1 |
+| 內建 223 生成入鏡（對照，無大貼圖） | 22–43 ms | 22–44 ms | 40 ms |
+| 車體不出現的幀 | 0 | 168–169 幀（1.46 s：解碼 1.27 s＋上傳） | 0 |
+| F3+T（8K 列車在畫面內）：最長一幀 | 1502–1553 ms | 252–260 ms | 283 ms |
+| F3+T 期間替代物幀 | 0 | 0 | 0 |
+| 每幀上傳步驟最長 | — | 7.7–9.8 ms（一段 2 MB＋256 MB 的 prepareImage） | 38 ms（F3+T 重載 1732 張時） |
+
+- after 剩下的那一幀（55–65 ms）在貼圖完成的那一幀，與 223 第一次出現的 22–44 ms 同類：該車的網格第一次真正送出（建構時被略過）＋
+  驅動第一次使用 256 MB 貼圖；試過每段 glFlush／glFinish 沒有改變（52–63 ms）。
+- 記憶體：heap 不變（3080 MB 前後）；8K 貼圖顯示記憶體約 270 MB（NVX 可用量），與 before 相同；解碼中的影像在 heap 外，暫存上限 768 MB。
+  release 後重新載入、F3+T 後 live 統計回到同一數值（279 MB＝8K＋其他已用貼圖），無洩漏。
+- **預先載入**：55 包的模型貼圖 2159 張需要 6574 MB，上限 4096 MB（8 GB 的一半）→ 預先載入 1732 張（4095 MB），**模型包載入時間 24.3 s → 26.9 s（＋2.9 s）**；
+  8K 列車入鏡 0 幀替代物。107 ms 一幀推測是 4 GB 貼圖超過實際可常駐量後驅動換頁（第一次使用）。
+- **畫面相同**：8K 貼圖以 glGetTexImage 讀回的 SHA-256（`6ba191c2…`）、尺寸、內部格式 RGBA、MIN／MAG NEAREST、REPEAT、MAX_LEVEL 0
+  在 before／after／preload／F3+T 後**全部相同**。截圖 docs/texhitch_before_loaded.png 與 texhitch_after_loaded.png **0 像素差異**
+  （兩次 after 各自與一次 before 0 像素差異；before 自己兩次之間因列車停車位置不同差 27607 像素）；F3+T 前後 0 像素差異。
+  `-Drtm.texture.trace=<名稱>` 記錄某貼圖第一次 bind 的堆疊（除錯用）。
+- 迴歸（本分支，55 包）：traintest（TK5000-1／223 放置、行駛、駕駛、座位）正常、modeltest done noShader 0、guitest 72 PASS／1 FAIL
+  （K 車站 GUI，master 相同）、packmgrtest 59 PASS／0 FAIL（連續 apply 的貼圖數檢查通過；第一次執行在第 1 步繪製 TK5000 時
+  `modelSet.modelObj` 為 null 崩潰，與貼圖無關，重跑未再出現）；各測試都沒有「Failed to load texture」。
+
+### 已知限制
+- 第一次看到某模型時，用到尚未載入貼圖的部分會缺幾幀（小貼圖 1–2 幀，8K 約 1.5 秒）；不想要可開 preloadTextures。
+- 預先載入的上限是估計值（PNG 標頭 w×h×4）；顯示記憶體查不到的 GPU 用 2 GiB。不做磁碟上的解碼快取（使用者決定）。
+
+## 列車離開視野再回來：模型 223 閃爍、幽靈車（使用者回報 2026-11-15，wip/ghost-flicker；1.12.2 同樣的錯誤）
+
+### 原因：fixRTM 的 NotifyUntracked 與重新追蹤互相競爭
+- 1.12 fixRTM：用戶端的 RTM 車輛／轉向架離開世界時（`onRemovedFromWorld`）送 `NotifyUntracked`，伺服器把該玩家從追蹤集合移除。
+  原意是 1.12 用戶端會自己卸載實體（用戶端區塊卸載）而伺服器仍在追蹤（範圍 1024），之後才能再送一次生成。
+- 1.20 的用戶端只會依伺服器指示移除實體（`ClientLevel#removeEntity`：移除封包，或同 id 的生成封包取代舊實體），所以這個通知只會晚到：
+  1. 玩家離開範圍又在一個往返時間內回來：伺服器送「移除＋生成」，用戶端對「移除」回 NotifyUntracked，伺服器收到時已重新追蹤，
+     卻把玩家移除 → 之後不再送 PacketVehicleMovement、實體資料、移除封包給該玩家 → **車停在用戶端最後看到的位置，車開走或被移除後仍留著（幽靈車）**。
+  2. 下一次追蹤檢查（玩家或列車跨區段）又開始追蹤 → 生成封包以同 id 取代用戶端實體 → 新實體在 PacketNBT 到達前是預設模型（223-2000），
+     被取代的實體又送 NotifyUntracked → 迴圈：**只要有東西在動，每幾幀就在 223 與選擇的模型之間閃爍**。
+- 另一個次要原因：`TickProcessQueue#newEntries` 是一般 ArrayList，PacketNBT 的處理在網路執行緒加入、tick 在主執行緒取出
+  → 可能遺失（該車維持 223 直到 3–4 秒後的 requestSync），或讀到 null（原碼已有「たまにnullになる」註解）。
+
+### 修正（其他行為不變）
+- 用戶端不再送 NotifyUntracked（`EntityVehicleBase.kt`／`EntityBogie.kt` 的 `onRemovedFromWorld` 改為空）。
+- 伺服器忽略 NotifyUntracked（舊版用戶端仍會送）；封包仍註冊，協定相容。也因此不再有 "entry for #id not found" 錯誤日誌。
+- `TickProcessQueue#newEntries` 改為同步串列，搬移時加鎖。
+- 未改：重新進入範圍時，PacketNBT 到達前的第一個 tick 仍是預設模型（1.12 同樣；生成與模型狀態是兩個封包）。
+
+### 測試 `./gradlew runClient -PrtmRetracktest`（`RetrackSelfTest`，整合伺服器，Toukou_TK5000-1 ×3 輛＋轉向架，區塊強制載入）
+- 10 輪：玩家傳送 400 格外 1／2／3／5／20 tick 後回來，或伺服器在同一 tick 停止並重新追蹤（模擬真實伺服器的往返延遲）；
+  回來後 45 tick 內每 5 tick 跨區塊、之後靜止，1 號車行駛 50 tick 後停車。檢查每幀模型、用戶端實體是否被重建、伺服器追蹤集合、
+  車輛位置、最後離開後用戶端是否殘留車輛／轉向架。
+- 修正前（fix 檔案 stash）：14 PASS／17 FAIL。第一次同 tick 重新追蹤之後的每一輪：每輛車在 140 tick 內被重建 26–39 次，
+  35–80% 的幀畫成 223（全程 7736–12183 幀），9 個實體都不在伺服器的追蹤集合；離開後用戶端殘留 3 輛車＋6 個轉向架（幽靈車）。
+- 修正後：31 PASS／0 FAIL，預設模型 0 幀、重建 0 次、離開後殘留 0。
+
+## 軌道多的視點 FPS 第二輪＋電車線不再依視角消失（2026-11-15，wip/rail-fps）
+### 量測（RenderBench 私有副本，正式 jar，1920×1080、視距 12；`-Drtm.renderprofile=true -Drtm.renderprofile.gpu=false`）
+- RenderBench 新增同 session A/B：`-Drtm.bench.modes=<RenderPerf 模式,...>`（`opt-a+b`＝除 a、b 外全開）、`rtm.bench.rounds`、`rtm.bench.shotmodes`，
+  每個視點每個模式一列寫到 `<out>.modes.csv`（fps、中位／p99、RTM 方塊實體 CPU、level GPU、用戶端 tick ms、伺服器 mspt），最後每個模式截一張圖。
+  RenderProfiler 也包住傳統 TESR 的 pass 0（`rtm.renderprofile.gpu=false`＝只量 CPU，數千個軌道核心不必各下 GL query），並有子區段計時
+  （SUB：0 道碴、1 靜態 list、2 動態腳本、5 draw 前段、6 drawBound 的 uniform、7 glDraw*；每 2000 幀記錄一次）。
+- `-Drtm.bench.noflicker=true`（量測用 mixin `LightTextureBenchMixin`）：原版 lightmap 的方塊光閃爍每 tick 用 Math.random，同一畫面兩張截圖會在
+  有光的地方差 ±1；固定為 0 後同一 session 的截圖可以逐像素比對。
+- switch_depot（2.8 萬個 RTM 方塊實體，1.12 AE 約 197–217 fps）：幀 7.0 ms 中 **RTM 方塊實體 CPU 5.6 ms**，level GPU 只有 0.85 ms＝CPU 受限。
+  其中分岐器軌道的 `renderRailDynamic` 腳本 5.0–5.5 ms（每幀約 5400 次 draw：每個點每段 2 個零件各一次 glCallList），道碴 0.07 ms、靜態 list 0.33 ms、
+  TESR 包裝約 0.2 ms。每次 draw：drawBound 的 uniform 處理約 435 ns（IdentityHashMap 查／存＋逐一比較約 25 個 uniform）、glDrawArrays 約 130 ns。
+- 另外：用戶端每 tick 走訪 2.8 萬個軌道方塊的 ticker 約 3 ms（JFR 看起來佔 4 成是取樣偏差，以實際 tick 計時為準），整合伺服器 mspt 約 5 ms。
+### 變更（畫面不變；都可關閉對照）
+1. `RenderPerf.uniforms`（`-Drtm.perf.uniforms=false` 關閉）：legacy_gl 已套用的程式的 uniform 以陣列（依 shader uniform 清單順序）記錄上傳值，
+   不再每次 draw 對每個 uniform 做 IdentityHashMap 查詢與寫入；`Uniform` 的 dirty 旗標（set 時設、upload 時清，accessor `UniformAccessor`）為 false 的
+   uniform 自上次上傳後沒被 set 過，程式裡就是這個值，直接略過比較。區段開始的完整 apply 不再為每個 uniform 配置兩份複本（陣列重用）。上傳的值與時機的判斷
+   （值相同不上傳）與原本相同。
+2. 軌道方塊（`TileEntityLargeRailBase`／`TileEntityLargeRailSwitchBase`，不含核心）不再有原版 ticker（`RailBaseTicking`，`-Drtm.perf.railTicker=false` 關閉）：
+   1.12 的 `update()` 在伺服器端什麼都不做，用戶端只在第一次找到核心的那個 tick 標記重繪並設 `finishSetupBlockBounds`。伺服器：不註冊 ticker。
+   用戶端：未完成設定的方塊放在小清單，於 `Level#tickBlockEntities` 開頭（原版方塊實體 tick 的時段，同一 tick 的實體 tick 之後；mixin `LevelRailBaseTickMixin`）
+   以原版 ticker 相同條件（未移除、仍在其區塊、世界邊界內、方塊狀態符合型別）呼叫同一個 `update()`，完成後移出。
+### 結果
+| 同 session A/B（各 8 秒 ×2 輪平均，`opt-uniforms` → `opt`） | switch_depot | tra_catenary_signal | station_yuzumi_train | mrt_viaduct_station | station_yuzumi | station_hibiki |
+|---|---|---|---|---|---|---|
+| 原版 fps | 161.6 → **180.5（+12%）** | 382 → 349（雜訊，見下） | 249 → 257 | 169 → 173 | 323 → 320 | 56.1 → 55.3 |
+| 原版 RTM CPU ms | 4.79 → 4.08 | 0.48 → 0.50 | 0.75 → 0.74 | 0.84 → 0.82 | 0.59 → 0.58 | 12.3 → 12.4 |
+| Sodium 0.5.8 fps | 136.9 → **152.2（+11%）** | 463 → 461 | 297 → 315 | — | — | — |
+| Sodium RTM CPU ms | 6.31 → 5.60 | 1.53 → 1.53 | 2.57 → 2.45 | — | — | — |
+- tra_catenary_signal（400 fps 級）兩種模式交替時整段時間持續下降（opt-uniforms 406→359、opt 363→335），RTM CPU 不變，屬機器負載變動；本機量測時使用者的
+  另一個 Minecraft 用戶端也在執行。station_hibiki 是其他方塊實體（每幀約 3000 次 draw）佔 12 ms，與軌道無關，見下方提案。
+- 軌道 ticker（同一 jar，`railTicker=false` 與預設分兩次 session）：switch_depot 用戶端 tick **2.8–3.1 → 1.2 ms**、整合伺服器 mspt **4.9–5.7 → 2.0–2.2 ms**；
+  tra_catenary_signal tick 1.6–2.3 → 0.9–1.0 ms、mspt 2.5–4.7 → 1.6–1.9 ms（專用伺服器同樣省下）。
+- 跨 session（變動大，僅供參考）：master 0.0.20.1 switch_depot 130–144 fps，本分支 150–181 fps；1.12 AE 197–217 fps。剩下的差距主要是每個分岐器每幀
+  數千次 draw call 的驅動成本（1.12 的 glCallList 在驅動內），要再降只能合併 draw（見提案）。
+### 畫面相同的驗證
+- 上表每個視點同一 session 截 opt-uniforms／opt／opt-uniforms（noflicker）：原版 6 視點、Sodium 3 視點、railTicker 關閉 3 視點，**全部 0 像素差異**；
+  例外只有 mrt_viaduct_station 一塊 170×10 像素的區域（opt-uniforms 對 opt-uniforms 也差 25 像素，是會隨時間變化的看板腳本）。
+- 自測（本分支）：`-PrtmRailtest` 1 PASS／0 FAIL、`-PrtmSignaltest` 2 PASS／0 FAIL、`-PrtmTraintest` 0 FAIL、`-PrtmCulltest` 全部 PASS，Load errors 0；
+  截圖與已提交的 docs 差異只有生物位置與時序（軌道、道碴、號誌、電車線相同）。
+
+## 電車線只受描繪距離限制（使用者規則 2026-11-15，wip/rail-fps）
+- 現象：持有電車線的接點（礙子／Connector）不在畫面內時，整段電車線依視角消失。
+- 原因（兩個）：
+  1. 1.20 的全域方塊實體清單（`shouldRenderOffScreen`；Sodium 同樣）只在該 16³ 區段**編譯**時更新，而區段只在曾進入畫面後才編譯：載入世界時在背後、
+     或放置時沒在看的接點，直到該區段進入畫面前都不在清單上 → 電車線中段在眼前也不畫。
+  2. AppleExtended 1.12 的 `TileEntityConnectorBase#getRenderBoundingBox` 是接點周圍 ±32／±16 格，長電車線（最長 64 格）遠端那半段在框外，
+     框不在視錐內就被 BlockEntityCulling 裁掉。KaizPatchX 把這個框註解掉（INFINITE）。
+- 修正：`TileEntityConnectorBase#getRenderBoundingBox` 改為 INFINITE（＝K）；`RenderElectricalWiring.init`：每幀原版方塊實體 pass 之後
+  （`WorldRenderEvents.AFTER_ENTITIES`），已載入、這一幀還沒被測試過的接點經 `BlockEntityRenderDispatcher.render` 繪製（`shouldRender` 的距離判斷照舊，
+  `BlockEntityCulling` 的每幀標記保證一幀只畫一次）。距離上限不變：接點方塊中心到攝影機 < `getMaxRenderDistanceSquared`（＝視距×16 格，同 1.12/K）。
+  `-Drtm.wire.allLoaded=false`：回到修改前（AE 的框、無補畫）。
+- 測試：`-PrtmCulltest` 新增 5 個電車線視點（礙子相距 60 格，於 y 15）：wire_mid（距根端 48 格、兩端及舊框都在畫面外，根端區段未編譯）、
+  wire_near_limit（距離上限內 12 格）、wire_beyond（上限外 12 格 → 不畫）、wire_mid_compiled、wire_along（在線旁沿線看、根端在背後）。
+  修改前：wire_mid、wire_along **FAIL**（根端 0 次繪製）；修改後 5/5 PASS。圖：`docs/culltest_before_wire_{mid,along}.png`、`culltest_after_wire_{mid,along,beyond}.png`。
+  Sodium 下未另跑 culltest（AFTER_ENTITIES 在 Sodium 也會觸發；Sodium 的 tra_catenary_signal 視點 A/B 0 像素差異）。
+### 軌道 FPS 未做的部分（會改變畫面或無法保證逐像素相同，需使用者決定）
+- 分岐器動態部分合併 draw：把每段的零件在 CPU 端變換後合成一個網格、或改用 instancing 每段一個矩陣：可把每幀數千次 draw 降到每個分岐器幾次，
+  但頂點變換的浮點順序與 shader 中 `ProjMat * ModelViewMat * pos` 不同（驅動也可能把 uniform 運算提前），邊緣像素可能差 1，無法保證逐像素相同。
+- 分岐器靜止（轉轍未動作、光照未變）時快取腳本輸出跳過腳本：腳本可讀任意狀態、無法證明輸出相同。
+- 每個方塊實體區段開頭的完整 shader apply（station_hibiki 每幀約 3000 次 draw 的大宗）：只在中間有其他程式時才做，可省下大量 glUniform／sampler 設定，
+  但 `ShaderInstance#apply` 也套用 shader 的 blend 設定，其他模組的方塊實體可能以 raw GL 改狀態，需要更多驗證。
+
+## 實體 hook 效能：collisionParts／輸送帶（2026-11-15，wip/entity-mixin-perf；行為等價）
+使用者 profile：Entity 自身時間以 `rtm$collisionParts`（CollisionPartsMixin → CollisionHelper.onCollison，每次玩家移動在 ±10.5 格內 Level#getEntities 全部實體）與 `rtm$conveyor`（ConveyorEntityMixin → BlockScaffold.handleConveyors，每個實體每 tick 讀框內每格方塊）為主。`jp.ngt.rtm.util.EntityPerfIndex`：
+- collisionParts：每個 Level 一個 IResourceSelector 實體的 identity 集合（Entity#setLevelCallback：進入／離開實體區段管理器，伺服器與用戶端都同一路徑）。原掃描只對「框相交且快取模型組有 collisionObj」的實體有作用（applyCollison 讀 ResourceState.modelSet 欄位，不查表）；索引中沒有這種實體 → 跳過（原掃描什麼都不改）；有 → 以這些實體共同的最具體類別做 Level#getEntities(EntityTypeTest, …)：同樣的實體區段、同樣的順序，每段只走該類別的實例（ClassInstanceMultiMap 依全部實例的順序），except／NO_SPECTATORS／instanceof 照原本。有作用的實體、順序、產生的 AABB 完全相同。只對 RTM 本身 getResourceState() 是單純 getter 的類別判斷 collisionObj，其他 IResourceSelector 實體一律視為「有作用」。移動量改用 MixinExtras @Local（不再每個實體在 HEAD 寫欄位）。
+- 輸送帶：每個 chunk section 一個「哪些格是 BlockScaffold／BlockScaffoldStairs」的 4096 位元表（只為有過此方塊的 section 配置；建 section／讀封包時以調色盤 maybeHas 判斷才逐格掃，LevelChunkSection#setBlockState 每次寫入都精確更新），每個 Level 一個「可能有此方塊的 chunk」集合（載入／卸載事件、LevelChunk#setBlockState；弱參照）。沒有 → 直接 false；有 → 只對位元為 1 的格做原本的 getBlockState／判斷；命中時 BlockEntity 只取一次（原本 getSpeed 與 modifyAcceleration 各取一次同一個），不再 immutable()。偵錯世界（方塊狀態不在 section 中）走原路徑。不在 LevelChunk 路徑寫入的 scaffold 狀態（proto chunk、模組直接寫 section）會永久關閉 level 層級的捷徑（位元表仍精確）。
+- 驗證：`./gradlew runClient -PrtmDismounttest -PrtmEntperftest -PrtmPerfcheck`（EntPerfSelfTest：每次呼叫都跑原掃描比對：有作用實體清單（identity、順序）、AABB 清單、輸送帶推力向量、看到的 scaffold 數）；`-PrtmPerftime` 交替原／新路徑計時。-PrtmPerfcheck／-PrtmPerftime 也可加在其他測試上（伺服器停止時印 "[perfcheck]"）。
+- 殘留前提：直接改寫 PalettedContainer（不經 LevelChunkSection#setBlockState）的模組會讓位元表過時；原版、RTM、WorldEdit 類工具都經過 setBlockState。

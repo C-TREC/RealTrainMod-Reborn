@@ -1,0 +1,11 @@
+{
+  "name": "Installing Packs",
+  "icon": "minecraft:chest",
+  "category": "rtm:packs",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "Trains, rails, signals and more get their looks from $(item)add-on packs$() (model packs, usually .zip files).$(br2)$(thing)Installing$(): put the pack into the $(item).minecraft/mods$() folder and restart the game; every pack in mods is loaded."},
+    {"type": "patchouli:text", "text": "$(thing)Want to pick and choose?$() Press the switch button in the $(l:packs/manager)pack manager$(/l) to load packs from the $(item)resourcepacks/rtm$() folder instead (zip, jar or folder).$(br2)In this mode only enabled packs load; new ones start disabled, and the top one wins."},
+    {"type": "patchouli:text", "text": "On a server, the server can also send its packs to players (the server admin turns this on). When you join a server that uses models you do not have, the chat tells you."}
+  ]
+}

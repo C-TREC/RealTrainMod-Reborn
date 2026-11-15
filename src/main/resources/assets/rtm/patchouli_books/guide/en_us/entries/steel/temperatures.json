@@ -1,0 +1,10 @@
+{
+  "name": "Temperatures and Cooling",
+  "icon": "minecraft:flint_and_steel",
+  "category": "rtm:steel",
+  "sortnum": 5,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(thing)Temperatures$()$(li)flint and steel on coke: 500$(li)bellows: +50 per click (300-2000)$(li)ore melts into pig iron: 1200+$(li)scooping pig iron: above 1200$(li)stirring into steel: heat 1500+$(li)hacksaw: 100 or less"},
+    {"type": "patchouli:text", "text": "$(thing)Cooling$()$(li)in water: -20 per tick$(li)in air: about -1 per 10 ticks$(li)bellows on a fluid: -10$(li)coke fluid does not cool in air$(br2)Fluids flow and push each other: wall in your work area."}
+  ]
+}
