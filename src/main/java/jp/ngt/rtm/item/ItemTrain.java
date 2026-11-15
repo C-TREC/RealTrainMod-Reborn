@@ -91,8 +91,11 @@ public final class ItemTrain extends ItemWithModel {
 
         RailMap railmap = TileEntityLargeRailBase.getRailMapFromCoordinates(world, entityplayer, i, j, k);
         if (railmap == null) {
-            // port addition (MTR rail compat): the clicked MTR node block or the ground under an MTR rail (null without MTR / option off)
-            railmap = jp.ngt.rtm.compat.mtr.MtrRailCompat.getRailMapForPlacement(world, entityplayer, i, j, k);
+            // port addition (external rails, jp.ngt.rtm.rail.ext): an external rail at the clicked block (null without a provider)
+            jp.ngt.rtm.rail.ext.ExternalRailProvider ext = jp.ngt.rtm.rail.ext.ExternalRails.provider();
+            if (ext != null) {
+                railmap = ext.getRailMapForPlacement(world, entityplayer, i, j, k);
+            }
         }
         if (railmap == null) {
             return holder.success();

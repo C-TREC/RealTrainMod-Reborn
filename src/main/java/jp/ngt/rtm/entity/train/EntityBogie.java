@@ -24,8 +24,6 @@ import jp.ngt.ngtlib.util.PermissionManager;
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.RTMEntity;
 import jp.ngt.rtm.RTMItem;
-import jp.ngt.rtm.compat.mtr.MtrRailCompat;
-import jp.ngt.rtm.compat.mtr.MtrRailCore;
 import jp.ngt.rtm.compat.world.ForgeChunkManager;
 import jp.ngt.rtm.compat.world.ForgeChunkManager.Ticket;
 import jp.ngt.rtm.entity.train.util.BogieController.MotionState;
@@ -303,23 +301,27 @@ public final class EntityBogie extends Entity implements Lockable, IChunkLoader 
     }
 
     private TileEntityLargeRailCore getRail(double px, double py, double pz) {
-        // port addition (MTR rail compat, jp.ngt.rtm.compat.mtr): a bogie on an MTR rail follows the MTR network
-        // first; otherwise the RTM lookup as before, then MTR rails as a fallback. Without MTR / with the option off
-        // handles() is false, joinFromRtm returns its argument and findMtrRail null: unchanged RTM behaviour.
-        if (MtrRailCompat.handles(this.currentRailObj)) {
-            return MtrRailCompat.getRailFromMtr(this, px, py, pz, this::getRtmRail);
+        // port addition (external rails, jp.ngt.rtm.rail.ext): a bogie on an external rail follows the provider
+        // first; otherwise the RTM lookup as before, then external rails as a fallback. Without a provider: the RTM
+        // lookup only (unchanged RTM behaviour).
+        jp.ngt.rtm.rail.ext.ExternalRailProvider ext = jp.ngt.rtm.rail.ext.ExternalRails.provider();
+        if (ext == null) {
+            return this.getRtmRail(px, py, pz);
+        }
+        if (ext.handlesBogieRail(this.currentRailObj)) {
+            return ext.getRailForBogie(this, px, py, pz, this::getRtmRail);
         }
         TileEntityLargeRailCore rtm = this.getRtmRail(px, py, pz);
         if (rtm != null) {
-            return MtrRailCompat.joinFromRtm(this, rtm, px, py, pz);
+            return ext.afterRtmRail(this, rtm, px, py, pz);
         }
-        return MtrRailCompat.findMtrRail(this, px, py, pz);
+        return ext.findRailForBogie(this, px, py, pz);
     }
 
     /** the 1.12 getRail (RTM rails) */
     private TileEntityLargeRailCore getRtmRail(double px, double py, double pz) {
-        // the AE free endpoint resolver works on RTM rail blocks only (its live() check would fail on an MTR stand-in)
-        Object resolved = this.currentRailObj instanceof MtrRailCore ? null : FreeEndpointRailResolver.resolve(this, px, py, pz);
+        // the AE free endpoint resolver works on RTM rail blocks only (its live() check would fail on an external rail stand-in)
+        Object resolved = this.currentRailObj instanceof jp.ngt.rtm.rail.ext.ExternalRailCore ? null : FreeEndpointRailResolver.resolve(this, px, py, pz);
         if (resolved != null) {
             return (TileEntityLargeRailCore) resolved;
         }

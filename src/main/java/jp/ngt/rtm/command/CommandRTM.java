@@ -63,9 +63,9 @@ import java.util.Objects;
  * trains near the player, delete all trains / the ridden formation, dismount, fly speed.
  * <p>
  * port: Brigadier via {@link LegacyCommand}. The root "/rtm" literal is shared with the port's own sub commands
- * ("/rtm packs", "/rtm mtr probe", permission level 2), so the level requirement is on the 1.12 argument node and
- * the bare "/rtm" checks it itself. Literal sub commands take precedence over the 1.12 arguments only for their exact
- * names ("packs", "mtr"), which 1.12 answered with the help text.
+ * ("/rtm packs", permission level 2, and add-on sub commands), so the level requirement is on the 1.12 argument node
+ * and the bare "/rtm" checks it itself. Literal sub commands take precedence over the 1.12 arguments only for their
+ * exact names ("packs", ...), which 1.12 answered with the help text.
  */
 public class CommandRTM {
 
@@ -87,7 +87,7 @@ public class CommandRTM {
                         .requires(source -> source.hasPermission(PERMISSION_LEVEL))));
     }
 
-    /** the sub commands of {@link #execute} (KaizPatchX commandList, with the port's aliases; "packs" / "mtr" are Brigadier literals) */
+    /** the sub commands of {@link #execute} (KaizPatchX commandList, with the port's aliases; "packs" is a Brigadier literal) */
     private static final List<String> SUB_COMMANDS = Arrays.asList("door", "pan", "speed", "delAllTrain", "dat",
             "delRidingFormation", "drf", "dismount", "flyspeed", "summon");
     private static final List<String> SUMMON_TYPES = Arrays.asList("ModelTrain:EC", "ModelTrain:DC", "ModelTrain:Test", "ModelTrain:CC", "ModelTrain:TC");

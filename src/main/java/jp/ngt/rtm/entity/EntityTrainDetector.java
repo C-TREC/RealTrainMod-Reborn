@@ -65,10 +65,11 @@ public class EntityTrainDetector extends EntityElectricalWiring {
                     break;
                 }
             }
-            if (!foundRail) {
-                // port addition (MTR rail compat): no RTM rail below: an RTM train on an MTR rail through the detector
-                // (null = no MTR rail / no MTR / option off)
-                Boolean occupied = jp.ngt.rtm.compat.mtr.MtrRailCompat.isOccupiedAt(this.level(), this.getX(), this.getY(), this.getZ());
+            jp.ngt.rtm.rail.ext.ExternalRailProvider ext;
+            if (!foundRail && (ext = jp.ngt.rtm.rail.ext.ExternalRails.provider()) != null) {
+                // port addition (external rails, jp.ngt.rtm.rail.ext): no RTM rail below: an RTM train on an external
+                // rail through the detector (null = no external rail there)
+                Boolean occupied = ext.isOccupiedAt(this.level(), this.getX(), this.getY(), this.getZ());
                 if (occupied != null) {
                     this.findTrain = occupied;
                 }

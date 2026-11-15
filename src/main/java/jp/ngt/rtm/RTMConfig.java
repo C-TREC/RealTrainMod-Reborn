@@ -23,10 +23,6 @@ public final class RTMConfig implements ModInitializer {
     public static boolean versionCheck = true;
     public static int mirrorTextureSize = 512;
     public static byte mirrorRenderingFrequency = 1;
-    /** port addition: RTM trains run on MTR (Minecraft Transit Railway) rails, jp.ngt.rtm.compat.mtr (server side, live) */
-    public static boolean mtrRailCompat = true;
-    /** port addition: RTM trains on MTR rails occupy MTR signal blocks (MTR trains stop behind them) */
-    public static boolean mtrSignalOccupancy = true;
     /** port addition: AppleExtended per-car light gradient (K/A item 3; false = KaizPatchX, single entity brightness) */
     public static boolean vehicleLightGradient = true; // user decision 2026-11-12: AppleExtended per-car light gradient on by default
     /**
@@ -78,11 +74,6 @@ public final class RTMConfig implements ModInitializer {
             railPro2.setComment("Height for generating a rail. (default:8, recomended max value:256)");
             LegacyConfiguration.Property railPro3 = cfg.get("Rail", "MarkerDisplayDistance", 100);
             railPro3.setComment("(default length:100)");
-            // port additions (MTR rail compat): take effect at once, no restart
-            LegacyConfiguration.Property railPro4 = cfg.get("Rail", "mtrRailCompat", true);
-            railPro4.setComment("Let RTM trains run on MTR (Minecraft Transit Railway 4.0.5) rails. Server side. (default:true)");
-            LegacyConfiguration.Property railPro5 = cfg.get("Rail", "mtrSignalOccupancy", true);
-            railPro5.setComment("RTM trains on MTR rails occupy MTR signal blocks, so MTR trains stop behind them. Server side. (default:true)");
 
             LegacyConfiguration.Property itemPro1 = cfg.get("Item", "Gun Break Block", true);
             LegacyConfiguration.Property entityPro1 = cfg.get("Entity", "delete bat", false);
@@ -134,8 +125,6 @@ public final class RTMConfig implements ModInitializer {
             RTMCore.railGeneratingDistance = (short) railPro1.getInt();
             RTMCore.railGeneratingHeight = (short) railPro2.getInt();
             RTMCore.markerDisplayDistance = (short) railPro3.getInt();
-            mtrRailCompat = railPro4.getBoolean();
-            mtrSignalOccupancy = railPro5.getBoolean();
             gunBreakBlock = itemPro1.getBoolean();
             deleteBat = entityPro1.getBoolean();
             dismountInPlace = entityPro2.getBoolean();

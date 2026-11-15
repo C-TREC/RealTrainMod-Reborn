@@ -307,8 +307,11 @@ public class ItemInstalledObject extends ItemWithModel {
     private boolean setEntityOnRail(Level world, EntityInstalledObject entity, int x, int y, int z, Player player, ItemStack stack) {
         RailMap rm0 = TileEntityLargeRailBase.getRailMapFromCoordinates(world, null, x, y, z);
         if (rm0 == null) {
-            // port addition (MTR rail compat): the clicked MTR node block or the ground under an MTR rail (null without MTR / option off)
-            rm0 = jp.ngt.rtm.compat.mtr.MtrRailCompat.getRailMapForPlacement(world, player, x, y, z);
+            // port addition (external rails, jp.ngt.rtm.rail.ext): an external rail at the clicked block (null without a provider)
+            jp.ngt.rtm.rail.ext.ExternalRailProvider ext = jp.ngt.rtm.rail.ext.ExternalRails.provider();
+            if (ext != null) {
+                rm0 = ext.getRailMapForPlacement(world, player, x, y, z);
+            }
         }
         if (rm0 == null) {
             return false;

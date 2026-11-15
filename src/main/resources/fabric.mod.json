@@ -16,7 +16,7 @@
 		"jei_mod_plugin": ["jp.ngt.rtm.compat.jei.RTMJeiPlugin"],
 		"rei_client": ["jp.ngt.rtm.compat.rei.RTMReiPlugin"]
 	},
-	"mixins": ["rtm.mixins.json", "rtm.mtr.mixins.json", "rtm.ae.mixins.json", "rtm.fixrtm.mixins.json", "mcte.mixins.json"],
+	"mixins": ["rtm.mixins.json", "rtm.ae.mixins.json", "rtm.fixrtm.mixins.json", "mcte.mixins.json"],
 	"depends": {
 		"fabricloader": ">=0.15.0",
 		"minecraft": "1.20.4",
@@ -25,7 +25,6 @@
 		"fabric-language-kotlin": ">=1.10.17+kotlin.1.9.22"
 	},
 	"suggests": {
-		"mtr": "4.0.5",
 		"jei": "*",
 		"roughlyenoughitems": "*",
 		"patchouli": "*"

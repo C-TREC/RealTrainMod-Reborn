@@ -80,6 +80,11 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
     private static final EntityDataAccessor<Boolean> CAB_DIRECTION = SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.BOOLEAN);
     /** AppleExtended ReplaySyncManager SYNC_MODEL_TRAIN (registered only with ReplayMod), see ReplaySyncManager */
     public static final EntityDataAccessor<String> REPLAY_SYNC_MODEL = SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.STRING);
+    /**
+     * port addition (add-on data, see {@link jp.ngt.rtm.entity.train.ext.TrainAddonData}): one compound per add-on
+     * namespace, saved with the car ("AddonData") and synced to the clients. Empty unless an add-on writes to it.
+     */
+    private static final EntityDataAccessor<CompoundTag> ADDON_DATA = SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.COMPOUND_TAG);
 
     public static final short MAX_AIR_COUNT = 2880;
     public static final short MIN_AIR_COUNT = 2480;
@@ -143,6 +148,36 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
         this.entityData.define(CAB_DIRECTION, false);
 
         jp.apple.appleextended.compat.ReplaySyncManager.registerData(this);
+        this.entityData.define(ADDON_DATA, new CompoundTag());
+    }
+
+    /**
+     * port addition (add-on data): a copy of the compound of the namespace (empty when there is none). See
+     * {@link jp.ngt.rtm.entity.train.ext.TrainAddonData}.
+     */
+    public CompoundTag getAddonData(String namespace) {
+        CompoundTag all = this.getEntityData().get(ADDON_DATA);
+        return all.contains(namespace, 10) ? all.getCompound(namespace).copy() : new CompoundTag();
+    }
+
+    /**
+     * port addition (add-on data): replaces the compound of the namespace (null or empty removes it). On the server it
+     * is saved with the car and synced to the clients. See {@link jp.ngt.rtm.entity.train.ext.TrainAddonData}.
+     */
+    public void setAddonData(String namespace, CompoundTag tag) {
+        CompoundTag current = this.getEntityData().get(ADDON_DATA);
+        if (tag == null || tag.isEmpty()) {
+            if (!current.contains(namespace)) {
+                return;
+            }
+            CompoundTag all = current.copy();
+            all.remove(namespace);
+            this.getEntityData().set(ADDON_DATA, all);
+        } else if (!tag.equals(current.get(namespace))) {
+            CompoundTag all = current.copy();
+            all.put(namespace, tag.copy());
+            this.getEntityData().set(ADDON_DATA, all);
+        }
     }
 
     @Override
@@ -159,6 +194,10 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
 
         nbt.putInt("trainDir", this.getTrainDirection());
         nbt.putBoolean("cabDir", this.getEntityData().get(CAB_DIRECTION));
+        CompoundTag addonData = this.getEntityData().get(ADDON_DATA);
+        if (!addonData.isEmpty()) {
+            nbt.put("AddonData", addonData.copy());
+        }
     }
 
     private void writeFormationData(CompoundTag nbt) {
@@ -190,6 +229,9 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
 
         this.setTrainDirection(nbt.getInt("trainDir"));
         this.getEntityData().set(CAB_DIRECTION, nbt.getBoolean("cabDir"));
+        if (nbt.contains("AddonData", 10)) {
+            this.getEntityData().set(ADDON_DATA, nbt.getCompound("AddonData").copy());
+        }
     }
 
     private void readFormationData(CompoundTag nbt) {
