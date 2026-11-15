@@ -1,0 +1,9 @@
+{
+  "name": "降車位置",
+  "icon": "minecraft:leather_boots",
+  "category": "rtm:trains",
+  "sortnum": 3,
+  "pages": [
+    {"type": "patchouli:text", "text": "スニークで降りると、座っていた場所にそのまま立ちます。車両の床の上なので、車内を歩いたりホームへ降りたりできます。$(br2)その場所がブロックに埋まっているときは車両の横に降ります。動物や NPC はいつも車両の横に降ります。"}
+  ]
+}

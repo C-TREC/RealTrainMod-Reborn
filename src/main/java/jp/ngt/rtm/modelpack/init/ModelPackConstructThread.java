@@ -1,0 +1,106 @@
+/*
+ *
+ *  * AppleExtended
+ *  *
+ *  * Original code (c) 2020 anatawa12 and other contributors.
+ *  * Modifications (c) 2026 Applepie.
+ *  *
+ *  * This file is part of AppleExtended, which is a derivative work of fixRTM.
+ *  * Both are licensed under the GNU Lesser General Public License version 3.
+ *  * See LICENSE.txt in the mod root for full license text.
+ *
+ *
+ */
+
+package jp.ngt.rtm.modelpack.init;
+
+import com.anatawa12.fixRtm.rtm.modelpack.ModelState;
+import jp.ngt.ngtlib.io.NGTLog;
+import jp.ngt.rtm.client.LoadThreadClientAccess;
+import jp.ngt.rtm.modelpack.ModelPackManager;
+import jp.ngt.rtm.modelpack.init.ProgressStateHolder.ProgressState;
+import jp.ngt.rtm.modelpack.modelset.ResourceSet;
+import net.minecraft.CrashReport;
+import net.fabricmc.api.EnvType;
+
+public class ModelPackConstructThread extends Thread {
+    private final EnvType threadSide;
+    private final ModelPackLoadThread parent;
+    private boolean loading;
+    private int index;
+
+    private boolean barStateChanged;
+
+    public ModelPackConstructThread(EnvType par1, ModelPackLoadThread par2) {
+        super("RTM ModelPack Construct");
+        this.setPriority(com.anatawa12.fixRtm.rtm.modelpack.init.LoadThreads.PRIORITY); // port (user decision 2026-11-13)
+        this.threadSide = par1;
+        this.parent = par2;
+        this.loading = true;
+    }
+
+    @Override
+    public void run() {
+        try {
+            this.runThread();
+        } catch (Throwable e) {
+            if (this.threadSide == EnvType.CLIENT) {
+                CrashReport crashReport = CrashReport.forThrowable(e, "Constructing RTM ModelPack");
+                crashReport.addCategory("Initialization");
+                // port: NGTUtilClient.getMinecraft().addGraphicsAndWorldToCrashReport + displayCrashReport
+                LoadThreadClientAccess.displayCrashReport(crashReport);
+            } else {
+                e.printStackTrace();
+            }
+        }
+    }
+
+    private void runThread() throws InterruptedException {
+        while (this.loading) {
+            while (true) {
+                ResourceSet set = ModelPackManager.INSTANCE.unconstructSets.poll();
+                if (set == null) break;
+                try {
+                    if (this.threadSide == EnvType.SERVER) {
+                        set.constructOnServer();
+                    } else {
+                        set.constructOnClient();
+                        set.finishConstruct();
+                    }
+                } catch (Throwable t) {
+                    // port (deviation, user decision 2026-11-11): only this model is skipped (1.12 crashed the game)
+                    ModelPackManager.INSTANCE.discardFailedSet(set, t);
+                    ++this.index;
+                    continue;
+                }
+                set.state = ModelState.CONSTRUCTED;
+                NGTLog.debug("Construct Model : %s (%d / %d)", set.getConfig().getName(),
+                        this.index + 1, ModelPackManager.INSTANCE.unconstructSets.size());
+                ++this.index;
+
+                if (this.parent.loadFinished) {
+                    if (!this.barStateChanged) {
+                        this.parent.setBarValue(ProgressStateHolder.BAR_MAIN, ProgressState.CONSTRUCTING_MODEL);
+                        int size = ModelPackManager.INSTANCE.unconstructSets.size();
+                        this.parent.setBarMaxValue(ProgressStateHolder.BAR_SUB, size, "");
+                        this.barStateChanged = true;
+                    }
+
+                    this.parent.setBarValue(ProgressStateHolder.BAR_SUB, this.index, set.getConfig().getName());
+                }
+            }
+
+            sleep(500L);
+        }
+    }
+
+    public boolean setFinish() {
+        if (ModelPackManager.INSTANCE.unconstructSets.size() == this.index) {
+            ModelPackManager.INSTANCE.unconstructSets.clear();
+            ModelPackManager.INSTANCE.clearCache();
+            this.loading = false;
+            return true;
+        }
+        return false;
+    }
+}

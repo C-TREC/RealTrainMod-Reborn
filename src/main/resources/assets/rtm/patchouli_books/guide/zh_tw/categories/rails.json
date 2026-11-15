@@ -1,0 +1,6 @@
+{
+  "name": "軌道",
+  "description": "標記、鋪設軌道、道岔與工作鐵撬。",
+  "icon": "rtm:marker",
+  "sortnum": 3
+}

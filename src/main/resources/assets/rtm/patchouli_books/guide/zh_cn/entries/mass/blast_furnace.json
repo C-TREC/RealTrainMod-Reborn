@@ -1,0 +1,12 @@
+{
+  "name": "高炉（铣铁）",
+  "icon": "rtm:hot_stove_brick",
+  "category": "rtm:mass",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "搅炼炉一次只能做一点点钢。想要大量的钢，就要建$(l:mass/converter)转炉$(/l)：用耐火土坯和钢材建的大型炼钢炉，能把一大炉铁水一次炼成钢。转炉吃的是$(item)铣铁$()（液态生铁方块），要用高炉做。$(br2)$(thing)要先准备$()：耐火土坯和热风炉专用土坯都要$(item)下界砖$()，得先去一趟下界。"},
+    {"type": "patchouli:text", "text": "$(thing)做法$()$(li)在$(item)热风炉专用土坯$()旁边放$(item)岩浆源$()：方块会慢慢升温，热满了就在旁边的空气格生出$(item)炉火$()（一种特殊的火，丢进去的东西会被熔掉）$(li)把铁矿和焦炭丢进炉火：每个铁矿配 2 个焦炭（或 8 个木炭）→ 铣铁$(br2)焦炭按 2 个一组计算，最好成对丢。升温只在玩家附近进行，记得待在旁边。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:fire_brick"},
+    {"type": "rtm:recipe55", "recipe": "rtm:hot_stove_brick"}
+  ]
+}

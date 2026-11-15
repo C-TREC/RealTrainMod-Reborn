@@ -1,0 +1,6 @@
+{
+  "name": "车站设施",
+  "description": "自动检票机、车票、计次票与一卡通。",
+  "icon": "rtm:installed_object{Damage:12}",
+  "sortnum": 6
+}

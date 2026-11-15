@@ -1,0 +1,12 @@
+{
+  "name": "Crossing Gates, Bumping Posts, Signs",
+  "icon": "rtm:installed_object{Damage:5}",
+  "category": "rtm:signals",
+  "sortnum": 4,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)Crossing Gate$(): controlled by redstone; with a $(l:signals/detectors)train detector$(/l) and a Signal to RS converter it closes by itself when a train comes.$(br2)$(item)BumpingPost$(): placed on a rail, it stops trains.$(br2)$(item)Rail Load Sign$(): right-click to pick the picture, crowbar to move it."},
+    {"type": "rtm:recipe55", "recipe": "rtm:crossing_gate"},
+    {"type": "rtm:recipe55", "recipe": "rtm:bumping_post"},
+    {"type": "rtm:recipe55", "recipe": "rtm:rail_road_sign"}
+  ]
+}

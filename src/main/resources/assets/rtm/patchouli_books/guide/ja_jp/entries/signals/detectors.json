@@ -1,0 +1,11 @@
+{
+  "name": "列車検知器と ATC",
+  "icon": "rtm:installed_object{Damage:11}",
+  "category": "rtm:signals",
+  "sortnum": 2,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)列車検知器$()：レールに置くと、列車がいる間は 1（停止）、いなければ 5（進行）を出力。信号機の入力コネクターにつなげば、いちばん簡単な閉塞になります。$(br2)$(item)ATC$()：レールに置いて配線すると、受けた値を下のレール（最大 8 マス下）に書き込み、通過する列車が読みます。設定は要りません。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:train_detector"},
+    {"type": "rtm:recipe55", "recipe": "rtm:atc"}
+  ]
+}

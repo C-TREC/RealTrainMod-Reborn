@@ -1,0 +1,13 @@
+{
+  "name": "煉鋼工具",
+  "icon": "rtm:iron_hacksaw",
+  "category": "rtm:steel",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)$(item)鋸子$()：左鍵冷卻到 100° 以下的流體，把它切成錠$(li)$(item)攪拌棒$()：右鍵生鐵來攪拌；也能推、拉流體$(li)$(item)風箱$()：右鍵$(item)送風口$()幫焦炭送風；右鍵流體則讓它降溫 10°$(li)$(item)送風口$()：當作焦炭坑（放焦炭流體的小坑）的一面牆，風箱從外側點它$(br2)送風口的配方要用到一個發射器。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:iron_hacksaw"},
+    {"type": "rtm:recipe55", "recipe": "rtm:paddle"},
+    {"type": "rtm:recipe55", "recipe": "rtm:bellows"},
+    {"type": "rtm:recipe55", "recipe": "rtm:slot"}
+  ]
+}

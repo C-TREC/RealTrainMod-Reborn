@@ -1,0 +1,12 @@
+{
+  "name": "改札機と切符",
+  "icon": "rtm:installed_object{Damage:12}",
+  "category": "rtm:station",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "切符を持って$(item)改札機$()を右クリック → 約 1.5 秒ゲートが開きます。$(li)$(item)切符$()：入場で「入場済」になってゲートの上から出てきます。出場で回収$(li)$(item)回数券$()：入場ごとに 1 回減り、残りはツールチップに表示$(li)IC カード（$(item)きらめくSuica$()）：減らず、お金もかからない（レシピなし、クリエイティブで入手）"},
+    {"type": "rtm:recipe55", "recipe": "rtm:turnstile"},
+    {"type": "rtm:recipe55", "recipe": "rtm:ticket"},
+    {"type": "patchouli:text", "text": "$(item)券売機$()：右クリックで画面を開き「切符」か「回数券」を押す → 足元に無料で出てきます。$(br2)スニーク＋右クリックで券売機のモデルを変えられます。"}
+  ]
+}

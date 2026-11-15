@@ -1,0 +1,10 @@
+{
+  "name": "轉向架",
+  "icon": "rtm:bogie",
+  "category": "rtm:parts",
+  "sortnum": 3,
+  "pages": [
+    {"type": "rtm:recipe55", "recipe": "rtm:bogie"},
+    {"type": "patchouli:text", "text": "$(item)轉向架$()：車輪 4、鋼板 10、軸 2，每台列車要 2 個。$(br2)一台電車大約要：轉向架 2 個（車輪 8 ＝ 40 個鋼錠、鋼板 20、軸 4）＋ 馬達，合計約 90 個鋼錠，另外還要 6 個鐵塊和 4 個玻璃。接下來就去$(l:trains/types)做列車$(/l)吧！"}
+  ]
+}

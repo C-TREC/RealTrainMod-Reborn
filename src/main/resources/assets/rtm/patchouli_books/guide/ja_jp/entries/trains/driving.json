@@ -1,0 +1,11 @@
+{
+  "name": "運転",
+  "icon": "minecraft:minecart",
+  "category": "rtm:trains",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "素手で列車の$(item)台車$()を右クリックで乗車、スニークで降車。$(br2)$(thing)ノッチ$()（マスコン）：$(li)S または D：+1（力行）$(li)W または A：−1（減速・ブレーキ）$(li)長押しで連続$(li)↑／↓：レバーサー（前進／後退）$(br2)ジャンプ＋D／A：右／左のドアを開閉（運転台から見て。走行中は開きません）。"},
+    {"type": "patchouli:text", "title": "その他のキー", "text": "$(li)警笛：P$(li)車内放送：I（← → で切り替え）$(li)ATS 確認：カンマ$(li)非常ブレーキ：5$(li)パンタグラフ、行先表示：初期は未割り当て$(br2)「操作設定 → キー割り当て」の RealTrainMod 欄で変更できます。"},
+    {"type": "patchouli:text", "text": "$(thing)信号と ATS$()：列車は足元のレールの信号値を読みます。1（停止）なのに走っていると、約 5 秒（100 tick）以内に ATS 確認しなければ自動で止まります。$(br2)信号値の出どころは$(l:signals/signals)信号機$(/l)へ。"}
+  ]
+}

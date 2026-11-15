@@ -1,0 +1,12 @@
+{
+  "name": "Engines, Wire and Motors",
+  "icon": "rtm:material{Damage:3}",
+  "category": "rtm:parts",
+  "sortnum": 2,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)$(item)Diesel Engine$(): steel sheets, pistons, redstone, shafts, a furnace -> 2; for diesel trains, and for cars, ships and planes$(li)$(item)Wire$(): 10 redstone, 5 steel ingots -> 5; also used for $(l:signals/wiring)wiring$(/l)$(li)$(item)Motor$(): steel sheets, wire, redstone, steel ingots, shafts -> 2; for electric trains"},
+    {"type": "rtm:recipe55", "recipe": "rtm:engine"},
+    {"type": "rtm:recipe55", "recipe": "rtm:wire"},
+    {"type": "rtm:recipe55", "recipe": "rtm:motor"}
+  ]
+}

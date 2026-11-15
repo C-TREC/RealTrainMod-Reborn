@@ -1,0 +1,10 @@
+{
+  "name": "转向架",
+  "icon": "rtm:bogie",
+  "category": "rtm:parts",
+  "sortnum": 3,
+  "pages": [
+    {"type": "rtm:recipe55", "recipe": "rtm:bogie"},
+    {"type": "patchouli:text", "text": "$(item)转向架$()：车轮 4、钢板 10、车轴 2，每辆列车要 2 个。$(br2)一辆电车大约要：转向架 2 个（车轮 8 ＝ 40 个钢锭、钢板 20、车轴 4）＋ 马达，合计约 90 个钢锭，另外还要 6 个铁块和 4 个玻璃。接下来就去$(l:trains/types)做列车$(/l)吧！"}
+  ]
+}

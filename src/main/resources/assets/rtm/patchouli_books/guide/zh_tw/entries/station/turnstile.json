@@ -1,0 +1,12 @@
+{
+  "name": "自動驗票機與車票",
+  "icon": "rtm:installed_object{Damage:12}",
+  "category": "rtm:station",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "拿票右鍵$(item)自動驗票機$() → 閘門開啟約 1.5 秒。$(li)$(item)車票$()：進站時變成「已進站」，從閘門上方掉出來；出站時收走$(li)$(item)回數票$()：每次進站扣 1 次，提示欄會顯示剩餘次數$(li)$(item)電子票卡$()：用不完，也不扣錢（沒有配方，創造模式取得）"},
+    {"type": "rtm:recipe55", "recipe": "rtm:turnstile"},
+    {"type": "rtm:recipe55", "recipe": "rtm:ticket"},
+    {"type": "patchouli:text", "text": "$(item)自動售票機$()：右鍵打開畫面，按「車票」或「回數票」→ 票會免費掉在你腳邊。$(br2)潛行右鍵售票機可以換它的模型。"}
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "車站設施",
+  "description": "自動驗票機、車票、回數票與電子票卡。",
+  "icon": "rtm:installed_object{Damage:12}",
+  "sortnum": 6
+}

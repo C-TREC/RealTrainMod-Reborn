@@ -1,0 +1,12 @@
+{
+  "name": "遮断機・車止め・標識",
+  "icon": "rtm:installed_object{Damage:5}",
+  "category": "rtm:signals",
+  "sortnum": 4,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)遮断機$()：レッドストーンで動作。$(l:signals/detectors)列車検知器$(/l)と Signal to RS 変換器を組み合わせれば、列車が来ると自動で下ります。$(br2)$(item)車止め$()：レールに置くと列車が止まります。$(br2)$(item)標識$()：右クリックで絵柄を選び、バールで位置を調整。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:crossing_gate"},
+    {"type": "rtm:recipe55", "recipe": "rtm:bumping_post"},
+    {"type": "rtm:recipe55", "recipe": "rtm:rail_road_sign"}
+  ]
+}

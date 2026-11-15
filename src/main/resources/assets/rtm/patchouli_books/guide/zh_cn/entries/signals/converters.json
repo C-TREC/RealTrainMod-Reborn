@@ -1,0 +1,13 @@
+{
+  "name": "信号转换器",
+  "icon": "rtm:signal_converter",
+  "category": "rtm:signals",
+  "sortnum": 3,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)$(item)红石转信号$()：有红石时输出一个设定值，没有时输出另一个（右键设置）$(li)$(item)信号转红石$()：输入的信号和设定值比较（= ≥ > ≤ < ≠），成立时输出 15 级红石（右键设置）$(li)$(item)信号+1$()：输入大于 0 时输出「输入 + 1」$(li)$(item)信号-1$()：输入大于 1 时输出「输入 − 1」$(li)$(item)无线$()：用频道共享信号，并让所在区块保持加载（没有配方）"},
+    {"type": "rtm:recipe55", "recipe": "rtm:signal_converter_s"},
+    {"type": "rtm:recipe55", "recipe": "rtm:signal_converter_rs"},
+    {"type": "rtm:recipe55", "recipe": "rtm:signal_converter_increment"},
+    {"type": "rtm:recipe55", "recipe": "rtm:signal_converter_decrement"}
+  ]
+}

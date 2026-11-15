@@ -1,0 +1,6 @@
+{
+  "name": "Signals and Power",
+  "description": "Wires, signals, train detectors, ATC and signal converters.",
+  "icon": "rtm:installed_object{Damage:7}",
+  "sortnum": 5
+}

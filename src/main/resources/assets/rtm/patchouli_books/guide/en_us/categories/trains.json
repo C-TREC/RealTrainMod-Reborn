@@ -1,0 +1,6 @@
+{
+  "name": "Trains",
+  "description": "Train types, driving, the control panel and coupling, getting off.",
+  "icon": "rtm:item_train{Damage:1}",
+  "sortnum": 4
+}

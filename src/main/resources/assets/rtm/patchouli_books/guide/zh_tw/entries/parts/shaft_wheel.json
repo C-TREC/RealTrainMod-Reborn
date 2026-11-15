@@ -1,0 +1,11 @@
+{
+  "name": "軸與車輪",
+  "icon": "rtm:material",
+  "category": "rtm:parts",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)軸$()：3 個鋼錠直排 → 3 根（一般工作台也能做）。$(br2)$(item)車輪$()：20 個鋼錠排成圓形 → 4 個。$(br2)一個轉向架要 4 個車輪，一台列車有 2 個轉向架，光車輪就要 40 個鋼錠。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:shaft"},
+    {"type": "rtm:recipe55", "recipe": "rtm:sheel"}
+  ]
+}

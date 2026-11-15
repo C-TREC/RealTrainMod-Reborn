@@ -1,0 +1,11 @@
+{
+  "name": "Driving",
+  "icon": "minecraft:minecart",
+  "category": "rtm:trains",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "Right-click a train's $(item)bogie$() with an empty hand to get on; press sneak to get off.$(br2)$(thing)Notch$() (master controller):$(li)S or D: +1 (power)$(li)W or A: -1 (less power, brake)$(li)hold to repeat$(li)Up / Down arrows: reverser (forward / back)$(br2)Jump + D / A: open or close the right / left doors (seen from the cab; not while moving)."},
+    {"type": "patchouli:text", "title": "Other Keys", "text": "$(li)horn: P$(li)train chime: I (Left / Right arrows switch the chime)$(li)ATS confirm: comma$(li)emergency brake: 5$(li)pantograph, destination display: unbound by default$(br2)Change them under Controls -> Key Binds, category RealTrainMod."},
+    {"type": "patchouli:text", "text": "$(thing)Signals and ATS$(): trains read the signal value of the rail below them. When it is 1 (stop) and the train is still moving, it stops by itself unless you confirm ATS within about 5 seconds (100 ticks).$(br2)Where signal values come from: $(l:signals/signals)Signals$(/l)."}
+  ]
+}

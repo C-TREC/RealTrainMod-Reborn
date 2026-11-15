@@ -1,0 +1,6 @@
+{
+  "name": "線路",
+  "description": "マーカー、レールの敷設、分岐、バール。",
+  "icon": "rtm:marker",
+  "sortnum": 3
+}

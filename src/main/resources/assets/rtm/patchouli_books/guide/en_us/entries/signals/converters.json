@@ -1,0 +1,13 @@
+{
+  "name": "Signal Converters",
+  "icon": "rtm:signal_converter",
+  "category": "rtm:signals",
+  "sortnum": 3,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)$(item)RS to Signal$(): one set value with redstone, another without (right-click to set)$(li)$(item)Signal to RS$(): compares the input with a set value (= >= > <= < !=), redstone 15 when true (right-click to set)$(li)$(item)+1$(): input + 1 when the input is above 0$(li)$(item)-1$(): input - 1 when the input is above 1$(li)$(item)Wireless$(): shares the signal over a channel and keeps its chunk loaded (no recipe)"},
+    {"type": "rtm:recipe55", "recipe": "rtm:signal_converter_s"},
+    {"type": "rtm:recipe55", "recipe": "rtm:signal_converter_rs"},
+    {"type": "rtm:recipe55", "recipe": "rtm:signal_converter_increment"},
+    {"type": "rtm:recipe55", "recipe": "rtm:signal_converter_decrement"}
+  ]
+}

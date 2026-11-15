@@ -1,0 +1,14 @@
+{
+	"required": true,
+	"package": "jp.ngt.rtm.mixin.fixrtm",
+	"compatibilityLevel": "JAVA_17",
+	"mixins": [
+		"CrashReportMixin"
+	],
+	"client": [
+		"client.SoundLibraryMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

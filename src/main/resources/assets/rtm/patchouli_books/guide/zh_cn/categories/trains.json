@@ -1,0 +1,6 @@
+{
+  "name": "列车",
+  "description": "列车种类、驾驶、控制面板与连挂、下车。",
+  "icon": "rtm:item_train{Damage:1}",
+  "sortnum": 4
+}

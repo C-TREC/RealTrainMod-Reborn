@@ -1,0 +1,21 @@
+==== 外部ライブラリの著作権表示 (Third-party Licenses) ====
+
+このModは以下のライブラリを含んでいます。
+This mod contains the following third-party libraries:
+
+1. OpenJDK Nashorn (org.openjdk.nashorn:nashorn-core 15.4)
+   - License: GNU GPL v2 with the Classpath Exception
+   - (c) Oracle and/or its affiliates
+
+2. Sai (com.anatawa12.sai:sai 0.0.2), a fork of Mozilla Rhino
+   - License: Mozilla Public License 2.0
+   - (c) anatawa12 and the Rhino contributors
+
+Kotlin (stdlib / kotlinx-coroutines, Apache License 2.0, (c) JetBrains s.r.o.) is provided by
+Fabric Language Kotlin and is not bundled.
+
+port (Fabric 1.20.4): the 1.12.2 AppleExtended jar also bundled jbsdiff (fixRTM class patches; unused on Fabric)
+and webp-imageio (WebP images; no add-on pack uses WebP). They are not included.
+
+これらのライブラリの多くは fixRTM プロジェクト経由で提供・同梱されたものです。
+Many of these libraries are provided/bundled via the fixRTM project.

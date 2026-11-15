@@ -1,0 +1,6 @@
+{
+  "name": "部品",
+  "description": "鋼板、シャフト、車輪、エンジン、モーター、台車。",
+  "icon": "rtm:material{Damage:8}",
+  "sortnum": 2
+}

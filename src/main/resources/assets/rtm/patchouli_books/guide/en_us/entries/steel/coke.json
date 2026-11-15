@@ -1,0 +1,11 @@
+{
+  "name": "Coke",
+  "icon": "rtm:coke",
+  "category": "rtm:steel",
+  "sortnum": 2,
+  "pages": [
+    {"type": "patchouli:text", "text": "Smelt $(item)coal$() into $(item)coke$() in a furnace. Coke is also a fuel and lasts longer than coal (2800 ticks, 1.75 times coal).$(br2)$(thing)Placing coke fluid$(): right-click the top of a block with coke to place 1 coke fluid; then $(thing)drop$() more coke onto it (within 0.25 blocks): each coke becomes 1 fluid."},
+    {"type": "patchouli:text", "text": "$(thing)Lighting$(): right-click each coke fluid with flint and steel -> 500 degrees. Coke does not cool in air, only in water.$(br2)$(thing)Air$(): right-click the outer face of the slot with the bellows: +50 per click (works between 300 and 2000), heating the coke in the 3 blocks up from the cell behind the slot.$(br2)$(thing)Keep adding coke$(): above 500 degrees coke lasts 6000 ticks, and each melted ore takes 2000 more."},
+    {"type": "patchouli:smelting", "recipe": "rtm:coke", "text": "Coal smelts into coke in 200 ticks (0.25 XP)."}
+  ]
+}

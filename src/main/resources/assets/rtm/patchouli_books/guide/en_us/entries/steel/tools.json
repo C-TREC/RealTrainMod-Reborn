@@ -1,0 +1,13 @@
+{
+  "name": "Steelmaking Tools",
+  "icon": "rtm:iron_hacksaw",
+  "category": "rtm:steel",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)$(item)Iron Hacksaw$(): left-click a fluid cooled to 100 degrees or less to cut it into an ingot$(li)$(item)Paddle$(): right-click pig iron to stir it; also pushes and pulls fluids$(li)$(item)Bellows$(): right-click a $(item)Slot$() to blow air into the coke; right-click a fluid to cool it by 10$(li)$(item)Slot$(): one wall of the coke pit (the small pit holding the coke fluid), clicked from outside$(br2)The slot recipe needs a dispenser."},
+    {"type": "rtm:recipe55", "recipe": "rtm:iron_hacksaw"},
+    {"type": "rtm:recipe55", "recipe": "rtm:paddle"},
+    {"type": "rtm:recipe55", "recipe": "rtm:bellows"},
+    {"type": "rtm:recipe55", "recipe": "rtm:slot"}
+  ]
+}

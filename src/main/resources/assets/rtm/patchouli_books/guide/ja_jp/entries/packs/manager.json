@@ -1,0 +1,10 @@
+{
+  "name": "パック管理",
+  "icon": "minecraft:writable_book",
+  "category": "rtm:packs",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)RTM パック管理$()画面の開き方：$(li)ポーズメニュー左上の「RTM パック」ボタン$(li)タイトル画面右上のボタン（ReLoad Packs の下）$(li)キー割り当て（初期は未設定）$(br2)バニラのリソースパック画面と同じ操作で、有効化・無効化・並べ替え・読み込みに失敗したモデルの確認ができます。「完了」でゲーム内で再読み込み。mods フォルダから読み込むモードでは一覧は読み取り専用です。"},
+    {"type": "patchouli:text", "text": "$(thing)コマンド$()（OP レベル 2）$(li)/rtm packs：読み込み状態、種類ごとの数、エラー数$(li)/rtm packs list：パック一覧$(li)/rtm packs enable／disable パック名：有効化／無効化$(li)/rtm packs reload：再読み込み"}
+  ]
+}

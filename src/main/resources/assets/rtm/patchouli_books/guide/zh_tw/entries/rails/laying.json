@@ -1,0 +1,12 @@
+{
+  "name": "鋪設軌道",
+  "icon": "rtm:item_large_rail",
+  "category": "rtm:rails",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)在軌道兩端各放一個鐵道標記（預設距離 64 格、高低差 8 格以內）$(li)拿$(item)軌道$()右鍵其中一個標記 → 依標記鋪出直線、曲線或坡道$(li)每次用掉 1 個軌道（創造模式不用）$(br2)潛行右鍵既有的軌道，可以把它換成手上這種軌道。"},
+    {"type": "patchouli:text", "text": "$(item)軌道$()要在$(l:basics/workbenches)鐵道工作台$(/l)做：$(li)那排 5 格放道碴方塊：5 個$(thing)相同$()的方塊才會有道碴，否則是無道碴軌道$(li)數字欄是道碴高度$(li)選好軌道模型，照配方放木板和鋼錠$(br2)做出來的軌道會記住模型、道碴和高度。RTM專用工作台做不出軌道。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:rail"},
+    {"type": "patchouli:text", "text": "創造模式下潛行右鍵空中，可以直接修改手上軌道的道碴方塊、高度，或改成無道碴。"}
+  ]
+}

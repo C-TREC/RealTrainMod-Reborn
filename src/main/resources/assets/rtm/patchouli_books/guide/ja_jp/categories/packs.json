@@ -1,0 +1,6 @@
+{
+  "name": "追加パック",
+  "description": "パックの導入、パック管理画面、/rtm packs。",
+  "icon": "minecraft:chest",
+  "sortnum": 8
+}

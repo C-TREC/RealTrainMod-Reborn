@@ -1,0 +1,10 @@
+{
+  "name": "信号機",
+  "icon": "rtm:installed_object{Damage:7}",
+  "category": "rtm:signals",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)信号機$()は$(l:signals/wiring)入力コネクター$(/l)から信号値を受けて表示します：$(li)1 停止$(li)2 警戒$(li)3 注意$(li)4 減速$(li)5 進行$(li)6 高速進行$(br2)信号値はふつう$(l:signals/detectors)列車検知器$(/l)や$(l:signals/converters)信号変換器$(/l)から来ます。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:signal"}
+  ]
+}

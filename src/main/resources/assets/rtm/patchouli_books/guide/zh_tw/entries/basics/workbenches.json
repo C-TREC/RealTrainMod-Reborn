@@ -1,0 +1,12 @@
+{
+  "name": "工作台",
+  "icon": "rtm:train_workbench",
+  "category": "rtm:basics",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "RTM 的配方大多是 $(item)5×5$() 的，要用專門的工作台：$(li)$(item)RTM專用工作台$()：5×5 合成格，軌道以外的 RTM 配方都在這裡做$(li)$(item)鐵道工作台$()：專門做$(l:rails/laying)軌道$(/l)，可以選軌道模型和道碴$(br2)圖案不超過 3×3 的 RTM 配方，一般工作台也能做（配方頁下方會註明）。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:rtm_work_bench"},
+    {"type": "patchouli:text", "text": "RTM專用工作台只要把一個工作台放在合成格中央就能做，不需要鋼。不過裡面的配方幾乎都要鋼錠，所以下一步是$(l:steel/overview)煉鋼$(/l)。$(br2)鐵道工作台要用鋼錠和$(l:parts/steel_sheet)鋼板$(/l)做，等有鋼以後再來。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:rail_work_bench"}
+  ]
+}

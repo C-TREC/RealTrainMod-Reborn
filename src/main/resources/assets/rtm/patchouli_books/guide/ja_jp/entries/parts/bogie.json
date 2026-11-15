@@ -1,0 +1,10 @@
+{
+  "name": "台車",
+  "icon": "rtm:bogie",
+  "category": "rtm:parts",
+  "sortnum": 3,
+  "pages": [
+    {"type": "rtm:recipe55", "recipe": "rtm:bogie"},
+    {"type": "patchouli:text", "text": "$(item)台車$()：車輪 4、鋼板 10、シャフト 2。列車 1 両に 2 つ必要です。$(br2)電車 1 両の目安：台車 2 つ（車輪 8 ＝ インゴット 40、鋼板 20、シャフト 4）＋ モーターで、インゴット約 90 本。ほかに鉄ブロック 6 とガラス 4。さあ$(l:trains/types)列車を作りましょう$(/l)！"}
+  ]
+}

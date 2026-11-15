@@ -1,0 +1,10 @@
+{
+  "name": "Pack Manager",
+  "icon": "minecraft:writable_book",
+  "category": "rtm:packs",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "Open the $(item)RTM ModelPackManager$() screen with:$(li)the \"RTM Packs\" button at the top left of the pause menu$(li)the button at the top right of the title screen (below ReLoad Packs)$(li)its key binding (unbound by default)$(br2)It works like the vanilla resource pack screen: enable, disable, reorder, see failed models. \"Done\" reloads in game. With packs loaded from the mods folder the list is read-only."},
+    {"type": "patchouli:text", "text": "$(thing)Commands$() (OP level 2)$(li)/rtm packs: load state, counts per type, errors$(li)/rtm packs list: lists the packs$(li)/rtm packs enable or disable plus a pack name$(li)/rtm packs reload: reloads"}
+  ]
+}

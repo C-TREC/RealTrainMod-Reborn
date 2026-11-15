@@ -1,0 +1,11 @@
+{
+  "name": "駕駛",
+  "icon": "minecraft:minecart",
+  "category": "rtm:trains",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "空手右鍵列車的$(item)轉向架$()上車，按潛行鍵下車。$(br2)$(thing)控制器$()（notch）：$(li)S 或 D：+1（加速）$(li)W 或 A：−1（減速、煞車）$(li)按住會連續變化$(li)↑／↓：換向器（前進／後退）$(br2)跳躍＋D／A：開關右／左側車門（以駕駛台為準；行駛中打不開）。"},
+    {"type": "patchouli:text", "title": "其他按鍵", "text": "$(li)警笛：P$(li)車內廣播：I（← → 切換廣播）$(li)ATS 確認：逗號$(li)緊急煞車：5$(li)升降集電弓、切換目的地顯示：預設沒有綁定$(br2)可以在「控制 → 按鍵設定」的 RealTrainMod 分類裡修改。"},
+    {"type": "patchouli:text", "text": "$(thing)號誌與 ATS$()：列車會讀取腳下軌道的號誌值。號誌是 1（停止）而列車還在跑時，約 5 秒（100 tick）內沒按 ATS 確認就會自動停車。$(br2)號誌值怎麼來，請看$(l:signals/signals)號誌燈$(/l)。"}
+  ]
+}

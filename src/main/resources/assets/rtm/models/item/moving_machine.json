@@ -1,0 +1,7 @@
+{
+  "parent": "rtm:item/moving_machine_0",
+  "overrides": [
+    { "predicate": { "rtm:meta": 0.0000000000 }, "model": "rtm:item/moving_machine_0" },
+    { "predicate": { "rtm:meta": 0.0009765625 }, "model": "rtm:item/vehicle_generator" }
+  ]
+}

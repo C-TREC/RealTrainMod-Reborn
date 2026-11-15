@@ -1,0 +1,10 @@
+{
+  "name": "追加包管理",
+  "icon": "minecraft:writable_book",
+  "category": "rtm:packs",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)RTM 追加包管理$()界面的打开方法：$(li)暂停菜单左上角的「RTM 追加包」按钮$(li)标题界面右上角的按钮（ReLoad Packs 下方）$(li)按键绑定里的对应按键（默认没有绑定）$(br2)用法和原版的资源包界面一样：启用、禁用、调整顺序、查看加载失败的模型。按「完成」会在游戏中重新加载。mods 文件夹模式下列表是只读的。"},
+    {"type": "patchouli:text", "text": "$(thing)命令$()（需要 OP 权限等级 2）$(li)/rtm packs：加载状态、各类型数量与错误数$(li)/rtm packs list：列出追加包$(li)/rtm packs enable 或 disable 加追加包名称：启用／禁用$(li)/rtm packs reload：重新加载"}
+  ]
+}

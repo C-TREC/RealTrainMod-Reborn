@@ -1,0 +1,10 @@
+{
+  "name": "Bogies",
+  "icon": "rtm:bogie",
+  "category": "rtm:parts",
+  "sortnum": 3,
+  "pages": [
+    {"type": "rtm:recipe55", "recipe": "rtm:bogie"},
+    {"type": "patchouli:text", "text": "$(item)Bogie$(): 4 wheels, 10 steel sheets, 2 shafts; every train needs 2.$(br2)One electric train takes about: 2 bogies (8 wheels = 40 steel ingots, 20 sheets, 4 shafts) + a motor, about 90 steel ingots in all, plus 6 iron blocks and 4 glass. Now go $(l:trains/types)build a train$(/l)!"}
+  ]
+}
