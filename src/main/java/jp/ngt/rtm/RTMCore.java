@@ -194,6 +194,9 @@ public class RTMCore implements ModInitializer {
 		if (Boolean.getBoolean("rtm.tickettest")) {
 			jp.ngt.rtm.entitytest.TicketServerSelfTest.register();
 		}
+		if (Boolean.getBoolean("rtm.wiretest")) {
+			jp.ngt.rtm.entitytest.WireServerSelfTest.register();
+		}
 
 		// RTMEventHandler#onLoadWorld (WorldEvent.Load): FormationManager.loadData (overworld only)
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents.LOAD.register((server, world) ->

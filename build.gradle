@@ -186,6 +186,8 @@ loom {
 			vmArg "-Drtm.trainservertest=" + project.hasProperty("rtmTrainServertest")
 			// dev-only: ./gradlew runServer -PrtmTickettest (twice) -> chunk loader tickets saved / handed back after a restart (far train), NPC gun, "[tickettest] PASS/FAIL", stop
 			vmArg "-Drtm.tickettest=" + project.hasProperty("rtmTickettest")
+			// dev-only: ./gradlew runServer -PrtmWiretest (twice, -PrtmRunDir=run_wire) -> wires near the spawn and 400 blocks away (insulators, ATC TO_ENTITY) survive the far end unloading and a restart, cut when an end is broken / killed, "[wiretest] PASS/FAIL", stop
+			vmArg "-Drtm.wiretest=" + project.hasProperty("rtmWiretest")
 			// dev-only: ./gradlew runServer -PrtmEntityServertest (twice) -> spawn + exercise + save the RTM entities, then load + check + remove them
 			vmArg "-Drtm.entityservertest=" + project.hasProperty("rtmEntityServertest")
 			vmArg "-Drtm.entityservertest.only=" + (project.findProperty("rtmEntitytestOnly") ?: "")

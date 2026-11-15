@@ -18,10 +18,13 @@ import jp.ngt.ngtlib.block.BlockUtil;
 import jp.ngt.rtm.RTMResource;
 import jp.ngt.rtm.modelpack.modelset.ModelSetWire;
 import jp.ngt.rtm.modelpack.state.ResourceState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.Level;
 
@@ -129,8 +132,16 @@ public class Connection {
     public TileEntityElectricalWiring getElectricalWiring(Level world) {
         if (this.type == ConnectionType.WIRE || this.type == ConnectionType.TO_ENTITY) {
             if (this.connectedObject != null && this.connectedObject instanceof TileEntityElectricalWiring) {
-                return (TileEntityElectricalWiring) this.connectedObject;
-            } else {
+                if (world.isClientSide || !isUnloaded((TileEntityElectricalWiring) this.connectedObject)) {
+                    return (TileEntityElectricalWiring) this.connectedObject;
+                }
+                // port: the cached other end was unloaded (see isUnloaded): look it up again, without loading its chunk
+                this.connectedObject = null;
+                if (!this.isTargetLoaded(world)) {
+                    return null;
+                }
+            }
+            {
                 if (this.type == ConnectionType.TO_ENTITY) {
                     this.connectedObject = TileEntityElectricalWiring.getWireEntity(world, x, y, z);
                     return (TileEntityElectricalWiring) this.connectedObject;
@@ -187,6 +198,21 @@ public class Connection {
             return false;
         }
 
+        if (!world.isClientSide && (this.type == ConnectionType.WIRE || this.type == ConnectionType.TO_ENTITY)) {
+            // port: 1.12 World#getTileEntity loaded the chunk of the other end, and unloading a chunk neither invalidated
+            // its tile entities nor killed its entities, so a wire was only cut when the other end was really gone (block
+            // broken, entity killed). 1.20 removes the block entities / entities of an unloaded chunk (setRemoved,
+            // RemovalReason UNLOADED_*) and loads entities after their chunk: an unloaded or not yet loaded other end cut
+            // the wire, and the cut was saved. An unloaded end is looked up again once its chunk (its entities) is
+            // loaded; until then the connection stays.
+            if (this.connectedObject instanceof TileEntityElectricalWiring && isUnloaded((TileEntityElectricalWiring) this.connectedObject)) {
+                this.connectedObject = null;
+            }
+            if (this.connectedObject == null && !this.isTargetLoaded(world)) {
+                return true;
+            }
+        }
+
         if (this.connectedObject == null) {
             this.getElectricalWiring(world);
         }
@@ -201,6 +227,31 @@ public class Connection {
         }
 
         return this.connectedObject != null;
+    }
+
+    /**
+     * port: whether the cached other end went away with its chunk: a removed block entity (a broken one is looked up
+     * again too, and then not found), an entity removed with an UNLOADED_* reason (a killed one is not: it cuts the wire)
+     */
+    private static boolean isUnloaded(TileEntityElectricalWiring tile) {
+        if (tile instanceof TileEntityDummyEW) {
+            Entity entity = ((TileEntityDummyEW) tile).entityEW;
+            Entity.RemovalReason reason = entity == null ? null : entity.getRemovalReason();
+            return reason == Entity.RemovalReason.UNLOADED_TO_CHUNK || reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER;
+        }
+        return tile.isRemoved();
+    }
+
+    /**
+     * port: whether the other end can be looked up without loading anything (server): its chunk is loaded (TO_ENTITY:
+     * the entities of its chunk are loaded)
+     */
+    private boolean isTargetLoaded(Level world) {
+        BlockPos pos = new BlockPos(this.x, this.y, this.z);
+        if (this.type == ConnectionType.TO_ENTITY) {
+            return !(world instanceof ServerLevel) || ((ServerLevel) world).areEntitiesLoaded(ChunkPos.asLong(pos));
+        }
+        return world.hasChunkAt(pos);
     }
 
     @Override
