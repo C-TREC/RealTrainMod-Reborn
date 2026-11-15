@@ -1,0 +1,10 @@
+{
+  "name": "信号机",
+  "icon": "rtm:installed_object{Damage:7}",
+  "category": "rtm:signals",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)信号机$()通过$(l:signals/wiring)输入连接器$(/l)接收信号值并显示：$(li)1 停止$(li)2 警戒$(li)3 注意$(li)4 减速$(li)5 进行$(li)6 高速进行$(br2)信号值通常来自$(l:signals/detectors)列车检测器$(/l)或$(l:signals/converters)信号转换器$(/l)。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:signal"}
+  ]
+}

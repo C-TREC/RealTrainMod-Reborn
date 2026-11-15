@@ -1,0 +1,23 @@
+{
+  "parent": "rtm:item/ammo_cannonball",
+  "overrides": [
+    { "predicate": { "rtm:meta": 0.0000000000 }, "model": "rtm:item/ammo_cannonball" },
+    { "predicate": { "rtm:meta": 0.0009765625 }, "model": "rtm:item/bullet_cannonball" },
+    { "predicate": { "rtm:meta": 0.0019531250 }, "model": "rtm:item/case_cannonball" },
+    { "predicate": { "rtm:meta": 0.0039062500 }, "model": "rtm:item/ammo_handgun" },
+    { "predicate": { "rtm:meta": 0.0048828125 }, "model": "rtm:item/bullet_handgun" },
+    { "predicate": { "rtm:meta": 0.0058593750 }, "model": "rtm:item/case_handgun" },
+    { "predicate": { "rtm:meta": 0.0117187500 }, "model": "rtm:item/ammo_rifle" },
+    { "predicate": { "rtm:meta": 0.0126953125 }, "model": "rtm:item/bullet_rifle" },
+    { "predicate": { "rtm:meta": 0.0136718750 }, "model": "rtm:item/case_rifle" },
+    { "predicate": { "rtm:meta": 0.0156250000 }, "model": "rtm:item/ammo_rifle" },
+    { "predicate": { "rtm:meta": 0.0166015625 }, "model": "rtm:item/bullet_rifle" },
+    { "predicate": { "rtm:meta": 0.0175781250 }, "model": "rtm:item/case_rifle" },
+    { "predicate": { "rtm:meta": 0.0195312500 }, "model": "rtm:item/ammo_cannonball" },
+    { "predicate": { "rtm:meta": 0.0205078125 }, "model": "rtm:item/bullet_cannonball" },
+    { "predicate": { "rtm:meta": 0.0214843750 }, "model": "rtm:item/case_cannonball" },
+    { "predicate": { "rtm:meta": 0.0234375000 }, "model": "rtm:item/ammo_cannonball" },
+    { "predicate": { "rtm:meta": 0.0244140625 }, "model": "rtm:item/bullet_cannonball" },
+    { "predicate": { "rtm:meta": 0.0253906250 }, "model": "rtm:item/case_cannonball" }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "RTM 的進度路線",
+  "icon": "rtm:item_train{Damage:1}",
+  "category": "rtm:basics",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "RealTrainMod 裡幾乎所有東西都要用$(item)鋼錠$()做，而鋼要自己煉。生存模式大致這樣走：$(li)用熔爐把煤燒成$(l:steel/coke)焦炭$(/l)（燒得比煤更燙的燃料）$(li)用燒燙的焦炭把鐵礦$(l:steel/iron)熔成生鐵$(/l)$(li)蓋一座$(l:steel/puddling_furnace)攪煉爐$(/l)，把生鐵攪成鋼，做出第一批鋼錠"},
+    {"type": "patchouli:text", "text": "$(li)把鋼錠做成$(l:parts/steel_sheet)零件$(/l)$(li)鋪好$(l:rails/laying)軌道$(/l)、放上$(l:trains/types)列車$(/l)，開出去！$(li)需要大量的鋼時，再蓋一座$(l:mass/converter)轉爐$(/l)（用耐火磚和鋼磚蓋的大型煉鋼爐）$(br2)攪煉爐和轉爐都不是能合成的物品，而是用方塊自己蓋起來的「結構」，書裡有預覽可以照著蓋。"},
+    {"type": "patchouli:text", "text": "列車、號誌和車站設施的外觀來自$(l:packs/install)追加包$(/l)（模型包）。RTM 本身只附幾個內建模型，想要更多車款，就去找喜歡的追加包吧。$(br2)每個配方頁都畫出了材料的擺法，照著放就行。"},
+    {"type": "patchouli:crafting", "recipe": "rtm:guide_book", "text": "把書扔在軌道上搞丟了？沒事，用一本書和一個鐵錠就能合成出來了！（雖然你把書搞丟也就看不到這頁就是了）"}
+  ]
+}

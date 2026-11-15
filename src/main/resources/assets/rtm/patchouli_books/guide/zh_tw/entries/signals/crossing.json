@@ -1,0 +1,12 @@
+{
+  "name": "遮斷器、止衝擋與標誌",
+  "icon": "rtm:installed_object{Damage:5}",
+  "category": "rtm:signals",
+  "sortnum": 4,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)遮斷器$()：用紅石訊號控制；配合$(l:signals/detectors)列車感應器$(/l)和 Signal to RS 變換器，列車來時就會自動放下。$(br2)$(item)止衝擋$()：放在軌道上，讓列車停下。$(br2)$(item)標誌$()：右鍵選圖案，用工作鐵撬調整位置。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:crossing_gate"},
+    {"type": "rtm:recipe55", "recipe": "rtm:bumping_post"},
+    {"type": "rtm:recipe55", "recipe": "rtm:rail_road_sign"}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "シャフトと車輪",
+  "icon": "rtm:material",
+  "category": "rtm:parts",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)シャフト$()：インゴット 3 本を縦に → 3 本（普通の作業台でも可）。$(br2)$(item)車輪$()：インゴット 20 本を円形に → 4 個。$(br2)台車 1 つに車輪 4 個、列車 1 両に台車 2 つ。車輪だけでインゴット 40 本です。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:shaft"},
+    {"type": "rtm:recipe55", "recipe": "rtm:sheel"}
+  ]
+}

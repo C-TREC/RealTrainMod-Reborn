@@ -1,0 +1,12 @@
+{
+  "name": "Train Types",
+  "icon": "rtm:item_train{Damage:1}",
+  "category": "rtm:trains",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)$(item)Diesel Train$(): uses an $(l:parts/engine_motor)engine$(/l)$(li)$(item)Electric Train$(): uses a $(l:parts/engine_motor)motor$(/l)$(li)$(item)Freight Car$(): uses a $(l:parts/shaft_wheel)shaft$(/l)$(br2)$(thing)Right-click the air$() with a train item -> choose the model (from your installed packs). Right-click a rail with it -> places the train; it does not fit when another train is close on the same rail.$(br2)Electric trains run without any power supply."},
+    {"type": "rtm:recipe55", "recipe": "rtm:diesel_car"},
+    {"type": "rtm:recipe55", "recipe": "rtm:electric_car"},
+    {"type": "rtm:recipe55", "recipe": "rtm:freight_car"}
+  ]
+}

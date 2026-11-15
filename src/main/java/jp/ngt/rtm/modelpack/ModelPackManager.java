@@ -1,0 +1,642 @@
+/*
+ *
+ *  * AppleExtended
+ *  *
+ *  * Original code (c) 2020 anatawa12 and other contributors.
+ *  * Modifications (c) 2026 Applepie.
+ *  *
+ *  * This file is part of AppleExtended, which is a derivative work of fixRTM.
+ *  * Both are licensed under the GNU Lesser General Public License version 3.
+ *  * See LICENSE.txt in the mod root for full license text.
+ *
+ *
+ */
+
+package jp.ngt.rtm.modelpack;
+
+import com.anatawa12.fixRtm.DummyModelPackManager;
+import com.anatawa12.fixRtm.UtilsKt;
+import com.anatawa12.fixRtm.asm.config.MainConfig;
+import com.anatawa12.fixRtm.rtm.modelpack.init.UnconstructSetsQueue;
+import jp.apple.appleextended.script.ScriptLoader;
+import jp.ngt.ngtlib.io.*;
+import jp.ngt.ngtlib.renderer.model.*;
+import jp.ngt.ngtlib.util.NGTUtil;
+import jp.ngt.rtm.RTMCore;
+import jp.ngt.rtm.RTMResource;
+import jp.ngt.rtm.block.tt.TimeTableManager;
+import jp.ngt.rtm.modelpack.cfg.ModelConfig;
+import jp.ngt.rtm.modelpack.cfg.RRSConfig;
+import jp.ngt.rtm.modelpack.cfg.ResourceConfig;
+import jp.ngt.rtm.modelpack.init.ModelPackLoadThread;
+import jp.ngt.rtm.modelpack.init.ProgressStateHolder;
+import jp.ngt.rtm.modelpack.init.ProgressStateHolder.ProgressState;
+import jp.ngt.rtm.modelpack.modelset.ModelSetBase;
+import jp.ngt.rtm.modelpack.modelset.ResourceSet;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.resources.ResourceLocation;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+
+import java.io.File;
+import java.io.IOException;
+import java.lang.reflect.Constructor;
+import java.util.*;
+import java.util.Map.Entry;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReadWriteLock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public final class ModelPackManager {
+    public static final ModelPackManager INSTANCE = new ModelPackManager();
+
+    private static final Pattern SC_INCLUDE = Pattern.compile("//include <(.+)>");
+    private static final String[] ENCODING = {"UTF-8", "SJIS"};
+
+    private final Map<String, ResourceType> typeMap = new HashMap<>(32);
+    public final Map<ResourceType, Map<String, ResourceSet>> allModelSetMap = new HashMap<>(256);
+    public final Map<ResourceType, Map<String, ResourceSet>> smpModelSetMap = new HashMap<>(256);
+    public final Map<String, ResourceSet> dummyMap = new HashMap<>(32);
+    public final ReadWriteLock modelSetMapLock = new ReentrantReadWriteLock();
+    public final UnconstructSetsQueue unconstructSets = new UnconstructSetsQueue();
+
+    // port: these were HashMaps in 1.12.2, but fixRTM constructs the model sets on a thread pool. A get() that runs
+    // while another thread resizes the map can miss an entry that containsKey() just saw: getResource then returned
+    // null and constructOnServer died with an NPE in FIXFileLoader.getInputStream (start-up hang 2026-11-11).
+    private final Map<String, IModelNGT> modelCache = new ConcurrentHashMap<>(128);
+    private final Map<String, Map<String, ResourceLocation>> resourceCache = new ConcurrentHashMap<>(256);
+    private final Map<String, String> scriptCache = new ConcurrentHashMap<>(64);
+    public final List<File> fileCache = new ArrayList<>(1024);
+
+    public boolean modelLoaded;
+    public volatile boolean modelConstructed;
+
+    // ---- port (pack manager): staged pack reload (jp.ngt.rtm.compat.pack.RtmPackManager) ----
+    /**
+     * Generation of the model sets in {@link #allModelSetMap}; incremented by {@link #commitStaging()}. A
+     * {@link jp.ngt.rtm.modelpack.state.ResourceState} looks its set up again when the generation changed. Stays 0
+     * without a pack reload.
+     */
+    public volatile int generation;
+    /** where json registration / failed-set removal write: null = {@link #allModelSetMap} (start-up load) */
+    private volatile Map<ResourceType, Map<String, ResourceSet>> loadTarget;
+    private volatile int targetGeneration;
+    /** model set names a multiplayer server sent ({@link #addModelSetName}), to rebuild {@link #smpModelSetMap} after a reload */
+    private final Map<ResourceType, Set<String>> smpNames = new HashMap<>();
+
+    private Map<ResourceType, Map<String, ResourceSet>> target() {
+        Map<ResourceType, Map<String, ResourceSet>> t = this.loadTarget;
+        return t != null ? t : this.allModelSetMap;
+    }
+
+    /** the generation the sets registered now get */
+    public int getTargetGeneration() {
+        return this.loadTarget != null ? this.targetGeneration : this.generation;
+    }
+
+    public boolean isStaging() {
+        return this.loadTarget != null;
+    }
+
+    /**
+     * Starts a staged load: registrations go to new, empty maps while {@link #allModelSetMap} keeps serving the current
+     * sets. The caches of the previous load are dropped (the current sets do not use them any more after
+     * construction).
+     */
+    public void beginStaging() {
+        this.stagingFaces.set(0L);
+        Map<ResourceType, Map<String, ResourceSet>> staging = new HashMap<>();
+        for (ResourceType type : this.allModelSetMap.keySet()) {
+            staging.put(type, new HashMap<>());
+        }
+        this.targetGeneration = this.generation + 1;
+        this.unconstructSets.resetForReload();
+        this.clearCache();
+        this.loadTarget = staging;
+    }
+
+    /**
+     * Title-screen reload (nothing uses the sets): empties the current maps so that the old sets can be collected
+     * while the new ones are built; modelConstructed is false until the commit (a world does not open meanwhile).
+     */
+    public void dropCurrentSets() {
+        this.modelSetMapLock.writeLock().lock();
+        try {
+            for (ResourceType type : new ArrayList<>(this.allModelSetMap.keySet())) {
+                this.allModelSetMap.put(type, new HashMap<>());
+                this.smpModelSetMap.put(type, new HashMap<>());
+            }
+            this.modelConstructed = false;
+        } finally {
+            this.modelSetMapLock.writeLock().unlock();
+        }
+    }
+
+    /** drops a staged load (failed): the current sets stay */
+    public void abortStaging() {
+        this.loadTarget = null;
+        this.unconstructSets.resetForReload();
+        this.clearCache();
+    }
+
+    /**
+     * Makes the staged sets the current ones in one step. Must run where no other thread reads the maps: on the server
+     * thread with the client thread waiting (integrated server), on the client thread without an integrated server,
+     * or on the dedicated server thread (see RtmPackManager).
+     *
+     * @return the generation that was replaced
+     */
+    public int commitStaging() {
+        Map<ResourceType, Map<String, ResourceSet>> staging = this.loadTarget;
+        if (staging == null) throw new IllegalStateException("no staged load");
+        int old = this.generation;
+        this.modelSetMapLock.writeLock().lock();
+        try {
+            for (Map.Entry<ResourceType, Map<String, ResourceSet>> e : staging.entrySet()) {
+                // replaces the value of an existing key: no structural change of the outer map
+                this.allModelSetMap.put(e.getKey(), e.getValue());
+            }
+            this.loadTarget = null;
+            this.generation = this.targetGeneration;
+            this.liveFaces.set(this.stagingFaces.get());
+            ++this.resolveEpoch;
+        } finally {
+            this.modelSetMapLock.writeLock().unlock();
+        }
+        return old;
+    }
+
+    /**
+     * Client connected to a multiplayer server: the server's model names ({@link #addModelSetName}) mapped to the
+     * current sets again (after a reload). Names whose set is no longer installed are left out (the objects use the
+     * dummy set) and come back when the pack is enabled again.
+     */
+    public void rebuildSmpMaps() {
+        synchronized (this.smpNames) {
+            for (Map.Entry<ResourceType, Map<String, ResourceSet>> e : this.smpModelSetMap.entrySet()) {
+                Map<String, ResourceSet> rebuilt = new HashMap<>();
+                Set<String> names = this.smpNames.get(e.getKey());
+                Map<String, ResourceSet> all = this.allModelSetMap.get(e.getKey());
+                if (names != null && all != null) {
+                    for (String name : names) {
+                        ResourceSet set = all.get(name);
+                        if (set != null) rebuilt.put(name, set);
+                    }
+                }
+                this.smpModelSetMap.put(e.getKey(), rebuilt);
+            }
+        }
+    }
+
+    private ModelPackManager() {
+    }
+
+    public void load(ModelPackLoadThread par1) {
+        List<File> fileListTemp = NGTFileLoader.findFile((file) -> {
+            String path = file.getAbsolutePath();
+            String name = file.getName();
+            return !path.contains("block") && !path.contains("item") && !name.endsWith(".json");
+        });
+        this.fileCache.addAll(fileListTemp);
+
+        NGTLog.debug("[ModelPack] Start searching json");
+        par1.setBarValue(ProgressStateHolder.BAR_MAIN, ProgressState.SEARCHING_MODEL);
+        par1.setBarMaxValue(ProgressStateHolder.BAR_SUB, 0, "Searching...");
+
+        List<File> fileList = NGTFileLoader.findFile((file) -> {
+            String path = file.getAbsolutePath();
+            String name = file.getName();
+            return !path.contains("block") && !path.contains("item") && name.endsWith(".json");
+        });
+        NGTLog.debug("[ModelPack] Find %d json", fileList.size());
+
+        NGTLog.debug("[ModelPack] Start registering json");
+        par1.setBarValue(ProgressStateHolder.BAR_MAIN, ProgressState.LOADING_MODEL);
+        par1.setBarMaxValue(ProgressStateHolder.BAR_SUB, fileList.size(), "");
+        NGTFileLoader.beginArchiveIndex(); // port: each archive opened once while reading the json (see NGTFileLoader)
+        try {
+        int count = 0;
+        for (File file : fileList) {
+            if (!file.getName().contains("_")) {
+                continue;
+            }
+            String typeName = file.getName().split("_")[0];
+
+            par1.setBarValue(ProgressStateHolder.BAR_SUB, count + 1, file.getName());
+
+            if (!this.typeMap.containsKey(typeName)) {
+                continue;
+            }
+            ResourceType type = this.typeMap.get(typeName);
+
+            try {
+                this.registerResourceSet(type, file);
+            } catch (ModelPackException e) {
+                throw e;
+            } catch (Throwable e) {
+                throw new ModelPackException("Can't load model", file.getAbsolutePath(), e);
+            }
+            ++count;
+        }
+        NGTLog.debug("[ModelPack] Register %d json", count);
+
+        par1.setBarValue(ProgressStateHolder.BAR_MAIN, ProgressState.SEARCHING_RRS);
+        par1.setBarMaxValue(ProgressStateHolder.BAR_SUB, 0, "Loading...");
+        List<File> fileList2 = NGTFileLoader.findFile((file) -> {
+            return file.getName().startsWith("rrs_") && file.getName().endsWith(".png");
+        });
+
+        par1.setBarValue(ProgressStateHolder.BAR_MAIN, ProgressState.LOADING_RRS);
+        par1.setBarMaxValue(ProgressStateHolder.BAR_SUB, fileList2.size(), "");
+        count = 0;
+        for (File file2 : fileList2) {
+            ++count;
+            String s1 = file2.getName();
+            par1.setBarValue(1, count, s1);
+            RRSConfig rrsconfig = new RRSConfig(s1);
+            rrsconfig.file = file2;
+            this.registerResourceSet(RTMResource.RRS, rrsconfig, "dummy_str");
+        }
+
+        TimeTableManager.INSTANCE.load();
+        } finally {
+            NGTFileLoader.endArchiveIndex();
+        }
+
+        par1.loadFinished = true;
+        this.modelLoaded = true;
+    }
+
+    public void registerType(ResourceType type) {
+        boolean isSubType = (type.hasSubType && type.subType != null);
+        if (isSubType) {
+            ResourceSet dummy = this.getNewModelSet(type, new Class[]{});
+            this.dummyMap.put(type.subType, dummy);
+            this.unconstructSets.add(dummy);
+        } else {
+            this.typeMap.put(type.name, type);
+            this.allModelSetMap.put(type, new HashMap<String, ResourceSet>());
+            this.smpModelSetMap.put(type, new HashMap<String, ResourceSet>());
+
+            ResourceSet dummy = this.getNewModelSet(type, new Class[]{});
+            this.dummyMap.put(type.name, dummy);
+        }
+    }
+
+    public ResourceType getType(String name) {
+        return this.typeMap.get(name);
+    }
+
+    public String registerResourceSet(ResourceType type, File file) throws IOException {
+        List<String> json = NGTText.readText(file, null);
+        ResourceConfig resourceconfig = (ResourceConfig) NGTJson.getObjectFromJson(UtilsKt.joinLinesForJsonReading(json), type.cfgClass);
+        resourceconfig.file = file;
+        return this.registerResourceSet(type, resourceconfig, NGTText.append(json, false));
+    }
+
+    public String registerResourceSet(ResourceType type, ResourceConfig cfg, String origJson) {
+        cfg.init();
+        ResourceSet resourceset = this.getNewModelSet(type, new Class[]{type.cfgClass}, cfg);
+        if (resourceset != null) {
+            if (!MainConfig.reduceConstructModelLog) {
+                NGTLog.debug("Registr resource : %s (%s)", cfg.getName(), type.name);
+            } else {
+                NGTLog.trace("Registr resource : %s (%s)", cfg.getName(), type.name);
+            }
+            resourceset.packGeneration = this.getTargetGeneration();
+            modelSetMapLock.writeLock().lock();
+            try {
+                this.target().get(type).put(cfg.getName(), resourceset);
+            } finally {
+                modelSetMapLock.writeLock().unlock();
+            }
+            this.unconstructSets.add(resourceset);
+            resourceset.md5 = EncryptedModel.getMD5(EncryptedModel.formatJson(origJson));
+            return cfg.getName();
+        } else {
+            throw new ModelPackException("Failed to create ResourceSet", cfg.getName());
+        }
+    }
+
+    /**
+     * port (pack manager): bumped when the sets a ResourceState may resolve to changed: a committed reload, and on a
+     * multiplayer client each complete model list from the server (SentAllModels). States resolve again once.
+     */
+    public volatile int resolveEpoch;
+
+    /** port (pack manager): polygon faces of the loaded models (heap estimate before an in-game reload) */
+    public final java.util.concurrent.atomic.AtomicLong liveFaces = new java.util.concurrent.atomic.AtomicLong();
+    private final java.util.concurrent.atomic.AtomicLong stagingFaces = new java.util.concurrent.atomic.AtomicLong();
+
+    /** rough bytes of the current model data: ~340 bytes per face resident (55 packs: 8.3M faces, 2.8 GB) */
+    public long estimateModelDataBytes() {
+        return this.liveFaces.get() * 340L;
+    }
+
+    /** multiplayer client: model names the server uses that are not installed here, "type: name" */
+    public List<String> missingSmpNames() {
+        List<String> missing = new ArrayList<>();
+        synchronized (this.smpNames) {
+            for (Map.Entry<ResourceType, Set<String>> e : this.smpNames.entrySet()) {
+                Map<String, ResourceSet> all = this.allModelSetMap.get(e.getKey());
+                for (String name : e.getValue()) {
+                    if (all == null || !all.containsKey(name)) missing.add(e.getKey().name + ": " + name);
+                }
+            }
+        }
+        return missing;
+    }
+
+    public void sendModelSetsToClient(ServerPlayer player) {
+        int i = 0;
+        for (Map.Entry<ResourceType, Map<String, ResourceSet>> entry : this.allModelSetMap.entrySet()) {
+            for (ResourceSet resourceset : entry.getValue().values()) {
+                ResourceConfig resourceconfig = resourceset.getConfig();
+                jp.ngt.rtm.RTMCore.NETWORK_WRAPPER.sendTo(new jp.ngt.rtm.network.PacketModelSet(i, (entry.getKey()).name, resourceconfig.getName()), player);
+                NGTLog.trace("[RTM] Send model to client : " + resourceconfig.getName());
+                ++i;
+            }
+        }
+        com.anatawa12.fixRtm.network.NetworkHandler.sendPacketEPM(new com.anatawa12.fixRtm.network.SentAllModels(), player);
+    }
+
+    /**
+     * port (deviation from 1.12, user decision 2026-11-11: one broken pack must never stop the rest): a model set
+     * that fails to construct is logged (/rtm packs) and dropped, so lookups get the dummy set as for a model that
+     * is not installed. 1.12 handed the exception to a crash report and never finished model loading.
+     */
+    public void discardFailedSet(ResourceSet set, Throwable t) {
+        if (t instanceof VirtualMachineError) {
+            // out of memory etc. is not a broken pack: crash as 1.12 did instead of skipping every remaining model
+            throw (VirtualMachineError) t;
+        }
+        String name = set.getConfig() == null ? "?" : set.getConfig().getName();
+        File file = set.getConfig() == null ? null : set.getConfig().file;
+        jp.ngt.rtm.compat.pack.PackLoadReport.error("Constructing model " + name
+                + (file == null ? "" : " (source file: " + file + ")") + "; the model is skipped", t);
+        String typeName = "?";
+        modelSetMapLock.writeLock().lock();
+        try {
+            for (Map.Entry<ResourceType, Map<String, ResourceSet>> e : this.target().entrySet()) {
+                if (e.getValue().remove(name, set)) {
+                    typeName = e.getKey().name;
+                }
+            }
+        } finally {
+            modelSetMapLock.writeLock().unlock();
+        }
+        // listed by pack in the log when loading finishes, and noticed once on the first world join (RTMClient)
+        jp.ngt.rtm.compat.pack.PackLoadReport.failedModel(name, typeName, file, t);
+    }
+
+    public void addModelSetName(int count, String typeName, String name) {
+        assert NGTUtil.isSMP() && !NGTUtil.isServer();
+        if (count == 0) {
+            for (Map<String, ResourceSet> map : this.smpModelSetMap.values()) {
+                map.clear();
+            }
+        }
+
+        ResourceType type = this.typeMap.get(typeName);
+        // port (pack manager): the names are kept to map them to the new sets after a pack reload (rebuildSmpMaps)
+        synchronized (this.smpNames) {
+            if (count == 0) {
+                this.smpNames.clear();
+            }
+            if (type != null) {
+                this.smpNames.computeIfAbsent(type, k -> new LinkedHashSet<>()).add(name);
+            }
+        }
+        ResourceSet modelSet = this.allModelSetMap.get(type).get(name);
+        if (modelSet != null) {
+            this.smpModelSetMap.get(type).put(name, modelSet);
+            NGTLog.debug("[RTM] Add model to SMP map : " + name);
+
+            if (modelSet instanceof ModelSetBase) {
+                // 1.12: CollisionHelper.INSTANCE.syncCollisionObj(type, (ModelSetBase) modelSet); inlined here because
+                // the GetCollisionBoxesEvent side of CollisionHelper is mixin.CollisionPartsMixin
+                final ModelSetBase set = (ModelSetBase) modelSet;
+                if (set.getCollisionObj() != null) {
+                    Thread thread = new Thread() {
+                        @Override
+                        public void run() {
+                            set.getCollisionObj().syncCollisionObj(type, set, this);
+                        }
+                    };
+                    // port (user decision 2026-11-13): below normal, like the other pack-loading threads
+                    com.anatawa12.fixRtm.rtm.modelpack.init.LoadThreads.lower(thread);
+                    thread.start();
+                }
+            }
+        }
+    }
+
+    private ResourceSet getNewModelSet(ResourceType type, Class[] parameterTypes, Object... parameters) {
+        try {
+            Constructor cons0 = type.setClass.getConstructor(parameterTypes);
+            return (ResourceSet) cons0.newInstance(parameters);
+        } catch (ReflectiveOperationException e) {
+            String name = "";
+            if (parameters.length > 0) {
+                name = ((ResourceConfig) parameters[0]).getName();
+            }
+            throw new ModelPackException("On construct ModelSet", name, e);
+        }
+    }
+
+    public <T extends ResourceSet> T getResourceSet(ResourceType type, String name) {
+        ResourceType resourcetype = type;
+        if (type.parent != null) {
+            resourcetype = type.parent;
+        }
+
+        boolean flag = NGTUtil.isSMP() && !NGTUtil.isServer();
+        Map<ResourceType, Map<String, ResourceSet>> map = flag ? this.smpModelSetMap : this.allModelSetMap;
+        T t = (T) map.get(resourcetype).get(name);
+        if (t == null) {
+            return (T) DummyModelPackManager.getSet(type, name);
+        }
+        return t;
+    }
+
+    public List<ResourceSet> getModelList(ResourceType type) {
+        if (type.parent != null) {
+            type = type.parent;
+        }
+
+        List<ResourceSet> list = new ArrayList<>();
+        Map<ResourceType, Map<String, ResourceSet>> map = NGTUtil.isSMP() ? this.smpModelSetMap : this.allModelSetMap;
+        list.addAll(map.get(type).values());
+        Collections.sort(list, (o1, o2) -> {
+            return o1.getConfig().getName().compareTo(o2.getConfig().getName());
+        });
+        return list;
+    }
+
+    /**
+     * port (load-time optimization): model files being loaded for the shared model cache. Model sets that use the same
+     * file (car variants of a pack) are constructed side by side on the fixRTM pool, so they all missed the cache and
+     * each parsed the file again; every set but the last kept a private copy (memory) and the parse was repeated
+     * (CPU). Now the later ones wait for the first load and get that model, which is what any set that finds the
+     * file in the cache gets (the 1.12 result when the loads do not overlap). If that load fails, each waiting set
+     * loads the file itself as before, so it gets its own exception.
+     */
+    private final Map<String, java.util.concurrent.FutureTask<IModelNGT>> modelsLoading = new ConcurrentHashMap<>();
+
+    @Environment(EnvType.CLIENT)
+    public IModelNGT loadModel(String modelName, int drawMode, boolean addModelMap, ModelConfig cfg, byte[] md5) {
+        if (addModelMap) {
+            IModelNGT cached = this.modelCache.get(modelName);
+            if (cached != null) {
+                return cached;
+            }
+            java.util.concurrent.FutureTask<IModelNGT> task = new java.util.concurrent.FutureTask<>(
+                    () -> this.loadModel0(modelName, drawMode, true, cfg, md5));
+            java.util.concurrent.FutureTask<IModelNGT> running = this.modelsLoading.putIfAbsent(modelName, task);
+            if (running == null) {
+                try {
+                    task.run();
+                } finally {
+                    this.modelsLoading.remove(modelName, task);
+                }
+                try {
+                    return task.get();
+                } catch (java.util.concurrent.ExecutionException e) {
+                    Throwable t = e.getCause();
+                    if (t instanceof RuntimeException) throw (RuntimeException) t;
+                    if (t instanceof Error) throw (Error) t;
+                    throw new RuntimeException(t); // loadModel0 throws no checked exception
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e); // the task already ran on this thread: get() cannot block
+                }
+            }
+            try {
+                return running.get();
+            } catch (java.util.concurrent.ExecutionException e) {
+                // the first load failed: load it here as the original code did, with this set's own exception
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new ModelPackException("Interrupted while waiting for the model", modelName);
+            }
+        }
+        return this.loadModel0(modelName, drawMode, addModelMap, cfg, md5);
+    }
+
+    @Environment(EnvType.CLIENT)
+    private IModelNGT loadModel0(String modelName, int drawMode, boolean addModelMap, ModelConfig cfg, byte[] md5) {
+        if (addModelMap) {
+            IModelNGT cached = this.modelCache.get(modelName);
+            if (cached != null) {
+                return cached;
+            }
+        }
+
+        VecAccuracy accuracy = (cfg.accuracy == null || cfg.accuracy.equals(VecAccuracy.MEDIUM.toString())) ? VecAccuracy.MEDIUM : VecAccuracy.LOW;
+        String resource = "models/" + modelName;
+        IModelNGT model = null;
+
+        try {
+            if (FileType.CLASS.match(modelName)) {
+                model = jp.ngt.rtm.modelpack.model.RTMClassModels.getModel(modelName);
+            } else if (FileType.NGTO.match(modelName)) {
+                model = new jp.ngt.ngtlib.renderer.model.NGTOModel(new ResourceLocationCustom("minecraft", resource), cfg.scale);
+            } else if (FileType.NGTZ.match(modelName)) {
+                model = new jp.ngt.ngtlib.renderer.model.NGTZModel(new ResourceLocationCustom("minecraft", resource), cfg.scale);
+            } else {
+                model = ModelLoader.loadModel(resource, accuracy, new Object[]{drawMode, md5});
+            }
+        } catch (ModelFormatException e) {
+            throw new ModelFormatException("Can't load model : " + modelName, e);
+        }
+
+        if (model == null) {
+            throw new ModelPackException("Can't find model file", cfg.getName());
+        }
+
+        // port (pack manager): display lists of the model are deleted when a reload replaced this load (PackGLTracker)
+        if (model instanceof jp.ngt.ngtlib.renderer.model.NGTOModel ngto) {
+            ngto.packGeneration = this.getTargetGeneration();
+        } else if (model instanceof jp.ngt.ngtlib.renderer.model.NGTZModel ngtz) {
+            ngtz.packGeneration = this.getTargetGeneration();
+        }
+
+        if (model instanceof PolygonModel poly) {
+            // port (pack manager): face count for the heap estimate (before packing; same list sizes after)
+            long faces = 0L;
+            for (GroupObject g : poly.groupObjects) {
+                if (g != null && g.faces != null) faces += g.faces.size();
+            }
+            (this.loadTarget != null ? this.stagingFaces : this.liveFaces).addAndGet(faces);
+        }
+        if (model instanceof MqoModel || model instanceof com.anatawa12.fixRtm.ngtlib.renderer.model.CachedPolygonModel.CachedModel) {
+            // port (memory): geometry kept in arrays until something other than rendering reads it (PackedGeometry);
+            // also models read from the fixRTM model cache (MQO or OBJ files)
+            PackedGeometry.pack((PolygonModel) model);
+        }
+
+        if (addModelMap) {
+            this.modelCache.put(modelName, model);
+        }
+
+        return model;
+    }
+
+    private static final String DEFAULT_DOMAIN = "minecraft";
+
+    public ResourceLocation getResource(String path) {
+        String domain = DEFAULT_DOMAIN;
+        if (path.contains(":")) {
+            String[] sa = path.split(":");
+            domain = sa[0];
+            path = sa[1];
+        }
+        return this.getResource(domain, path);
+    }
+
+    public ResourceLocation getResource(String domain, String path) {
+        return this.resourceCache.computeIfAbsent(domain, k -> new ConcurrentHashMap<>())
+                .computeIfAbsent(path, p -> new ResourceLocationCustom(domain, p));
+    }
+
+    public String getScript(String fileName) {
+        try {
+            return this.loadScript(fileName);
+        } catch (IOException e) {
+            throw new ModelPackException("Failed to load script", fileName, e);
+        }
+    }
+
+    private String loadScript(String fileName) throws IOException {
+        // not computeIfAbsent: the includes below call loadScript recursively
+        String cached = this.scriptCache.get(fileName);
+        if (cached != null) {
+            return cached;
+        }
+
+        String rawScript = NGTText.append(NGTText.readText(this.getResource(fileName)), true);
+        while (true) {
+            Matcher matcher = SC_INCLUDE.matcher(rawScript);
+            if (matcher.find()) {
+                String path = matcher.group(1);
+                String rep = this.loadScript(path);
+                rawScript = matcher.replaceFirst(Matcher.quoteReplacement(rep));
+            } else {
+                break;
+            }
+        }
+
+        this.scriptCache.put(fileName, rawScript);
+        return rawScript;
+    }
+
+    public void clearCache() {
+        this.modelCache.clear();
+        this.resourceCache.clear();
+        this.scriptCache.clear();
+        this.fileCache.clear();
+        ScriptLoader.clearGroovyCache();
+        jp.apple.appleextended.script.api.gif.ScriptGifRenderer.clearCache();
+    }
+}

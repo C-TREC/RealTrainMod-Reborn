@@ -1,0 +1,12 @@
+{
+	"required": false,
+	"package": "jp.ngt.rtm.mixin.mtr",
+	"plugin": "jp.ngt.rtm.mixin.mtr.MtrMixinPlugin",
+	"compatibilityLevel": "JAVA_17",
+	"mixins": [
+		"MtrDataSyncMixin"
+	],
+	"injectors": {
+		"defaultRequire": 0
+	}
+}

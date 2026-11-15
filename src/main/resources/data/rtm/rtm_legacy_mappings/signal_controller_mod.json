@@ -1,0 +1,6 @@
+{
+  "_comment": "SignalControllerMod (masa300) 1.7.10 / 1.12.2 old-world ids -> the Fabric 1.20.4 port (mod id signalcontrollermod). The tile entity keeps its keys, so it is copied as is. The port also restores these itself (its own LegacyRestore); whichever runs first wins, the result is the same. The pos setting tool keeps its metadata only through the port's own restorer.",
+  "mappings": [
+    {"from": ["SignalControllerMod:ATSController", "signalcontrollermod:signalcontroller"], "block": "signalcontrollermod:signalcontroller", "nbt": "copy", "withItem": true, "itemNbt": "copy"}
+  ]
+}

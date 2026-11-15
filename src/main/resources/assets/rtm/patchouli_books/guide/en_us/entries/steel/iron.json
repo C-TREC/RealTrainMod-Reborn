@@ -1,0 +1,10 @@
+{
+  "name": "Melting Iron",
+  "icon": "minecraft:raw_iron",
+  "category": "rtm:steel",
+  "sortnum": 3,
+  "pages": [
+    {"type": "patchouli:text", "text": "Drop $(item)iron ore$(), $(item)deepslate iron ore$() or $(item)raw iron$() onto coke fluid: each one becomes 1 iron ore fluid.$(br2)When the coke heats it to 1200 degrees or more, it melts into 2-3 $(item)pig iron$() fluids and the rest becomes $(item)slag$() (useless leftovers)."},
+    {"type": "patchouli:text", "text": "$(thing)Scooping$(): right-click pig iron hotter than 1200 with an empty bucket: all fluids of that kind within 1 block are taken at once (up to 16) as a bucket of $(item)Liquefied Metal$(). Right-click the ground with it to pour.$(br2)$(thing)Careful$(): fluids push each other. Make the coke pit wider and roof it, so ore fluids are not pushed out before they melt."}
+  ]
+}

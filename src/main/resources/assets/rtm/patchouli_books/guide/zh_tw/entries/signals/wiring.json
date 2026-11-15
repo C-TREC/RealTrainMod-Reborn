@@ -1,0 +1,14 @@
+{
+  "name": "架線與接線",
+  "icon": "rtm:item_wire",
+  "category": "rtm:signals",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)$(item)礙子(絕緣體)$()：架線的中繼點$(li)$(item)輸入端子$()／$(item)輸出端子$()：把號誌值送進／送出機器$(li)$(item)架線柱子$()：掛線用的柱子$(br2)$(thing)接線$()：拿$(l:parts/engine_motor)線$(/l)右鍵第一個端子或礙子（線會先連在你身上），再右鍵第二個 → 接好，用掉 1 條線（創造模式不用）。最遠 32 格。"},
+    {"type": "patchouli:text", "text": "$(thing)拆線$()：空手右鍵一端，再右鍵另一端。$(br2)拿線右鍵空中可以選線的模型（例如電車線）。$(br2)電車不需要供電也能行駛；架線除了好看，也是傳送號誌的線路。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:insulator"},
+    {"type": "rtm:recipe55", "recipe": "rtm:connector_in"},
+    {"type": "rtm:recipe55", "recipe": "rtm:conector_out"},
+    {"type": "rtm:recipe55", "recipe": "rtm:wire_pillor"}
+  ]
+}

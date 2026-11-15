@@ -1,0 +1,11 @@
+{
+  "name": "パックの導入",
+  "icon": "minecraft:chest",
+  "category": "rtm:packs",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "列車・レール・信号などの見た目は$(item)追加パック$()（モデルパック、たいてい .zip）から来ます。$(br2)$(thing)導入$()：パックを $(item).minecraft/mods$() フォルダに入れてゲームを再起動。mods 内のパックはすべて読み込まれます。"},
+    {"type": "patchouli:text", "text": "$(thing)選んで使いたいときは$()$(l:packs/manager)パック管理$(/l)画面の切り替えボタンで、$(item)resourcepacks/rtm$() フォルダ（zip・jar・フォルダ）から読み込むモードにできます。$(br2)このモードでは有効にしたパックだけが読み込まれます。新しいパックは最初は無効で、上にあるほど優先されます。"},
+    {"type": "patchouli:text", "text": "サーバーでは、サーバーからプレイヤーにパックを配ることもできます（サーバー管理者が有効にします）。サーバーが使うモデルを持っていないと、参加時にチャットで知らせてくれます。"}
+  ]
+}

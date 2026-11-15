@@ -1,0 +1,10 @@
+{
+  "name": "Signals",
+  "icon": "rtm:installed_object{Damage:7}",
+  "category": "rtm:signals",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "A $(item)Signal$() gets a signal value through a $(l:signals/wiring)Connector(Input)$(/l) and shows it:$(li)1 stop$(li)2 restricted$(li)3 caution$(li)4 reduced speed$(li)5 proceed$(li)6 high-speed proceed$(br2)Values usually come from a $(l:signals/detectors)train detector$(/l) or a $(l:signals/converters)signal converter$(/l)."},
+    {"type": "rtm:recipe55", "recipe": "rtm:signal"}
+  ]
+}

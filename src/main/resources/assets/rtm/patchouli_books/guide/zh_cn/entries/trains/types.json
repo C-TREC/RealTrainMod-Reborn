@@ -1,0 +1,12 @@
+{
+  "name": "列车种类",
+  "icon": "rtm:item_train{Damage:1}",
+  "category": "rtm:trains",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)$(item)内燃车$()：用$(l:parts/engine_motor)柴油发动机$(/l)$(li)$(item)电车$()：用$(l:parts/engine_motor)马达$(/l)$(li)$(item)货车$()：用$(l:parts/shaft_wheel)车轴$(/l)$(br2)拿列车物品$(thing)右键空中$() → 选择车型（列出已安装的追加包）。拿着它右键铁轨 → 放上列车；同一条铁轨附近有别的列车时会放不上去。$(br2)电车不需要架线供电也能行驶。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:diesel_car"},
+    {"type": "rtm:recipe55", "recipe": "rtm:electric_car"},
+    {"type": "rtm:recipe55", "recipe": "rtm:freight_car"}
+  ]
+}

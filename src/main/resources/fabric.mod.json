@@ -1,0 +1,33 @@
+{
+	"schemaVersion": 1,
+	"id": "rtm",
+	"version": "${version}",
+	"name": "RealTrainMod:Reborn",
+	"description": "Private port of KaizPatchX (RTM 1.7.10) to Fabric 1.20.4, aiming at unchanged 1.7.10 / 1.12.2 add-on pack compatibility.",
+	"authors": ["ngt5683 (RTM)", "Kai-Z-JP (KaizPatchX)"],
+	"license": "LicenseRef-RTM",
+	"icon": "assets/rtm/icon.png",
+	"environment": "*",
+	"provides": ["mcte"],
+	"entrypoints": {
+		"main": ["jp.ngt.rtm.RTMCore", "jp.ngt.rtm.RTMConfig", "jp.ngt.mcte.MCTE", "jp.apple.appleextended.AppleLib"],
+		"client": ["jp.ngt.rtm.client.RTMClient", "jp.ngt.rtm.client.bench.RenderBench", "jp.ngt.rtm.client.bench.LoadBench", "jp.ngt.rtm.client.bench.HighPolyBench", "jp.ngt.rtm.client.bench.SoundProbe", "jp.apple.appleextended.proxy.ClientProxy"],
+		"modmenu": ["jp.ngt.rtm.client.RTMModMenu"],
+		"jei_mod_plugin": ["jp.ngt.rtm.compat.jei.RTMJeiPlugin"],
+		"rei_client": ["jp.ngt.rtm.compat.rei.RTMReiPlugin"]
+	},
+	"mixins": ["rtm.mixins.json", "rtm.mtr.mixins.json", "rtm.ae.mixins.json", "rtm.fixrtm.mixins.json", "mcte.mixins.json"],
+	"depends": {
+		"fabricloader": ">=0.15.0",
+		"minecraft": "1.20.4",
+		"java": ">=17",
+		"fabric-api": "*",
+		"fabric-language-kotlin": ">=1.10.17+kotlin.1.9.22"
+	},
+	"suggests": {
+		"mtr": "4.0.5",
+		"jei": "*",
+		"roughlyenoughitems": "*",
+		"patchouli": "*"
+	}
+}

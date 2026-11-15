@@ -1,0 +1,13 @@
+{
+  "name": "製鋼の道具",
+  "icon": "rtm:iron_hacksaw",
+  "category": "rtm:steel",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)$(item)金鋸$()：100° 以下に冷えた流体を左クリックしてインゴットに$(li)$(item)パドル$()：銑鉄を右クリックしてかき混ぜる。流体を押し引きもする$(li)$(item)ふいご$()：$(item)スロット$()を右クリックしてコークスに送風。流体を右クリックすると 10° 冷える$(li)$(item)スロット$()：コークス穴（コークス流体を入れる小さな穴）の壁の一面。外側からふいごでクリック$(br2)スロットのレシピにはディスペンサーが 1 個要ります。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:iron_hacksaw"},
+    {"type": "rtm:recipe55", "recipe": "rtm:paddle"},
+    {"type": "rtm:recipe55", "recipe": "rtm:bellows"},
+    {"type": "rtm:recipe55", "recipe": "rtm:slot"}
+  ]
+}

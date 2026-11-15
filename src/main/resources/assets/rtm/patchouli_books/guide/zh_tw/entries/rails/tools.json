@@ -1,0 +1,11 @@
+{
+  "name": "工作鐵撬",
+  "icon": "rtm:crowbar",
+  "category": "rtm:rails",
+  "sortnum": 3,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)工作鐵撬$()是鐵道工人的萬用工具：$(li)右鍵$(item)鐵塊$() → 模型轉換畫面$(li)右鍵$(item)鵝卵石$() → 結構蓋好時把它變成$(l:mass/converter)轉爐$(/l)（量產用的煉鋼爐）$(li)右鍵其他方塊 → 清除同一高度 64×64 範圍內殘留的軌道底座方塊$(li)點列車的轉向架 → $(l:trains/control_panel)連結／解聯$(/l)$(li)點線、售票機、看板、標誌 → 調整位置"},
+    {"type": "patchouli:text", "text": "工作鐵撬不會拆掉軌道。順帶一提，它拿來打架也和鐵劍差不多好用。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:crowbar"}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "引擎、線與馬達",
+  "icon": "rtm:material{Damage:3}",
+  "category": "rtm:parts",
+  "sortnum": 2,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)$(item)引擎$()：鋼板、活塞、紅石、軸、熔爐 → 2 個，用在柴油車，也用在車子、船和飛機$(li)$(item)線$()：紅石 10、鋼錠 5 → 5 條，也用來$(l:signals/wiring)接線$(/l)$(li)$(item)馬達$()：鋼板、線、紅石、鋼錠、軸 → 2 個，用在電車"},
+    {"type": "rtm:recipe55", "recipe": "rtm:engine"},
+    {"type": "rtm:recipe55", "recipe": "rtm:wire"},
+    {"type": "rtm:recipe55", "recipe": "rtm:motor"}
+  ]
+}

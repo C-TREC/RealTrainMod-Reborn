@@ -1,0 +1,6 @@
+{
+  "name": "追加包",
+  "description": "安裝追加包、追加包管理畫面與 /rtm packs 指令。",
+  "icon": "minecraft:chest",
+  "sortnum": 8
+}

@@ -1,0 +1,13 @@
+{
+  "name": "マーカー",
+  "icon": "rtm:marker",
+  "category": "rtm:rails",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "レールの形は$(item)マーカー$()で決まります：$(li)$(item)マーカー$()（赤）：レールの端$(li)斜めのマーカー（斜めのレシピ）：45° の端$(li)$(item)分岐用マーカー$()（青）：$(l:rails/switches)分岐$(/l)用$(br2)$(thing)高さ$()：マーカーを持って空中を右クリックで 0～15 を設定。以後置くマーカーはその高さになります（アイテムが光ります）。"},
+    {"type": "patchouli:text", "text": "$(thing)詳細設定$()：置いたマーカーをマーカーで右クリック → アンカーの方位角・仰角・水平／垂直の長さ・カントを設定。アンカーはワールド内でドラッグもできます。$(br2)アンカーでカーブの形や勾配を調整できます。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:rail_marker"},
+    {"type": "rtm:recipe55", "recipe": "rtm:rail_marker2"},
+    {"type": "rtm:recipe55", "recipe": "rtm:rail_marker_switch"}
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "温度と冷却",
+  "icon": "minecraft:flint_and_steel",
+  "category": "rtm:steel",
+  "sortnum": 5,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(thing)温度の目安$()$(li)火打石で点火：500°$(li)ふいご：1 回 +50°（300°～2000°）$(li)鉱石が銑鉄に：1200° 以上$(li)銑鉄をすくう：1200° 超$(li)鋼にする：熱源 1500° 以上$(li)金鋸で切る：100° 以下"},
+    {"type": "patchouli:text", "text": "$(thing)冷却$()$(li)水中：毎 tick −20°$(li)空気中：約 10 tick ごとに −1°$(li)ふいごで流体を右クリック：−10°$(li)コークス流体は空気中では冷えない$(br2)流体は流れて押し合うので、作業場は壁で囲みましょう。"}
+  ]
+}

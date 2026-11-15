@@ -1,0 +1,12 @@
+{
+  "name": "高爐（銑鐵）",
+  "icon": "rtm:hot_stove_brick",
+  "category": "rtm:mass",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "攪煉爐一次只能做一點點鋼。想要大量的鋼，就要蓋$(l:mass/converter)轉爐$(/l)：用耐火磚和鋼磚蓋的大型煉鋼爐，能把一大爐熔鐵一次煉成鋼。轉爐吃的是$(item)銑鐵$()（液態生鐵方塊），要用高爐做。$(br2)$(thing)要先準備$()：耐火磚和蓄熱格子磚都要$(item)地獄磚$()，得先去一趟地獄。"},
+    {"type": "patchouli:text", "text": "$(thing)做法$()$(li)在$(item)蓄熱格子磚$()旁邊放$(item)岩漿源$()：磚塊會慢慢升溫，熱滿了就在旁邊的空氣格生出$(item)爐火$()（一種特殊的火，丟進去的東西會被熔掉）$(li)把鐵礦和焦炭丟進爐火：每個鐵礦配 2 個焦炭（或 8 個木炭）→ 銑鐵$(br2)焦炭以 2 個為一組計算，最好成對丟。升溫只在玩家附近進行，記得待在旁邊。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:fire_brick"},
+    {"type": "rtm:recipe55", "recipe": "rtm:hot_stove_brick"}
+  ]
+}

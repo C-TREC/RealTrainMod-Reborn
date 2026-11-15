@@ -1,0 +1,11 @@
+{
+  "name": "列车检测器与 ATC",
+  "icon": "rtm:installed_object{Damage:11}",
+  "category": "rtm:signals",
+  "sortnum": 2,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)列车检测器$()：放在铁轨上，有列车在上面时输出 1（停止），否则输出 5（进行）。用电线接到信号机的输入连接器，就是最简单的闭塞。$(br2)$(item)ATC$()：放在铁轨上并接线，把收到的信号值写进下方（最多 8 格）的铁轨，经过的列车就会读到。不需要另外设置。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:train_detector"},
+    {"type": "rtm:recipe55", "recipe": "rtm:atc"}
+  ]
+}

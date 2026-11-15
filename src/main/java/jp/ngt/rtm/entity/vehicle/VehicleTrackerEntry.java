@@ -1,0 +1,64 @@
+/*
+ *
+ *  * AppleExtended
+ *  *
+ *  * Original code (c) 2020 anatawa12 and other contributors.
+ *  * Modifications (c) 2026 Applepie.
+ *  *
+ *  * This file is part of AppleExtended, which is a derivative work of fixRTM.
+ *  * Both are licensed under the GNU Lesser General Public License version 3.
+ *  * See LICENSE.txt in the mod root for full license text.
+ *
+ *
+ */
+
+package jp.ngt.rtm.entity.vehicle;
+
+import jp.ngt.rtm.RTMCore;
+import jp.ngt.rtm.entity.train.EntityBogie;
+import jp.ngt.rtm.network.PacketVehicleMovement;
+import net.minecraft.world.entity.Entity;
+
+/**
+ * port: 1.12 VehicleTrackerEntry replaced the EntityTrackerEntry of vehicles and bogies. The 1.20 counterpart is
+ * {@code ServerEntity}; {@link jp.ngt.rtm.mixin.ServerEntityMixin} runs {@link #sendChanges} instead of the vanilla
+ * update for these entities, with the same behavior as 1.12 {@code updatePlayerList}:
+ * <ul>
+ * <li>passengers changed -> set passengers packet,</li>
+ * <li>every {@code updateFrequency} (FREQ_VEHICLE) ticks, when not riding -> PacketVehicleMovement to all players
+ * (no vanilla move / teleport / velocity packets),</li>
+ * <li>dirty data manager entries -> entity data packet.</li>
+ * </ul>
+ * Player visibility (1.12 isVisibleTo = true, watched chunk) is the 1.20 TrackedEntity rule with the registered
+ * tracking range (RTMEntity, 1024 blocks = 64 chunks, i.e. limited by the view distance and watched chunks).
+ * The spawn data (1.12 PacketNBT.sendToClient(entity, player) on start tracking) is sent by
+ * {@code EntityCustom#startSeenByPlayer} -> syncData.
+ */
+public final class VehicleTrackerEntry {
+    private VehicleTrackerEntry() {
+    }
+
+    /**
+     * @param par1 EntityVehicleBase or EntityBogie
+     * @return true: the tracker of this entity is (now) a vehicle tracker
+     */
+    public static boolean trackingVehicle(Entity par1) {
+        return isVehicle(par1);
+    }
+
+    public static boolean isVehicle(Entity entity) {
+        // fixRTM newEntityTrackerEntry: EntityBogie and EntityVehicleBase
+        return entity instanceof EntityBogie || entity instanceof EntityVehicleBase;
+    }
+
+    /**
+     * the per tick part of 1.12 updatePlayerList that depends on the update counter
+     */
+    public static void sendMovement(Entity trackedEntity, int updateCounter, int updateFrequency) {
+        if (updateCounter % updateFrequency == 0) {
+            if (trackedEntity.getVehicle() == null) {
+                RTMCore.NETWORK_WRAPPER.sendToTracking(new PacketVehicleMovement(trackedEntity, false), trackedEntity); // port: 1.12 sendToAll (clients without the entity only logged it)
+            }
+        }
+    }
+}

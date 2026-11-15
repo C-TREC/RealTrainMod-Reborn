@@ -1,0 +1,14 @@
+{
+  "parent": "rtm:item/mirror_0",
+  "overrides": [
+    { "predicate": { "rtm:meta": 0.0000000000 }, "model": "rtm:item/mirror_0" },
+    { "predicate": { "rtm:meta": 0.0205078125 }, "model": "rtm:item/mirror_21" },
+    { "predicate": { "rtm:meta": 0.0224609375 }, "model": "rtm:item/mirror_23" },
+    { "predicate": { "rtm:meta": 0.0244140625 }, "model": "rtm:item/mirror_25" },
+    { "predicate": { "rtm:meta": 0.0263671875 }, "model": "rtm:item/mirror_27" },
+    { "predicate": { "rtm:meta": 0.0283203125 }, "model": "rtm:item/mirror_29" },
+    { "predicate": { "rtm:meta": 0.0302734375 }, "model": "rtm:item/mirror_31" },
+    { "predicate": { "rtm:meta": 0.0322265625 }, "model": "rtm:item/mirror_33" },
+    { "predicate": { "rtm:meta": 0.0341796875 }, "model": "rtm:item/mirror_35" }
+  ]
+}

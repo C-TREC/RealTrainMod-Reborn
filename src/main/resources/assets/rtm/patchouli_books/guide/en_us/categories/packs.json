@@ -1,0 +1,6 @@
+{
+  "name": "Add-on Packs",
+  "description": "Installing packs, the pack manager screen and /rtm packs.",
+  "icon": "minecraft:chest",
+  "sortnum": 8
+}

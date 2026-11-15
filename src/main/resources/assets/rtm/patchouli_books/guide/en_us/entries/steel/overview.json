@@ -1,0 +1,11 @@
+{
+  "name": "The First Steel Ingot",
+  "icon": "rtm:ingot_steel",
+  "category": "rtm:steel",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "Your first steel is made by hand in a $(l:steel/puddling_furnace)puddling furnace$(/l).$(br2)$(thing)What is that?$() A furnace you build yourself from blocks, not an item you craft: put molten iron (pig iron) next to very hot coke, stir it with a paddle, and the pig iron turns into steel.$(br2)It needs nothing rare, so everyone makes their first steel this way. How to build it, with a preview: $(l:steel/puddling_furnace)Puddling Furnace$(/l)."},
+    {"type": "patchouli:text", "text": "$(thing)The whole process$()$(li)coal -> furnace -> coke$(li)coke placed on the ground becomes a puddle of flowing \"coke fluid\"; light it with flint and steel$(li)blow air in through the slot with the bellows, up to 1900+ degrees$(li)drop iron ore on it: it melts into pig iron$(li)scoop the pig iron up with a bucket, pour it into the furnace and stir it into steel with the paddle$(li)cool it with water, cut it into steel ingots with the hacksaw (left-click)"},
+    {"type": "patchouli:text", "text": "$(thing)You need$()$(li)a furnace and coal$(li)flint and steel, a bucket, a water bucket$(li)$(l:steel/tools)hacksaw, paddle, bellows and slot$(/l) (the slot is the block the bellows blow air through)$(li)iron ore, deepslate iron ore or raw iron$(li)21 cobblestone for the furnace (and 2 slots)$(br2)The puddling furnace needs no fire bricks: no Nether trip yet."}
+  ]
+}

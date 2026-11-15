@@ -1,0 +1,11 @@
+{
+  "name": "安裝追加包",
+  "icon": "minecraft:chest",
+  "category": "rtm:packs",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "列車、軌道、號誌等的外觀都來自$(item)追加包$()（模型包，通常是 .zip 檔）。$(br2)$(thing)安裝$()：把追加包放進 $(item).minecraft/mods$() 資料夾，重新啟動遊戲，mods 裡所有的追加包都會載入。"},
+    {"type": "patchouli:text", "text": "$(thing)想挑著用？$()在$(l:packs/manager)追加包管理$(/l)畫面按切換按鈕，改成從 $(item)resourcepacks/rtm$() 資料夾載入（zip、jar 或資料夾都可以）。$(br2)這個模式下只有啟用的追加包會載入；新放進去的預設停用，排越上面越優先。"},
+    {"type": "patchouli:text", "text": "在伺服器上玩時，伺服器也可以把追加包傳給玩家（要由伺服器管理員開啟）。加入伺服器時，如果伺服器用到你沒有安裝的模型，聊天欄會提醒你。"}
+  ]
+}

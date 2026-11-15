@@ -1,0 +1,12 @@
+{
+  "name": "RTM 的进度路线",
+  "icon": "rtm:item_train{Damage:1}",
+  "category": "rtm:basics",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "RealTrainMod 里几乎所有东西都要用$(item)钢锭$()做，而钢要自己炼。生存模式大致这样走：$(li)用熔炉把煤烧成$(l:steel/coke)焦炭$(/l)（比煤烧得更旺的燃料）$(li)用烧红的焦炭把铁矿$(l:steel/iron)熔成生铁$(/l)$(li)建一座$(l:steel/puddling_furnace)搅炼炉$(/l)，把生铁搅成钢，做出第一批钢锭"},
+    {"type": "patchouli:text", "text": "$(li)把钢锭做成$(l:parts/steel_sheet)零件$(/l)$(li)铺好$(l:rails/laying)铁轨$(/l)、放上$(l:trains/types)列车$(/l)，开出去！$(li)需要大量的钢时，再建一座$(l:mass/converter)转炉$(/l)（用耐火土坯和钢材建的大型炼钢炉）$(br2)搅炼炉和转炉都不是能合成的物品，而是用方块自己搭起来的「结构」，书里有预览可以照着搭。"},
+    {"type": "patchouli:text", "text": "列车、信号和车站设施的外观来自$(l:packs/install)追加包$(/l)（模型包）。RTM 本身只自带几个内置模型，想要更多车型，就去找喜欢的追加包吧。$(br2)每个配方页都画出了材料的摆法，照着放就行。"},
+    {"type": "patchouli:crafting", "recipe": "rtm:guide_book", "text": "把书扔在轨道上弄丢了？没事，用一本书和一个铁锭就能合成出来！（虽然你把书弄丢了也就看不到这页了）"}
+  ]
+}

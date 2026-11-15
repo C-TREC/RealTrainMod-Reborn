@@ -1,0 +1,11 @@
+{
+  "name": "Train Detector and ATC",
+  "icon": "rtm:installed_object{Damage:11}",
+  "category": "rtm:signals",
+  "sortnum": 2,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)Train Detector$(): on a rail it outputs 1 (stop) while a train is on it, otherwise 5 (proceed). Wire it to a signal's input connector: the simplest block signal.$(br2)$(item)ATC$(): placed on a rail and wired, it writes the value it receives into the rail below (up to 8 blocks down), where passing trains read it. Nothing to set up."},
+    {"type": "rtm:recipe55", "recipe": "rtm:train_detector"},
+    {"type": "rtm:recipe55", "recipe": "rtm:atc"}
+  ]
+}

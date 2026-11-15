@@ -1,0 +1,17 @@
+{
+  "name": "Converter",
+  "icon": "rtm:steel_material",
+  "category": "rtm:mass",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "Materials: 41 $(l:mass/blast_furnace)Fire Bricks$(/l), 104 $(l:parts/steel_sheet)Steel Material$(/l) (4 steel sheets make 2, about 208 steel ingots in all), 1 cobblestone and a $(l:rails/tools)crowbar$(/l).$(br2)Build it layer by layer as below, then right-click the bottom $(item)cobblestone$() with the crowbar -> the whole structure becomes a converter. It can face any of the 4 directions.$(br2)Seen from the cobblestone, \"sides\" means east and west:"},
+    {"type": "patchouli:text", "text": "$(thing)Layer 1$() (the cobblestone's layer)$(li)center: 1 cobblestone$(li)3 blocks out on both sides: a row of 3 steel material each, 6 in all$(br2)$(thing)Layer 2$()$(li)center 3x3: 9 steel material$(li)3 blocks out on both sides: 3 each, 6 in all$(br2)15 steel material."},
+    {"type": "patchouli:text", "text": "$(thing)Layers 3 and 4$() (the same)$(li)center 3x3: fire bricks (layer 3: all 9; layer 4: 8, the middle left empty)$(li)a ring of steel material around the bricks: 3 north, 3 south, 3 east, 3 west, 12 in all$(li)3 blocks out on both sides: 3 each, 6 in all$(br2)18 steel material per layer."},
+    {"type": "patchouli:text", "text": "$(thing)Layer 5$() (the converter's core appears in its middle)$(li)a ring of 8 fire bricks, middle empty$(li)a ring of 12 steel material around it$(li)the middle of the rows 3 blocks out on both sides: 1 each, 2 in all$(br2)14 steel material.$(br2)$(thing)Layer 6$()$(li)8 fire bricks$(li)12 steel material around them$(li)one more steel material further out on the spout side (south)$(br2)13 steel material."},
+    {"type": "patchouli:text", "text": "$(thing)Layer 7$()$(li)8 fire bricks$(li)12 steel material around them$(br2)$(thing)Layer 8$() (top)$(li)the outer ring of the center 3x3: 8 steel material; the middle stays open as the inlet for the pig iron$(br2)In all: steel material 6+15+18+18+14+13+12+8 = 104, fire bricks 9+8x4 = 41. The preview's \"Visualize\" button projects it into the world: just build along."},
+    {"type": "patchouli:multiblock", "multiblock_id": "rtm:converter", "name": "Converter", "text": "The cobblestone in the middle is the start: click it with the crowbar."},
+    {"type": "patchouli:text", "text": "$(thing)Making steel$()$(li)pour pig iron in through the top: it starts reacting above 540 units (about 34 full blocks, roughly 540 iron ores)$(li)reaction time = amount x 16 ticks (about 7 minutes when full)$(li)then give any shell block a redstone signal -> it tilts and pours out liquid steel"},
+    {"type": "patchouli:text", "text": "$(thing)Tapping$()$(li)leave a large flat area below the spout so the steel can spread$(li)thin liquid steel solidifies into steel plate blocks, then cools slowly$(li)$(thing)right-click$() a cooled steel plate block with the hacksaw -> 1 steel ingot$(li)liquid steel explodes in water!$(li)breaking any block of the converter removes the whole structure and drops 208 steel ingots (fire bricks are not returned)"},
+    {"type": "rtm:recipe55", "recipe": "rtm:steel_material"}
+  ]
+}

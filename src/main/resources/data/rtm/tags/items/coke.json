@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "rtm:coke",
+    {
+      "id": "#c:coal_coke",
+      "required": false
+    },
+    {
+      "id": "#c:coke",
+      "required": false
+    }
+  ]
+}

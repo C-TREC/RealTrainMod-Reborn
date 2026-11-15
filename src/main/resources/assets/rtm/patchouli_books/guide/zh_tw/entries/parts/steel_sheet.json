@@ -1,0 +1,11 @@
+{
+  "name": "鋼板與鋼磚",
+  "icon": "rtm:material{Damage:8}",
+  "category": "rtm:parts",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)鋼板$()是大部分零件的基本材料：5×5 合成格最下面一排放 5 個鋼錠 → 5 片鋼板（要用 RTM專用工作台）。$(br2)$(item)鋼磚$()：2×2 鋼板 → 2 個，之後蓋$(l:mass/converter)轉爐$(/l)（量產用的大型煉鋼爐）會用到。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:steel_slab"},
+    {"type": "rtm:recipe55", "recipe": "rtm:steel_material"}
+  ]
+}

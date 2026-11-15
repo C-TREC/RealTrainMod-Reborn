@@ -1,0 +1,13 @@
+{
+  "name": "鐵道標記",
+  "icon": "rtm:marker",
+  "category": "rtm:rails",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "軌道的形狀由$(item)標記$()決定：$(li)$(item)鐵道標記$()（紅）：軌道的端點$(li)斜向的鐵道標記（對角線配方）：斜 45° 的端點$(li)$(item)分叉標記$()（藍）：做$(l:rails/switches)道岔$(/l)用$(br2)$(thing)高度$()：拿標記右鍵空中可以設定 0～15 的高度，之後放的標記就是這個高度（物品會發光）。"},
+    {"type": "patchouli:text", "text": "$(thing)細部設定$()：拿標記右鍵已經放好的標記 → 設定錨點的方位角、俯仰角、水平與垂直長度、超高（cant）。錨點也可以直接在世界裡拖曳。$(br2)用錨點就能調整曲線的形狀和坡度。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:rail_marker"},
+    {"type": "rtm:recipe55", "recipe": "rtm:rail_marker2"},
+    {"type": "rtm:recipe55", "recipe": "rtm:rail_marker_switch"}
+  ]
+}

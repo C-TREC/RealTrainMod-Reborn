@@ -1,0 +1,12 @@
+{
+  "name": "How RTM Progresses",
+  "icon": "rtm:item_train{Damage:1}",
+  "category": "rtm:basics",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "Almost everything in RealTrainMod is made from $(item)steel ingots$(), and you make the steel yourself. The survival path:$(li)burn coal into $(l:steel/coke)coke$(/l) (a fuel that burns hotter than coal) in a furnace$(li)use the hot coke to $(l:steel/iron)melt iron ore into pig iron$(/l)$(li)build a $(l:steel/puddling_furnace)puddling furnace$(/l) and stir the pig iron into your first steel"},
+    {"type": "patchouli:text", "text": "$(li)turn it into $(l:parts/steel_sheet)parts$(/l)$(li)lay $(l:rails/laying)rails$(/l), put a $(l:trains/types)train$(/l) on them and off you go!$(li)when you need lots of steel, build a $(l:mass/converter)converter$(/l) (a big steel furnace of fire bricks and steel material)$(br2)Neither furnace is an item you craft: both are structures you build from blocks, and this book has previews to build along."},
+    {"type": "patchouli:text", "text": "Trains, signals and station facilities get their looks from $(l:packs/install)add-on packs$(/l) (model packs). RTM itself only ships a few built-in models: for more trains, go find packs you like.$(br2)Every recipe page shows where the materials go: just copy it."},
+    {"type": "patchouli:crafting", "recipe": "rtm:guide_book", "text": "Dropped the book on the tracks and lost it? No problem: one book and one iron ingot craft a new one! (Then again, if you lost it, you are not reading this page.)"}
+  ]
+}

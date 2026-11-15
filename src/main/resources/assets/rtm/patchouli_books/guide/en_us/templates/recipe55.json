@@ -1,0 +1,11 @@
+{
+  "components": [
+    {
+      "type": "patchouli:custom",
+      "class": "jp.ngt.rtm.compat.patchouli.Recipe55Component",
+      "recipe": "#recipe",
+      "x": 0,
+      "y": 0
+    }
+  ]
+}

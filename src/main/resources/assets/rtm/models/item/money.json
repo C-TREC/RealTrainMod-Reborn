@@ -1,0 +1,14 @@
+{
+  "parent": "rtm:item/money_0",
+  "overrides": [
+    { "predicate": { "rtm:meta": 0.0000000000 }, "model": "rtm:item/money_0" },
+    { "predicate": { "rtm:meta": 0.0009765625 }, "model": "rtm:item/money_1" },
+    { "predicate": { "rtm:meta": 0.0019531250 }, "model": "rtm:item/money_2" },
+    { "predicate": { "rtm:meta": 0.0029296875 }, "model": "rtm:item/money_3" },
+    { "predicate": { "rtm:meta": 0.0039062500 }, "model": "rtm:item/money_4" },
+    { "predicate": { "rtm:meta": 0.0048828125 }, "model": "rtm:item/money_5" },
+    { "predicate": { "rtm:meta": 0.0058593750 }, "model": "rtm:item/money_6" },
+    { "predicate": { "rtm:meta": 0.0068359375 }, "model": "rtm:item/money_7" },
+    { "predicate": { "rtm:meta": 0.0078125000 }, "model": "rtm:item/money_8" }
+  ]
+}

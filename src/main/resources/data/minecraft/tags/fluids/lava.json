@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "rtm:pig_iron_l",
+    "rtm:steel_l",
+    "rtm:slag"
+  ]
+}

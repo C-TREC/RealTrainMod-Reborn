@@ -1,0 +1,11 @@
+{
+  "name": "Switches",
+  "icon": "rtm:marker_switch",
+  "category": "rtm:rails",
+  "sortnum": 2,
+  "pages": [
+    {"type": "patchouli:text", "text": "Combine $(item)Marker Switches$() (blue) with Markers, then right-click with a rail:$(li)turnout: 2 red + 1 blue$(li)single crossover: 2 red + 2 blue$(li)double crossover: 4 blue$(li)diamond crossing: 4 blue in a cross$(li)turntable: 2 blue on a straight line (an odd number of blocks, markers included)"},
+    {"type": "patchouli:text", "text": "$(thing)Throwing a switch$(): a redstone signal at the switch's root rail block sends trains onto the diverging track; no signal -> straight. Turntables also turn with redstone.$(br2)$(item)Point$(): right-click toggles it; it gives redstone 15 (strong power). Put it next to the switch root or run redstone there. Click it with the crowbar to flip which way its lever swings."},
+    {"type": "rtm:recipe55", "recipe": "rtm:point"}
+  ]
+}

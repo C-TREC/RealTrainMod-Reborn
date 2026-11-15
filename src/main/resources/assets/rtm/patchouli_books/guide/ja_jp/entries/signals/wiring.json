@@ -1,0 +1,14 @@
+{
+  "name": "架線と配線",
+  "icon": "rtm:item_wire",
+  "category": "rtm:signals",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)$(item)碍子$()：架線の中継点$(li)$(item)入力コネクター$()／$(item)出力コネクター$()：信号値を機器に入れる／出す$(li)$(item)架線柱$()：ワイヤを掛ける柱$(br2)$(thing)接続$()：$(l:parts/engine_motor)ワイヤ$(/l)で 1 つ目のコネクターか碍子を右クリック（ワイヤが体につながる）、続けて 2 つ目 → 接続、ワイヤ 1 本消費（クリエイティブを除く）。最大 32 ブロック。"},
+    {"type": "patchouli:text", "text": "$(thing)切断$()：素手で片方、続けてもう片方を右クリック。$(br2)ワイヤで空中を右クリックするとワイヤのモデル（架線など）を選べます。$(br2)電車は給電なしで走ります。架線は見た目と、信号を伝える線です。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:insulator"},
+    {"type": "rtm:recipe55", "recipe": "rtm:connector_in"},
+    {"type": "rtm:recipe55", "recipe": "rtm:conector_out"},
+    {"type": "rtm:recipe55", "recipe": "rtm:wire_pillor"}
+  ]
+}

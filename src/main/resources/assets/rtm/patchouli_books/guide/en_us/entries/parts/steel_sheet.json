@@ -1,0 +1,11 @@
+{
+  "name": "Steel Sheets and Steel Material",
+  "icon": "rtm:material{Damage:8}",
+  "category": "rtm:parts",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)Steel Sheets$() are the base of most parts: 5 steel ingots in the bottom row of a 5x5 grid -> 5 sheets (RTM Workbench only).$(br2)$(item)Steel Material$(): 2x2 steel sheets -> 2, needed later for the $(l:mass/converter)converter$(/l) (the big furnace for mass production)."},
+    {"type": "rtm:recipe55", "recipe": "rtm:steel_slab"},
+    {"type": "rtm:recipe55", "recipe": "rtm:steel_material"}
+  ]
+}

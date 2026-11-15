@@ -1,0 +1,11 @@
+{
+  "name": "Crowbar",
+  "icon": "rtm:crowbar",
+  "category": "rtm:rails",
+  "sortnum": 3,
+  "pages": [
+    {"type": "patchouli:text", "text": "The $(item)Crowbar$() is the railway worker's all-purpose tool:$(li)right-click an $(item)iron block$() -> model converter screen$(li)right-click $(item)cobblestone$() -> turns a finished structure into a $(l:mass/converter)converter$(/l) (the mass production furnace)$(li)right-click any other block -> removes leftover rail base blocks in a 64x64 area at that height$(li)click a train's bogie -> $(l:trains/control_panel)couple / uncouple$(/l)$(li)click wires, ticket vendors, sign boards, signs -> adjust their position"},
+    {"type": "patchouli:text", "text": "The crowbar does not remove rails. By the way, in a fight it is about as good as an iron sword."},
+    {"type": "rtm:recipe55", "recipe": "rtm:crowbar"}
+  ]
+}

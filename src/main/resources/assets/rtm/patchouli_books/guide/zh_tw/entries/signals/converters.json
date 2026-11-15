@@ -1,0 +1,13 @@
+{
+  "name": "信號變換器",
+  "icon": "rtm:signal_converter",
+  "category": "rtm:signals",
+  "sortnum": 3,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)$(item)RS to Signal$()：有紅石時輸出一個設定值，沒有時輸出另一個（右鍵設定）$(li)$(item)Signal to RS$()：輸入的號誌和設定值比較（= ≥ > ≤ < ≠），成立時輸出紅石 15（右鍵設定）$(li)$(item)+1$()：輸入大於 0 時輸出「輸入 + 1」$(li)$(item)−1$()：輸入大於 1 時輸出「輸入 − 1」$(li)$(item)無線紅石$()：用頻道共享號誌，並讓所在區塊保持載入（沒有配方）"},
+    {"type": "rtm:recipe55", "recipe": "rtm:signal_converter_s"},
+    {"type": "rtm:recipe55", "recipe": "rtm:signal_converter_rs"},
+    {"type": "rtm:recipe55", "recipe": "rtm:signal_converter_increment"},
+    {"type": "rtm:recipe55", "recipe": "rtm:signal_converter_decrement"}
+  ]
+}

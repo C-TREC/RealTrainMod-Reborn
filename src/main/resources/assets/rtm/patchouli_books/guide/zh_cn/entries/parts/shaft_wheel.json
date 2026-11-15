@@ -1,0 +1,11 @@
+{
+  "name": "车轴与车轮",
+  "icon": "rtm:material",
+  "category": "rtm:parts",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)车轴$()：3 个钢锭竖排 → 3 根（普通工作台也能做）。$(br2)$(item)车轮$()：20 个钢锭排成圆形 → 4 个。$(br2)一个转向架要 4 个车轮，一辆列车有 2 个转向架，光车轮就要 40 个钢锭。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:shaft"},
+    {"type": "rtm:recipe55", "recipe": "rtm:sheel"}
+  ]
+}

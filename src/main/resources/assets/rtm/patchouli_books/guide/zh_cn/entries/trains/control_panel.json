@@ -1,0 +1,11 @@
+{
+  "name": "控制面板与连挂",
+  "icon": "rtm:item_motorman",
+  "category": "rtm:trains",
+  "sortnum": 2,
+  "pages": [
+    {"type": "patchouli:text", "text": "乘车时按$(item)物品栏键$()（E）打开$(item)控制面板$()，有玩家物品栏、设置、功能、编组四个标签页。$(br2)$(thing)区块加载$()：在面板把「区块加载器」设成 1～8，列车会让周围的区块保持加载，走远了也会继续跑；存档重开后也一样。"},
+    {"type": "patchouli:text", "text": "$(thing)连挂车厢$()：拿撬棍点车厢一端的转向架 → 连挂模式；再点一次 → 列车以控制器 1 级自动往那头前进去连挂。点已经连挂的一端 → 解挂。$(br2)$(thing)司机$()：拿$(item)司机$()右键转向架，让 NPC 坐上驾驶座（会用掉）；右键地面则是生成一个。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:motorman"}
+  ]
+}

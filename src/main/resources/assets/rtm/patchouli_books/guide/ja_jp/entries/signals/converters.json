@@ -1,0 +1,13 @@
+{
+  "name": "信号変換器",
+  "icon": "rtm:signal_converter",
+  "category": "rtm:signals",
+  "sortnum": 3,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)$(item)RS to Signal$()：レッドストーンがあるときと無いときで別の設定値を出力（右クリックで設定）$(li)$(item)Signal to RS$()：入力と設定値を比較（= ≥ > ≤ < ≠）し、成立で強度 15（右クリックで設定）$(li)$(item)+1$()：入力 > 0 なら入力 + 1$(li)$(item)-1$()：入力 > 1 なら入力 − 1$(li)$(item)無線$()：チャンネルで信号を共有し、そのチャンクを読み込み続ける（レシピなし）"},
+    {"type": "rtm:recipe55", "recipe": "rtm:signal_converter_s"},
+    {"type": "rtm:recipe55", "recipe": "rtm:signal_converter_rs"},
+    {"type": "rtm:recipe55", "recipe": "rtm:signal_converter_increment"},
+    {"type": "rtm:recipe55", "recipe": "rtm:signal_converter_decrement"}
+  ]
+}

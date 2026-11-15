@@ -1,0 +1,12 @@
+{
+  "name": "发动机、电线与马达",
+  "icon": "rtm:material{Damage:3}",
+  "category": "rtm:parts",
+  "sortnum": 2,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)$(item)柴油发动机$()：钢板、活塞、红石、车轴、熔炉 → 2 个，用于内燃车，也用于汽车、船和飞机$(li)$(item)电线$()：红石 10、钢锭 5 → 5 根，也用来$(l:signals/wiring)接线$(/l)$(li)$(item)马达$()：钢板、电线、红石、钢锭、车轴 → 2 个，用于电车"},
+    {"type": "rtm:recipe55", "recipe": "rtm:engine"},
+    {"type": "rtm:recipe55", "recipe": "rtm:wire"},
+    {"type": "rtm:recipe55", "recipe": "rtm:motor"}
+  ]
+}

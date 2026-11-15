@@ -1,0 +1,732 @@
+package jp.ngt.ngtlib.renderer.compat;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+
+import java.nio.FloatBuffer;
+import java.nio.IntBuffer;
+
+/**
+ * Stand-in for LWJGL2's {@code org.lwjgl.opengl.GL11} as used by 1.7.10 / 1.12.2 code and add-on pack scripts.
+ * Extends the real LWJGL3 class so every constant and every call this layer does not emulate still resolves;
+ * fixed-function calls (matrices, current colour, enable bits, immediate mode, display lists) go to {@link LegacyGL}.
+ * Method names/signatures follow LWJGL2 (e.g. {@code glGetFloat(int, FloatBuffer)}, {@code glMultMatrix}).
+ * Scripts reach this class through the class alias {@code org.lwjgl.opengl.GL11}.
+ */
+@Environment(EnvType.CLIENT)
+public class GL11 extends org.lwjgl.opengl.GL11 {
+    protected GL11() {
+    }
+
+    // ---- matrices
+    public static void glMatrixMode(int mode) { LegacyGL.matrixMode(mode); }
+    public static void glPushMatrix() { LegacyGL.pushMatrix(); }
+    public static void glPopMatrix() { LegacyGL.popMatrix(); }
+    public static void glLoadIdentity() { LegacyGL.loadIdentity(); }
+    public static void glTranslatef(float x, float y, float z) { LegacyGL.translate(x, y, z); }
+    public static void glTranslated(double x, double y, double z) { LegacyGL.translate((float) x, (float) y, (float) z); }
+    public static void glRotatef(float a, float x, float y, float z) { LegacyGL.rotate(a, x, y, z); }
+    public static void glRotated(double a, double x, double y, double z) { LegacyGL.rotate((float) a, (float) x, (float) y, (float) z); }
+    public static void glScalef(float x, float y, float z) { LegacyGL.scale(x, y, z); }
+    public static void glScaled(double x, double y, double z) { LegacyGL.scale((float) x, (float) y, (float) z); }
+    public static void glMultMatrix(FloatBuffer m) { LegacyGL.multMatrix(m); }
+    public static void glMultMatrixf(FloatBuffer m) { LegacyGL.multMatrix(m); }
+    public static void glLoadMatrix(FloatBuffer m) { LegacyGL.loadMatrix(m); }
+    public static void glLoadMatrixf(FloatBuffer m) { LegacyGL.loadMatrix(m); }
+    public static void glOrtho(double l, double r, double b, double t, double n, double f) { LegacyGL.ortho(l, r, b, t, n, f); }
+
+    // ---- current colour
+    public static void glColor3f(float r, float g, float b) { color(r, g, b, 1.0F); }
+    public static void glColor4f(float r, float g, float b, float a) { color(r, g, b, a); }
+    public static void glColor3d(double r, double g, double b) { color((float) r, (float) g, (float) b, 1.0F); }
+    public static void glColor4d(double r, double g, double b, double a) { color((float) r, (float) g, (float) b, (float) a); }
+    public static void glColor3ub(byte r, byte g, byte b) { color((r & 255) / 255.0F, (g & 255) / 255.0F, (b & 255) / 255.0F, 1.0F); }
+    public static void glColor4ub(byte r, byte g, byte b, byte a) { color((r & 255) / 255.0F, (g & 255) / 255.0F, (b & 255) / 255.0F, (a & 255) / 255.0F); }
+
+    // signed byte components: (2c + 1) / 255, as the GL 1.x spec maps GL_BYTE colours
+    public static void glColor3b(byte r, byte g, byte b) { color(sb(r), sb(g), sb(b), 1.0F); }
+    public static void glColor4b(byte r, byte g, byte b, byte a) { color(sb(r), sb(g), sb(b), sb(a)); }
+
+    private static float sb(byte c) {
+        return (2 * c + 1) / 255.0F;
+    }
+
+    private static void color(float r, float g, float b, float a) {
+        if (mesh != null) {
+            mesh.color((int) (r * 255), (int) (g * 255), (int) (b * 255), (int) (a * 255));
+        } else {
+            LegacyGL.color(r, g, b, a);
+        }
+    }
+
+    // ---- capabilities / state
+    // capabilities the layer does not draw: core-profile ones go to GL, fixed-function-only ones are only remembered
+    // (GL would answer GL_INVALID_ENUM and change nothing), see LegacyGL#setOtherCapability
+    public static void glEnable(int cap) {
+        if (!LegacyGL.setCapability(cap, true)) LegacyGL.setOtherCapability(cap, true);
+    }
+
+    public static void glDisable(int cap) {
+        if (!LegacyGL.setCapability(cap, false)) LegacyGL.setOtherCapability(cap, false);
+    }
+
+    public static boolean glIsEnabled(int cap) { return LegacyGL.isEnabled(cap); }
+    public static void glBlendFunc(int src, int dst) { LegacyGL.blendFunc(src, dst); }
+    public static void glAlphaFunc(int func, float ref) { LegacyGL.alphaFunc(func, ref); }
+    public static void glDepthMask(boolean flag) { LegacyGL.depthMask(flag); }
+    public static void glDepthFunc(int func) { LegacyGL.depthFunc(func); }
+    public static void glColorMask(boolean r, boolean g, boolean b, boolean a) { LegacyGL.colorMask(r, g, b, a); }
+    public static void glPolygonOffset(float factor, float units) { LegacyGL.polygonOffset(factor, units); }
+    // smooth shading is always on in the shader; the mode is only kept for glGetInteger(GL_SHADE_MODEL)
+    private static int shadeModel = org.lwjgl.opengl.GL11.GL_SMOOTH;
+    public static void glShadeModel(int mode) { shadeModel = mode; }
+    // GL_MODULATE is the only mode reproduced; the mode is only kept for glGetTexEnvi(GL_TEXTURE_ENV_MODE)
+    private static int texEnvMode = org.lwjgl.opengl.GL11.GL_MODULATE;
+    public static void glTexEnvi(int target, int pname, int param) { if (pname == GL_TEXTURE_ENV_MODE) texEnvMode = param; }
+    public static int glGetTexEnvi(int target, int pname) { return pname == GL_TEXTURE_ENV_MODE ? texEnvMode : 0; }
+    public static void glTexParameteri(int target, int pname, int param) { LegacyGL.texParameter(target, pname, param); }
+    public static void glTexEnvf(int target, int pname, float param) { }
+    public static void glLineWidth(float width) { RenderSystem.lineWidth(width); }
+    public static void glPushAttrib(int mask) { LegacyGL.pushAttrib(); }
+    public static void glPopAttrib() { LegacyGL.popAttrib(); }
+    public static void glBindTexture(int target, int texture) { LegacyGL.bindTexture(texture); }
+    // GL_SELECT name stack: not in the core profile; picking is not emulated (GLHelper.finishMousePicking reports 0 hits)
+    public static void glLoadName(int name) { LegacyGL.loadName(name); }
+    public static void glPushName(int name) { LegacyGL.pushName(name); }
+    public static void glPopName() { LegacyGL.popName(); }
+    public static void glInitNames() { LegacyGL.initNames(); }
+    public static int glGetError() { return GL_NO_ERROR; }
+
+    public static int glGetInteger(int pname) {
+        return switch (pname) {
+            case GL_MATRIX_MODE -> LegacyGL.getMatrixMode();
+            case GL_TEXTURE_BINDING_2D -> LegacyGL.boundTexture();
+            // fixed-function state (GL_INVALID_ENUM in the core profile): from the legacy state
+            case GL_ALPHA_TEST_FUNC -> LegacyGL.alphaFuncGL();
+            case GL_MODELVIEW_STACK_DEPTH -> LegacyGL.stackDepth(GL_MODELVIEW);
+            case GL_PROJECTION_STACK_DEPTH -> LegacyGL.stackDepth(GL_PROJECTION);
+            case GL_TEXTURE_STACK_DEPTH -> LegacyGL.stackDepth(GL_TEXTURE);
+            case GL_ATTRIB_STACK_DEPTH -> LegacyGL.attribStackDepth();
+            case GL_SHADE_MODEL -> shadeModel;
+            default -> org.lwjgl.opengl.GL11.glGetInteger(pname);
+        };
+    }
+
+    /** LWJGL2 / LWJGL3 single-value form (scripts: glGetFloat(GL_ALPHA_TEST_REF)) */
+    public static float glGetFloat(int pname) {
+        if (pname == GL_ALPHA_TEST_REF) return LegacyGL.alphaRefGL();
+        FloatBuffer out = org.lwjgl.BufferUtils.createFloatBuffer(16);
+        glGetFloat(pname, out);
+        return out.get(0);
+    }
+
+    // last glNormal3f, for glGetFloat(GL_CURRENT_NORMAL) (fixed-function state, GL_INVALID_ENUM in the core profile)
+    private static float normalX, normalY, normalZ = 1.0F;
+
+    public static void glGetInteger(int pname, IntBuffer out) {
+        out.put(out.position(), glGetInteger(pname));
+    }
+
+    public static void glGetFloat(int pname, FloatBuffer out) {
+        if (pname == GL_CURRENT_COLOR) {
+            float[] c = LegacyGL.getColor();
+            for (int i = 0; i < 4; i++) out.put(out.position() + i, c[i]);
+        } else if (pname == GL_ALPHA_TEST_REF) {
+            out.put(out.position(), LegacyGL.alphaRefGL());
+        } else if (pname == GL_CURRENT_NORMAL) {
+            out.put(out.position(), normalX).put(out.position() + 1, normalY).put(out.position() + 2, normalZ);
+        } else if (!LegacyGL.getMatrix(pname, out)) {
+            org.lwjgl.opengl.GL11.glGetFloatv(pname, out);
+        }
+    }
+
+    public static boolean glGetBoolean(int pname) {
+        return org.lwjgl.opengl.GL11.glGetBoolean(pname);
+    }
+
+    // ---- immediate mode
+    private static LegacyGL.Mesh mesh;
+
+    public static void glBegin(int mode) {
+        mesh = LegacyGL.begin(mode);
+        // current lightmap coordinates for vertices before a lightmap change inside this glBegin (only used if one
+        // happens, see immediateLightmap)
+        mesh.currentLight(((int) OpenGlHelper.lastBrightnessY << 16) | ((int) OpenGlHelper.lastBrightnessX & 0xFFFF));
+    }
+
+    /**
+     * glMultiTexCoord2f(lightmapTexUnit, ...) between glBegin and glEnd: in GL the lightmap coordinate is a per-vertex
+     * attribute (the current value when glVertex is called). 1.12 / KaizPatchX rails set one brightness per rail
+     * segment inside a single glBegin(GL_TRIANGLES) (RailPartsRenderer#tessellateParts); as a uniform only the last
+     * segment's light was used for the whole rail.
+     */
+    static void immediateLightmap(int packed) {
+        if (mesh != null) mesh.brightness(packed);
+    }
+
+    public static void glEnd() {
+        if (mesh != null) {
+            LegacyGL.Mesh m = mesh;
+            mesh = null;
+            m.end();
+        }
+    }
+
+    public static void glVertex2f(float x, float y) { if (mesh != null) mesh.vertex(x, y, 0.0); }
+    public static void glVertex3f(float x, float y, float z) { if (mesh != null) mesh.vertex(x, y, z); }
+    public static void glVertex3d(double x, double y, double z) { if (mesh != null) mesh.vertex(x, y, z); }
+    public static void glTexCoord2f(float u, float v) { if (mesh != null) mesh.tex(u, v); }
+    public static void glTexCoord2d(double u, double v) { if (mesh != null) mesh.tex((float) u, (float) v); }
+    public static void glTexCoord4f(float s, float t, float r, float q) { if (mesh != null) mesh.tex(s / q, t / q); }
+    public static void glNormal3f(float x, float y, float z) {
+        normalX = x;
+        normalY = y;
+        normalZ = z;
+        if (mesh != null) mesh.normal(x, y, z);
+    }
+
+    // ---- display lists
+    public static int glGenLists(int range) { return LegacyGL.genLists(range); }
+    public static boolean glIsList(int list) { return LegacyGL.isList(list); }
+    public static void glNewList(int list, int mode) { LegacyGL.newList(list, mode); }
+    public static void glEndList() { LegacyGL.endList(); }
+    public static void glCallList(int list) { LegacyGL.callList(list); }
+    public static void glDeleteLists(int list, int range) { LegacyGL.deleteLists(list, range); }
+
+    // ---- constants
+    // Nashorn (dynalink) exposes only the static members a class declares itself: without these, a script's
+    // GL11.GL_TEXTURE_2D on this class (reached through the org.lwjgl.opengl.GL11 alias) was undefined, passed as 0
+    // (glEnable(0) -> GL_INVALID_ENUM, glBlendFunc(0, 0), Tessellator mode 0 ...). Every LWJGL3 GL11 constant (own and
+    // GL11C) redeclared with the same value; generated by tools/GenGL11Constants.java (regenerate when LWJGL changes).
+    // BEGIN GENERATED GL11 CONSTANTS
+    public static final int GL_2D = org.lwjgl.opengl.GL11.GL_2D;
+    public static final int GL_2_BYTES = org.lwjgl.opengl.GL11.GL_2_BYTES;
+    public static final int GL_3D = org.lwjgl.opengl.GL11.GL_3D;
+    public static final int GL_3D_COLOR = org.lwjgl.opengl.GL11.GL_3D_COLOR;
+    public static final int GL_3D_COLOR_TEXTURE = org.lwjgl.opengl.GL11.GL_3D_COLOR_TEXTURE;
+    public static final int GL_3_BYTES = org.lwjgl.opengl.GL11.GL_3_BYTES;
+    public static final int GL_4D_COLOR_TEXTURE = org.lwjgl.opengl.GL11.GL_4D_COLOR_TEXTURE;
+    public static final int GL_4_BYTES = org.lwjgl.opengl.GL11.GL_4_BYTES;
+    public static final int GL_ACCUM = org.lwjgl.opengl.GL11.GL_ACCUM;
+    public static final int GL_ACCUM_ALPHA_BITS = org.lwjgl.opengl.GL11.GL_ACCUM_ALPHA_BITS;
+    public static final int GL_ACCUM_BLUE_BITS = org.lwjgl.opengl.GL11.GL_ACCUM_BLUE_BITS;
+    public static final int GL_ACCUM_BUFFER_BIT = org.lwjgl.opengl.GL11.GL_ACCUM_BUFFER_BIT;
+    public static final int GL_ACCUM_CLEAR_VALUE = org.lwjgl.opengl.GL11.GL_ACCUM_CLEAR_VALUE;
+    public static final int GL_ACCUM_GREEN_BITS = org.lwjgl.opengl.GL11.GL_ACCUM_GREEN_BITS;
+    public static final int GL_ACCUM_RED_BITS = org.lwjgl.opengl.GL11.GL_ACCUM_RED_BITS;
+    public static final int GL_ADD = org.lwjgl.opengl.GL11.GL_ADD;
+    public static final int GL_ALL_ATTRIB_BITS = org.lwjgl.opengl.GL11.GL_ALL_ATTRIB_BITS;
+    public static final int GL_ALPHA = org.lwjgl.opengl.GL11.GL_ALPHA;
+    public static final int GL_ALPHA12 = org.lwjgl.opengl.GL11.GL_ALPHA12;
+    public static final int GL_ALPHA16 = org.lwjgl.opengl.GL11.GL_ALPHA16;
+    public static final int GL_ALPHA4 = org.lwjgl.opengl.GL11.GL_ALPHA4;
+    public static final int GL_ALPHA8 = org.lwjgl.opengl.GL11.GL_ALPHA8;
+    public static final int GL_ALPHA_BIAS = org.lwjgl.opengl.GL11.GL_ALPHA_BIAS;
+    public static final int GL_ALPHA_BITS = org.lwjgl.opengl.GL11.GL_ALPHA_BITS;
+    public static final int GL_ALPHA_SCALE = org.lwjgl.opengl.GL11.GL_ALPHA_SCALE;
+    public static final int GL_ALPHA_TEST = org.lwjgl.opengl.GL11.GL_ALPHA_TEST;
+    public static final int GL_ALPHA_TEST_FUNC = org.lwjgl.opengl.GL11.GL_ALPHA_TEST_FUNC;
+    public static final int GL_ALPHA_TEST_REF = org.lwjgl.opengl.GL11.GL_ALPHA_TEST_REF;
+    public static final int GL_ALWAYS = org.lwjgl.opengl.GL11.GL_ALWAYS;
+    public static final int GL_AMBIENT = org.lwjgl.opengl.GL11.GL_AMBIENT;
+    public static final int GL_AMBIENT_AND_DIFFUSE = org.lwjgl.opengl.GL11.GL_AMBIENT_AND_DIFFUSE;
+    public static final int GL_AND = org.lwjgl.opengl.GL11.GL_AND;
+    public static final int GL_AND_INVERTED = org.lwjgl.opengl.GL11.GL_AND_INVERTED;
+    public static final int GL_AND_REVERSE = org.lwjgl.opengl.GL11.GL_AND_REVERSE;
+    public static final int GL_ATTRIB_STACK_DEPTH = org.lwjgl.opengl.GL11.GL_ATTRIB_STACK_DEPTH;
+    public static final int GL_AUTO_NORMAL = org.lwjgl.opengl.GL11.GL_AUTO_NORMAL;
+    public static final int GL_AUX0 = org.lwjgl.opengl.GL11.GL_AUX0;
+    public static final int GL_AUX1 = org.lwjgl.opengl.GL11.GL_AUX1;
+    public static final int GL_AUX2 = org.lwjgl.opengl.GL11.GL_AUX2;
+    public static final int GL_AUX3 = org.lwjgl.opengl.GL11.GL_AUX3;
+    public static final int GL_AUX_BUFFERS = org.lwjgl.opengl.GL11.GL_AUX_BUFFERS;
+    public static final int GL_BACK = org.lwjgl.opengl.GL11.GL_BACK;
+    public static final int GL_BACK_LEFT = org.lwjgl.opengl.GL11.GL_BACK_LEFT;
+    public static final int GL_BACK_RIGHT = org.lwjgl.opengl.GL11.GL_BACK_RIGHT;
+    public static final int GL_BITMAP = org.lwjgl.opengl.GL11.GL_BITMAP;
+    public static final int GL_BITMAP_TOKEN = org.lwjgl.opengl.GL11.GL_BITMAP_TOKEN;
+    public static final int GL_BLEND = org.lwjgl.opengl.GL11.GL_BLEND;
+    public static final int GL_BLEND_DST = org.lwjgl.opengl.GL11.GL_BLEND_DST;
+    public static final int GL_BLEND_SRC = org.lwjgl.opengl.GL11.GL_BLEND_SRC;
+    public static final int GL_BLUE = org.lwjgl.opengl.GL11.GL_BLUE;
+    public static final int GL_BLUE_BIAS = org.lwjgl.opengl.GL11.GL_BLUE_BIAS;
+    public static final int GL_BLUE_BITS = org.lwjgl.opengl.GL11.GL_BLUE_BITS;
+    public static final int GL_BLUE_SCALE = org.lwjgl.opengl.GL11.GL_BLUE_SCALE;
+    public static final int GL_BYTE = org.lwjgl.opengl.GL11.GL_BYTE;
+    public static final int GL_C3F_V3F = org.lwjgl.opengl.GL11.GL_C3F_V3F;
+    public static final int GL_C4F_N3F_V3F = org.lwjgl.opengl.GL11.GL_C4F_N3F_V3F;
+    public static final int GL_C4UB_V2F = org.lwjgl.opengl.GL11.GL_C4UB_V2F;
+    public static final int GL_C4UB_V3F = org.lwjgl.opengl.GL11.GL_C4UB_V3F;
+    public static final int GL_CCW = org.lwjgl.opengl.GL11.GL_CCW;
+    public static final int GL_CLAMP = org.lwjgl.opengl.GL11.GL_CLAMP;
+    public static final int GL_CLEAR = org.lwjgl.opengl.GL11.GL_CLEAR;
+    public static final int GL_CLIENT_ALL_ATTRIB_BITS = org.lwjgl.opengl.GL11.GL_CLIENT_ALL_ATTRIB_BITS;
+    public static final int GL_CLIENT_ATTRIB_STACK_DEPTH = org.lwjgl.opengl.GL11.GL_CLIENT_ATTRIB_STACK_DEPTH;
+    public static final int GL_CLIENT_PIXEL_STORE_BIT = org.lwjgl.opengl.GL11.GL_CLIENT_PIXEL_STORE_BIT;
+    public static final int GL_CLIENT_VERTEX_ARRAY_BIT = org.lwjgl.opengl.GL11.GL_CLIENT_VERTEX_ARRAY_BIT;
+    public static final int GL_CLIP_PLANE0 = org.lwjgl.opengl.GL11.GL_CLIP_PLANE0;
+    public static final int GL_CLIP_PLANE1 = org.lwjgl.opengl.GL11.GL_CLIP_PLANE1;
+    public static final int GL_CLIP_PLANE2 = org.lwjgl.opengl.GL11.GL_CLIP_PLANE2;
+    public static final int GL_CLIP_PLANE3 = org.lwjgl.opengl.GL11.GL_CLIP_PLANE3;
+    public static final int GL_CLIP_PLANE4 = org.lwjgl.opengl.GL11.GL_CLIP_PLANE4;
+    public static final int GL_CLIP_PLANE5 = org.lwjgl.opengl.GL11.GL_CLIP_PLANE5;
+    public static final int GL_COEFF = org.lwjgl.opengl.GL11.GL_COEFF;
+    public static final int GL_COLOR = org.lwjgl.opengl.GL11.GL_COLOR;
+    public static final int GL_COLOR_ARRAY = org.lwjgl.opengl.GL11.GL_COLOR_ARRAY;
+    public static final int GL_COLOR_ARRAY_POINTER = org.lwjgl.opengl.GL11.GL_COLOR_ARRAY_POINTER;
+    public static final int GL_COLOR_ARRAY_SIZE = org.lwjgl.opengl.GL11.GL_COLOR_ARRAY_SIZE;
+    public static final int GL_COLOR_ARRAY_STRIDE = org.lwjgl.opengl.GL11.GL_COLOR_ARRAY_STRIDE;
+    public static final int GL_COLOR_ARRAY_TYPE = org.lwjgl.opengl.GL11.GL_COLOR_ARRAY_TYPE;
+    public static final int GL_COLOR_BUFFER_BIT = org.lwjgl.opengl.GL11.GL_COLOR_BUFFER_BIT;
+    public static final int GL_COLOR_CLEAR_VALUE = org.lwjgl.opengl.GL11.GL_COLOR_CLEAR_VALUE;
+    public static final int GL_COLOR_INDEX = org.lwjgl.opengl.GL11.GL_COLOR_INDEX;
+    public static final int GL_COLOR_INDEXES = org.lwjgl.opengl.GL11.GL_COLOR_INDEXES;
+    public static final int GL_COLOR_LOGIC_OP = org.lwjgl.opengl.GL11.GL_COLOR_LOGIC_OP;
+    public static final int GL_COLOR_MATERIAL = org.lwjgl.opengl.GL11.GL_COLOR_MATERIAL;
+    public static final int GL_COLOR_MATERIAL_FACE = org.lwjgl.opengl.GL11.GL_COLOR_MATERIAL_FACE;
+    public static final int GL_COLOR_MATERIAL_PARAMETER = org.lwjgl.opengl.GL11.GL_COLOR_MATERIAL_PARAMETER;
+    public static final int GL_COLOR_WRITEMASK = org.lwjgl.opengl.GL11.GL_COLOR_WRITEMASK;
+    public static final int GL_COMPILE = org.lwjgl.opengl.GL11.GL_COMPILE;
+    public static final int GL_COMPILE_AND_EXECUTE = org.lwjgl.opengl.GL11.GL_COMPILE_AND_EXECUTE;
+    public static final int GL_CONSTANT_ATTENUATION = org.lwjgl.opengl.GL11.GL_CONSTANT_ATTENUATION;
+    public static final int GL_COPY = org.lwjgl.opengl.GL11.GL_COPY;
+    public static final int GL_COPY_INVERTED = org.lwjgl.opengl.GL11.GL_COPY_INVERTED;
+    public static final int GL_COPY_PIXEL_TOKEN = org.lwjgl.opengl.GL11.GL_COPY_PIXEL_TOKEN;
+    public static final int GL_CULL_FACE = org.lwjgl.opengl.GL11.GL_CULL_FACE;
+    public static final int GL_CULL_FACE_MODE = org.lwjgl.opengl.GL11.GL_CULL_FACE_MODE;
+    public static final int GL_CURRENT_BIT = org.lwjgl.opengl.GL11.GL_CURRENT_BIT;
+    public static final int GL_CURRENT_COLOR = org.lwjgl.opengl.GL11.GL_CURRENT_COLOR;
+    public static final int GL_CURRENT_INDEX = org.lwjgl.opengl.GL11.GL_CURRENT_INDEX;
+    public static final int GL_CURRENT_NORMAL = org.lwjgl.opengl.GL11.GL_CURRENT_NORMAL;
+    public static final int GL_CURRENT_RASTER_COLOR = org.lwjgl.opengl.GL11.GL_CURRENT_RASTER_COLOR;
+    public static final int GL_CURRENT_RASTER_DISTANCE = org.lwjgl.opengl.GL11.GL_CURRENT_RASTER_DISTANCE;
+    public static final int GL_CURRENT_RASTER_INDEX = org.lwjgl.opengl.GL11.GL_CURRENT_RASTER_INDEX;
+    public static final int GL_CURRENT_RASTER_POSITION = org.lwjgl.opengl.GL11.GL_CURRENT_RASTER_POSITION;
+    public static final int GL_CURRENT_RASTER_POSITION_VALID = org.lwjgl.opengl.GL11.GL_CURRENT_RASTER_POSITION_VALID;
+    public static final int GL_CURRENT_RASTER_TEXTURE_COORDS = org.lwjgl.opengl.GL11.GL_CURRENT_RASTER_TEXTURE_COORDS;
+    public static final int GL_CURRENT_TEXTURE_COORDS = org.lwjgl.opengl.GL11.GL_CURRENT_TEXTURE_COORDS;
+    public static final int GL_CW = org.lwjgl.opengl.GL11.GL_CW;
+    public static final int GL_DECAL = org.lwjgl.opengl.GL11.GL_DECAL;
+    public static final int GL_DECR = org.lwjgl.opengl.GL11.GL_DECR;
+    public static final int GL_DEPTH = org.lwjgl.opengl.GL11.GL_DEPTH;
+    public static final int GL_DEPTH_BIAS = org.lwjgl.opengl.GL11.GL_DEPTH_BIAS;
+    public static final int GL_DEPTH_BITS = org.lwjgl.opengl.GL11.GL_DEPTH_BITS;
+    public static final int GL_DEPTH_BUFFER_BIT = org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT;
+    public static final int GL_DEPTH_CLEAR_VALUE = org.lwjgl.opengl.GL11.GL_DEPTH_CLEAR_VALUE;
+    public static final int GL_DEPTH_COMPONENT = org.lwjgl.opengl.GL11.GL_DEPTH_COMPONENT;
+    public static final int GL_DEPTH_FUNC = org.lwjgl.opengl.GL11.GL_DEPTH_FUNC;
+    public static final int GL_DEPTH_RANGE = org.lwjgl.opengl.GL11.GL_DEPTH_RANGE;
+    public static final int GL_DEPTH_SCALE = org.lwjgl.opengl.GL11.GL_DEPTH_SCALE;
+    public static final int GL_DEPTH_TEST = org.lwjgl.opengl.GL11.GL_DEPTH_TEST;
+    public static final int GL_DEPTH_WRITEMASK = org.lwjgl.opengl.GL11.GL_DEPTH_WRITEMASK;
+    public static final int GL_DIFFUSE = org.lwjgl.opengl.GL11.GL_DIFFUSE;
+    public static final int GL_DITHER = org.lwjgl.opengl.GL11.GL_DITHER;
+    public static final int GL_DOMAIN = org.lwjgl.opengl.GL11.GL_DOMAIN;
+    public static final int GL_DONT_CARE = org.lwjgl.opengl.GL11.GL_DONT_CARE;
+    public static final int GL_DOUBLE = org.lwjgl.opengl.GL11.GL_DOUBLE;
+    public static final int GL_DOUBLEBUFFER = org.lwjgl.opengl.GL11.GL_DOUBLEBUFFER;
+    public static final int GL_DRAW_BUFFER = org.lwjgl.opengl.GL11.GL_DRAW_BUFFER;
+    public static final int GL_DRAW_PIXEL_TOKEN = org.lwjgl.opengl.GL11.GL_DRAW_PIXEL_TOKEN;
+    public static final int GL_DST_ALPHA = org.lwjgl.opengl.GL11.GL_DST_ALPHA;
+    public static final int GL_DST_COLOR = org.lwjgl.opengl.GL11.GL_DST_COLOR;
+    public static final int GL_EDGE_FLAG = org.lwjgl.opengl.GL11.GL_EDGE_FLAG;
+    public static final int GL_EDGE_FLAG_ARRAY = org.lwjgl.opengl.GL11.GL_EDGE_FLAG_ARRAY;
+    public static final int GL_EDGE_FLAG_ARRAY_POINTER = org.lwjgl.opengl.GL11.GL_EDGE_FLAG_ARRAY_POINTER;
+    public static final int GL_EDGE_FLAG_ARRAY_STRIDE = org.lwjgl.opengl.GL11.GL_EDGE_FLAG_ARRAY_STRIDE;
+    public static final int GL_EMISSION = org.lwjgl.opengl.GL11.GL_EMISSION;
+    public static final int GL_ENABLE_BIT = org.lwjgl.opengl.GL11.GL_ENABLE_BIT;
+    public static final int GL_EQUAL = org.lwjgl.opengl.GL11.GL_EQUAL;
+    public static final int GL_EQUIV = org.lwjgl.opengl.GL11.GL_EQUIV;
+    public static final int GL_EVAL_BIT = org.lwjgl.opengl.GL11.GL_EVAL_BIT;
+    public static final int GL_EXP = org.lwjgl.opengl.GL11.GL_EXP;
+    public static final int GL_EXP2 = org.lwjgl.opengl.GL11.GL_EXP2;
+    public static final int GL_EXTENSIONS = org.lwjgl.opengl.GL11.GL_EXTENSIONS;
+    public static final int GL_EYE_LINEAR = org.lwjgl.opengl.GL11.GL_EYE_LINEAR;
+    public static final int GL_EYE_PLANE = org.lwjgl.opengl.GL11.GL_EYE_PLANE;
+    public static final int GL_FALSE = org.lwjgl.opengl.GL11.GL_FALSE;
+    public static final int GL_FASTEST = org.lwjgl.opengl.GL11.GL_FASTEST;
+    public static final int GL_FEEDBACK = org.lwjgl.opengl.GL11.GL_FEEDBACK;
+    public static final int GL_FEEDBACK_BUFFER_POINTER = org.lwjgl.opengl.GL11.GL_FEEDBACK_BUFFER_POINTER;
+    public static final int GL_FEEDBACK_BUFFER_SIZE = org.lwjgl.opengl.GL11.GL_FEEDBACK_BUFFER_SIZE;
+    public static final int GL_FEEDBACK_BUFFER_TYPE = org.lwjgl.opengl.GL11.GL_FEEDBACK_BUFFER_TYPE;
+    public static final int GL_FILL = org.lwjgl.opengl.GL11.GL_FILL;
+    public static final int GL_FLAT = org.lwjgl.opengl.GL11.GL_FLAT;
+    public static final int GL_FLOAT = org.lwjgl.opengl.GL11.GL_FLOAT;
+    public static final int GL_FOG = org.lwjgl.opengl.GL11.GL_FOG;
+    public static final int GL_FOG_BIT = org.lwjgl.opengl.GL11.GL_FOG_BIT;
+    public static final int GL_FOG_COLOR = org.lwjgl.opengl.GL11.GL_FOG_COLOR;
+    public static final int GL_FOG_DENSITY = org.lwjgl.opengl.GL11.GL_FOG_DENSITY;
+    public static final int GL_FOG_END = org.lwjgl.opengl.GL11.GL_FOG_END;
+    public static final int GL_FOG_HINT = org.lwjgl.opengl.GL11.GL_FOG_HINT;
+    public static final int GL_FOG_INDEX = org.lwjgl.opengl.GL11.GL_FOG_INDEX;
+    public static final int GL_FOG_MODE = org.lwjgl.opengl.GL11.GL_FOG_MODE;
+    public static final int GL_FOG_START = org.lwjgl.opengl.GL11.GL_FOG_START;
+    public static final int GL_FRONT = org.lwjgl.opengl.GL11.GL_FRONT;
+    public static final int GL_FRONT_AND_BACK = org.lwjgl.opengl.GL11.GL_FRONT_AND_BACK;
+    public static final int GL_FRONT_FACE = org.lwjgl.opengl.GL11.GL_FRONT_FACE;
+    public static final int GL_FRONT_LEFT = org.lwjgl.opengl.GL11.GL_FRONT_LEFT;
+    public static final int GL_FRONT_RIGHT = org.lwjgl.opengl.GL11.GL_FRONT_RIGHT;
+    public static final int GL_GEQUAL = org.lwjgl.opengl.GL11.GL_GEQUAL;
+    public static final int GL_GREATER = org.lwjgl.opengl.GL11.GL_GREATER;
+    public static final int GL_GREEN = org.lwjgl.opengl.GL11.GL_GREEN;
+    public static final int GL_GREEN_BIAS = org.lwjgl.opengl.GL11.GL_GREEN_BIAS;
+    public static final int GL_GREEN_BITS = org.lwjgl.opengl.GL11.GL_GREEN_BITS;
+    public static final int GL_GREEN_SCALE = org.lwjgl.opengl.GL11.GL_GREEN_SCALE;
+    public static final int GL_HINT_BIT = org.lwjgl.opengl.GL11.GL_HINT_BIT;
+    public static final int GL_INCR = org.lwjgl.opengl.GL11.GL_INCR;
+    public static final int GL_INDEX_ARRAY = org.lwjgl.opengl.GL11.GL_INDEX_ARRAY;
+    public static final int GL_INDEX_ARRAY_POINTER = org.lwjgl.opengl.GL11.GL_INDEX_ARRAY_POINTER;
+    public static final int GL_INDEX_ARRAY_STRIDE = org.lwjgl.opengl.GL11.GL_INDEX_ARRAY_STRIDE;
+    public static final int GL_INDEX_ARRAY_TYPE = org.lwjgl.opengl.GL11.GL_INDEX_ARRAY_TYPE;
+    public static final int GL_INDEX_BITS = org.lwjgl.opengl.GL11.GL_INDEX_BITS;
+    public static final int GL_INDEX_CLEAR_VALUE = org.lwjgl.opengl.GL11.GL_INDEX_CLEAR_VALUE;
+    public static final int GL_INDEX_LOGIC_OP = org.lwjgl.opengl.GL11.GL_INDEX_LOGIC_OP;
+    public static final int GL_INDEX_MODE = org.lwjgl.opengl.GL11.GL_INDEX_MODE;
+    public static final int GL_INDEX_OFFSET = org.lwjgl.opengl.GL11.GL_INDEX_OFFSET;
+    public static final int GL_INDEX_SHIFT = org.lwjgl.opengl.GL11.GL_INDEX_SHIFT;
+    public static final int GL_INDEX_WRITEMASK = org.lwjgl.opengl.GL11.GL_INDEX_WRITEMASK;
+    public static final int GL_INT = org.lwjgl.opengl.GL11.GL_INT;
+    public static final int GL_INTENSITY = org.lwjgl.opengl.GL11.GL_INTENSITY;
+    public static final int GL_INTENSITY12 = org.lwjgl.opengl.GL11.GL_INTENSITY12;
+    public static final int GL_INTENSITY16 = org.lwjgl.opengl.GL11.GL_INTENSITY16;
+    public static final int GL_INTENSITY4 = org.lwjgl.opengl.GL11.GL_INTENSITY4;
+    public static final int GL_INTENSITY8 = org.lwjgl.opengl.GL11.GL_INTENSITY8;
+    public static final int GL_INVALID_ENUM = org.lwjgl.opengl.GL11.GL_INVALID_ENUM;
+    public static final int GL_INVALID_OPERATION = org.lwjgl.opengl.GL11.GL_INVALID_OPERATION;
+    public static final int GL_INVALID_VALUE = org.lwjgl.opengl.GL11.GL_INVALID_VALUE;
+    public static final int GL_INVERT = org.lwjgl.opengl.GL11.GL_INVERT;
+    public static final int GL_KEEP = org.lwjgl.opengl.GL11.GL_KEEP;
+    public static final int GL_LEFT = org.lwjgl.opengl.GL11.GL_LEFT;
+    public static final int GL_LEQUAL = org.lwjgl.opengl.GL11.GL_LEQUAL;
+    public static final int GL_LESS = org.lwjgl.opengl.GL11.GL_LESS;
+    public static final int GL_LIGHT0 = org.lwjgl.opengl.GL11.GL_LIGHT0;
+    public static final int GL_LIGHT1 = org.lwjgl.opengl.GL11.GL_LIGHT1;
+    public static final int GL_LIGHT2 = org.lwjgl.opengl.GL11.GL_LIGHT2;
+    public static final int GL_LIGHT3 = org.lwjgl.opengl.GL11.GL_LIGHT3;
+    public static final int GL_LIGHT4 = org.lwjgl.opengl.GL11.GL_LIGHT4;
+    public static final int GL_LIGHT5 = org.lwjgl.opengl.GL11.GL_LIGHT5;
+    public static final int GL_LIGHT6 = org.lwjgl.opengl.GL11.GL_LIGHT6;
+    public static final int GL_LIGHT7 = org.lwjgl.opengl.GL11.GL_LIGHT7;
+    public static final int GL_LIGHTING = org.lwjgl.opengl.GL11.GL_LIGHTING;
+    public static final int GL_LIGHTING_BIT = org.lwjgl.opengl.GL11.GL_LIGHTING_BIT;
+    public static final int GL_LIGHT_MODEL_AMBIENT = org.lwjgl.opengl.GL11.GL_LIGHT_MODEL_AMBIENT;
+    public static final int GL_LIGHT_MODEL_LOCAL_VIEWER = org.lwjgl.opengl.GL11.GL_LIGHT_MODEL_LOCAL_VIEWER;
+    public static final int GL_LIGHT_MODEL_TWO_SIDE = org.lwjgl.opengl.GL11.GL_LIGHT_MODEL_TWO_SIDE;
+    public static final int GL_LINE = org.lwjgl.opengl.GL11.GL_LINE;
+    public static final int GL_LINEAR = org.lwjgl.opengl.GL11.GL_LINEAR;
+    public static final int GL_LINEAR_ATTENUATION = org.lwjgl.opengl.GL11.GL_LINEAR_ATTENUATION;
+    public static final int GL_LINEAR_MIPMAP_LINEAR = org.lwjgl.opengl.GL11.GL_LINEAR_MIPMAP_LINEAR;
+    public static final int GL_LINEAR_MIPMAP_NEAREST = org.lwjgl.opengl.GL11.GL_LINEAR_MIPMAP_NEAREST;
+    public static final int GL_LINES = org.lwjgl.opengl.GL11.GL_LINES;
+    public static final int GL_LINE_BIT = org.lwjgl.opengl.GL11.GL_LINE_BIT;
+    public static final int GL_LINE_LOOP = org.lwjgl.opengl.GL11.GL_LINE_LOOP;
+    public static final int GL_LINE_RESET_TOKEN = org.lwjgl.opengl.GL11.GL_LINE_RESET_TOKEN;
+    public static final int GL_LINE_SMOOTH = org.lwjgl.opengl.GL11.GL_LINE_SMOOTH;
+    public static final int GL_LINE_SMOOTH_HINT = org.lwjgl.opengl.GL11.GL_LINE_SMOOTH_HINT;
+    public static final int GL_LINE_STIPPLE = org.lwjgl.opengl.GL11.GL_LINE_STIPPLE;
+    public static final int GL_LINE_STIPPLE_PATTERN = org.lwjgl.opengl.GL11.GL_LINE_STIPPLE_PATTERN;
+    public static final int GL_LINE_STIPPLE_REPEAT = org.lwjgl.opengl.GL11.GL_LINE_STIPPLE_REPEAT;
+    public static final int GL_LINE_STRIP = org.lwjgl.opengl.GL11.GL_LINE_STRIP;
+    public static final int GL_LINE_TOKEN = org.lwjgl.opengl.GL11.GL_LINE_TOKEN;
+    public static final int GL_LINE_WIDTH = org.lwjgl.opengl.GL11.GL_LINE_WIDTH;
+    public static final int GL_LINE_WIDTH_GRANULARITY = org.lwjgl.opengl.GL11.GL_LINE_WIDTH_GRANULARITY;
+    public static final int GL_LINE_WIDTH_RANGE = org.lwjgl.opengl.GL11.GL_LINE_WIDTH_RANGE;
+    public static final int GL_LIST_BASE = org.lwjgl.opengl.GL11.GL_LIST_BASE;
+    public static final int GL_LIST_BIT = org.lwjgl.opengl.GL11.GL_LIST_BIT;
+    public static final int GL_LIST_INDEX = org.lwjgl.opengl.GL11.GL_LIST_INDEX;
+    public static final int GL_LIST_MODE = org.lwjgl.opengl.GL11.GL_LIST_MODE;
+    public static final int GL_LOAD = org.lwjgl.opengl.GL11.GL_LOAD;
+    public static final int GL_LOGIC_OP = org.lwjgl.opengl.GL11.GL_LOGIC_OP;
+    public static final int GL_LOGIC_OP_MODE = org.lwjgl.opengl.GL11.GL_LOGIC_OP_MODE;
+    public static final int GL_LUMINANCE = org.lwjgl.opengl.GL11.GL_LUMINANCE;
+    public static final int GL_LUMINANCE12 = org.lwjgl.opengl.GL11.GL_LUMINANCE12;
+    public static final int GL_LUMINANCE12_ALPHA12 = org.lwjgl.opengl.GL11.GL_LUMINANCE12_ALPHA12;
+    public static final int GL_LUMINANCE12_ALPHA4 = org.lwjgl.opengl.GL11.GL_LUMINANCE12_ALPHA4;
+    public static final int GL_LUMINANCE16 = org.lwjgl.opengl.GL11.GL_LUMINANCE16;
+    public static final int GL_LUMINANCE16_ALPHA16 = org.lwjgl.opengl.GL11.GL_LUMINANCE16_ALPHA16;
+    public static final int GL_LUMINANCE4 = org.lwjgl.opengl.GL11.GL_LUMINANCE4;
+    public static final int GL_LUMINANCE4_ALPHA4 = org.lwjgl.opengl.GL11.GL_LUMINANCE4_ALPHA4;
+    public static final int GL_LUMINANCE6_ALPHA2 = org.lwjgl.opengl.GL11.GL_LUMINANCE6_ALPHA2;
+    public static final int GL_LUMINANCE8 = org.lwjgl.opengl.GL11.GL_LUMINANCE8;
+    public static final int GL_LUMINANCE8_ALPHA8 = org.lwjgl.opengl.GL11.GL_LUMINANCE8_ALPHA8;
+    public static final int GL_LUMINANCE_ALPHA = org.lwjgl.opengl.GL11.GL_LUMINANCE_ALPHA;
+    public static final int GL_MAP1_COLOR_4 = org.lwjgl.opengl.GL11.GL_MAP1_COLOR_4;
+    public static final int GL_MAP1_GRID_DOMAIN = org.lwjgl.opengl.GL11.GL_MAP1_GRID_DOMAIN;
+    public static final int GL_MAP1_GRID_SEGMENTS = org.lwjgl.opengl.GL11.GL_MAP1_GRID_SEGMENTS;
+    public static final int GL_MAP1_INDEX = org.lwjgl.opengl.GL11.GL_MAP1_INDEX;
+    public static final int GL_MAP1_NORMAL = org.lwjgl.opengl.GL11.GL_MAP1_NORMAL;
+    public static final int GL_MAP1_TEXTURE_COORD_1 = org.lwjgl.opengl.GL11.GL_MAP1_TEXTURE_COORD_1;
+    public static final int GL_MAP1_TEXTURE_COORD_2 = org.lwjgl.opengl.GL11.GL_MAP1_TEXTURE_COORD_2;
+    public static final int GL_MAP1_TEXTURE_COORD_3 = org.lwjgl.opengl.GL11.GL_MAP1_TEXTURE_COORD_3;
+    public static final int GL_MAP1_TEXTURE_COORD_4 = org.lwjgl.opengl.GL11.GL_MAP1_TEXTURE_COORD_4;
+    public static final int GL_MAP1_VERTEX_3 = org.lwjgl.opengl.GL11.GL_MAP1_VERTEX_3;
+    public static final int GL_MAP1_VERTEX_4 = org.lwjgl.opengl.GL11.GL_MAP1_VERTEX_4;
+    public static final int GL_MAP2_COLOR_4 = org.lwjgl.opengl.GL11.GL_MAP2_COLOR_4;
+    public static final int GL_MAP2_GRID_DOMAIN = org.lwjgl.opengl.GL11.GL_MAP2_GRID_DOMAIN;
+    public static final int GL_MAP2_GRID_SEGMENTS = org.lwjgl.opengl.GL11.GL_MAP2_GRID_SEGMENTS;
+    public static final int GL_MAP2_INDEX = org.lwjgl.opengl.GL11.GL_MAP2_INDEX;
+    public static final int GL_MAP2_NORMAL = org.lwjgl.opengl.GL11.GL_MAP2_NORMAL;
+    public static final int GL_MAP2_TEXTURE_COORD_1 = org.lwjgl.opengl.GL11.GL_MAP2_TEXTURE_COORD_1;
+    public static final int GL_MAP2_TEXTURE_COORD_2 = org.lwjgl.opengl.GL11.GL_MAP2_TEXTURE_COORD_2;
+    public static final int GL_MAP2_TEXTURE_COORD_3 = org.lwjgl.opengl.GL11.GL_MAP2_TEXTURE_COORD_3;
+    public static final int GL_MAP2_TEXTURE_COORD_4 = org.lwjgl.opengl.GL11.GL_MAP2_TEXTURE_COORD_4;
+    public static final int GL_MAP2_VERTEX_3 = org.lwjgl.opengl.GL11.GL_MAP2_VERTEX_3;
+    public static final int GL_MAP2_VERTEX_4 = org.lwjgl.opengl.GL11.GL_MAP2_VERTEX_4;
+    public static final int GL_MAP_COLOR = org.lwjgl.opengl.GL11.GL_MAP_COLOR;
+    public static final int GL_MAP_STENCIL = org.lwjgl.opengl.GL11.GL_MAP_STENCIL;
+    public static final int GL_MATRIX_MODE = org.lwjgl.opengl.GL11.GL_MATRIX_MODE;
+    public static final int GL_MAX_ATTRIB_STACK_DEPTH = org.lwjgl.opengl.GL11.GL_MAX_ATTRIB_STACK_DEPTH;
+    public static final int GL_MAX_CLIENT_ATTRIB_STACK_DEPTH = org.lwjgl.opengl.GL11.GL_MAX_CLIENT_ATTRIB_STACK_DEPTH;
+    public static final int GL_MAX_CLIP_PLANES = org.lwjgl.opengl.GL11.GL_MAX_CLIP_PLANES;
+    public static final int GL_MAX_EVAL_ORDER = org.lwjgl.opengl.GL11.GL_MAX_EVAL_ORDER;
+    public static final int GL_MAX_LIGHTS = org.lwjgl.opengl.GL11.GL_MAX_LIGHTS;
+    public static final int GL_MAX_LIST_NESTING = org.lwjgl.opengl.GL11.GL_MAX_LIST_NESTING;
+    public static final int GL_MAX_MODELVIEW_STACK_DEPTH = org.lwjgl.opengl.GL11.GL_MAX_MODELVIEW_STACK_DEPTH;
+    public static final int GL_MAX_NAME_STACK_DEPTH = org.lwjgl.opengl.GL11.GL_MAX_NAME_STACK_DEPTH;
+    public static final int GL_MAX_PIXEL_MAP_TABLE = org.lwjgl.opengl.GL11.GL_MAX_PIXEL_MAP_TABLE;
+    public static final int GL_MAX_PROJECTION_STACK_DEPTH = org.lwjgl.opengl.GL11.GL_MAX_PROJECTION_STACK_DEPTH;
+    public static final int GL_MAX_TEXTURE_SIZE = org.lwjgl.opengl.GL11.GL_MAX_TEXTURE_SIZE;
+    public static final int GL_MAX_TEXTURE_STACK_DEPTH = org.lwjgl.opengl.GL11.GL_MAX_TEXTURE_STACK_DEPTH;
+    public static final int GL_MAX_VIEWPORT_DIMS = org.lwjgl.opengl.GL11.GL_MAX_VIEWPORT_DIMS;
+    public static final int GL_MODELVIEW = org.lwjgl.opengl.GL11.GL_MODELVIEW;
+    public static final int GL_MODELVIEW_MATRIX = org.lwjgl.opengl.GL11.GL_MODELVIEW_MATRIX;
+    public static final int GL_MODELVIEW_STACK_DEPTH = org.lwjgl.opengl.GL11.GL_MODELVIEW_STACK_DEPTH;
+    public static final int GL_MODULATE = org.lwjgl.opengl.GL11.GL_MODULATE;
+    public static final int GL_MULT = org.lwjgl.opengl.GL11.GL_MULT;
+    public static final int GL_N3F_V3F = org.lwjgl.opengl.GL11.GL_N3F_V3F;
+    public static final int GL_NAME_STACK_DEPTH = org.lwjgl.opengl.GL11.GL_NAME_STACK_DEPTH;
+    public static final int GL_NAND = org.lwjgl.opengl.GL11.GL_NAND;
+    public static final int GL_NEAREST = org.lwjgl.opengl.GL11.GL_NEAREST;
+    public static final int GL_NEAREST_MIPMAP_LINEAR = org.lwjgl.opengl.GL11.GL_NEAREST_MIPMAP_LINEAR;
+    public static final int GL_NEAREST_MIPMAP_NEAREST = org.lwjgl.opengl.GL11.GL_NEAREST_MIPMAP_NEAREST;
+    public static final int GL_NEVER = org.lwjgl.opengl.GL11.GL_NEVER;
+    public static final int GL_NICEST = org.lwjgl.opengl.GL11.GL_NICEST;
+    public static final int GL_NONE = org.lwjgl.opengl.GL11.GL_NONE;
+    public static final int GL_NOOP = org.lwjgl.opengl.GL11.GL_NOOP;
+    public static final int GL_NOR = org.lwjgl.opengl.GL11.GL_NOR;
+    public static final int GL_NORMALIZE = org.lwjgl.opengl.GL11.GL_NORMALIZE;
+    public static final int GL_NORMAL_ARRAY = org.lwjgl.opengl.GL11.GL_NORMAL_ARRAY;
+    public static final int GL_NORMAL_ARRAY_POINTER = org.lwjgl.opengl.GL11.GL_NORMAL_ARRAY_POINTER;
+    public static final int GL_NORMAL_ARRAY_STRIDE = org.lwjgl.opengl.GL11.GL_NORMAL_ARRAY_STRIDE;
+    public static final int GL_NORMAL_ARRAY_TYPE = org.lwjgl.opengl.GL11.GL_NORMAL_ARRAY_TYPE;
+    public static final int GL_NOTEQUAL = org.lwjgl.opengl.GL11.GL_NOTEQUAL;
+    public static final int GL_NO_ERROR = org.lwjgl.opengl.GL11.GL_NO_ERROR;
+    public static final int GL_OBJECT_LINEAR = org.lwjgl.opengl.GL11.GL_OBJECT_LINEAR;
+    public static final int GL_OBJECT_PLANE = org.lwjgl.opengl.GL11.GL_OBJECT_PLANE;
+    public static final int GL_ONE = org.lwjgl.opengl.GL11.GL_ONE;
+    public static final int GL_ONE_MINUS_DST_ALPHA = org.lwjgl.opengl.GL11.GL_ONE_MINUS_DST_ALPHA;
+    public static final int GL_ONE_MINUS_DST_COLOR = org.lwjgl.opengl.GL11.GL_ONE_MINUS_DST_COLOR;
+    public static final int GL_ONE_MINUS_SRC_ALPHA = org.lwjgl.opengl.GL11.GL_ONE_MINUS_SRC_ALPHA;
+    public static final int GL_ONE_MINUS_SRC_COLOR = org.lwjgl.opengl.GL11.GL_ONE_MINUS_SRC_COLOR;
+    public static final int GL_OR = org.lwjgl.opengl.GL11.GL_OR;
+    public static final int GL_ORDER = org.lwjgl.opengl.GL11.GL_ORDER;
+    public static final int GL_OR_INVERTED = org.lwjgl.opengl.GL11.GL_OR_INVERTED;
+    public static final int GL_OR_REVERSE = org.lwjgl.opengl.GL11.GL_OR_REVERSE;
+    public static final int GL_OUT_OF_MEMORY = org.lwjgl.opengl.GL11.GL_OUT_OF_MEMORY;
+    public static final int GL_PACK_ALIGNMENT = org.lwjgl.opengl.GL11.GL_PACK_ALIGNMENT;
+    public static final int GL_PACK_LSB_FIRST = org.lwjgl.opengl.GL11.GL_PACK_LSB_FIRST;
+    public static final int GL_PACK_ROW_LENGTH = org.lwjgl.opengl.GL11.GL_PACK_ROW_LENGTH;
+    public static final int GL_PACK_SKIP_PIXELS = org.lwjgl.opengl.GL11.GL_PACK_SKIP_PIXELS;
+    public static final int GL_PACK_SKIP_ROWS = org.lwjgl.opengl.GL11.GL_PACK_SKIP_ROWS;
+    public static final int GL_PACK_SWAP_BYTES = org.lwjgl.opengl.GL11.GL_PACK_SWAP_BYTES;
+    public static final int GL_PASS_THROUGH_TOKEN = org.lwjgl.opengl.GL11.GL_PASS_THROUGH_TOKEN;
+    public static final int GL_PERSPECTIVE_CORRECTION_HINT = org.lwjgl.opengl.GL11.GL_PERSPECTIVE_CORRECTION_HINT;
+    public static final int GL_PIXEL_MAP_A_TO_A = org.lwjgl.opengl.GL11.GL_PIXEL_MAP_A_TO_A;
+    public static final int GL_PIXEL_MAP_A_TO_A_SIZE = org.lwjgl.opengl.GL11.GL_PIXEL_MAP_A_TO_A_SIZE;
+    public static final int GL_PIXEL_MAP_B_TO_B = org.lwjgl.opengl.GL11.GL_PIXEL_MAP_B_TO_B;
+    public static final int GL_PIXEL_MAP_B_TO_B_SIZE = org.lwjgl.opengl.GL11.GL_PIXEL_MAP_B_TO_B_SIZE;
+    public static final int GL_PIXEL_MAP_G_TO_G = org.lwjgl.opengl.GL11.GL_PIXEL_MAP_G_TO_G;
+    public static final int GL_PIXEL_MAP_G_TO_G_SIZE = org.lwjgl.opengl.GL11.GL_PIXEL_MAP_G_TO_G_SIZE;
+    public static final int GL_PIXEL_MAP_I_TO_A = org.lwjgl.opengl.GL11.GL_PIXEL_MAP_I_TO_A;
+    public static final int GL_PIXEL_MAP_I_TO_A_SIZE = org.lwjgl.opengl.GL11.GL_PIXEL_MAP_I_TO_A_SIZE;
+    public static final int GL_PIXEL_MAP_I_TO_B = org.lwjgl.opengl.GL11.GL_PIXEL_MAP_I_TO_B;
+    public static final int GL_PIXEL_MAP_I_TO_B_SIZE = org.lwjgl.opengl.GL11.GL_PIXEL_MAP_I_TO_B_SIZE;
+    public static final int GL_PIXEL_MAP_I_TO_G = org.lwjgl.opengl.GL11.GL_PIXEL_MAP_I_TO_G;
+    public static final int GL_PIXEL_MAP_I_TO_G_SIZE = org.lwjgl.opengl.GL11.GL_PIXEL_MAP_I_TO_G_SIZE;
+    public static final int GL_PIXEL_MAP_I_TO_I = org.lwjgl.opengl.GL11.GL_PIXEL_MAP_I_TO_I;
+    public static final int GL_PIXEL_MAP_I_TO_I_SIZE = org.lwjgl.opengl.GL11.GL_PIXEL_MAP_I_TO_I_SIZE;
+    public static final int GL_PIXEL_MAP_I_TO_R = org.lwjgl.opengl.GL11.GL_PIXEL_MAP_I_TO_R;
+    public static final int GL_PIXEL_MAP_I_TO_R_SIZE = org.lwjgl.opengl.GL11.GL_PIXEL_MAP_I_TO_R_SIZE;
+    public static final int GL_PIXEL_MAP_R_TO_R = org.lwjgl.opengl.GL11.GL_PIXEL_MAP_R_TO_R;
+    public static final int GL_PIXEL_MAP_R_TO_R_SIZE = org.lwjgl.opengl.GL11.GL_PIXEL_MAP_R_TO_R_SIZE;
+    public static final int GL_PIXEL_MAP_S_TO_S = org.lwjgl.opengl.GL11.GL_PIXEL_MAP_S_TO_S;
+    public static final int GL_PIXEL_MAP_S_TO_S_SIZE = org.lwjgl.opengl.GL11.GL_PIXEL_MAP_S_TO_S_SIZE;
+    public static final int GL_PIXEL_MODE_BIT = org.lwjgl.opengl.GL11.GL_PIXEL_MODE_BIT;
+    public static final int GL_POINT = org.lwjgl.opengl.GL11.GL_POINT;
+    public static final int GL_POINTS = org.lwjgl.opengl.GL11.GL_POINTS;
+    public static final int GL_POINT_BIT = org.lwjgl.opengl.GL11.GL_POINT_BIT;
+    public static final int GL_POINT_SIZE = org.lwjgl.opengl.GL11.GL_POINT_SIZE;
+    public static final int GL_POINT_SIZE_GRANULARITY = org.lwjgl.opengl.GL11.GL_POINT_SIZE_GRANULARITY;
+    public static final int GL_POINT_SIZE_RANGE = org.lwjgl.opengl.GL11.GL_POINT_SIZE_RANGE;
+    public static final int GL_POINT_SMOOTH = org.lwjgl.opengl.GL11.GL_POINT_SMOOTH;
+    public static final int GL_POINT_SMOOTH_HINT = org.lwjgl.opengl.GL11.GL_POINT_SMOOTH_HINT;
+    public static final int GL_POINT_TOKEN = org.lwjgl.opengl.GL11.GL_POINT_TOKEN;
+    public static final int GL_POLYGON = org.lwjgl.opengl.GL11.GL_POLYGON;
+    public static final int GL_POLYGON_BIT = org.lwjgl.opengl.GL11.GL_POLYGON_BIT;
+    public static final int GL_POLYGON_MODE = org.lwjgl.opengl.GL11.GL_POLYGON_MODE;
+    public static final int GL_POLYGON_OFFSET_FACTOR = org.lwjgl.opengl.GL11.GL_POLYGON_OFFSET_FACTOR;
+    public static final int GL_POLYGON_OFFSET_FILL = org.lwjgl.opengl.GL11.GL_POLYGON_OFFSET_FILL;
+    public static final int GL_POLYGON_OFFSET_LINE = org.lwjgl.opengl.GL11.GL_POLYGON_OFFSET_LINE;
+    public static final int GL_POLYGON_OFFSET_POINT = org.lwjgl.opengl.GL11.GL_POLYGON_OFFSET_POINT;
+    public static final int GL_POLYGON_OFFSET_UNITS = org.lwjgl.opengl.GL11.GL_POLYGON_OFFSET_UNITS;
+    public static final int GL_POLYGON_SMOOTH = org.lwjgl.opengl.GL11.GL_POLYGON_SMOOTH;
+    public static final int GL_POLYGON_SMOOTH_HINT = org.lwjgl.opengl.GL11.GL_POLYGON_SMOOTH_HINT;
+    public static final int GL_POLYGON_STIPPLE = org.lwjgl.opengl.GL11.GL_POLYGON_STIPPLE;
+    public static final int GL_POLYGON_STIPPLE_BIT = org.lwjgl.opengl.GL11.GL_POLYGON_STIPPLE_BIT;
+    public static final int GL_POLYGON_TOKEN = org.lwjgl.opengl.GL11.GL_POLYGON_TOKEN;
+    public static final int GL_POSITION = org.lwjgl.opengl.GL11.GL_POSITION;
+    public static final int GL_PROJECTION = org.lwjgl.opengl.GL11.GL_PROJECTION;
+    public static final int GL_PROJECTION_MATRIX = org.lwjgl.opengl.GL11.GL_PROJECTION_MATRIX;
+    public static final int GL_PROJECTION_STACK_DEPTH = org.lwjgl.opengl.GL11.GL_PROJECTION_STACK_DEPTH;
+    public static final int GL_PROXY_TEXTURE_1D = org.lwjgl.opengl.GL11.GL_PROXY_TEXTURE_1D;
+    public static final int GL_PROXY_TEXTURE_2D = org.lwjgl.opengl.GL11.GL_PROXY_TEXTURE_2D;
+    public static final int GL_Q = org.lwjgl.opengl.GL11.GL_Q;
+    public static final int GL_QUADRATIC_ATTENUATION = org.lwjgl.opengl.GL11.GL_QUADRATIC_ATTENUATION;
+    public static final int GL_QUADS = org.lwjgl.opengl.GL11.GL_QUADS;
+    public static final int GL_QUAD_STRIP = org.lwjgl.opengl.GL11.GL_QUAD_STRIP;
+    public static final int GL_R = org.lwjgl.opengl.GL11.GL_R;
+    public static final int GL_R3_G3_B2 = org.lwjgl.opengl.GL11.GL_R3_G3_B2;
+    public static final int GL_READ_BUFFER = org.lwjgl.opengl.GL11.GL_READ_BUFFER;
+    public static final int GL_RED = org.lwjgl.opengl.GL11.GL_RED;
+    public static final int GL_RED_BIAS = org.lwjgl.opengl.GL11.GL_RED_BIAS;
+    public static final int GL_RED_BITS = org.lwjgl.opengl.GL11.GL_RED_BITS;
+    public static final int GL_RED_SCALE = org.lwjgl.opengl.GL11.GL_RED_SCALE;
+    public static final int GL_RENDER = org.lwjgl.opengl.GL11.GL_RENDER;
+    public static final int GL_RENDERER = org.lwjgl.opengl.GL11.GL_RENDERER;
+    public static final int GL_RENDER_MODE = org.lwjgl.opengl.GL11.GL_RENDER_MODE;
+    public static final int GL_REPEAT = org.lwjgl.opengl.GL11.GL_REPEAT;
+    public static final int GL_REPLACE = org.lwjgl.opengl.GL11.GL_REPLACE;
+    public static final int GL_RETURN = org.lwjgl.opengl.GL11.GL_RETURN;
+    public static final int GL_RGB = org.lwjgl.opengl.GL11.GL_RGB;
+    public static final int GL_RGB10 = org.lwjgl.opengl.GL11.GL_RGB10;
+    public static final int GL_RGB10_A2 = org.lwjgl.opengl.GL11.GL_RGB10_A2;
+    public static final int GL_RGB12 = org.lwjgl.opengl.GL11.GL_RGB12;
+    public static final int GL_RGB16 = org.lwjgl.opengl.GL11.GL_RGB16;
+    public static final int GL_RGB4 = org.lwjgl.opengl.GL11.GL_RGB4;
+    public static final int GL_RGB5 = org.lwjgl.opengl.GL11.GL_RGB5;
+    public static final int GL_RGB5_A1 = org.lwjgl.opengl.GL11.GL_RGB5_A1;
+    public static final int GL_RGB8 = org.lwjgl.opengl.GL11.GL_RGB8;
+    public static final int GL_RGBA = org.lwjgl.opengl.GL11.GL_RGBA;
+    public static final int GL_RGBA12 = org.lwjgl.opengl.GL11.GL_RGBA12;
+    public static final int GL_RGBA16 = org.lwjgl.opengl.GL11.GL_RGBA16;
+    public static final int GL_RGBA2 = org.lwjgl.opengl.GL11.GL_RGBA2;
+    public static final int GL_RGBA4 = org.lwjgl.opengl.GL11.GL_RGBA4;
+    public static final int GL_RGBA8 = org.lwjgl.opengl.GL11.GL_RGBA8;
+    public static final int GL_RGBA_MODE = org.lwjgl.opengl.GL11.GL_RGBA_MODE;
+    public static final int GL_RIGHT = org.lwjgl.opengl.GL11.GL_RIGHT;
+    public static final int GL_S = org.lwjgl.opengl.GL11.GL_S;
+    public static final int GL_SCISSOR_BIT = org.lwjgl.opengl.GL11.GL_SCISSOR_BIT;
+    public static final int GL_SCISSOR_BOX = org.lwjgl.opengl.GL11.GL_SCISSOR_BOX;
+    public static final int GL_SCISSOR_TEST = org.lwjgl.opengl.GL11.GL_SCISSOR_TEST;
+    public static final int GL_SELECT = org.lwjgl.opengl.GL11.GL_SELECT;
+    public static final int GL_SELECTION_BUFFER_POINTER = org.lwjgl.opengl.GL11.GL_SELECTION_BUFFER_POINTER;
+    public static final int GL_SELECTION_BUFFER_SIZE = org.lwjgl.opengl.GL11.GL_SELECTION_BUFFER_SIZE;
+    public static final int GL_SET = org.lwjgl.opengl.GL11.GL_SET;
+    public static final int GL_SHADE_MODEL = org.lwjgl.opengl.GL11.GL_SHADE_MODEL;
+    public static final int GL_SHININESS = org.lwjgl.opengl.GL11.GL_SHININESS;
+    public static final int GL_SHORT = org.lwjgl.opengl.GL11.GL_SHORT;
+    public static final int GL_SMOOTH = org.lwjgl.opengl.GL11.GL_SMOOTH;
+    public static final int GL_SPECULAR = org.lwjgl.opengl.GL11.GL_SPECULAR;
+    public static final int GL_SPHERE_MAP = org.lwjgl.opengl.GL11.GL_SPHERE_MAP;
+    public static final int GL_SPOT_CUTOFF = org.lwjgl.opengl.GL11.GL_SPOT_CUTOFF;
+    public static final int GL_SPOT_DIRECTION = org.lwjgl.opengl.GL11.GL_SPOT_DIRECTION;
+    public static final int GL_SPOT_EXPONENT = org.lwjgl.opengl.GL11.GL_SPOT_EXPONENT;
+    public static final int GL_SRC_ALPHA = org.lwjgl.opengl.GL11.GL_SRC_ALPHA;
+    public static final int GL_SRC_ALPHA_SATURATE = org.lwjgl.opengl.GL11.GL_SRC_ALPHA_SATURATE;
+    public static final int GL_SRC_COLOR = org.lwjgl.opengl.GL11.GL_SRC_COLOR;
+    public static final int GL_STACK_OVERFLOW = org.lwjgl.opengl.GL11.GL_STACK_OVERFLOW;
+    public static final int GL_STACK_UNDERFLOW = org.lwjgl.opengl.GL11.GL_STACK_UNDERFLOW;
+    public static final int GL_STENCIL = org.lwjgl.opengl.GL11.GL_STENCIL;
+    public static final int GL_STENCIL_BITS = org.lwjgl.opengl.GL11.GL_STENCIL_BITS;
+    public static final int GL_STENCIL_BUFFER_BIT = org.lwjgl.opengl.GL11.GL_STENCIL_BUFFER_BIT;
+    public static final int GL_STENCIL_CLEAR_VALUE = org.lwjgl.opengl.GL11.GL_STENCIL_CLEAR_VALUE;
+    public static final int GL_STENCIL_FAIL = org.lwjgl.opengl.GL11.GL_STENCIL_FAIL;
+    public static final int GL_STENCIL_FUNC = org.lwjgl.opengl.GL11.GL_STENCIL_FUNC;
+    public static final int GL_STENCIL_INDEX = org.lwjgl.opengl.GL11.GL_STENCIL_INDEX;
+    public static final int GL_STENCIL_PASS_DEPTH_FAIL = org.lwjgl.opengl.GL11.GL_STENCIL_PASS_DEPTH_FAIL;
+    public static final int GL_STENCIL_PASS_DEPTH_PASS = org.lwjgl.opengl.GL11.GL_STENCIL_PASS_DEPTH_PASS;
+    public static final int GL_STENCIL_REF = org.lwjgl.opengl.GL11.GL_STENCIL_REF;
+    public static final int GL_STENCIL_TEST = org.lwjgl.opengl.GL11.GL_STENCIL_TEST;
+    public static final int GL_STENCIL_VALUE_MASK = org.lwjgl.opengl.GL11.GL_STENCIL_VALUE_MASK;
+    public static final int GL_STENCIL_WRITEMASK = org.lwjgl.opengl.GL11.GL_STENCIL_WRITEMASK;
+    public static final int GL_STEREO = org.lwjgl.opengl.GL11.GL_STEREO;
+    public static final int GL_SUBPIXEL_BITS = org.lwjgl.opengl.GL11.GL_SUBPIXEL_BITS;
+    public static final int GL_T = org.lwjgl.opengl.GL11.GL_T;
+    public static final int GL_T2F_C3F_V3F = org.lwjgl.opengl.GL11.GL_T2F_C3F_V3F;
+    public static final int GL_T2F_C4F_N3F_V3F = org.lwjgl.opengl.GL11.GL_T2F_C4F_N3F_V3F;
+    public static final int GL_T2F_C4UB_V3F = org.lwjgl.opengl.GL11.GL_T2F_C4UB_V3F;
+    public static final int GL_T2F_N3F_V3F = org.lwjgl.opengl.GL11.GL_T2F_N3F_V3F;
+    public static final int GL_T2F_V3F = org.lwjgl.opengl.GL11.GL_T2F_V3F;
+    public static final int GL_T4F_C4F_N3F_V4F = org.lwjgl.opengl.GL11.GL_T4F_C4F_N3F_V4F;
+    public static final int GL_T4F_V4F = org.lwjgl.opengl.GL11.GL_T4F_V4F;
+    public static final int GL_TEXTURE = org.lwjgl.opengl.GL11.GL_TEXTURE;
+    public static final int GL_TEXTURE_1D = org.lwjgl.opengl.GL11.GL_TEXTURE_1D;
+    public static final int GL_TEXTURE_2D = org.lwjgl.opengl.GL11.GL_TEXTURE_2D;
+    public static final int GL_TEXTURE_ALPHA_SIZE = org.lwjgl.opengl.GL11.GL_TEXTURE_ALPHA_SIZE;
+    public static final int GL_TEXTURE_BINDING_1D = org.lwjgl.opengl.GL11.GL_TEXTURE_BINDING_1D;
+    public static final int GL_TEXTURE_BINDING_2D = org.lwjgl.opengl.GL11.GL_TEXTURE_BINDING_2D;
+    public static final int GL_TEXTURE_BIT = org.lwjgl.opengl.GL11.GL_TEXTURE_BIT;
+    public static final int GL_TEXTURE_BLUE_SIZE = org.lwjgl.opengl.GL11.GL_TEXTURE_BLUE_SIZE;
+    public static final int GL_TEXTURE_BORDER = org.lwjgl.opengl.GL11.GL_TEXTURE_BORDER;
+    public static final int GL_TEXTURE_BORDER_COLOR = org.lwjgl.opengl.GL11.GL_TEXTURE_BORDER_COLOR;
+    public static final int GL_TEXTURE_COMPONENTS = org.lwjgl.opengl.GL11.GL_TEXTURE_COMPONENTS;
+    public static final int GL_TEXTURE_COORD_ARRAY = org.lwjgl.opengl.GL11.GL_TEXTURE_COORD_ARRAY;
+    public static final int GL_TEXTURE_COORD_ARRAY_POINTER = org.lwjgl.opengl.GL11.GL_TEXTURE_COORD_ARRAY_POINTER;
+    public static final int GL_TEXTURE_COORD_ARRAY_SIZE = org.lwjgl.opengl.GL11.GL_TEXTURE_COORD_ARRAY_SIZE;
+    public static final int GL_TEXTURE_COORD_ARRAY_STRIDE = org.lwjgl.opengl.GL11.GL_TEXTURE_COORD_ARRAY_STRIDE;
+    public static final int GL_TEXTURE_COORD_ARRAY_TYPE = org.lwjgl.opengl.GL11.GL_TEXTURE_COORD_ARRAY_TYPE;
+    public static final int GL_TEXTURE_ENV = org.lwjgl.opengl.GL11.GL_TEXTURE_ENV;
+    public static final int GL_TEXTURE_ENV_COLOR = org.lwjgl.opengl.GL11.GL_TEXTURE_ENV_COLOR;
+    public static final int GL_TEXTURE_ENV_MODE = org.lwjgl.opengl.GL11.GL_TEXTURE_ENV_MODE;
+    public static final int GL_TEXTURE_GEN_MODE = org.lwjgl.opengl.GL11.GL_TEXTURE_GEN_MODE;
+    public static final int GL_TEXTURE_GEN_Q = org.lwjgl.opengl.GL11.GL_TEXTURE_GEN_Q;
+    public static final int GL_TEXTURE_GEN_R = org.lwjgl.opengl.GL11.GL_TEXTURE_GEN_R;
+    public static final int GL_TEXTURE_GEN_S = org.lwjgl.opengl.GL11.GL_TEXTURE_GEN_S;
+    public static final int GL_TEXTURE_GEN_T = org.lwjgl.opengl.GL11.GL_TEXTURE_GEN_T;
+    public static final int GL_TEXTURE_GREEN_SIZE = org.lwjgl.opengl.GL11.GL_TEXTURE_GREEN_SIZE;
+    public static final int GL_TEXTURE_HEIGHT = org.lwjgl.opengl.GL11.GL_TEXTURE_HEIGHT;
+    public static final int GL_TEXTURE_INTENSITY_SIZE = org.lwjgl.opengl.GL11.GL_TEXTURE_INTENSITY_SIZE;
+    public static final int GL_TEXTURE_INTERNAL_FORMAT = org.lwjgl.opengl.GL11.GL_TEXTURE_INTERNAL_FORMAT;
+    public static final int GL_TEXTURE_LUMINANCE_SIZE = org.lwjgl.opengl.GL11.GL_TEXTURE_LUMINANCE_SIZE;
+    public static final int GL_TEXTURE_MAG_FILTER = org.lwjgl.opengl.GL11.GL_TEXTURE_MAG_FILTER;
+    public static final int GL_TEXTURE_MATRIX = org.lwjgl.opengl.GL11.GL_TEXTURE_MATRIX;
+    public static final int GL_TEXTURE_MIN_FILTER = org.lwjgl.opengl.GL11.GL_TEXTURE_MIN_FILTER;
+    public static final int GL_TEXTURE_PRIORITY = org.lwjgl.opengl.GL11.GL_TEXTURE_PRIORITY;
+    public static final int GL_TEXTURE_RED_SIZE = org.lwjgl.opengl.GL11.GL_TEXTURE_RED_SIZE;
+    public static final int GL_TEXTURE_RESIDENT = org.lwjgl.opengl.GL11.GL_TEXTURE_RESIDENT;
+    public static final int GL_TEXTURE_STACK_DEPTH = org.lwjgl.opengl.GL11.GL_TEXTURE_STACK_DEPTH;
+    public static final int GL_TEXTURE_WIDTH = org.lwjgl.opengl.GL11.GL_TEXTURE_WIDTH;
+    public static final int GL_TEXTURE_WRAP_S = org.lwjgl.opengl.GL11.GL_TEXTURE_WRAP_S;
+    public static final int GL_TEXTURE_WRAP_T = org.lwjgl.opengl.GL11.GL_TEXTURE_WRAP_T;
+    public static final int GL_TRANSFORM_BIT = org.lwjgl.opengl.GL11.GL_TRANSFORM_BIT;
+    public static final int GL_TRIANGLES = org.lwjgl.opengl.GL11.GL_TRIANGLES;
+    public static final int GL_TRIANGLE_FAN = org.lwjgl.opengl.GL11.GL_TRIANGLE_FAN;
+    public static final int GL_TRIANGLE_STRIP = org.lwjgl.opengl.GL11.GL_TRIANGLE_STRIP;
+    public static final int GL_TRUE = org.lwjgl.opengl.GL11.GL_TRUE;
+    public static final int GL_UNPACK_ALIGNMENT = org.lwjgl.opengl.GL11.GL_UNPACK_ALIGNMENT;
+    public static final int GL_UNPACK_LSB_FIRST = org.lwjgl.opengl.GL11.GL_UNPACK_LSB_FIRST;
+    public static final int GL_UNPACK_ROW_LENGTH = org.lwjgl.opengl.GL11.GL_UNPACK_ROW_LENGTH;
+    public static final int GL_UNPACK_SKIP_PIXELS = org.lwjgl.opengl.GL11.GL_UNPACK_SKIP_PIXELS;
+    public static final int GL_UNPACK_SKIP_ROWS = org.lwjgl.opengl.GL11.GL_UNPACK_SKIP_ROWS;
+    public static final int GL_UNPACK_SWAP_BYTES = org.lwjgl.opengl.GL11.GL_UNPACK_SWAP_BYTES;
+    public static final int GL_UNSIGNED_BYTE = org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE;
+    public static final int GL_UNSIGNED_INT = org.lwjgl.opengl.GL11.GL_UNSIGNED_INT;
+    public static final int GL_UNSIGNED_SHORT = org.lwjgl.opengl.GL11.GL_UNSIGNED_SHORT;
+    public static final int GL_V2F = org.lwjgl.opengl.GL11.GL_V2F;
+    public static final int GL_V3F = org.lwjgl.opengl.GL11.GL_V3F;
+    public static final int GL_VENDOR = org.lwjgl.opengl.GL11.GL_VENDOR;
+    public static final int GL_VERSION = org.lwjgl.opengl.GL11.GL_VERSION;
+    public static final int GL_VERTEX_ARRAY = org.lwjgl.opengl.GL11.GL_VERTEX_ARRAY;
+    public static final int GL_VERTEX_ARRAY_POINTER = org.lwjgl.opengl.GL11.GL_VERTEX_ARRAY_POINTER;
+    public static final int GL_VERTEX_ARRAY_SIZE = org.lwjgl.opengl.GL11.GL_VERTEX_ARRAY_SIZE;
+    public static final int GL_VERTEX_ARRAY_STRIDE = org.lwjgl.opengl.GL11.GL_VERTEX_ARRAY_STRIDE;
+    public static final int GL_VERTEX_ARRAY_TYPE = org.lwjgl.opengl.GL11.GL_VERTEX_ARRAY_TYPE;
+    public static final int GL_VIEWPORT = org.lwjgl.opengl.GL11.GL_VIEWPORT;
+    public static final int GL_VIEWPORT_BIT = org.lwjgl.opengl.GL11.GL_VIEWPORT_BIT;
+    public static final int GL_XOR = org.lwjgl.opengl.GL11.GL_XOR;
+    public static final int GL_ZERO = org.lwjgl.opengl.GL11.GL_ZERO;
+    public static final int GL_ZOOM_X = org.lwjgl.opengl.GL11.GL_ZOOM_X;
+    public static final int GL_ZOOM_Y = org.lwjgl.opengl.GL11.GL_ZOOM_Y;
+    // END GENERATED GL11 CONSTANTS
+}

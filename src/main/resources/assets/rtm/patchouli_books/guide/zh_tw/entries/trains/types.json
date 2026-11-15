@@ -1,0 +1,12 @@
+{
+  "name": "列車種類",
+  "icon": "rtm:item_train{Damage:1}",
+  "category": "rtm:trains",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)$(item)柴油車$()：用$(l:parts/engine_motor)引擎$(/l)$(li)$(item)電車$()：用$(l:parts/engine_motor)馬達$(/l)$(li)$(item)貨物車$()：用$(l:parts/shaft_wheel)軸$(/l)$(br2)拿列車物品$(thing)右鍵空中$() → 選擇車款（列出已安裝的追加包）。拿著它右鍵軌道 → 放上列車；同一條軌道附近有別的列車時會放不上去。$(br2)電車不需要架線供電也能行駛。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:diesel_car"},
+    {"type": "rtm:recipe55", "recipe": "rtm:electric_car"},
+    {"type": "rtm:recipe55", "recipe": "rtm:freight_car"}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "道岔",
+  "icon": "rtm:marker_switch",
+  "category": "rtm:rails",
+  "sortnum": 2,
+  "pages": [
+    {"type": "patchouli:text", "text": "用$(item)分岔标记$()（蓝）和铁轨标记组合，再拿铁轨右键：$(li)单开道岔：红 2 ＋ 蓝 1$(li)单渡线：红 2 ＋ 蓝 2$(li)交叉渡线：蓝 4$(li)菱形交叉：蓝 4 摆成十字$(li)转车台：蓝 2 放在同一直线上（含两个标记共奇数格）"},
+    {"type": "patchouli:text", "text": "$(thing)扳道岔$()：给道岔根部的铁轨方块红石信号 → 列车走侧线；没有信号 → 走直线。转车台也是用红石转动。$(br2)$(item)转辙器$()：右键切换开关，输出 15 级红石（强充能）。放在道岔根部旁边，或用红石线接过去。拿撬棍点它，可以改变扳杆摆动的方向。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:point"}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "列車の種類",
+  "icon": "rtm:item_train{Damage:1}",
+  "category": "rtm:trains",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(li)$(item)アイテム気動車$()：$(l:parts/engine_motor)エンジン$(/l)$(li)$(item)アイテム電車$()：$(l:parts/engine_motor)モーター$(/l)$(li)$(item)アイテム貨物列車$()：$(l:parts/shaft_wheel)シャフト$(/l)$(br2)列車アイテムで$(thing)空中を右クリック$() → モデルを選択（導入済みのパックから）。レールを右クリック → 列車を設置。同じレールの近くに別の列車があると置けません。$(br2)電車は給電なしでも走ります。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:diesel_car"},
+    {"type": "rtm:recipe55", "recipe": "rtm:electric_car"},
+    {"type": "rtm:recipe55", "recipe": "rtm:freight_car"}
+  ]
+}

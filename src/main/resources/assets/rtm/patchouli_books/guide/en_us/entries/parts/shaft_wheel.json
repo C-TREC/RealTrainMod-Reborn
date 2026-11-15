@@ -1,0 +1,11 @@
+{
+  "name": "Shafts and Wheels",
+  "icon": "rtm:material",
+  "category": "rtm:parts",
+  "sortnum": 1,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)Shaft$(): 3 steel ingots in a column -> 3 (a crafting table works too).$(br2)$(item)Wheel$(): 20 steel ingots in a circle -> 4.$(br2)A bogie takes 4 wheels and a train has 2 bogies: 40 steel ingots in wheels alone."},
+    {"type": "rtm:recipe55", "recipe": "rtm:shaft"},
+    {"type": "rtm:recipe55", "recipe": "rtm:sheel"}
+  ]
+}

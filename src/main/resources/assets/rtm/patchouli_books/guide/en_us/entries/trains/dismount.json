@@ -1,0 +1,9 @@
+{
+  "name": "Getting Off",
+  "icon": "minecraft:leather_boots",
+  "category": "rtm:trains",
+  "sortnum": 3,
+  "pages": [
+    {"type": "patchouli:text", "text": "When you press sneak to get off, you stay where you sat, standing on the car floor, free to walk around inside or onto the platform.$(br2)If that spot is inside blocks, you are put beside the car instead. Mobs and NPCs always get off beside the car."}
+  ]
+}

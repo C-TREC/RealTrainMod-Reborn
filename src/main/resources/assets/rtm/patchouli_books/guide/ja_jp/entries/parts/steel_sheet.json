@@ -1,0 +1,11 @@
+{
+  "name": "鋼板と鋼材",
+  "icon": "rtm:material{Damage:8}",
+  "category": "rtm:parts",
+  "sortnum": 0,
+  "pages": [
+    {"type": "patchouli:text", "text": "$(item)鋼板$()はほとんどの部品の基本材料です：5×5 の一番下の段にインゴット 5 本 → 5 枚（RTM専用作業台）。$(br2)$(item)鋼材$()：鋼板 2×2 → 2 個。あとで$(l:mass/converter)転炉$(/l)（量産用の大きな製鋼炉）に使います。"},
+    {"type": "rtm:recipe55", "recipe": "rtm:steel_slab"},
+    {"type": "rtm:recipe55", "recipe": "rtm:steel_material"}
+  ]
+}

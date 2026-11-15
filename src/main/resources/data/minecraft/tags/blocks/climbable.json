@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "rtm:iron_pillar",
+    "rtm:linepole",
+    "rtm:framework"
+  ]
+}

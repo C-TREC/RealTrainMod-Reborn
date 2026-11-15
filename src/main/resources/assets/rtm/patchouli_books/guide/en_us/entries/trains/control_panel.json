@@ -1,0 +1,11 @@
+{
+  "name": "Control Panel and Coupling",
+  "icon": "rtm:item_motorman",
+  "category": "rtm:trains",
+  "sortnum": 2,
+  "pages": [
+    {"type": "patchouli:text", "text": "While riding, press the $(item)inventory key$() (E) for the $(item)control panel$(): Player Inventory, Setting, Function and Formation tabs.$(br2)$(thing)Chunk loading$(): set \"ChunkLoader\" to 1-8 on the panel and the train keeps the chunks around it loaded, so it keeps running when you are far away, and after a restart too."},
+    {"type": "patchouli:text", "text": "$(thing)Coupling$(): click the bogie at one end with the crowbar -> coupling mode; click again -> the train moves that way at notch 1 and couples by itself. Click a coupled end -> uncouples.$(br2)$(thing)Motorman$(): right-click a bogie with a $(item)Motorman$() to seat an NPC driver (the item is used); right-click the ground to spawn one."},
+    {"type": "rtm:recipe55", "recipe": "rtm:motorman"}
+  ]
+}
