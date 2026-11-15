@@ -86,7 +86,7 @@ public final class RTMConfigGuiFactory {
             return list;
         }
 
-        /** port addition (MTR rail compat): translated description of the port's own properties ("rtm.config.<name>.tooltip") */
+        /** port addition: translated description of the port's own properties ("rtm.config.<name>.tooltip") */
         private static List<String> rtmTooltip(LegacyConfiguration.Property p) {
             String key = "rtm.config." + p.name + ".tooltip";
             return I18n.exists(key) ? java.util.Arrays.asList(I18n.get(key).split("\n")) : null;

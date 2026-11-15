@@ -98,6 +98,16 @@ public class GuiVehicleControlPanel extends InventoryEffectRenderer {
      */
     private final GuiButtonDoor[] buttonDoor = new GuiButtonDoor[2];
 
+    /** port addition (add-on tabs, {@link TrainControlPanelTab}): content factories by tab index */
+    private static final java.util.Map<Integer, java.util.function.Supplier<? extends TrainControlPanelTab>> TAB_CONTENTS = new java.util.concurrent.ConcurrentHashMap<>();
+    /** content of the selected add-on tab, null on RTM's tabs */
+    private TrainControlPanelTab tabContent;
+    private final TrainControlPanelTab.Context tabContext = new TabContext();
+
+    static void registerTabContent(TabTrainControlPanel tab, java.util.function.Supplier<? extends TrainControlPanelTab> factory) {
+        TAB_CONTENTS.put(tab.getTabIndex(), factory);
+    }
+
     @SuppressWarnings("unchecked")
     public GuiVehicleControlPanel(ContainerTrainControlPanel par1) {
         super(par1);
@@ -112,6 +122,9 @@ public class GuiVehicleControlPanel extends InventoryEffectRenderer {
     @Override
     public void updateScreen() {
         super.updateScreen();
+        if (this.tabContent != null) {
+            this.tabContent.tick(this.tabContext);
+        }
     }
 
     @Override
@@ -139,6 +152,7 @@ public class GuiVehicleControlPanel extends InventoryEffectRenderer {
         }
 
         this.selectedTabIndex = tab.getTabIndex();
+        this.tabContent = null;
         ContainerTrainControlPanel containerTrain = (ContainerTrainControlPanel) this.inventorySlots;
         this.dragSplittingSlots.clear();
 
@@ -235,6 +249,12 @@ public class GuiVehicleControlPanel extends InventoryEffectRenderer {
                 }
             }
             //Screen:162*128
+        } else if (TAB_CONTENTS.containsKey(tab.getTabIndex())) {
+            // port addition: add-on tab
+            this.initInventorySlot(containerTrain);
+            this.buttonList.clear();
+            this.tabContent = TAB_CONTENTS.get(tab.getTabIndex()).get();
+            this.tabContent.init(this.tabContext);
         }
 
         this.buttonDoor[0] = new GuiButtonDoor(300, this.guiLeft + this.xSize + 20, this.guiTop + 20, 64, 80);
@@ -275,6 +295,9 @@ public class GuiVehicleControlPanel extends InventoryEffectRenderer {
         TabTrainControlPanel tab = TabTrainControlPanel.tabArray[this.selectedTabIndex];
         if (tab != null) {
             GL11.glDisable(GL11.GL_BLEND);
+        }
+        if (this.tabContent != null) {
+            this.tabContent.drawForeground(this.tabContext, p_146979_1_, p_146979_2_);
         }
     }
 
@@ -338,6 +361,9 @@ public class GuiVehicleControlPanel extends InventoryEffectRenderer {
             } else if (this.currentScroll > 1.0F) {
                 this.currentScroll = 1.0F;
             }
+        }
+        if (i != 0 && this.tabContent != null && this.tabContent.mouseScrolled(this.tabContext, Mouse.getEventX(), Mouse.getEventY(), i > 0 ? 1 : -1)) {
+            return;
         }
         if (i != 0) {
             int i0 = (i > 0) ? -1 : 1;
@@ -619,6 +645,9 @@ public class GuiVehicleControlPanel extends InventoryEffectRenderer {
 
     @Override
     protected void actionPerformed(GuiButton button) {
+        if (this.tabContent != null && this.tabContent.actionPerformed(this.tabContext, button)) {
+            return;
+        }
         if (button.id == 1) {
             this.mc.setScreen(new net.minecraft.client.gui.screens.achievement.StatsScreen(this, this.mc.player.getStats()));
         }
@@ -774,6 +803,59 @@ public class GuiVehicleControlPanel extends InventoryEffectRenderer {
 
     private String[] getCustomButtonTips() {
         return this.modelset.getConfig().customButtonTips;
+    }
+
+    /** port addition: what an add-on tab sees of the panel */
+    private final class TabContext implements TrainControlPanelTab.Context {
+        @Override
+        public int left() {
+            return GuiVehicleControlPanel.this.guiLeft;
+        }
+
+        @Override
+        public int top() {
+            return GuiVehicleControlPanel.this.guiTop;
+        }
+
+        @Override
+        public int width() {
+            return GuiVehicleControlPanel.this.xSize;
+        }
+
+        @Override
+        public int height() {
+            return GuiVehicleControlPanel.this.ySize;
+        }
+
+        @Override
+        public EntityTrainBase train() {
+            return GuiVehicleControlPanel.this.train;
+        }
+
+        @Override
+        public Player player() {
+            return GuiVehicleControlPanel.this.player;
+        }
+
+        @Override
+        public FontRenderer font() {
+            return GuiVehicleControlPanel.this.fontRenderer;
+        }
+
+        @Override
+        public <T extends GuiButton> T addButton(T button) {
+            GuiVehicleControlPanel.this.buttonList.add(button);
+            return button;
+        }
+
+        @Override
+        public void reinit() {
+            TrainControlPanelTab content = GuiVehicleControlPanel.this.tabContent;
+            if (content != null) {
+                GuiVehicleControlPanel.this.buttonList.removeIf(b -> !(b instanceof GuiButtonDoor));
+                content.init(this);
+            }
+        }
     }
 
     private class GuiButtonFormation extends GuiButton {

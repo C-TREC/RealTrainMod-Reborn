@@ -7,11 +7,9 @@
   "rtm.config.restart_note": "§c*§7 = 需要重新啟動遊戲才會生效",
   "rtm.config.restart_required.title": "RTM 設定已儲存",
   "rtm.config.restart_required": "部分變更的設定需要重新啟動遊戲才會生效。",
-  "rtm.config.mtrRailCompat.tooltip": "讓 RTM 列車行駛於 MTR（Minecraft Transit Railway 4.0.5）軌道。\n伺服器端設定，立即生效。對向分岐：預設走最直的分支，MTR 軌道節點受紅石充能時走分歧。",
   "rtm.config.vehicleLightGradient.tooltip": "AppleExtended（1.12）光照漸層：車體亮度由車頭端到車尾端的光照線性變化。\n關閉 = KaizPatchX：整節車用車體中心的光照（月台屋頂下較暗）。客戶端設定，立即生效。",
   "rtm.config.dismountInPlace.tooltip": "玩家下車（駕駛座或座位）時留在原本坐的位置，由列車地板接住。\n該位置卡在方塊內時改用 1.12 的車旁位置。關閉 = 1.12：一律移到車旁。\n生物與 NPC 一律在車旁下車。伺服器端設定，立即生效。",
-  "rtm.config.mtrSignalOccupancy.tooltip": "MTR 軌道上的 RTM 列車會佔用 MTR 號誌閉塞，\nMTR 自動列車會停在其後方。伺服器端設定。"
-  ,"rtm.config.packLoadMode.tooltip": "追加包的載入位置（立即生效：會重新載入追加包）。\nmods：mods 資料夾內的所有追加包（同 1.12）。\nresourcepacks：只載入 resourcepacks/rtm/ 中已啟用的追加包（config/rtm_modelpacks.json），依其順序；\nmods 內的追加包不載入。RTM 內建內容一律載入。"
+  "rtm.config.packLoadMode.tooltip": "追加包的載入位置（立即生效：會重新載入追加包）。\nmods：mods 資料夾內的所有追加包（同 1.12）。\nresourcepacks：只載入 resourcepacks/rtm/ 中已啟用的追加包（config/rtm_modelpacks.json），依其順序；\nmods 內的追加包不載入。RTM 內建內容一律載入。"
   ,"rtm.config.preloadTextures.tooltip": "在載入模型包時先解碼並上傳追加包的所有模型貼圖（載入視窗會等到全部完成才關閉），模型第一次進入畫面時就不會短暫缺少貼圖。\n關閉時貼圖在第一次使用時才於背景載入，載入期間使用它的部分暫時不畫（一瞬間，非常大的貼圖會久一點）。\n每張模型貼圖都會佔用顯示記憶體（最多一半，其餘第一次使用時才載入）。在遊戲中開啟會在背景預先載入。用戶端設定。"
   ,"rtm.texpreload.over_budget": "§e[RTM] 預先載入貼圖：模型貼圖需要 %1$s MB 顯示記憶體，超過預先載入上限 %2$s MB；有 %3$s 張貼圖會在第一次使用時才載入。"
   ,"rtm.packmgr.button": "RTM 追加包"

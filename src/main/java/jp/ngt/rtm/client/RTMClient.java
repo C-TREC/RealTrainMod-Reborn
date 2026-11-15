@@ -103,10 +103,6 @@ public class RTMClient implements ClientModInitializer {
 		if (jp.ngt.rtm.mptest.MpSelfTestServer.enabled()) {
 			MpSelfTestClient.register();
 		}
-		// dev-only: -PrtmMtrtest (RTM trains on MTR rails; the test is in the MTR compat impl package)
-		if (Boolean.getBoolean("rtm.mtrtest")) {
-			jp.ngt.rtm.compat.mtr.MtrRailCompat.registerSelfTest();
-		}
 		// NGTEventHandler#onTick(ClientTickEvent): phase END, when a client world exists
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			if (mc.level != null) {

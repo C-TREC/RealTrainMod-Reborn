@@ -62,8 +62,12 @@ public class EntityATC extends EntityElectricalWiring {
                 return;
             }
         }
-        // port addition (MTR rail compat): no RTM rail below: the MTR rails through this ATC (no-op without MTR / option off)
-        jp.ngt.rtm.compat.mtr.MtrRailCompat.setSignalAt(this.level(), this.getX(), this.getY(), this.getZ(), signalLevel);
+        // port addition (external rails, jp.ngt.rtm.rail.ext): no RTM rail below: the external rails through this ATC
+        // (no-op without a provider)
+        jp.ngt.rtm.rail.ext.ExternalRailProvider ext = jp.ngt.rtm.rail.ext.ExternalRails.provider();
+        if (ext != null) {
+            ext.setSignalAt(this.level(), this.getX(), this.getY(), this.getZ(), signalLevel);
+        }
     }
 
     @Override

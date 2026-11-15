@@ -7,11 +7,9 @@
   "rtm.config.restart_note": "§c*§7 = 需要重新启动游戏才会生效",
   "rtm.config.restart_required.title": "RTM 设置已保存",
   "rtm.config.restart_required": "部分更改的设置需要重新启动游戏才会生效。",
-  "rtm.config.mtrRailCompat.tooltip": "让 RTM 列车行驶在 MTR（Minecraft Transit Railway 4.0.5）轨道上。\n服务器端设置，立即生效。对向道岔：默认走最直的分支，MTR 轨道节点受红石充能时走侧线。",
   "rtm.config.vehicleLightGradient.tooltip": "AppleExtended（1.12）光照渐变：车体亮度由车头端到车尾端的光照线性变化。\n关闭 = KaizPatchX：整节车使用车体中心的光照（站台顶棚下较暗）。客户端设置，立即生效。",
   "rtm.config.dismountInPlace.tooltip": "玩家下车（驾驶座或座位）时留在原来坐的位置，由列车地板接住。\n该位置卡在方块内时改用 1.12 的车旁位置。关闭 = 1.12：一律移到车旁。\n生物与 NPC 一律在车旁下车。服务器端设置，立即生效。",
-  "rtm.config.mtrSignalOccupancy.tooltip": "MTR 轨道上的 RTM 列车会占用 MTR 信号闭塞，\nMTR 自动列车会停在其后方。服务器端设置。"
-  ,"rtm.config.packLoadMode.tooltip": "追加包的加载位置（立即生效：会重新加载追加包）。\nmods：mods 文件夹内的所有追加包（同 1.12）。\nresourcepacks：只加载 resourcepacks/rtm/ 中已启用的追加包（config/rtm_modelpacks.json），按其顺序；\nmods 内的追加包不加载。RTM 内置内容始终加载。"
+  "rtm.config.packLoadMode.tooltip": "追加包的加载位置（立即生效：会重新加载追加包）。\nmods：mods 文件夹内的所有追加包（同 1.12）。\nresourcepacks：只加载 resourcepacks/rtm/ 中已启用的追加包（config/rtm_modelpacks.json），按其顺序；\nmods 内的追加包不加载。RTM 内置内容始终加载。"
   ,"rtm.config.preloadTextures.tooltip": "在加载模型包时预先解码并上传追加包的所有模型贴图（加载窗口会等到全部完成才关闭），模型第一次进入画面时就不会短暂缺少贴图。\n关闭时贴图在第一次使用时才在后台加载，加载期间使用它的部分暂时不绘制（一瞬间，非常大的贴图会久一点）。\n每张模型贴图都会占用显存（最多一半，其余第一次使用时才加载）。在游戏中开启会在后台预先加载。客户端设置。"
   ,"rtm.texpreload.over_budget": "§e[RTM] 预加载贴图：模型贴图需要 %1$s MB 显存，超过预加载上限 %2$s MB；有 %3$s 张贴图会在第一次使用时才加载。"
   ,"rtm.packmgr.button": "RTM 追加包"

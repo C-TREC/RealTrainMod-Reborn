@@ -19,42 +19,6 @@ repositories {
 	// for more information about repositories.
 }
 
-// MTR jar (Minecraft Transit Railway 4.0.5 for 1.20.4, MIT; not in git, 85 MB): the optional MTR rail compat
-// implementation (jp/ngt/rtm/compat/mtr/impl) is compiled against it. Default location libs/MTR-fabric-4.0.5+1.20.4.jar,
-// or -PmtrJar=<path>. Without the jar the build still succeeds but leaves the impl package out: the built mod then
-// never activates the MTR compat (it logs "MTR compat implementation not included in this build" when MTR is present).
-// Release builds must be made with the jar present.
-def mtrJarSource = file(project.findProperty("mtrJar") ?: "libs/MTR-fabric-4.0.5+1.20.4.jar")
-ext.hasMtrJar = mtrJarSource.isFile()
-ext.mtrJarFile = mtrJarSource
-if (hasMtrJar) {
-	// MTR 4.0.5 was built with Loom 1.10.5; Loom 1.6 refuses mods whose manifest names a newer Loom (its mixins use the
-	// classic refmap remapping that Loom 1.6 handles). Compile / dev-run against a copy whose Fabric-Loom-Version
-	// attribute is rewritten to this Loom; nothing else in the jar changes. The production jar never contains MTR.
-	ext.mtrJarFile = file("${rootProject.projectDir}/.gradle/mtr-compat/${mtrJarSource.name.replace('.jar', '-loom16.jar')}")
-	if (!mtrJarFile.isFile() || mtrJarFile.lastModified() < mtrJarSource.lastModified()) {
-		mtrJarFile.parentFile.mkdirs()
-		new java.util.jar.JarFile(mtrJarSource).withCloseable { jar ->
-			def manifest = new java.util.jar.Manifest(jar.manifest)
-			manifest.mainAttributes.putValue("Fabric-Loom-Version", "1.6.12")
-			new java.util.jar.JarOutputStream(new FileOutputStream(mtrJarFile), manifest).withCloseable { out ->
-				jar.entries().each { entry ->
-					if (entry.name.equalsIgnoreCase("META-INF/MANIFEST.MF")) return
-					def copy = new java.util.zip.ZipEntry(entry.name)
-					copy.time = entry.time
-					out.putNextEntry(copy)
-					if (!entry.directory) jar.getInputStream(entry).withCloseable { out << it }
-					out.closeEntry()
-				}
-			}
-		}
-	}
-}
-if (!hasMtrJar) {
-	logger.warn("MTR jar not found ({}): building WITHOUT the MTR rail compat implementation (see build.gradle, mtrJar)", mtrJarFile)
-	sourceSets.main.java.exclude "jp/ngt/rtm/compat/mtr/impl/**"
-}
-
 // dev-only run directory override (see runs.client / runs.server)
 def rtmRunDir() {
 	if (project.hasProperty("rtmRunDirFile")) {
@@ -73,7 +37,7 @@ loom {
 			// dev-only: ./gradlew runClient -PrtmRailtest -> build test rails in rtmtest, screenshot to docs/railtest.png, quit
 			// dev-only: ./gradlew runClient -PrtmTraintest -> rails + trains (TK5000, built-in EC), docs/traintest*.png, quit
 			// dev-only: ./gradlew runClient -PrtmSignaltest -> rails, train, detector-driven signals, catenary, docs/signaltest*.png, quit
-			vmArg "-Drtm.clienttest=" + !(project.hasProperty("rtmRailtest") || project.hasProperty("rtmTraintest") || project.hasProperty("rtmIristest") || project.hasProperty("rtmGapstest") || project.hasProperty("rtmMacswingtest") || project.hasProperty("rtmRendergapstest") || project.hasProperty("rtmSignaltest") || project.hasProperty("rtmGuitest") || project.hasProperty("rtmModeltest") || project.hasProperty("rtmMctetest") || project.hasProperty("rtmWorldshot") || project.hasProperty("rtmBench") || project.hasProperty("rtmOrnamenttest") || project.hasProperty("rtmEntitytest") || project.hasProperty("rtmCulltest") || project.hasProperty("rtmMtrtest") || project.hasProperty("rtmUsmptest") || project.hasProperty("rtmMptest") || project.hasProperty("rtmAEScripttest") || project.hasProperty("rtmAeblockstest") || project.hasProperty("rtmMediatest") || project.hasProperty("rtmPackmgrtest") || project.hasProperty("rtmDismounttest") || project.hasProperty("rtmRetracktest") || project.hasProperty("rtmJeitest") || project.hasProperty("rtmReitest") || project.hasProperty("rtmRecipeviewtest") || project.hasProperty("rtmAetest") || project.hasProperty("rtmWorldcontenttest") || project.hasProperty("mcteWorldguitest") || project.hasProperty("rtmGuidetest") || project.hasProperty("rtmTexhitchtest"))
+			vmArg "-Drtm.clienttest=" + !(project.hasProperty("rtmRailtest") || project.hasProperty("rtmTraintest") || project.hasProperty("rtmIristest") || project.hasProperty("rtmGapstest") || project.hasProperty("rtmMacswingtest") || project.hasProperty("rtmRendergapstest") || project.hasProperty("rtmSignaltest") || project.hasProperty("rtmGuitest") || project.hasProperty("rtmModeltest") || project.hasProperty("rtmMctetest") || project.hasProperty("rtmWorldshot") || project.hasProperty("rtmBench") || project.hasProperty("rtmOrnamenttest") || project.hasProperty("rtmEntitytest") || project.hasProperty("rtmCulltest") || project.hasProperty("rtmUsmptest") || project.hasProperty("rtmMptest") || project.hasProperty("rtmAEScripttest") || project.hasProperty("rtmAeblockstest") || project.hasProperty("rtmMediatest") || project.hasProperty("rtmPackmgrtest") || project.hasProperty("rtmDismounttest") || project.hasProperty("rtmRetracktest") || project.hasProperty("rtmJeitest") || project.hasProperty("rtmReitest") || project.hasProperty("rtmRecipeviewtest") || project.hasProperty("rtmAetest") || project.hasProperty("rtmWorldcontenttest") || project.hasProperty("mcteWorldguitest") || project.hasProperty("rtmGuidetest") || project.hasProperty("rtmTexhitchtest"))
 			vmArg "-Drtm.railtest=" + project.hasProperty("rtmRailtest")
 			vmArg "-Drtm.railtest.keep=" + project.hasProperty("rtmRailtestKeep")
 			vmArg "-Drtm.traintest=" + (project.hasProperty("rtmTraintest") || project.hasProperty("rtmIristest"))
@@ -113,10 +77,6 @@ loom {
 			// conveyor, effect / atomic bomb (destroys blocks: use a copy), collision parts, docs/wctest_*.png, "[wctest] PASS/FAIL" lines, quit
 			vmArg "-Drtm.worldcontenttest=" + project.hasProperty("rtmWorldcontenttest")
 			// dev-only: ./gradlew runClient -PrtmCulltest [-PrtmCullmode=1.12] [-PrtmCulltestTag=before] -> large pack machines (origin off screen, body in view), 60-block rail, train; docs/culltest_<tag>_*.png, "[culltest]" culled counts, quit
-			// dev-only: ./gradlew runClient -PrtmMtrtest -PrtmWorld=<copy of rtmtest> -> RTM trains on MTR rails (needs the MTR jar,
-			// see mtrJar below; implies -PrtmWithMtr): straight / curve / slope / switches / RTM joint / dead end, ATC, detector,
-			// bumping post, MTR signal block occupancy, docs/mtrtest_*.png, "[mtrtest] PASS/FAIL" log lines, quit
-			vmArg "-Drtm.mtrtest=" + project.hasProperty("rtmMtrtest")
 			// dev-only: ./gradlew runClient -PrtmUsmptest (rtm.cfg use ServerModelPack=true, a ModelPack_*.zip in run/mods) -> 1.12 server model pack download, "[usmptest] PASS/FAIL", quit
 			vmArg "-Drtm.usmptest=" + project.hasProperty("rtmUsmptest")
 			// dev-only: ./gradlew runClient -PrtmAetest -PrtmWorld=<copy of rtmtest without entities/> -> AppleExtended extras (config + screens,
@@ -305,15 +265,6 @@ dependencies {
 	// Optional Patchouli guide book (jp.ngt.rtm.compat.patchouli, book rtm:guide). Compile-only like JEI / REI: the
 	// -PrtmGuidetest run uses the official Patchouli jar in run/mods; without Patchouli the book data is simply unused.
 	modCompileOnly("vazkii.patchouli:Patchouli:${project.patchouli_version}") { transitive = false }
-
-	// Optional MTR (Minecraft Transit Railway) rail compat, see the "MTR jar" block below
-	if (hasMtrJar) {
-		modCompileOnly files(mtrJarFile)
-		// dev runs with MTR: -PrtmWithMtr (implied by -PrtmMtrtest)
-		if (project.hasProperty("rtmWithMtr") || project.hasProperty("rtmMtrtest")) {
-			modLocalRuntime files(mtrJarFile)
-		}
-	}
 }
 
 processResources {
