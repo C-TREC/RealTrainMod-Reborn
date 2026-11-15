@@ -495,6 +495,7 @@ JAVA_HOME = JDK 17，`./gradlew build`。Loom 1.6 / Gradle 8.8（新版 Loom 需
 - RTM 自行關閉 Windows 電源節流（SetProcessInformation）：背景載入快約一倍，但屬於改變 OS 排程行為；目前建議載入時讓視窗在前景。
 - 模型快取 key 加上 accuracy（消除上述不定性）：會改變目前「先載入者勝出」的結果。
 ## MTR 軌道相容：RTM 列車行駛於 MTR 軌道（2026-11-12，wip/mtr-compat）
+> **2026-11-15 拆分（wip/mtr-split）**：以下功能已移出 RTM 本體，改為獨立附加模組 **RTMR MTR Compat**（mod id `rtmr_mtr_compat`，專案 `../RTMR_MTR_Compat`，套件 `jp.ngt.rtmr.mtrcompat`）。RTM 只保留與 MTR 無關的擴充點 `jp.ngt.rtm.rail.ext`（`ExternalRailProvider`／`ExternalRailCore`／`ExternalRails`，entrypoint `rtm:rail_ext`），呼叫點與下文「整合點」相同；設定移到 `config/rtmr_mtr_compat.cfg`，自測改為附加模組的 `./gradlew runClient -PmtrTest`。下文保留為設計紀錄（類別名稱為拆分前的 `jp.ngt.rtm.compat.mtr`）。
 設計依據 `docs/MTR_RAIL_COMPAT_research.md`；對象 MTR（Minecraft Transit Railway）4.0.5 for 1.20.4（MIT）。只在伺服器端作用，客戶端照舊只做插值（無新封包）。
 
 ### 結構與建置
@@ -1377,6 +1378,7 @@ JAVA_HOME = JDK 17，`./gradlew build`。Loom 1.6 / Gradle 8.8（新版 Loom 需
 - RTM 自行關閉 Windows 電源節流（SetProcessInformation）：背景載入快約一倍，但屬於改變 OS 排程行為；目前建議載入時讓視窗在前景。
 - 模型快取 key 加上 accuracy（消除上述不定性）：會改變目前「先載入者勝出」的結果。
 ## MTR 軌道相容：RTM 列車行駛於 MTR 軌道（2026-11-12，wip/mtr-compat）
+> **2026-11-15 拆分（wip/mtr-split）**：以下功能已移出 RTM 本體，改為獨立附加模組 **RTMR MTR Compat**（mod id `rtmr_mtr_compat`，專案 `../RTMR_MTR_Compat`，套件 `jp.ngt.rtmr.mtrcompat`）。RTM 只保留與 MTR 無關的擴充點 `jp.ngt.rtm.rail.ext`（`ExternalRailProvider`／`ExternalRailCore`／`ExternalRails`，entrypoint `rtm:rail_ext`），呼叫點與下文「整合點」相同；設定移到 `config/rtmr_mtr_compat.cfg`，自測改為附加模組的 `./gradlew runClient -PmtrTest`。下文保留為設計紀錄（類別名稱為拆分前的 `jp.ngt.rtm.compat.mtr`）。
 設計依據 `docs/MTR_RAIL_COMPAT_research.md`；對象 MTR（Minecraft Transit Railway）4.0.5 for 1.20.4（MIT）。只在伺服器端作用，客戶端照舊只做插值（無新封包）。
 
 ### 結構與建置

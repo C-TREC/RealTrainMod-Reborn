@@ -227,7 +227,7 @@ public class RTMCore implements ModInitializer {
 		});
 
 		// 1.12 server commands: NGTCore#serverStarting (ngt, protect, permit, usage) and RTMCommand.init (npc, rtm, mctrl,
-		// trec); "/rtm packs" and "/rtm mtr probe" (port additions) join the same "/rtm" literal below.
+		// trec); "/rtm packs" (port addition) and add-on sub commands join the same "/rtm" literal below.
 		// fixRTM FixRtm#preInit: PermissionManager.registerBuiltinPermissions (the /permit tab completion list)
 		com.anatawa12.fixRtm.PermissionManager.registerBuiltinPermissions();
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
@@ -237,19 +237,9 @@ public class RTMCore implements ModInitializer {
 		if (Boolean.getBoolean("rtm.commandtest")) {
 			jp.ngt.rtm.command.CommandServerSelfTest.register();
 		}
-		// port addition: RTM trains on MTR (Minecraft Transit Railway) rails, active only with MTR installed
-		jp.ngt.rtm.compat.mtr.MtrRailCompat.init();
-		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
-				dispatcher.register(Commands.literal("rtm")
-						.then(Commands.literal("mtr")
-								.requires(source -> source.hasPermission(2))
-								.then(Commands.literal("probe")
-										.executes(ctx -> {
-											for (String line : jp.ngt.rtm.compat.mtr.MtrRailCompat.probe(ctx.getSource().getEntity())) {
-												ctx.getSource().sendSuccess(() -> Component.literal(line), false);
-											}
-											return 1;
-										})))));
+		// port addition: rails of other mods (jp.ngt.rtm.rail.ext): the add-ons' "rtm:rail_ext" entrypoints register
+		// their provider, events and "/rtm ..." sub commands here
+		jp.ngt.rtm.rail.ext.ExternalRails.initEntrypoints();
 		// port: /rtm packs (load summary); pack manager phase 2: list / enable / disable / reload
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
 				jp.ngt.rtm.compat.pack.PackCommands.register(dispatcher));

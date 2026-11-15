@@ -7,11 +7,9 @@
   "rtm.config.restart_note": "§c*§7 = ゲームの再起動後に反映されます",
   "rtm.config.restart_required.title": "RTM の設定を保存しました",
   "rtm.config.restart_required": "変更した設定の一部はゲームの再起動後に反映されます。",
-  "rtm.config.mtrRailCompat.tooltip": "RTM の列車を MTR（Minecraft Transit Railway 4.0.5）の線路で走らせます。\nサーバー側の設定で、すぐに反映されます。対向分岐：通常は最も直線的な分岐、MTR のレールノードにレッドストーン信号があると分岐側。",
   "rtm.config.vehicleLightGradient.tooltip": "AppleExtended（1.12）の明るさグラデーション：車体の明るさを前端から後端の明るさへ線形に変化させます。\nオフ = KaizPatchX：車体中心の明るさ（駅の屋根の下では暗め）。クライアント側の設定で、すぐに反映されます。",
   "rtm.config.dismountInPlace.tooltip": "プレイヤーが列車（運転台・座席）から降りると、座っていた位置にそのまま残ります（列車の床が受け止めます）。\nその位置がブロックに埋まる場合は 1.12 の車両の横への配置になります。オフ = 1.12：常に車両の横。\nモブ・NPC は常に車両の横に降ります。サーバー側の設定で、すぐに反映されます。",
-  "rtm.config.mtrSignalOccupancy.tooltip": "MTR の線路上の RTM 列車が MTR の信号閉塞を占有し、\nMTR の自動列車はその後ろで停止します。サーバー側の設定。"
-  ,"rtm.config.packLoadMode.tooltip": "アドオンパックの読み込み場所（すぐに反映：パックを再読み込みします）。\nmods：mods フォルダ内のすべてのパック（1.12 と同じ）。\nresourcepacks：resourcepacks/rtm/ で有効にしたパックだけを、その順番で読み込みます（config/rtm_modelpacks.json）。\nmods 内のパックは読み込みません。RTM 内蔵コンテンツは常に読み込みます。"
+  "rtm.config.packLoadMode.tooltip": "アドオンパックの読み込み場所（すぐに反映：パックを再読み込みします）。\nmods：mods フォルダ内のすべてのパック（1.12 と同じ）。\nresourcepacks：resourcepacks/rtm/ で有効にしたパックだけを、その順番で読み込みます（config/rtm_modelpacks.json）。\nmods 内のパックは読み込みません。RTM 内蔵コンテンツは常に読み込みます。"
   ,"rtm.config.preloadTextures.tooltip": "モデルパックの読み込み中にアドオンパックのすべてのモデルテクスチャをデコードして転送します（すべて終わるまで読み込みウィンドウは閉じません）。モデルが初めて画面に入ったときにテクスチャが一瞬欠けることがなくなります。\nオフのときはテクスチャは初めて使われたときにバックグラウンドで読み込まれ、その間それを使う部分は描画されません（一瞬、非常に大きなテクスチャでは少し長く）。\nすべてのモデルテクスチャがビデオメモリを使います（最大で半分、残りは初めて使われたときに読み込み）。ゲーム中にオンにするとバックグラウンドで先読みします。クライアント側の設定です。"
   ,"rtm.texpreload.over_budget": "§e[RTM] テクスチャの先読み：モデルテクスチャに %1$s MB のビデオメモリが必要で、先読みの上限 %2$s MB を超えています。%3$s 枚のテクスチャは初めて使われたときに読み込みます。"
   ,"rtm.packmgr.button": "RTM パック"

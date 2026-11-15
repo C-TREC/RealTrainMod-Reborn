@@ -140,8 +140,11 @@ public class TileEntityLargeRailBase extends TileEntityCustom implements ILargeR
     public static TileEntityLargeRailBase getRailFromCoordinates(Level world, double px, double py, double pz, int minY) {
         TileEntityLargeRailBase rail = getRtmRailFromCoordinates(world, px, py, pz, minY);
         if (rail == null) {
-            // port addition (MTR rail compat): an MTR rail in this block column (always null without MTR / option off)
-            rail = jp.ngt.rtm.compat.mtr.MtrRailCompat.getRailAt(world, px, py, pz, minY);
+            // port addition (external rails, jp.ngt.rtm.rail.ext): an external rail in this block column (null without a provider)
+            jp.ngt.rtm.rail.ext.ExternalRailProvider ext = jp.ngt.rtm.rail.ext.ExternalRails.provider();
+            if (ext != null) {
+                rail = ext.getRailAt(world, px, py, pz, minY);
+            }
         }
         return rail;
     }
@@ -181,8 +184,9 @@ public class TileEntityLargeRailBase extends TileEntityCustom implements ILargeR
         if (rail != null) {
             return rail.getRailMap(entity);
         }
-        // port addition (MTR rail compat): an MTR rail here (a bogie on one: its own rail); null without MTR / option off
-        return jp.ngt.rtm.compat.mtr.MtrRailCompat.getRailMapAt(world, entity, px, py, pz);
+        // port addition (external rails, jp.ngt.rtm.rail.ext): an external rail here; null without a provider
+        jp.ngt.rtm.rail.ext.ExternalRailProvider ext = jp.ngt.rtm.rail.ext.ExternalRails.provider();
+        return ext != null ? ext.getRailMapAt(world, entity, px, py, pz) : null;
     }
 
     @Override
