@@ -121,9 +121,6 @@ public class GL11 extends org.lwjgl.opengl.GL11 {
         return out.get(0);
     }
 
-    // last glNormal3f, for glGetFloat(GL_CURRENT_NORMAL) (fixed-function state, GL_INVALID_ENUM in the core profile)
-    private static float normalX, normalY, normalZ = 1.0F;
-
     public static void glGetInteger(int pname, IntBuffer out) {
         out.put(out.position(), glGetInteger(pname));
     }
@@ -135,7 +132,9 @@ public class GL11 extends org.lwjgl.opengl.GL11 {
         } else if (pname == GL_ALPHA_TEST_REF) {
             out.put(out.position(), LegacyGL.alphaRefGL());
         } else if (pname == GL_CURRENT_NORMAL) {
-            out.put(out.position(), normalX).put(out.position() + 1, normalY).put(out.position() + 2, normalZ);
+            // fixed-function state (GL_INVALID_ENUM in the core profile): the legacy layer's current normal
+            float[] n = LegacyGL.getNormal();
+            out.put(out.position(), n[0]).put(out.position() + 1, n[1]).put(out.position() + 2, n[2]);
         } else if (!LegacyGL.getMatrix(pname, out)) {
             org.lwjgl.opengl.GL11.glGetFloatv(pname, out);
         }
@@ -180,10 +179,9 @@ public class GL11 extends org.lwjgl.opengl.GL11 {
     public static void glTexCoord2d(double u, double v) { if (mesh != null) mesh.tex((float) u, (float) v); }
     public static void glTexCoord4f(float s, float t, float r, float q) { if (mesh != null) mesh.tex(s / q, t / q); }
     public static void glNormal3f(float x, float y, float z) {
-        normalX = x;
-        normalY = y;
-        normalZ = z;
+        // inside glBegin a per-vertex value (the mesh makes its last one current at glEnd), outside the current normal
         if (mesh != null) mesh.normal(x, y, z);
+        else LegacyGL.normal(x, y, z);
     }
 
     // ---- display lists

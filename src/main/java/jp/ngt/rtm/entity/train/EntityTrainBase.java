@@ -508,6 +508,11 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
     protected int[] getPantographMaxHeight() {
         int[] ia;
         ModelSetTrain modelSet = this.getResourceState().getResourceSet();
+        // port (extension point PantographTargets): RTM's own wire per pantograph (its movement and its distance to the
+        // pantograph head), only kept when an add-on provides wires too
+        boolean providers = PantographTargets.hasProviders();
+        float[] oldMove = providers ? new float[]{Float.NaN, Float.NaN} : null;
+        double[] oldGap = providers ? new double[]{Double.NaN, Double.NaN} : null;
         if (modelSet.getConfig().pantoPos != null) {
             ia = new int[modelSet.getConfig().pantoPos.length];
             for (int i = 0; i < ia.length; ++i) {
@@ -519,6 +524,12 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
                     vec = vec.rotateAroundY(this.getYRot());
                     double y = WireManager.INSTANCE.getWireY(this.getX() + vec.getX(), trainY + vec.getY(), this.getZ() + vec.getZ());
                     ia[i] = (int) (((y - trainY) - fa[3]) / (fa[2] - fa[3]) * MAX_PANTOGRAPH_MOVE);
+                    if (providers && i < 2 && trainY + vec.getY() != y) {
+                        int now = i == 0 ? this.pantograph_F : this.pantograph_B;
+                        double head = trainY + vec.getY() - (fa[3] - fa[2]) * now / (double) MAX_PANTOGRAPH_MOVE;
+                        oldMove[i] = (float) (((y - trainY) - fa[3]) / (fa[2] - fa[3]));
+                        oldGap[i] = Math.abs(y - head);
+                    }
 
                     long time = this.level().getDayTime() % 24000;
                     // 1.12 Biome#isSnowyBiome (enableSnow) -> 1.20 snow precipitation at the train position
@@ -538,7 +549,29 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
         } else {
             ia = PANTO_POS_ZERO;
         }
+        if (providers) {
+            ia = this.mergePantographTargets(ia, oldMove, oldGap);
+        }
         return ia;
+    }
+
+    /**
+     * port (extension point): the add-ons' wires and RTM's own wire, the nearer one per pantograph; the merged target is
+     * also kept as a float in {@link #pantographTarget} (NaN: no wire over that pantograph)
+     */
+    private int[] mergePantographTargets(int[] ia, float[] oldMove, double[] oldGap) {
+        int[] out = java.util.Arrays.copyOf(ia, Math.max(ia.length, 2));
+        for (int i = 0; i < 2; ++i) {
+            PantographTargets.Target t = PantographTargets.query(this, i);
+            if (t != null && (Double.isNaN(oldGap[i]) || t.gap() <= oldGap[i])) {
+                float m = Math.max(0.0F, Math.min(1.0F, t.movement()));
+                out[i] = Math.round(m * MAX_PANTOGRAPH_MOVE);
+                this.pantographTarget[i] = m;
+            } else {
+                this.pantographTarget[i] = oldMove[i];
+            }
+        }
+        return out;
     }
 
     @Environment(EnvType.CLIENT)
