@@ -218,6 +218,12 @@ public final class LegacyGL {
         int pointLights;
         /** per point light: eye-space position (xyz) and specular colour (rgb), see {@link #pointLight} */
         final float[] pointPos = new float[12], pointSpec = new float[12];
+        /**
+         * GL current normal (object space, GL default 0, 0, 1): glNormal3f, and the last vertex normal of a draw that had
+         * per-vertex normals (in 1.12 a draw from a normal array left its last normal current). Vertices without a normal
+         * of their own (NGTTessellator / glBegin without setNormal / glNormal3f) are lit with it, as in 1.12.
+         */
+        float nx, ny, nz = 1.0F;
 
         State copy() {
             State s = new State();
@@ -234,6 +240,7 @@ public final class LegacyGL {
             s.light0 = light0; s.light1 = light1; s.pointLights = pointLights;
             System.arraycopy(pointPos, 0, s.pointPos, 0, 12);
             System.arraycopy(pointSpec, 0, s.pointSpec, 0, 12);
+            s.nx = nx; s.ny = ny; s.nz = nz;
             return s;
         }
     }
@@ -272,6 +279,24 @@ public final class LegacyGL {
 
     public static float[] getColor() {
         return new float[]{state.r, state.g, state.b, state.a};
+    }
+
+    /** glNormal3f outside glBegin / glEnd: the GL current normal (recorded into a display list being compiled) */
+    public static void normal(float x, float y, float z) {
+        if (record(() -> normal(x, y, z))) return;
+        currentNormal(x, y, z);
+    }
+
+    /** the GL current normal, for glGetFloat(GL_CURRENT_NORMAL) */
+    public static float[] getNormal() {
+        return new float[]{state.nx, state.ny, state.nz};
+    }
+
+    /** a drawn mesh with per-vertex normals leaves its last normal current (as 1.12 GL did after a normal-array draw) */
+    private static void currentNormal(float x, float y, float z) {
+        state.nx = x;
+        state.ny = y;
+        state.nz = z;
     }
 
     /** glEnable / glDisable. Returns false for capabilities this layer does not track (caller may pass them to GL). */
@@ -730,7 +755,9 @@ public final class LegacyGL {
         private boolean hasColor, hasLight;
         private float u, v;
         private int cr = 255, cg = 255, cb = 255, ca = 255;
-        private float nx, ny = 1.0F, nz;
+        private float nx, ny, nz;
+        /** a normal was given (glNormal3f / setNormal / normal pointer): its last value becomes the current normal */
+        private boolean hasNormal;
         private int light;
         private int count;
 
@@ -741,6 +768,11 @@ public final class LegacyGL {
         Mesh(int glMode) {
             this.mode = toMode(glMode);
             this.glMode = glMode;
+            // vertices before / without a normal of their own take the current normal (was a fixed 0, 1, 0: NGTTessellator
+            // draws without setNormal, e.g. RenderBasicWire.js, were lit as if facing straight up, full white)
+            this.nx = state.nx;
+            this.ny = state.ny;
+            this.nz = state.nz;
             // GL compiles display lists the same in GL_SELECT render mode (glNewList records, the render mode only
             // applies to executed commands): geometry of a list compiled during a picking pass (Parts compiles its
             // list on first use, which for a model with ActionParts is the PICK pass of material 0) must be recorded,
@@ -771,6 +803,7 @@ public final class LegacyGL {
             this.nx = x;
             this.ny = y;
             this.nz = z;
+            this.hasNormal = true;
             return this;
         }
 
@@ -923,14 +956,21 @@ public final class LegacyGL {
                 return;
             }
             int flags = (this.hasColor ? 8 : 0) | (this.hasLight ? 2 : 0);
+            boolean setsNormal = this.hasNormal;
+            float lx = this.nx, ly = this.ny, lz = this.nz;
             if (recording != null) {
                 GpuMesh gm = uploadStatic(rendered);
                 recording.buffers.add(gm);
-                recording.ops.add(() -> draw(gm, flags));
+                recording.ops.add(setsNormal ? () -> {
+                    draw(gm, flags);
+                    currentNormal(lx, ly, lz);
+                } : () -> draw(gm, flags));
                 if (!compileAndExecute) return;
                 draw(gm, flags);
+                if (setsNormal) currentNormal(lx, ly, lz);
                 return;
             }
+            if (setsNormal) currentNormal(lx, ly, lz); // the draw below does not read it
             if (RenderPerf.stream) {
                 GpuMesh streamed = LegacyMeshArena.stream(rendered);
                 if (streamed != null) {
@@ -966,7 +1006,8 @@ public final class LegacyGL {
             vb.bind();
             vb.upload(rendered);
             VertexBuffer.unbind();
-            return new StaticMesh(new GpuMesh.Vb(vb, bounds), (this.hasColor ? 8 : 0) | (this.hasLight ? 2 : 0));
+            return new StaticMesh(new GpuMesh.Vb(vb, bounds), (this.hasColor ? 8 : 0) | (this.hasLight ? 2 : 0),
+                    this.hasNormal ? new float[]{this.nx, this.ny, this.nz} : null);
         }
     }
 
@@ -974,11 +1015,14 @@ public final class LegacyGL {
     public static final class StaticMesh {
         private final GpuMesh buffer;
         private final int flags;
+        /** last vertex normal (made current when drawn), null = the mesh has no normals */
+        private final float[] lastNormal;
         private boolean closed;
 
-        StaticMesh(GpuMesh buffer, int flags) {
+        StaticMesh(GpuMesh buffer, int flags, float[] lastNormal) {
             this.buffer = buffer;
             this.flags = flags;
+            this.lastNormal = lastNormal;
         }
 
         /** like glDrawArrays from client arrays: executes now, or is recorded into the display list being compiled */
@@ -986,11 +1030,15 @@ public final class LegacyGL {
             if (this.closed) return;
             if (recording != null) {
                 recording.ops.add(() -> {
-                    if (!this.closed) LegacyGL.draw(this.buffer, this.flags);
+                    if (!this.closed) {
+                        LegacyGL.draw(this.buffer, this.flags);
+                        if (this.lastNormal != null) currentNormal(this.lastNormal[0], this.lastNormal[1], this.lastNormal[2]);
+                    }
                 });
                 if (!compileAndExecute) return;
             }
             LegacyGL.draw(this.buffer, this.flags);
+            if (this.lastNormal != null) currentNormal(this.lastNormal[0], this.lastNormal[1], this.lastNormal[2]);
         }
 
         public boolean isClosed() {

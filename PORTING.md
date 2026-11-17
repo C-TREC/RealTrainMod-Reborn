@@ -2974,3 +2974,17 @@ before = 同一 jar `-Drtm.texture.async=false`（＝原本的同步載入）。
 - 輸送帶：每個 chunk section 一個「哪些格是 BlockScaffold／BlockScaffoldStairs」的 4096 位元表（只為有過此方塊的 section 配置；建 section／讀封包時以調色盤 maybeHas 判斷才逐格掃，LevelChunkSection#setBlockState 每次寫入都精確更新），每個 Level 一個「可能有此方塊的 chunk」集合（載入／卸載事件、LevelChunk#setBlockState；弱參照）。沒有 → 直接 false；有 → 只對位元為 1 的格做原本的 getBlockState／判斷；命中時 BlockEntity 只取一次（原本 getSpeed 與 modifyAcceleration 各取一次同一個），不再 immutable()。偵錯世界（方塊狀態不在 section 中）走原路徑。不在 LevelChunk 路徑寫入的 scaffold 狀態（proto chunk、模組直接寫 section）會永久關閉 level 層級的捷徑（位元表仍精確）。
 - 驗證：`./gradlew runClient -PrtmDismounttest -PrtmEntperftest -PrtmPerfcheck`（EntPerfSelfTest：每次呼叫都跑原掃描比對：有作用實體清單（identity、順序）、AABB 清單、輸送帶推力向量、看到的 scaffold 數）；`-PrtmPerftime` 交替原／新路徑計時。-PrtmPerfcheck／-PrtmPerftime 也可加在其他測試上（伺服器停止時印 "[perfcheck]"）。
 - 殘留前提：直接改寫 PalettedContainer（不經 LevelChunkSection#setBlockState）的模組會讓位元表過時；原版、RTM、WorldEdit 類工具都經過 setBlockState。
+
+## 黑色電線（BasicWireBlack）白色部分：GL 目前法線（2026-11-16，wip/wire-render）
+- 現象：內建黑色電線（`RenderBasicWire.js`）的水平帶（顏色＝`renderer.getColor(礙子)`＝ResourceState 預設 0xFFFFFF）在 port 是全白，1.12 是灰色。
+- 1.12 實測（AppleExtended dev client，`RTM_RenderBench` 的 1.12 端加一個電線場景，與 `-PrtmWirerendertest` 同配置；`WirePartsRenderer#renderWire` 前讀
+  `GL_CURRENT_NORMAL`）：GL_LIGHTING 開、GL_TEXTURE_2D 由腳本關，NGTTessellator 這次 draw 沒有法線陣列 → 用 GL「目前法線」＝前一個 draw（礙子模型，
+  法線陣列）最後一個頂點的法線 (0, -0.99, 0)，兩道 MC 光都背光 → 只剩環境光 0.4：上看、下看都是 (100,100,100)（白 × 0.4 × lightmap 251）。
+- 原因：LegacyGL 的 `Mesh` 對沒給法線的頂點固定用 (0, 1, 0)（向上、兩道光都照到 → 1.0 全白），不是 GL 的目前法線。
+- 修正（LegacyGL／GL11）：State 加目前法線（GL 預設 0,0,1，push/popAttrib 一起存）；`glNormal3f`（glBegin 外）設定它並可錄進 display list；
+  有逐頂點法線的 mesh 畫完（立即、display list 重播、StaticMesh）把最後一個法線設為目前法線；沒有法線的頂點用 mesh 建立時的目前法線
+  （display list 內無法線的 mesh 取編譯當下的值，非重播當下：近似）。`glGetFloat(GL_CURRENT_NORMAL)` 回傳這個值。
+- 結果：黑色電線上看／下看 (100,100,100)＝1.12 逐像素相同；SimpleCatenary（同樣無法線的 tessellator）一起修正；IronWire（MQO 有法線）不變。
+  同一修正也讓看板文字（FontImage，無法線）從 (0,0,76) 變成 (0,0,190)＝1.12 實測值（1.12 端同場景放看板量測）。ornamenttest 其他畫面只有動畫／生物差異。
+- 測試：`./gradlew runClient -PrtmWirerendertest [-PrtmWirerenderTag=before]`（只用內建內容）→ `docs/wirerender_<tag>_*.png`
+  （side／above／below／angle／angle_below／close／close_above／close_below／close_below_angle）。

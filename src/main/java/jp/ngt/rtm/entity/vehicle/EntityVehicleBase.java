@@ -100,6 +100,17 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
     public int doorMoveL, doorMoveR;
     @Environment(EnvType.CLIENT)
     public int pantograph_F, pantograph_B;
+    /**
+     * port (extension point, client): an add-on's smooth pantograph movement per pantograph (front, back), RTM's scale
+     * 0 = raised .. 1 = lowered. NaN (always, unless an add-on sets it) = RTM's own integer steps. When set, the renderer
+     * draws it interpolated between ticks and pantograph_F / _B follow it (rounded) for scripts that read them.
+     */
+    public final float[] pantographSmooth = {Float.NaN, Float.NaN}, pantographSmoothPrev = {Float.NaN, Float.NaN};
+    /**
+     * port (extension point, client): the pantograph target the last animation tick worked out (RTM's wire or an
+     * add-on's, the nearer; 0 = raised .. 1 = lowered), NaN = no wire over it. Only kept while an add-on provides wires.
+     */
+    public final float[] pantographTarget = {Float.NaN, Float.NaN};
     @Environment(EnvType.CLIENT)
     public float wheelRotationR, wheelRotationL;
 
@@ -640,6 +651,34 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
             } else if (this.pantograph_B < ia[1]) {
                 ++this.pantograph_B;
             }
+        }
+
+        // port (extension point): an add-on drives the pantographs smoothly; the integer values follow for scripts
+        if (!Float.isNaN(this.pantographSmooth[0])) {
+            this.pantograph_F = Math.round(this.pantographSmooth[0] * MAX_PANTOGRAPH_MOVE);
+        }
+        if (!Float.isNaN(this.pantographSmooth[1])) {
+            this.pantograph_B = Math.round(this.pantographSmooth[1] * MAX_PANTOGRAPH_MOVE);
+        }
+    }
+
+    /**
+     * port (extension point, client): sets pantograph {@code index}'s smooth movement for this tick (0 = raised .. 1 =
+     * lowered); NaN gives it back to RTM's own steps
+     */
+    public void setPantographSmooth(int index, float movement) {
+        if (Float.isNaN(movement)) {
+            this.pantographSmooth[index] = Float.NaN;
+            this.pantographSmoothPrev[index] = Float.NaN;
+            return;
+        }
+        float now = this.pantographSmooth[index];
+        this.pantographSmoothPrev[index] = Float.isNaN(now) ? movement : now;
+        this.pantographSmooth[index] = movement;
+        if (index == 0) {
+            this.pantograph_F = Math.round(movement * MAX_PANTOGRAPH_MOVE);
+        } else if (index == 1) {
+            this.pantograph_B = Math.round(movement * MAX_PANTOGRAPH_MOVE);
         }
     }
 
