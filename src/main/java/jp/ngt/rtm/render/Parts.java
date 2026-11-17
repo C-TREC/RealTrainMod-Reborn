@@ -59,6 +59,11 @@ public class Parts {
     }
 
     public void render(PartsRenderer renderer) {
+        if (PartsCapture.sink != null) {
+            // port (extension point): an add-on measures where the parts are, nothing is drawn
+            PartsCapture.report(this, renderer);
+            return;
+        }
         boolean smoothing = renderer.modelSet.getConfig().smoothing;
         IModelNGT model = renderer.modelObj.model;
         if (model.getGroupObjects().isEmpty())//NGTZ

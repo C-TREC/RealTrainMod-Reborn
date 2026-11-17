@@ -30,6 +30,45 @@ public class VehiclePartsRenderer extends EntityPartsRenderer<ModelSetVehicleBas
      */
     private boolean isvehicle;
 
+    static {
+        // port (extension point): scripts that read entity.pantograph_F / _B directly see an add-on's smooth value
+        // (interpolated between ticks, RTM's 0..40 scale); without one (NaN) exactly the integer field as before
+        jp.ngt.rtm.compat.script.LegacyMembers.field(EntityVehicleBase.class, v -> scriptPantograph(v, 0),
+                (v, x) -> v.pantograph_F = jp.ngt.rtm.compat.script.LegacyMembers.toInt32(x), "pantograph_F");
+        jp.ngt.rtm.compat.script.LegacyMembers.field(EntityVehicleBase.class, v -> scriptPantograph(v, 1),
+                (v, x) -> v.pantograph_B = jp.ngt.rtm.compat.script.LegacyMembers.toInt32(x), "pantograph_B");
+    }
+
+    private static Object scriptPantograph(EntityVehicleBase v, int id) {
+        float smooth = v.pantographSmooth[id];
+        if (Float.isNaN(smooth)) {
+            noteBeyond(id, Float.NaN);
+            return id == 0 ? v.pantograph_F : v.pantograph_B;
+        }
+        float prev = v.pantographSmoothPrev[id];
+        float m = Float.isNaN(prev) ? smooth : prev + (smooth - prev) * net.minecraft.client.Minecraft.getInstance().getFrameTime();
+        noteBeyond(id, m);
+        return (double) (m * EntityVehicleBase.MAX_PANTOGRAPH_MOVE);
+    }
+
+    /**
+     * port (extension point): the pantograph values past 1 (lower than RTM's lowest) an add-on drives, as last handed
+     * to the renderer / a script; PartsRenderer#sigmoid carries on past 1 only for these values (render thread)
+     */
+    private static final float[] BEYOND = {Float.NaN, Float.NaN};
+
+    private static void noteBeyond(int id, float m) {
+        if (id >= 0 && id < 2) BEYOND[id] = m > 1.0F ? m : Float.NaN;
+    }
+
+    /** is x one of the pantograph values past 1 an add-on drives (as a script gets it: value * 40 / 40) */
+    public static boolean isPantographBeyond(float x) {
+        for (float b : BEYOND) {
+            if (!Float.isNaN(b) && Math.abs(x - b) <= 1.0E-5F * Math.max(1.0F, b)) return true;
+        }
+        return false;
+    }
+
     public VehiclePartsRenderer(String... par1) {
         super(par1);
 
@@ -107,6 +146,14 @@ public class VehiclePartsRenderer extends EntityPartsRenderer<ModelSetVehicleBas
     private float getPantographMovement(Entity entity, int id) {
         if (this.isvehicle && entity instanceof EntityVehicleBase) {
             EntityVehicleBase vehicle = (EntityVehicleBase) entity;
+            // port (extension point): an add-on's smooth value, interpolated between ticks
+            float smooth = vehicle.pantographSmooth[id];
+            if (!Float.isNaN(smooth)) {
+                float prev = vehicle.pantographSmoothPrev[id];
+                float m = Float.isNaN(prev) ? smooth : prev + (smooth - prev) * net.minecraft.client.Minecraft.getInstance().getFrameTime();
+                noteBeyond(id, m);
+                return m;
+            }
             float f0 = (id == 0) ? vehicle.pantograph_F : vehicle.pantograph_B;
             return f0 / (float) EntityVehicleBase.MAX_PANTOGRAPH_MOVE;
         }

@@ -231,7 +231,35 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
 
     @Deprecated
     public float sigmoid(float par1) {
+        // port (extension point): a pantograph value an add-on drives past RTM's range (lower than RTM's lowest) goes on
+        // past 1 smoothly; anything else exactly as before
+        if (par1 > 1.0F && VehiclePartsRenderer.isPantographBeyond(par1)) {
+            return (float) sigmoidBeyond(par1);
+        }
         return (float) NGTMath.sigmoid(par1, 5.0D);
+    }
+
+    /** the slope of sigmoid(x, 5) at x = 1, and the slope it blends to past 1 over BEYOND_BLEND */
+    private static final double SIGMOID_C = 5.0D, BEYOND_SLOPE = 1.0D, BEYOND_BLEND = 0.25D;
+
+    /**
+     * port (extension point): sigmoid(x, 5) carried on past x = 1 with value and slope continuous (and its curvature: the
+     * slope blends from the sigmoid's own slope at 1 to BEYOND_SLOPE with a smoothstep over BEYOND_BLEND, then straight)
+     */
+    public static double sigmoidBeyond(double x) {
+        if (x <= 1.0D) {
+            return NGTMath.sigmoid(x, SIGMOID_C);
+        }
+        double h = 0.5D * SIGMOID_C;
+        double g0 = ((-h) / Math.sqrt(1.0D + h * h) + 1.0D) * 0.5D, g1 = (h / Math.sqrt(1.0D + h * h) + 1.0D) * 0.5D;
+        double s1 = 0.5D * SIGMOID_C / Math.pow(1.0D + h * h, 1.5D) / (g1 - g0);
+        double t = x - 1.0D, w = BEYOND_BLEND;
+        if (t <= w) {
+            double u = t / w;
+            // slope s1 + (S - s1) * (3u^2 - 2u^3), integrated
+            return 1.0D + s1 * t + (BEYOND_SLOPE - s1) * w * (u * u * u - 0.5D * u * u * u * u);
+        }
+        return 1.0D + s1 * w + (BEYOND_SLOPE - s1) * w * 0.5D + BEYOND_SLOPE * (t - w);
     }
 
     public void rotate(float angle, char axis, float x, float y, float z) {

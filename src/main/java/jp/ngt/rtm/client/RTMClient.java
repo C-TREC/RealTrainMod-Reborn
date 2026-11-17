@@ -56,6 +56,9 @@ public class RTMClient implements ClientModInitializer {
 		if (Boolean.getBoolean("rtm.culltest")) {
 			CullRenderSelfTest.register();
 		}
+		if (Boolean.getBoolean("rtm.wirerendertest")) {
+			WireRenderSelfTest.register();
+		}
 		if (Boolean.getBoolean("rtm.texhitchtest")) {
 			TexHitchSelfTest.register();
 		}
