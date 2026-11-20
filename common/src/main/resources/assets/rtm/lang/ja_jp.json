@@ -1,0 +1,68 @@
+{
+  "message.rtm.paddle.status": "攪錬炉チェック — 煙突：%s、天井：%s、コークス：%s、熱源：%s",
+  "message.rtm.paddle.low_temperature": "温度が足りません（現在 %s°、1500° 必要）",
+  "rtm.packload.incomplete": "§e[RTM] モデルパックの読み込みが不完全です：%1$s 個のパックの %2$s 個のモデルを読み込めず、スキップしました。一覧は logs/latest.log で「model packs loaded incompletely」を検索してください。",
+  "rtm.packload.low_memory": "§e[RTM] モデルパックに対してメモリが不足しています：ゲームが使えるのは最大 %1$s MB（-Xmx）で、%2$s MB 以上を推奨します。読み込みが遅くなったりメモリ不足になったりすることがあります。ランチャーで最大メモリ（JVM 引数 -Xmx）を増やしてください。",
+  "rtm.packload.throttled": "§e[RTM] メモリ不足のため、モデルパックの読み込みを遅くしました（最大 %1$s MB）。ランチャーで最大メモリ（JVM 引数 -Xmx）を増やすと速く読み込めます。",
+  "rtm.config.restart_note": "§c*§7 = ゲームの再起動後に反映されます",
+  "rtm.config.restart_required.title": "RTM の設定を保存しました",
+  "rtm.config.restart_required": "変更した設定の一部はゲームの再起動後に反映されます。",
+  "rtm.config.vehicleLightGradient.tooltip": "AppleExtended（1.12）の明るさグラデーション：車体の明るさを前端から後端の明るさへ線形に変化させます。\nオフ = KaizPatchX：車体中心の明るさ（駅の屋根の下では暗め）。クライアント側の設定で、すぐに反映されます。",
+  "rtm.config.dismountInPlace.tooltip": "プレイヤーが列車（運転台・座席）から降りると、座っていた位置にそのまま残ります（列車の床が受け止めます）。\nその位置がブロックに埋まる場合は 1.12 の車両の横への配置になります。オフ = 1.12：常に車両の横。\nモブ・NPC は常に車両の横に降ります。サーバー側の設定で、すぐに反映されます。",
+  "rtm.config.packLoadMode.tooltip": "アドオンパックの読み込み場所（すぐに反映：パックを再読み込みします）。\nmods：mods フォルダ内のすべてのパック（1.12 と同じ）。\nresourcepacks：resourcepacks/rtm/ で有効にしたパックだけを、その順番で読み込みます（config/rtm_modelpacks.json）。\nmods 内のパックは読み込みません。RTM 内蔵コンテンツは常に読み込みます。"
+  ,"rtm.config.preloadTextures.tooltip": "モデルパックの読み込み中にアドオンパックのすべてのモデルテクスチャをデコードして転送します（すべて終わるまで読み込みウィンドウは閉じません）。モデルが初めて画面に入ったときにテクスチャが一瞬欠けることがなくなります。\nオフのときはテクスチャは初めて使われたときにバックグラウンドで読み込まれ、その間それを使う部分は描画されません（一瞬、非常に大きなテクスチャでは少し長く）。\nすべてのモデルテクスチャがビデオメモリを使います（最大で半分、残りは初めて使われたときに読み込み）。ゲーム中にオンにするとバックグラウンドで先読みします。クライアント側の設定です。"
+  ,"rtm.texpreload.over_budget": "§e[RTM] テクスチャの先読み：モデルテクスチャに %1$s MB のビデオメモリが必要で、先読みの上限 %2$s MB を超えています。%3$s 枚のテクスチャは初めて使われたときに読み込みます。"
+  ,"rtm.packmgr.button": "RTM パック"
+  ,"key.rtm.packmanager": "RTM パック管理"
+  ,"rtm.packmgr.title": "RTM パック管理（ModelPackManager）"
+  ,"rtm.packmgr.available": "利用可能"
+  ,"rtm.packmgr.enabled": "有効（上ほど優先）"
+  ,"rtm.packmgr.open_folder": "フォルダを開く"
+  ,"rtm.packmgr.rescan": "再スキャン"
+  ,"rtm.packmgr.switch_mode": "ここでパックを管理する（resourcepacks モード）"
+  ,"rtm.packmgr.switch_mode.confirm": "packLoadMode を resourcepacks に切り替えますか？以後 resourcepacks/rtm/ のパックだけを読み込み（mods 内のパックは読み込みません）、すぐに再読み込みします。"
+  ,"rtm.packmgr.mods_mode_note": "モード：mods － mods フォルダ内のパック（読み取り専用）"
+  ,"rtm.packmgr.folder_note": "フォルダ：%s"
+  ,"rtm.packmgr.builtin": "RTM 内蔵コンテンツ（常に読み込み）"
+  ,"rtm.packmgr.missing_file": "ファイルがありません"
+  ,"rtm.packmgr.count": "%s モデル"
+  ,"rtm.packmgr.count_errors": "%s モデル、%s 個失敗"
+  ,"rtm.packmgr.not_loaded": "未読み込み"
+  ,"rtm.packmgr.memory.title": "ゲーム中の再読み込みにはメモリが不足しています"
+  ,"rtm.packmgr.memory": "空きメモリ %s MB、モデルデータ約 %s MB。新しいパックを作り終えるまで現在のパックも使われるため、さらに同程度のメモリが必要です。タイトル画面から再読み込みするほうが安全です。"
+  ,"rtm.packmgr.memory.apply": "それでも再読み込み"
+  ,"rtm.packmgr.reloading": "RTM パックを再読み込み中"
+  ,"rtm.packmgr.done": "完了：パックファイル %s 個、モデルセット %s 個（%s ms）"
+  ,"rtm.packmgr.done_skipped": "%s 個のモデルを読み込めませんでした（パックのエラーを参照）"
+  ,"rtm.packmgr.failed": "再読み込みに失敗しました。以前のパックのままです"
+  ,"rtm.packmgr.failed_models": "読み込めなかったモデル：%s"
+  ,"rtm.packmgr.missing": "[RTM] このサーバーで使われている %s 個のモデルがインストールされていません：%s（全リストは latest.log）"
+  ,"rtm.packmgr.cmd.mode": "パック読み込みモード：%s"
+  ,"rtm.packmgr.cmd.mods_mode": "パックは mods フォルダから読み込まれています。ここで管理するには config/rtm.cfg の ModelPack/packLoadMode を resourcepacks にしてください。"
+  ,"rtm.packmgr.cmd.unknown": "resourcepacks/rtm にパック %s がありません"
+  ,"rtm.packmgr.cmd.already": "%s はすでに有効です"
+  ,"rtm.packmgr.cmd.not_enabled": "%s は有効ではありません"
+  ,"rtm.packmgr.cmd.enabled": "%s を有効にしました（最優先）。/rtm packs reload で反映します。"
+  ,"rtm.packmgr.cmd.disabled": "%s を無効にしました。/rtm packs reload で反映します。"
+  ,"rtm.packmgr.cmd.busy": "パックの再読み込みがすでに実行中です"
+  ,"rtm.packmgr.cmd.reloading": "RTM パックを再読み込みしています…"
+  ,"rtm.packmgr.cmd.reloaded": "RTM パックを再読み込みしました（%s ms）：パックファイル %s 個、モデルセット %s 個、スキップ %s 個"
+  ,"rtm.packmgr.cmd.failed": "RTM パックの再読み込みに失敗しました：%s"
+  ,"rtm.packmgr.stage.scan": "パックをスキャン中"
+  ,"rtm.packmgr.stage.apply": "適用中"
+  ,"rtm.packmgr.stage.resources": "リソースを再読み込み中"
+  ,"rtm.packmgr.errors_line": "%s 個失敗－クリックで詳細"
+  ,"gui.apply": "適用"
+  ,"item.rtm:bullet.6.name": "ロケット弾"
+  ,"key.rtm.pantograph": "パンタグラフ上げ下げ"
+  ,"key.rtm.destination_prev": "前の行先"
+  ,"key.rtm.destination_next": "次の行先"
+  ,"rtm.legacyWorld.backupQuestion": "この古い RealTrainMod ワールドを変換しますか？"
+  ,"rtm.legacyWorld.backupWarning": "このワールドは %s で保存されています。RTM のレール、信号、設置物、列車はチャンクの読み込み時に 1.20.1 用に変換され、他の MOD のブロック、ブロックエンティティ、エンティティは削除されます。元に戻せないので、先にバックアップを作成してください。"
+  ,"rtm.recipeview.workbench": "RTM専用作業台 (5x5)"
+  ,"rtm.recipeview.rail_workbench": "レール用作業台"
+  ,"rtm.recipeview.ballast": "＋ 道床: 同じブロック5個 (任意)"
+  ,"item.rtm.guide": "RTM ガイド"
+  ,"rtm.guide.landing": "$(item)RealTrainMod$() へようこそ！最初の鋼を作り、部品をそろえ、線路を敷いて、自分の列車で出発しましょう。信号や駅設備、追加パックの遊び方もここにあります。$(br2)どこから始めるか迷ったら「はじめに」から。"
+  ,"rtm.guide.also_crafting_table": "通常の作業台でも可"
+}
