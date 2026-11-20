@@ -1,0 +1,41 @@
+// Loader independent part of RTM. Compiled against Minecraft (Mojang names) + the Architectury API; anything only a
+// loader can do goes through jp.ngt.rtm.platform (@ExpectPlatform, implemented in each loader subproject).
+architectury {
+	common(rootProject.enabled_platforms.split(','))
+}
+
+base {
+	archivesName = "${rootProject.archives_base_name}-common"
+}
+
+loom {
+	mixin {
+		// the common mixin configs name this refmap (see rtm*.mixins.json)
+		defaultRefmapName = 'rtm-common-refmap.json'
+	}
+}
+
+dependencies {
+	// fabric-loader only for @Environment (Architectury turns it into the loader's own annotation) and Mixin; no
+	// Fabric API here
+	modImplementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
+	modApi "dev.architectury:architectury:${rootProject.architectury_version}"
+
+	// Pack JS runtime (JDK Nashorn was removed in Java 15); jar-in-jar in each loader jar
+	api "org.openjdk.nashorn:nashorn-core:15.4"
+	// fixRTM scripting mode "cache-with-sai" (Rhino fork, MPL 2.0)
+	api "com.anatawa12.sai:sai:0.0.2"
+	// AppleExtended Groovy pack scripts (Apache-2.0)
+	api "org.apache.groovy:groovy:4.0.27"
+	api "org.apache.groovy:groovy-jsr223:4.0.27"
+	// Kotlin (fixRTM); provided at run time by fabric-language-kotlin (Fabric) / Kotlin for Forge
+	compileOnly "org.jetbrains.kotlin:kotlin-stdlib:1.9.22"
+
+	// Optional JEI / REI recipe lookup (jp.ngt.rtm.compat.jei / .rei) and Patchouli guide book: compile-only, the
+	// multi-loader API artifacts. transitive = false: their own module deps are not wanted here.
+	modCompileOnly("mezz.jei:jei-${rootProject.minecraft_version}-common-api:${rootProject.jei_version}") { transitive = false }
+	modCompileOnly("me.shedaniel:RoughlyEnoughItems-api:${rootProject.rei_version}") { transitive = false }
+	modCompileOnly("me.shedaniel:RoughlyEnoughItems-default-plugin:${rootProject.rei_version}") { transitive = false }
+	compileOnly "me.shedaniel.cloth:basic-math:0.6.1" // REI Point / Rectangle
+	modCompileOnly("vazkii.patchouli:Patchouli-xplat:${rootProject.patchouli_version}") { transitive = false }
+}

@@ -5,12 +5,12 @@ import java.util.*;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * Builds src/main/resources/rtm/mojmap-index.txt.gz from Loom's 1.20.4 tiny v2 mappings (official/intermediary/named):
+ * Builds src/main/resources/rtm/mojmap-index.txt.gz from Loom's 1.20.1 tiny v2 mappings (official/intermediary/named):
  *   c <intermediary class, dotted>
  *   m <named method> <intermediary method>
  *   f <named field> <intermediary field>
  * Only members whose named name differs from intermediary. Used at runtime (production only) so pack scripts can
- * call 1.20.4 members whose Mojang name equals the legacy MCP name (see MojmapIndex / LegacyMemberLinker).
+ * call 1.20.1 members whose Mojang name equals the legacy MCP name (see MojmapIndex / LegacyMemberLinker).
  * usage: java tools/GenMojmapIndex.java <mappings.tiny> <out.gz>
  */
 public class GenMojmapIndex {
