@@ -1,372 +1,66 @@
+// RealTrainMod:Reborn, Minecraft 1.20.1, Architectury layout:
+//   common/  loader independent code + assets (Architectury API, @ExpectPlatform / jp.ngt.rtm.platform services)
+//   fabric/  Fabric glue, fabric.mod.json, the dev runs (-Prtm... self tests) and the release jar
+// Phase 2 adds forge/ next to fabric/ (settings.gradle + enabled_platforms in gradle.properties).
 plugins {
-	id 'org.jetbrains.kotlin.jvm' version '1.9.22'
-	id 'fabric-loom' version "${loom_version}"
-	id 'maven-publish'
+	id 'architectury-plugin' version "${architectury_plugin_version}"
+	id 'dev.architectury.loom' version "${loom_version}" apply false
+	id 'org.jetbrains.kotlin.jvm' version '1.9.22' apply false
+	id 'com.github.johnrengelman.shadow' version '8.1.1' apply false
 }
 
-repositories {
-	mavenCentral()
-	// KaizPatchX config screen in Mod Menu (compile-only, the "modmenu" entrypoint is only loaded with Mod Menu)
-	maven { url "https://maven.terraformersmc.com/releases" }
-	// JEI / REI recipe lookup plugins (compile-only; the "jei_mod_plugin" / "rei_client" entrypoints are only loaded with those mods)
-	maven { url "https://maven.blamejared.com/" }
-	maven { url "https://maven.shedaniel.me/" }
-	maven { url "https://maven.architectury.dev/" }
-	// Add repositories to retrieve artifacts from in here.
-	// You should only use this when depending on other mods because
-	// Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
-	// See https://docs.gradle.org/current/userguide/declaring_repositories.html
-	// for more information about repositories.
+architectury {
+	minecraft = rootProject.minecraft_version
 }
 
-// dev-only run directory override (see runs.client / runs.server)
-def rtmRunDir() {
-	if (project.hasProperty("rtmRunDirFile")) {
-		return project.file(project.findProperty("rtmRunDirFile").toString()).getText("UTF-8").trim()
-	}
-	return project.findProperty("rtmRunDir").toString()
-}
+subprojects {
+	apply plugin: 'dev.architectury.loom'
 
-loom {
-	runs {
-		client {
-			// dev-only: -PrtmRunDir=<dir> runs in that directory instead of run/; -PrtmRunDirFile=<file> reads the directory from a UTF-8
-			// text file (a path with non-ASCII characters does not survive the Windows command line of gradlew). Relative to the
-			// project directory (Loom does not take an absolute run directory)
-			if (project.hasProperty("rtmRunDir") || project.hasProperty("rtmRunDirFile")) runDir rtmRunDir()
-			// dev-only: ./gradlew runClient -PrtmRailtest -> build test rails in rtmtest, screenshot to docs/railtest.png, quit
-			// dev-only: ./gradlew runClient -PrtmTraintest -> rails + trains (TK5000, built-in EC), docs/traintest*.png, quit
-			// dev-only: ./gradlew runClient -PrtmSignaltest -> rails, train, detector-driven signals, catenary, docs/signaltest*.png, quit
-			vmArg "-Drtm.clienttest=" + !(project.hasProperty("rtmRailtest") || project.hasProperty("rtmTraintest") || project.hasProperty("rtmIristest") || project.hasProperty("rtmGapstest") || project.hasProperty("rtmMacswingtest") || project.hasProperty("rtmRendergapstest") || project.hasProperty("rtmSignaltest") || project.hasProperty("rtmGuitest") || project.hasProperty("rtmModeltest") || project.hasProperty("rtmMctetest") || project.hasProperty("rtmWorldshot") || project.hasProperty("rtmBench") || project.hasProperty("rtmOrnamenttest") || project.hasProperty("rtmEntitytest") || project.hasProperty("rtmCulltest") || project.hasProperty("rtmWirerendertest") || project.hasProperty("rtmUsmptest") || project.hasProperty("rtmMptest") || project.hasProperty("rtmAEScripttest") || project.hasProperty("rtmAeblockstest") || project.hasProperty("rtmMediatest") || project.hasProperty("rtmPackmgrtest") || project.hasProperty("rtmDismounttest") || project.hasProperty("rtmRetracktest") || project.hasProperty("rtmJeitest") || project.hasProperty("rtmReitest") || project.hasProperty("rtmRecipeviewtest") || project.hasProperty("rtmAetest") || project.hasProperty("rtmWorldcontenttest") || project.hasProperty("mcteWorldguitest") || project.hasProperty("rtmGuidetest") || project.hasProperty("rtmTexhitchtest"))
-			vmArg "-Drtm.railtest=" + project.hasProperty("rtmRailtest")
-			vmArg "-Drtm.railtest.keep=" + project.hasProperty("rtmRailtestKeep")
-			vmArg "-Drtm.traintest=" + (project.hasProperty("rtmTraintest") || project.hasProperty("rtmIristest"))
-			// dev-only: ./gradlew runClient -PrtmIristest [-PrtmIrisTag=after] [-PrtmIrisTime=2500] -> the traintest scene for Iris
-			// shader packs (Iris + Sodium jars in run/mods, a pack in run/shaderpacks, enabled in run/config/iris.properties; not
-			// dependencies, put them there by hand): vanilla shadow reference bar, top-down view, docs/iris_<tag>_*.png, quit
-			vmArg "-Drtm.traintest.iris=" + project.hasProperty("rtmIristest")
-			vmArg "-Drtm.traintest.tag=" + (project.findProperty("rtmIrisTag") ?: "test")
-			if (project.hasProperty("rtmIrisTime")) vmArg "-Drtm.traintest.time=" + project.findProperty("rtmIrisTime")
-			// -PrtmIrisArgs="-Drtm.iris.dbgLog=1 ..." extra JVM properties for the Iris debugging switches (LegacyGL)
-			if (project.hasProperty("rtmIrisArgs")) project.findProperty("rtmIrisArgs").toString().split(" ").each { if (it) vmArg it }
-			// dev-only: ./gradlew runClient -PrtmGapstest -> RenderUtil interior lights, MCTE miniature worn, MCTE usage tooltips, docs/gapstest_*.png, "[gapstest] PASS/FAIL", quit
-			vmArg "-Drtm.gapstest=" + project.hasProperty("rtmGapstest")
-			// dev-only: ./gradlew runClient -PrtmMacswingtest -> the 3 Swing windows in process and through the macOS helper process (forced), docs/macswing_*.png, "[macswingtest] PASS/FAIL", quit
-			vmArg "-Drtm.macswingtest=" + project.hasProperty("rtmMacswingtest")
-			// dev-only: ./gradlew runClient -PrtmRendergapstest -> 1.12 particle names (MCWrapperClient), PartsRenderer#renderItem (test pack
-			// tools/testpacks/RTM_RenderGapsTest), signal original block entities (chest / banner / sign), docs/rendergaps_*.png, "[rendergapstest] PASS/FAIL", quit
-			vmArg "-Drtm.rendergapstest=" + project.hasProperty("rtmRendergapstest")
-			vmArg "-Drtm.signaltest=" + project.hasProperty("rtmSignaltest")
-			// dev-only: ./gradlew runClient -PrtmGuitest -> opens the 1.12 GUIs in a test scene, docs/guitest_*.png, "[guitest] PASS/FAIL" log lines, quit
-			vmArg "-Drtm.guitest=" + project.hasProperty("rtmGuitest")
-			// dev-only: ./gradlew runClient -PrtmModeltest -> built-in class / NGTO model trains, NGTO Builder objects, docs/modeltest_*.png, quit
-			vmArg "-Drtm.modeltest=" + project.hasProperty("rtmModeltest")
-			// dev-only: ./gradlew runClient -PrtmEntitytest [-PrtmEntitytestOnly=vehicle,npc] -> RTM entities (vehicles, moving machine, cargo,
-			// firearms, fluid, NPC) spawned from their items and exercised, docs/entitytest_*.png, "[entitytest] PASS/FAIL" log lines, quit
-			vmArg "-Drtm.entitytest=" + project.hasProperty("rtmEntitytest")
-			vmArg "-Drtm.entitytest.only=" + (project.findProperty("rtmEntitytestOnly") ?: "")
-			// dev-only: ./gradlew runClient -PrtmOrnamenttest -> line poles, frameworks, pipes, scaffolds, plants, lamps, RRS / flag / sign board / paint, pack ModelOrnament, docs/ornamenttest_*.png, quit
-			vmArg "-Drtm.ornamenttest=" + project.hasProperty("rtmOrnamenttest")
-			// dev-only: ./gradlew runClient -PrtmAEScripttest -> AppleExtended Groovy render / server scripts, GIF script API, title screen
-			// "ReLoad Packs" (load report before / after), docs/aescript_*.png, "[aescripttest] PASS/FAIL", quit (test pack: see below)
-			vmArg "-Drtm.aescripttest=" + project.hasProperty("rtmAEScripttest")
-			if (project.hasProperty("rtmAEScripttest")) vmArg "-Xmx4G"
-			// -PrtmReloadtest (with -PrtmOrnamenttest): a resource reload (F3+T) after the shots, then docs/ornamenttest_*_reload.png
-			vmArg "-Drtm.ornamenttest.reload=" + project.hasProperty("rtmReloadtest")
-			// dev-only: ./gradlew runClient -PrtmWorldcontenttest -PrtmWorld=<copy of rtmtest> -> RTM fluids, converter, particles, decoration, mirrors, turnstile ticket,
-			// conveyor, effect / atomic bomb (destroys blocks: use a copy), collision parts, docs/wctest_*.png, "[wctest] PASS/FAIL" lines, quit
-			vmArg "-Drtm.worldcontenttest=" + project.hasProperty("rtmWorldcontenttest")
-			// dev-only: ./gradlew runClient -PrtmCulltest [-PrtmCullmode=1.12] [-PrtmCulltestTag=before] -> large pack machines (origin off screen, body in view), 60-block rail, train; docs/culltest_<tag>_*.png, "[culltest]" culled counts, quit
-			// dev-only: ./gradlew runClient -PrtmUsmptest (rtm.cfg use ServerModelPack=true, a ModelPack_*.zip in run/mods) -> 1.12 server model pack download, "[usmptest] PASS/FAIL", quit
-			vmArg "-Drtm.usmptest=" + project.hasProperty("rtmUsmptest")
-			// dev-only: ./gradlew runClient -PrtmAetest -PrtmWorld=<copy of rtmtest without entities/> -> AppleExtended extras (config + screens,
-			// block log, highlight, head light, cant camera, sound blocker, ATS with a stub ARIS, derail safety, custom icon), docs/aetest_*.png, "[aetest] PASS/FAIL", quit
-			vmArg "-Drtm.aetest=" + project.hasProperty("rtmAetest")
-			vmArg "-Drtm.culltest=" + project.hasProperty("rtmCulltest")
-			// dev-only: ./gradlew runClient -PrtmWirerendertest [-PrtmWirerenderTag=before] -> insulator pairs wired with BasicWireBlack /
-			// SimpleCatenary / IronWire, seen from the side, above, below and at angles, docs/wirerender_<tag>_*.png, quit
-			vmArg "-Drtm.wirerendertest=" + project.hasProperty("rtmWirerendertest")
-			vmArg "-Drtm.wirerendertest.tag=" + (project.findProperty("rtmWirerenderTag") ?: "after")
-			// dev-only: ./gradlew runClient -PrtmTexhitchtest [-PrtmTexTag=after] [-PrtmTexArgs="-Drtm.texture.async=false ..."] -> a train with an 8192x8192
-			// texture (tools/testpacks/RTM_BigTextureTest + tools/GenBigTexture.java) comes into view: frame times, placeholder frames,
-			// resource reload, release; docs/texhitch_<tag>_*.png, "[texhitch]" log lines, quit
-			vmArg "-Drtm.texhitchtest=" + project.hasProperty("rtmTexhitchtest")
-			vmArg "-Drtm.texhitchtest.tag=" + (project.findProperty("rtmTexTag") ?: "after")
-			if (project.hasProperty("rtmTexhitchtest")) vmArgs((project.findProperty("rtmTexArgs") ?: "").toString().split(" ").findAll { !it.isEmpty() })
-			// dev-only: ./gradlew runClient -PrtmMediatest -> media monitors (picture / GIF / EBB / map) with a local http server, texture read-back, MSIMS, docs/mediatest_*.png, "[mediatest] PASS/FAIL", quit
-			vmArg "-Drtm.mediatest=" + project.hasProperty("rtmMediatest")
-			// dev-only: ./gradlew runClient -PrtmAeblockstest -> AppleExtended ARSE sound blocks, ARTPE formation maker / item, train model block; docs/aeblockstest_*.png, "[aeblockstest] PASS/FAIL", quit
-			vmArg "-Drtm.aeblockstest=" + project.hasProperty("rtmAeblockstest")
-			// dev-only: ./gradlew runClient -PrtmPackmgrtest -> pack manager (packLoadMode switch at runtime, resourcepacks/rtm enable / disable / delete / rename, placed objects keep their model, repeated reload), docs/packmgr_*.png, "[packmgrtest] PASS/FAIL", quit
-			vmArg "-Drtm.packmgrtest=" + project.hasProperty("rtmPackmgrtest")
-			// dev-only: ./gradlew runClient -PrtmDismounttest -> player gets on / off a stopped train (driver seat, seat) with the sneak key,
-			// client / server positions vs the seat for dismountInPlace true / false / blocked seat, "[dismounttest] PASS/FAIL", quit
-			vmArg "-Drtm.dismounttest=" + project.hasProperty("rtmDismounttest")
-			// dev-only: ./gradlew runClient -PrtmDismounttest -PrtmEntperftest -PrtmPerfcheck | -PrtmPerftime [-PrtmEntperfArgs="-Drtm.entperftest.window=300 ..."]
-			// -> jp.ngt.rtm.util.EntityPerfIndex (collisionParts / conveyor hooks): every call compared with the original scan, or
-			// indexed vs original timing windows; "[entperftest] PASS/FAIL", quit. -PrtmPerfcheck / -PrtmPerftime also work alone (any test)
-			vmArg "-Drtm.entperftest=" + project.hasProperty("rtmEntperftest")
-			vmArg "-Drtm.perfcheck=" + project.hasProperty("rtmPerfcheck")
-			vmArg "-Drtm.perftime=" + project.hasProperty("rtmPerftime")
-			vmArgs((project.findProperty("rtmEntperfArgs") ?: "").toString().split(" ").findAll { !it.isEmpty() })
-			// dev-only: ./gradlew runClient -PrtmRetracktest -> trains leave / re-enter the tracking range: model flicker (default 223 frames),
-			// server tracking, client vs server positions, ghost trains after leaving; "[retracktest] PASS/FAIL", quit
-			vmArg "-Drtm.retracktest=" + project.hasProperty("rtmRetracktest")
-			// dev-only: ./gradlew runClient -PrtmJeitest | -PrtmReitest | -PrtmRecipeviewtest -> the optional JEI / REI recipe plugins
-			// (jp.ngt.rtm.compat.jei / .rei): registered categories vs the client recipe manager, lookups, workbench click area,
-			// JEI recipe transfer, docs/recipeview_<jei|rei|none>_*.png, "[recipeviewtest] PASS/FAIL", quit. The viewer jars are
-			// NOT dependencies: put them into run/mods by hand for the run (JEI: jei-1.20.4-fabric; REI: RoughlyEnoughItems-fabric
-			// + architectury-fabric + cloth-config-fabric, versions in gradle.properties) and take them out again;
-			// -PrtmRecipeviewtest checks the game without either.
-			vmArg "-Drtm.recipeviewtest=" + (project.hasProperty("rtmJeitest") ? "jei" : project.hasProperty("rtmReitest") ? "rei" : project.hasProperty("rtmRecipeviewtest") ? "none" : "")
-			// dev-only: ./gradlew runClient -PrtmGuidetest -> the optional Patchouli guide book rtm:guide: creates a new flat world
-			// (no quick play), book given once (rejoin -> not again), recipe, multiblocks vs the RTM structure checks, every entry /
-			// page in zh_tw / en_us / ja_jp / zh_cn without Patchouli errors, docs/guide_*.png, "[guidetest] PASS/FAIL", quit.
-			// Patchouli is NOT a dependency: put the official Patchouli-1.20.4-85-FABRIC.jar into run/mods for the run;
-			// without it the test checks that RTM runs without Patchouli (no book, no recipe, no errors)
-			vmArg "-Drtm.guidetest=" + project.hasProperty("rtmGuidetest")
-			vmArg "-Drtm.culltest.tag=" + (project.findProperty("rtmCulltestTag") ?: "after")
-			if (project.hasProperty("rtmCullmode")) vmArg "-Drtm.cullmode=" + project.findProperty("rtmCullmode")
-			// dev-only: ./gradlew runClient -PrtmMctetest -> NGTO Builder model sets, MCTE pack-script API, editor (select, fill, copy / paste, undo, replace, filters, GUI, miniature), docs/mctetest_*.png, "[mctetest] PASS/FAIL" log lines, quit
-			vmArg "-Drtm.mctetest=" + project.hasProperty("rtmMctetest")
-			// dev-only: ./gradlew runClient -PmcteWorldguitest=<mcte.cfg with absolute [Image] paths> -> Create New World, World Type Pictorial,
-			// Customize (GuiCreatePictorialWorld), Create; the new world uses the MCTE generator; docs/mcteworld_gui_*.png, "[mcteworldgui] PASS/FAIL", quit.
-			// new worlds get layout 1.7.10 (user decision 2026-11-13); -PmcteWorldguitestLayout=1.12.2: the converted-1.12 generator (AE exact)
-			vmArg "-Dmcte.worldguitest=" + (project.findProperty("mcteWorldguitest") ?: "")
-			vmArg "-Dmcte.worldguitest.layout=" + (project.findProperty("mcteWorldguitestLayout") ?: "1.7.10")
-			// dev-only: ./gradlew runClient -PrtmWorldshot -PrtmWorld=<save> -> screenshots of a converted old world at the targets
-			// written by -PrtmWorldtest (docs/worldtest_<save>_<n>.png), quit
-			vmArg "-Drtm.worldshot=" + project.hasProperty("rtmWorldshot")
-			// -PrtmWorldshotF3: same, with the HUD and the F3 debug screen visible
-			vmArg "-Drtm.worldshot.f3=" + project.hasProperty("rtmWorldshotF3")
-			// dev-only: ./gradlew runClient -PrtmBench -PrtmWorld=<save> [-PrtmBenchViewpoints=<file>] [-PrtmBenchArgs="-Drtm.bench.seconds=30 ..."]
-			// -> render benchmark (jp.ngt.rtm.client.bench.RenderBench): fixed viewpoints, frame-time CSV, quit.
-			// Real measurements use the production jar instead (../RTM_RenderBench/run_1204.sh)
-			vmArg "-Drtm.bench=" + project.hasProperty("rtmBench")
-			if (project.hasProperty("rtmBench")) {
-				vmArg "-Drtm.bench.viewpoints=" + (project.findProperty("rtmBenchViewpoints") ?: file("../RTM_RenderBench/viewpoints.txt").absolutePath)
-				vmArgs((project.findProperty("rtmBenchArgs") ?: "").toString().split(" ").findAll { !it.isEmpty() })
-			}
-			// dev-only: ./gradlew runClient -PrtmMptest=lan [-PrtmWorld=<copy>] -> opens the world to LAN (port -PrtmMptestPort, default 25594),
-			// starts a second dev client (clone of this JVM, game dir run_mp1) that joins it and places rail / train / signal with
-			// GUI-picked models; -PrtmMptest=join [-PrtmMptestClones=1] joins localhost:<port> (dedicated server: tools/mptest.sh).
-			// "[mptest] PASS/FAIL" log lines, docs/mp_*.png, quit
-			if (project.hasProperty("rtmMptest")) {
-				vmArg "-Drtm.mptest=" + project.findProperty("rtmMptest")
-				vmArg "-Drtm.mptest.port=" + (project.findProperty("rtmMptestPort") ?: "25594")
-				vmArg "-Drtm.mptest.clones=" + (project.findProperty("rtmMptestClones") ?: "1")
-				// the LAN host also reloads its packs in game (pack manager check): old + new model sets at once
-				vmArg(project.findProperty("rtmMptest") == "lan" ? "-Xmx7G" : "-Xmx4G")
-			}
-			if (project.findProperty("rtmMptest") == "join") {
-				programArgs "--quickPlayMultiplayer", "localhost:" + (project.findProperty("rtmMptestPort") ?: "25594")
-			} else {
-				if (!project.hasProperty("mcteWorldguitest") && !project.hasProperty("rtmGuidetest")) programArgs "--quickPlaySingleplayer", (project.findProperty("rtmWorld") ?: "rtmtest")
-			}
-		}
-		server {
-			// dev-only: -PrtmRunDir=<dir> runs in that directory instead of run/; -PrtmRunDirFile=<file> reads the directory from a UTF-8
-			// text file (a path with non-ASCII characters does not survive the Windows command line of gradlew). Relative to the
-			// project directory (Loom does not take an absolute run directory)
-			if (project.hasProperty("rtmRunDir") || project.hasProperty("rtmRunDirFile")) runDir rtmRunDir()
-			vmArg "-Drtm.selftest=true"
-			vmArg "-Drtm.perfcheck=" + project.hasProperty("rtmPerfcheck")
-			vmArg "-Drtm.perftime=" + project.hasProperty("rtmPerftime")
-			// dev-only: ./gradlew runServer -PrtmMptest [-PrtmMptestPort=25594] [-PrtmMptestExpect=2] [-PrtmMptestWorld=mptest_world]
-			// -> server half of the multiplayer test (/rtmmptest for joiners, offline names accepted), stops when the joiners are done
-			if (project.hasProperty("rtmMptest")) {
-				vmArg "-Drtm.mptest=server"
-				vmArg "-Drtm.mptest.expect=" + (project.findProperty("rtmMptestExpect") ?: "2")
-				programArgs "--port", (project.findProperty("rtmMptestPort") ?: "25594").toString(), "--world", (project.findProperty("rtmMptestWorld") ?: "mptest_world").toString()
-			}
-			// dev-only: ./gradlew runServer -PrtmAutostop  -> stop after model packs are loaded (prints /rtm packs)
-			vmArg "-Drtm.autostop=" + project.hasProperty("rtmAutostop")
-			// dev-only: ./gradlew runServer -PrtmPackstarttest [-PrtmPackstarttestModels=<pack ids>] [-PrtmRunDirFile=<file>] -> start-up pack
-			// list vs ModelPack/packLoadMode (resourcepacks: only the enabled packs, nothing of mods/), "[packstarttest] PASS/FAIL", stop.
-			// tools/packstarttest.sh runs it in both modes in a run directory with non-ASCII characters and spaces in its path
-			vmArg "-Drtm.packstarttest=" + project.hasProperty("rtmPackstarttest")
-			vmArg "-Drtm.packstarttest.models=" + (project.findProperty("rtmPackstarttestModels") ?: "")
-			// dev-only: ./gradlew runServer -PrtmTrainServertest (twice) -> spawn + save a train, then load + remove it
-			vmArg "-Drtm.trainservertest=" + project.hasProperty("rtmTrainServertest")
-			// dev-only: ./gradlew runServer -PrtmTickettest (twice) -> chunk loader tickets saved / handed back after a restart (far train), NPC gun, "[tickettest] PASS/FAIL", stop
-			vmArg "-Drtm.tickettest=" + project.hasProperty("rtmTickettest")
-			// dev-only: ./gradlew runServer -PrtmWiretest (twice, -PrtmRunDir=run_wire) -> wires near the spawn and 400 blocks away (insulators, ATC TO_ENTITY) survive the far end unloading and a restart, cut when an end is broken / killed, "[wiretest] PASS/FAIL", stop
-			vmArg "-Drtm.wiretest=" + project.hasProperty("rtmWiretest")
-			// dev-only: ./gradlew runServer -PrtmEntityServertest (twice) -> spawn + exercise + save the RTM entities, then load + check + remove them
-			vmArg "-Drtm.entityservertest=" + project.hasProperty("rtmEntityServertest")
-			vmArg "-Drtm.entityservertest.only=" + (project.findProperty("rtmEntitytestOnly") ?: "")
-			// dev-only: ./gradlew runServer -PrtmCommandtest -> every ported 1.12 command (rtm, mctrl, ngt, permit, protect, usage, npc, trec) with output / effect checks, "[commandtest] PASS/FAIL", stop
-			vmArg "-Drtm.commandtest=" + project.hasProperty("rtmCommandtest")
-			// dev-only: ./gradlew runServer -PrtmWorldtest [-PrtmWorldtestChunks=N] (level-name = a copied old world) -> load the
-			// chunks with RTM tile entities (= conversion), "[worldtest]" counts, screenshot targets, stop
-			vmArg "-Drtm.worldtest=" + project.hasProperty("rtmWorldtest")
-			vmArg "-Drtm.worldtest.chunks=" + (project.findProperty("rtmWorldtestChunks") ?: "2147483647")
-			// dev-only: -PrtmWorldtest -PrtmWorldtestAll -> convert EVERY chunk (all dimensions), placeholder blocks vs the side store,
-			// totals per mod, time, screenshot targets (UpToDate / placeholders), stop
-			vmArg "-Drtm.worldtest.all=" + project.hasProperty("rtmWorldtestAll")
-			// dev-only: ./gradlew runServer -PrtmModcontenttest -> the other-mod table over docs/world-conversion/other-mod-content_*.tsv,
-			// docs/world-conversion/uptodate-mapping.tsv, "[modcontenttest] PASS/FAIL", stop
-			vmArg "-Drtm.modcontenttest=" + project.hasProperty("rtmModcontenttest")
-			// dev-only: ./gradlew runServer -PrtmLegacyrestoretest (twice, fresh world, Eki Mod + Eki Lib in run/mods) -> placeholder restore
-			// through mappings (built-in / data pack / config), /rtm legacy scan / restore / reload, same-name option, "[legacyrestoretest] PASS/FAIL", stop
-			vmArg "-Drtm.legacyrestoretest=" + project.hasProperty("rtmLegacyrestoretest")
-			// dev-only: ./gradlew runServer -PmcteWorldtest=<world generated by 1.12.2 AppleExtended> [-PmcteWorldtestLayout=1.7.10]
-			// (level-name = a copy of that world before 1.12 opened it) -> MCTE world types: converted generator, 1.12 terrain, MEGA_CITY, stop
-			vmArg "-Dmcte.worldtest=" + (project.findProperty("mcteWorldtest") ?: "")
-			vmArg "-Dmcte.worldtest.layout=" + (project.findProperty("mcteWorldtestLayout") ?: "1.12.2")
-			// dev-only: ./gradlew runServer -PrtmNettest (twice) -> NGTLib protection / Usage / MCWrapper / delete bat / packet round trips, "[nettest] PASS/FAIL", stop
-			vmArg "-Drtm.nettest=" + project.hasProperty("rtmNettest")
-			// dev-only: ./gradlew runServer -PrtmSectest -> the 2026-11-12 multiplayer hardenings (sync item, collision faces, marker RPs, getModelPack), "[sectest] PASS/FAIL", stop
-			vmArg "-Drtm.sectest=" + project.hasProperty("rtmSectest")
-			// dev-only: ./gradlew runServer -PrtmMinitest -> redstone inside an MCTE miniature (port_in, wire, repeater, lamp, port_out) and the
-			// steel / coke common tags with an RTM recipe taking another item of c:steel_ingots (test data pack), "[minitest] PASS/FAIL", stop
-			vmArg "-Drtm.minitest=" + project.hasProperty("rtmMinitest")
-			// dev-only: ./gradlew runServer -PrtmSurvivaltest (fresh flat world) -> the survival progression (coke, fluids, bellows, puddling steel, blast furnace,
-			// converter, crafting chain) with a fake survival player, "[survivaltest] PASS/FAIL", stop
-			vmArg "-Drtm.survivaltest=" + project.hasProperty("rtmSurvivaltest")
-		}
+	loom {
+		silentMojangMappingsLicense()
 	}
 
-	mods {
-		"rtm" {
-			sourceSet sourceSets.main
-		}
+	dependencies {
+		minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
+		mappings loom.officialMojangMappings()
 	}
 }
 
-dependencies {
-	// Pack JS runtime (JDK Nashorn was removed in Java 15)
-	implementation "org.openjdk.nashorn:nashorn-core:15.4"
-	include "org.openjdk.nashorn:nashorn-core:15.4"
-	// fixRTM scripting mode "cache-with-sai" (Rhino fork, MPL 2.0); its ScriptRuntime.escapeString is also used by
-	// "better-with-nashorn" (//include preprocessing)
-	implementation "com.anatawa12.sai:sai:0.0.2"
-	include "com.anatawa12.sai:sai:0.0.2"
-	// AppleExtended Groovy pack scripts (.groovy render / server / sound scripts), Apache-2.0. AppleExtended's Cleanroom
-	// (modern Java) build ships groovy-jsr223 4.0.27; its Forge build used groovy-all 2.4.15, which predates Java 17.
-	implementation "org.apache.groovy:groovy:4.0.27"
-	include "org.apache.groovy:groovy:4.0.27"
-	implementation "org.apache.groovy:groovy-jsr223:4.0.27"
-	include "org.apache.groovy:groovy-jsr223:4.0.27"
+allprojects {
+	apply plugin: 'java'
+	apply plugin: 'architectury-plugin'
+	apply plugin: 'maven-publish'
+	apply plugin: 'org.jetbrains.kotlin.jvm'
 
-	// To change the versions see the gradle.properties file
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings loom.officialMojangMappings()
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	version = rootProject.version
+	group = rootProject.group
 
-	// Fabric API. This is technically optional, but you probably want it anyway.
-	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-	modImplementation "net.fabricmc:fabric-language-kotlin:1.10.17+kotlin.1.9.22"
-	// transitive = false: Mod Menu's own fabric-api module deps made Loom drop Fabric API's transitive access wideners
-	modCompileOnly("com.terraformersmc:modmenu:9.0.0") { transitive = false }
-	// Optional JEI / REI recipe lookup (jp.ngt.rtm.compat.jei / .rei). transitive = false like Mod Menu (see above).
-	// The full mods are never on the dev runtime classpath; the -PrtmJeitest / -PrtmReitest runs use jars in run/mods,
-	// so the release jar and normal dev runs never contain them.
-	modCompileOnly("mezz.jei:jei-1.20.4-common-api:${project.jei_version}") { transitive = false }
-	modCompileOnly("mezz.jei:jei-1.20.4-fabric-api:${project.jei_version}") { transitive = false }
-	modCompileOnly("me.shedaniel:RoughlyEnoughItems-api-fabric:${project.rei_version}") { transitive = false }
-	modCompileOnly("me.shedaniel:RoughlyEnoughItems-default-plugin-fabric:${project.rei_version}") { transitive = false }
-	modCompileOnly("dev.architectury:architectury-fabric:${project.architectury_version}") { transitive = false }
-	compileOnly "me.shedaniel.cloth:basic-math:0.6.1" // REI Point / Rectangle (jar-in-jar of cloth-config)
-	// Optional Patchouli guide book (jp.ngt.rtm.compat.patchouli, book rtm:guide). Compile-only like JEI / REI: the
-	// -PrtmGuidetest run uses the official Patchouli jar in run/mods; without Patchouli the book data is simply unused.
-	modCompileOnly("vazkii.patchouli:Patchouli:${project.patchouli_version}") { transitive = false }
-}
-
-processResources {
-	def version = project.version
-	inputs.property "version", version
-
-	filesMatching("fabric.mod.json") {
-		expand "version": version
-	}
-}
-
-tasks.withType(JavaCompile).configureEach {
-	it.options.release = 17
-}
-
-java {
-	// Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
-	// if it is present.
-	// If you remove this line, sources will not be generated.
-	withSourcesJar()
-
-	sourceCompatibility = JavaVersion.VERSION_17
-	targetCompatibility = JavaVersion.VERSION_17
-}
-
-jar {
-	def projectName = project.name
-	inputs.property "projectName", projectName
-
-	from("LICENSE") {
-		rename { "${it}_$projectName"}
-	}
-}
-
-// configure the maven publication
-publishing {
-	publications {
-		create("mavenJava", MavenPublication) {
-			from components.java
-		}
-	}
-
-	// See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
 	repositories {
-		// Add repositories to publish to here.
-		// Notice: This block does NOT have the same function as the block in the top level.
-		// The repositories here will be used for publishing your artifact, not for
-		// retrieving dependencies.
+		mavenCentral()
+		// Mod Menu (compile-only, fabric)
+		maven { url "https://maven.terraformersmc.com/releases" }
+		// JEI / Patchouli / REI / Architectury (JEI, REI, Patchouli: compile-only)
+		maven { url "https://maven.blamejared.com/" }
+		maven { url "https://maven.shedaniel.me/" }
+		maven { url "https://maven.architectury.dev/" }
 	}
-}
 
-kotlin {
-	jvmToolchain(17)
-}
-tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
-	kotlinOptions.jvmTarget = "17"
-}
+	tasks.withType(JavaCompile).configureEach {
+		it.options.encoding = 'UTF-8'
+		it.options.release = 17
+		it.options.compilerArgs += ['-Xmaxerrs', '10000']
+	}
 
-// dev-only: -PrtmAEScripttest (runClient / runServer) puts the AppleExtended script test pack tools/testpacks/RTM_AEScriptTest
-// (Groovy render + server scripts, GIF script API) into run/jar-mods-cache/v1/mods, which RTM scans for model packs like
-// mods/; any run without the property removes it again, so the other tests see the usual packs
-tasks.matching { it.name == "runClient" || it.name == "runServer" }.configureEach {
-	doFirst {
-		def dst = file("run/jar-mods-cache/v1/mods/RTM_AEScriptTest.zip")
-		if (project.hasProperty("rtmAEScripttest")) {
-			dst.parentFile.mkdirs()
-			dst.delete()
-			ant.zip(destfile: dst) { fileset(dir: file("tools/testpacks/RTM_AEScriptTest")) }
-		} else if (dst.exists()) {
-			dst.delete()
-		}
-		// -PrtmRendergapstest: tools/testpacks/RTM_RenderGapsTest (pack script calling renderer.renderItem), same way
-		def rg = file("run/jar-mods-cache/v1/mods/RTM_RenderGapsTest.zip")
-		if (project.hasProperty("rtmRendergapstest")) {
-			rg.parentFile.mkdirs()
-			rg.delete()
-			ant.zip(destfile: rg) { fileset(dir: file("tools/testpacks/RTM_RenderGapsTest")) }
-		} else if (rg.exists()) {
-			rg.delete()
-		}
-		// -PrtmTexhitchtest: tools/testpacks/RTM_BigTextureTest plus an 8192x8192 PNG made by tools/GenBigTexture.java (cached in build/bigtex)
-		def bt = file("run/jar-mods-cache/v1/mods/RTM_BigTextureTest.zip")
-		if (project.hasProperty("rtmTexhitchtest")) {
-			def png = file("build/bigtex/assets/minecraft/textures/bigtex/big8k.png")
-			if (!png.exists()) {
-				project.exec { commandLine file(System.getProperty("java.home") + "/bin/java").absolutePath, file("tools/GenBigTexture.java").absolutePath,
-						file("src/main/resources/rtm_builtin/assets/minecraft/textures/train/223/223.png").absolutePath, "8192", png.absolutePath }
-			}
-			bt.parentFile.mkdirs()
-			bt.delete()
-			ant.zip(destfile: bt) {
-				fileset(dir: file("tools/testpacks/RTM_BigTextureTest"))
-				fileset(dir: file("build/bigtex"))
-			}
-		} else if (bt.exists()) {
-			bt.delete()
-		}
+	java {
+		withSourcesJar()
+		sourceCompatibility = JavaVersion.VERSION_17
+		targetCompatibility = JavaVersion.VERSION_17
+	}
+
+	kotlin {
+		jvmToolchain(17)
+	}
+	tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+		kotlinOptions.jvmTarget = '17'
 	}
 }
