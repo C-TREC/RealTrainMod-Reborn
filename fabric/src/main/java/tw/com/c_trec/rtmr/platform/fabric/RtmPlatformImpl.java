@@ -72,4 +72,8 @@ public final class RtmPlatformImpl {
     public static void registerDynamicPathNodeType(Block block, RtmPlatform.DynamicPathNodeType provider) {
         LandPathNodeTypesRegistry.registerDynamic(block, provider::getPathNodeType);
     }
+
+    public static net.minecraft.nbt.CompoundTag loaderEntityData(Entity entity) {
+        return null; // no loader storage: EntityForgeDataMixin keeps 1.12 getEntityData()
+    }
 }

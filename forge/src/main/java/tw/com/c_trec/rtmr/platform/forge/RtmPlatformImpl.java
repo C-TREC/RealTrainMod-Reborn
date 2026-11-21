@@ -109,4 +109,8 @@ public final class RtmPlatformImpl {
     public static void registerDynamicPathNodeType(Block block, RtmPlatform.DynamicPathNodeType provider) {
         PATH_NODE_TYPES.put(block, provider);
     }
+
+    public static net.minecraft.nbt.CompoundTag loaderEntityData(Entity entity) {
+        return entity.getPersistentData(); // Forge saves / loads it as "ForgeData" itself
+    }
 }
