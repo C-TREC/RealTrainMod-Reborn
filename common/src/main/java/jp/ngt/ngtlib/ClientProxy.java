@@ -69,7 +69,7 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void zoom(Player player, int count) {
         // 1.12: EntityRenderer.fovModifierHand = 0.1F (reflection); 1.20 GameRenderer#fov is the same smoothed value
-        ((jp.ngt.rtm.mixin.client.GameRendererFovAccessor) Minecraft.getInstance().gameRenderer).rtm$setFov(0.1F);
+        ((tw.com.c_trec.rtmr.mixin.client.GameRendererFovAccessor) Minecraft.getInstance().gameRenderer).rtm$setFov(0.1F);
     }
 
     @Override

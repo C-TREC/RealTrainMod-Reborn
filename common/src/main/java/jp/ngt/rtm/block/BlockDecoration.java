@@ -16,8 +16,8 @@ package jp.ngt.rtm.block;
 
 import com.anatawa12.fixRtm.rtm.block.BlockDecorationKt;
 import jp.ngt.ngtlib.block.BlockContainerCustom;
-import jp.ngt.ngtlib.block.LegacyBlockProps;
-import jp.ngt.ngtlib.block.LegacyMaterial;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyMaterial;
 import jp.ngt.rtm.block.tileentity.TileEntityDecoration;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;

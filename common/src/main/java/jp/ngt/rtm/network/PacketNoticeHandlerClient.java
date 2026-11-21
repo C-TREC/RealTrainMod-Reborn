@@ -16,9 +16,9 @@ package jp.ngt.rtm.network;
 
 import com.anatawa12.fixRtm.ThreadUtil;
 import jp.ngt.ngtlib.util.NGTUtil;
-import jp.ngt.rtm.compat.net.IMessage;
-import jp.ngt.rtm.compat.net.IMessageHandler;
-import jp.ngt.rtm.compat.net.MessageContext;
+import tw.com.c_trec.rtmr.compat.net.IMessage;
+import tw.com.c_trec.rtmr.compat.net.IMessageHandler;
+import tw.com.c_trec.rtmr.compat.net.MessageContext;
 import jp.ngt.rtm.modelpack.state.DataMap;
 import jp.ngt.rtm.rail.TileEntityTurnTableCore;
 import net.minecraft.world.level.Level;

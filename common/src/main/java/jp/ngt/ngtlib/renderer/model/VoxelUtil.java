@@ -31,7 +31,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.core.BlockPos;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;

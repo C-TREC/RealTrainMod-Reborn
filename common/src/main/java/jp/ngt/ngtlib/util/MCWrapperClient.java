@@ -17,7 +17,7 @@ package jp.ngt.ngtlib.util;
 import com.mojang.serialization.Dynamic;
 import jp.ngt.ngtlib.NGTCore;
 import jp.ngt.ngtlib.renderer.NGTParticle;
-import jp.ngt.rtm.compat.legacy.LegacyBlocks;
+import tw.com.c_trec.rtmr.compat.legacy.LegacyBlocks;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.SharedConstants;
@@ -254,7 +254,7 @@ public final class MCWrapperClient {
 
     /** 1.12 World#playSound(x, y, z, SoundEvent.REGISTRY.getObject(name), MASTER, volume, pitch, distanceDelay) */
     public static void playSound(Level world, String name, double posX, double posY, double posZ, float volume, float pitch, boolean distanceDelay) {
-        SoundEvent soundevent = SoundEvent.createVariableRangeEvent(jp.ngt.rtm.compat.pack.PackPaths.toMinecraft(new jp.ngt.ngtlib.io.ResourceLocationCustom(name)));
+        SoundEvent soundevent = SoundEvent.createVariableRangeEvent(tw.com.c_trec.rtmr.compat.pack.PackPaths.toMinecraft(new jp.ngt.ngtlib.io.ResourceLocationCustom(name)));
         world.playLocalSound(posX, posY, posZ, soundevent, SoundSource.MASTER, volume, pitch, distanceDelay);
     }
 

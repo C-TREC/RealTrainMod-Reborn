@@ -19,7 +19,7 @@ import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.rtm.RTMBlock;
 import jp.ngt.rtm.item.ItemTicket;
 import net.minecraft.world.level.block.Block;
-import jp.ngt.rtm.entity.ai.LegacyEntityAIBase;
+import tw.com.c_trec.rtmr.entity.ai.LegacyEntityAIBase;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;

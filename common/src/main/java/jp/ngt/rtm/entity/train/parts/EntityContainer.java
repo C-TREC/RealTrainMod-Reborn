@@ -165,7 +165,7 @@ public class EntityContainer extends EntityCargoWithModel<ModelSetContainer> imp
 
         if (!this.level().isClientSide) {
             if (this.itemCargo != null) {
-                jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(player, RTMCore.MODID, RTMCore.guiIdItemContainer, this.level(), this.getId(), 0, 0);
+                tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(player, RTMCore.MODID, RTMCore.guiIdItemContainer, this.level(), this.getId(), 0, 0);
             }
         }
         return true;

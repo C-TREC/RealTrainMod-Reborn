@@ -17,6 +17,7 @@ package jp.ngt.rtm;
 import jp.apple.appleextended.rail.TileEntityLargeRailSectionCore;
 import jp.ngt.ngtlib.util.NGTRegHandler;
 import jp.ngt.rtm.rail.*;
+import tw.com.c_trec.rtmr.rail.*;
 import net.minecraft.world.level.block.Block;
 
 /** 1.12 RTMRail: rail block / tile entity registration (rail logic: phase 2). */

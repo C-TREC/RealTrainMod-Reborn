@@ -14,6 +14,8 @@
 
 package jp.ngt.ngtlib.io;
 
+import tw.com.c_trec.rtmr.ngtlib.io.SharedZipFile;
+
 import com.anatawa12.fixRtm.io.FIXFileLoader;
 import jp.ngt.ngtlib.NGTCore;
 import net.minecraft.resources.ResourceLocation;
@@ -38,6 +40,7 @@ public final class NGTFileLoader {
     private static final String[] EXCEPT_WORD = {"lang", "block", "item", "gui"};
 
     private static List<File> MODS_DIR;
+    private static List<File> DEV_JARS = List.of();
     private static File PREV_OPENED_FOLDER;
 
     public static void log(String par1, Object... par2) {
@@ -79,6 +82,10 @@ public final class NGTFileLoader {
             } catch (IOException e) {
                 e.printStackTrace();
             }
+        }
+        // port (Architectury dev runs): the mod jar outside mods/, scanned like the production jar inside mods/
+        for (File jar : DEV_JARS) {
+            findFileInZip(findFiles, jar, "", matchers);
         }
         return findFiles;
     }
@@ -178,13 +185,23 @@ public final class NGTFileLoader {
 
         LinkedHashSet<File> mods = new LinkedHashSet<>();
 
+        File tmp = new File(System.getProperty("java.io.tmpdir")).getAbsoluteFile();
+        List<File> devJars = new ArrayList<>();
         for (File jarOrDir : FIXFileLoader.INSTANCE.getModsOrJars()) {
             if (jarOrDir.isDirectory())
                 mods.add(jarOrDir);
+            else if (tmp.equals(jarOrDir.getAbsoluteFile().getParentFile()))
+                devJars.add(jarOrDir); // port: the Architectury dev jar (temp folder): scanned itself, not its folder
             else
                 mods.add(jarOrDir.getParentFile());
         }
+        DEV_JARS = devJars;
 
+        if (mods.isEmpty()) {
+            // port (Architectury dev runs): no pack and the mod itself not in a folder (a transformed jar in the temp
+            // folder, see FIXFileLoader#getModsOrJars): the game's mods folder, where the production jar would be
+            mods.add(dev.architectury.platform.Platform.getGameFolder().resolve("mods").toFile());
+        }
         MODS_DIR = new ArrayList<>(mods);
         NGTLog.debug("[NGTFL] Add mods dir : " + MODS_DIR);
         return MODS_DIR;
@@ -422,11 +439,11 @@ public final class NGTFileLoader {
             return new JarFile(file.getAbsolutePath());
         } else if (FileType.ZIP.match(file.getName())) {
             try {
-                return new ZipFile(file.getAbsolutePath(), Charset.forName(en2));
+                return SharedZipFile.open(file.getAbsoluteFile(), Charset.forName(en2)); // non-UTF-8: one shared object (see SharedZipFile)
             } catch (java.util.zip.ZipException e) {
                 // port: Java 17 rejects non-UTF-8 entry names on open (Java 8 opened such zips and found ASCII entries)
                 if (!encoding.isEmpty()) throw e;
-                return new ZipFile(file.getAbsolutePath(), Charset.forName("MS932"));
+                return SharedZipFile.open(file.getAbsoluteFile(), Charset.forName("MS932"));
             }
         }
         return null;

@@ -21,15 +21,15 @@ import jp.ngt.rtm.modelpack.ModelPackManager;
 import jp.ngt.rtm.modelpack.modelset.ResourceSet;
 import jp.ngt.rtm.network.PacketSelectResource;
 import net.minecraft.client.Minecraft;
-import jp.ngt.rtm.compat.gui.GuiButton;
-import jp.ngt.rtm.compat.gui.GuiContainer;
-import jp.ngt.rtm.compat.gui.GuiInventoryCompat;
-import jp.ngt.rtm.compat.gui.LegacyGui;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiContainer;
+import tw.com.c_trec.rtmr.compat.gui.GuiInventoryCompat;
+import tw.com.c_trec.rtmr.compat.gui.LegacyGui;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.resources.ResourceLocation;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 import java.util.List;
 

@@ -166,6 +166,7 @@
   ,"usage.item.editor.8": "Clear : N key"
   ,"usage.item.generator": "Right-click to open the settings"
   ,"usage.item.painter": "Menu : K key"
+  ,"mcte.editor.undo": "Undo(MCTE)"
   ,"rtm.recipeview.workbench": "RTM Workbench (5x5)"
   ,"rtm.recipeview.rail_workbench": "Rail Workbench"
   ,"rtm.recipeview.ballast": "+ 5 equal ballast blocks (any block)"

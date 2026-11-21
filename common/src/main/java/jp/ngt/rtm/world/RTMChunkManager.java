@@ -16,9 +16,9 @@ package jp.ngt.rtm.world;
 
 import com.anatawa12.fixRtm.rtm.world.RTMChunkManagerKt;
 import jp.ngt.ngtlib.block.BlockUtil;
-import jp.ngt.rtm.compat.world.ForgeChunkManager;
-import jp.ngt.rtm.compat.world.ForgeChunkManager.Ticket;
-import jp.ngt.rtm.compat.world.ForgeChunkManager.Type;
+import tw.com.c_trec.rtmr.compat.world.ForgeChunkManager;
+import tw.com.c_trec.rtmr.compat.world.ForgeChunkManager.Ticket;
+import tw.com.c_trec.rtmr.compat.world.ForgeChunkManager.Type;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
@@ -35,7 +35,7 @@ import java.util.Set;
 /**
  * 1.12 RTMChunkManager: Forge LoadingCallback + OrderedLoadingCallback (registered in RTMCore with
  * {@link ForgeChunkManager#setForcedChunkLoadingCallback}; the tickets are saved with the level and handed back on load
- * by {@link jp.ngt.rtm.compat.world.RTMChunkTicketData}). The 1.12 PlayerOrderedLoadingCallback returned no tickets
+ * by {@link tw.com.c_trec.rtmr.compat.world.RTMChunkTicketData}). The 1.12 PlayerOrderedLoadingCallback returned no tickets
  * (RTM has no player tickets) and is left out. The EnteringChunk handler is kept as {@link #entityEnteredChunk} but
  * nothing calls it: the RTM chunk loaders re-force on chunk change in their own update.
  */

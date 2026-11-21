@@ -2,7 +2,7 @@ package jp.ngt.rtm.gui;
 
 import jp.ngt.ngtlib.item.ItemUtil;
 import jp.ngt.rtm.RTMItem;
-import jp.ngt.rtm.compat.gui.LegacyContainer;
+import tw.com.c_trec.rtmr.compat.gui.LegacyContainer;
 import jp.ngt.rtm.item.ItemRail;
 import jp.ngt.rtm.modelpack.state.ResourceStateRail;
 import net.minecraft.nbt.CompoundTag;

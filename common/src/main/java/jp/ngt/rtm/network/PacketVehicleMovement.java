@@ -24,9 +24,9 @@ import jp.ngt.rtm.entity.train.EntityBogie;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import jp.ngt.rtm.compat.net.IMessage;
-import jp.ngt.rtm.compat.net.IMessageHandler;
-import jp.ngt.rtm.compat.net.MessageContext;
+import tw.com.c_trec.rtmr.compat.net.IMessage;
+import tw.com.c_trec.rtmr.compat.net.IMessageHandler;
+import tw.com.c_trec.rtmr.compat.net.MessageContext;
 
 public class PacketVehicleMovement implements IMessage, IMessageHandler<PacketVehicleMovement, IMessage> {
     private static final double SAMPLING = 256.0D;

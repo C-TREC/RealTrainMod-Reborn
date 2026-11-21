@@ -14,6 +14,8 @@
 
 package jp.ngt.rtm;
 
+import tw.com.c_trec.rtmr.ClientSounds;
+
 import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.ngtlib.util.NGTUtil;
 import jp.ngt.rtm.entity.train.util.FormationManager;
@@ -40,7 +42,7 @@ public class ClientProxy extends CommonProxy {
 
     private final FormationManager fmClient = new FormationManager(true);
 
-    private final jp.ngt.ngtlib.renderer.compat.model.ModelBase missing = new jp.ngt.rtm.modelpack.model.ModelMissing();
+    private final tw.com.c_trec.rtmr.ngtlib.renderer.compat.model.ModelBase missing = new jp.ngt.rtm.modelpack.model.ModelMissing();
     private final net.minecraft.resources.ResourceLocation texture = new net.minecraft.resources.ResourceLocation("rtm", "textures/missing.png");
 
     /**
@@ -134,7 +136,7 @@ public class ClientProxy extends CommonProxy {
         jp.ngt.ngtlib.sound.NGTSound.playSound(sound);
     }
 
-    /** 1.12 FOVUpdateEvent (RTMEventHandlerClient#onUpdateFOV): jp.ngt.rtm.mixin.client.GunFovMixin */
+    /** 1.12 FOVUpdateEvent (RTMEventHandlerClient#onUpdateFOV): tw.com.c_trec.rtmr.mixin.client.GunFovMixin */
     @Override
     public float getFov(net.minecraft.world.entity.player.Player player, float fov) {
         switch (getViewMode(player)) {

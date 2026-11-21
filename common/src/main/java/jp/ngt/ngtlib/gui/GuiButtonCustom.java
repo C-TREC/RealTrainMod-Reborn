@@ -15,8 +15,8 @@
 package jp.ngt.ngtlib.gui;
 
 import net.minecraft.client.Minecraft;
-import jp.ngt.rtm.compat.gui.GuiButton;
-import jp.ngt.rtm.compat.gui.GuiScreen;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiScreen;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 

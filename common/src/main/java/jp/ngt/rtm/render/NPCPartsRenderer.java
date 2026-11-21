@@ -16,13 +16,13 @@ package jp.ngt.rtm.render;
 
 import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.rtm.entity.npc.EntityNPC;
-import jp.ngt.rtm.entity.npc.NPCGuns;
+import tw.com.c_trec.rtmr.entity.npc.NPCGuns;
 import jp.ngt.rtm.modelpack.modelset.ModelSetNPC;
-import jp.ngt.ngtlib.renderer.compat.GlStateManager;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GlStateManager;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.InteractionHand;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 @net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)
 public class NPCPartsRenderer extends EntityPartsRenderer<ModelSetNPC> {

@@ -18,8 +18,8 @@ import com.anatawa12.fixRtm.asm.config.MainConfig;
 import jp.ngt.ngtlib.block.BlockArgHolder;
 import jp.ngt.ngtlib.block.BlockContainerCustomWithMeta;
 import jp.ngt.ngtlib.block.BlockUtil;
-import jp.ngt.ngtlib.block.LegacyBlockProps;
-import jp.ngt.ngtlib.block.LegacyMaterial;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyMaterial;
 import jp.ngt.ngtlib.item.ItemUtil;
 import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.rtm.RTMBlock;
@@ -145,7 +145,7 @@ public class BlockMarker extends BlockContainerCustomWithMeta {
 
             if (item.getItem() == RTMBlock.marker.asItem() || item.getItem() == RTMBlock.markerSwitch.asItem()) {
                 if (world.isClientSide) {
-                    jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdRailMarker, world, x, y, z);
+                    tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdRailMarker, world, x, y, z);
                 }
                 return true;
             }

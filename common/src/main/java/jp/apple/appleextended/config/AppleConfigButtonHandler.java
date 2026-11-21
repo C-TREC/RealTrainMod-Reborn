@@ -16,8 +16,8 @@ package jp.apple.appleextended.config;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.rtm.platform.client.ScreenEvents;
-import jp.ngt.rtm.platform.client.Screens;
+import tw.com.c_trec.rtmr.platform.client.ScreenEvents;
+import tw.com.c_trec.rtmr.platform.client.Screens;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;

@@ -14,6 +14,8 @@
 
 package jp.ngt.rtm.item;
 
+import tw.com.c_trec.rtmr.item.ItemWithModelClient;
+
 import com.anatawa12.fixRtm.rtm.item.ItemWithModelEx;
 import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.ngtlib.item.ItemArgHolderBase.ItemArgHolder;
@@ -65,12 +67,12 @@ public abstract class ItemWithModel<T extends ResourceSet> extends ItemCustom {
     }
 
     @net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)
-    protected final jp.ngt.rtm.compat.gui.GuiScreen newGuiSelectModel(ItemArgHolder holder) {
+    protected final tw.com.c_trec.rtmr.compat.gui.GuiScreen newGuiSelectModel(ItemArgHolder holder) {
         return new jp.ngt.rtm.gui.GuiSelectModel(holder.getWorld(), new ResourceSelector(holder));
     }
 
     @net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)
-    public abstract jp.ngt.rtm.compat.gui.GuiScreen newGuiScreen(ItemArgHolder holder);
+    public abstract tw.com.c_trec.rtmr.compat.gui.GuiScreen newGuiScreen(ItemArgHolder holder);
 
     @Override
     protected void addInformation(ItemArgHolder holder, List<String> list, TooltipFlag flag) {

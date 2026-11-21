@@ -16,7 +16,7 @@ package jp.ngt.rtm.block;
 
 import jp.ngt.ngtlib.block.BlockLiquidBase;
 import jp.ngt.ngtlib.block.BlockUtil;
-import jp.ngt.ngtlib.block.LegacyLiquidFluid;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyLiquidFluid;
 import jp.ngt.rtm.RTMBlock;
 import jp.ngt.rtm.RTMFluid;
 import jp.ngt.rtm.RTMItem;

@@ -18,7 +18,7 @@ import jp.ngt.ngtlib.gui.GuiSelect;
 import jp.ngt.ngtlib.gui.GuiSlotCustom.SlotElement;
 import jp.ngt.rtm.entity.npc.EntityMotorman;
 import jp.ngt.rtm.entity.npc.macro.MacroRecorder;
-import jp.ngt.rtm.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
 import net.fabricmc.api.EnvType;

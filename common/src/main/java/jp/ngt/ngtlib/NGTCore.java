@@ -22,7 +22,7 @@ import jp.ngt.ngtlib.network.PacketNotice;
 import jp.ngt.ngtlib.network.PacketNoticeHandlerClient;
 import jp.ngt.ngtlib.network.PacketNoticeHandlerServer;
 import jp.ngt.ngtlib.network.PacketProtection;
-import jp.ngt.rtm.compat.net.SimpleNetworkWrapper;
+import tw.com.c_trec.rtmr.compat.net.SimpleNetworkWrapper;
 import net.fabricmc.api.EnvType;
 import dev.architectury.event.events.common.TickEvent;
 import dev.architectury.platform.Platform;
@@ -61,20 +61,20 @@ public class NGTCore {
         proxy = Platform.getEnv() == EnvType.CLIENT ? createClientProxy() : new CommonProxy();
 
         // preInit: config/ngtlib.cfg (Forge suggested configuration file of modid ngtlib), same categories / keys
-        jp.ngt.rtm.compat.config.LegacyConfiguration cfg = new jp.ngt.rtm.compat.config.LegacyConfiguration(
+        tw.com.c_trec.rtmr.compat.config.LegacyConfiguration cfg = new tw.com.c_trec.rtmr.compat.config.LegacyConfiguration(
                 Platform.getConfigFolder().resolve(MODID + ".cfg").toFile());
         try {
             cfg.load();
 
-            jp.ngt.rtm.compat.config.LegacyConfiguration.Property modPro1 = cfg.get("Mod", "version check", true);
+            tw.com.c_trec.rtmr.compat.config.LegacyConfiguration.Property modPro1 = cfg.get("Mod", "version check", true);
             modPro1.setComment("");
             versionCheck = modPro1.getBoolean();
 
-            jp.ngt.rtm.compat.config.LegacyConfiguration.Property modPro2 = cfg.get("Mod", "shadersmod name", "ShadersModCore");
+            tw.com.c_trec.rtmr.compat.config.LegacyConfiguration.Property modPro2 = cfg.get("Mod", "shadersmod name", "ShadersModCore");
             modPro2.setComment("File name of ShadersMod");
             shaderModName = modPro2.getString();
 
-            jp.ngt.rtm.compat.config.LegacyConfiguration.Property modPro3 = cfg.get("Mod", "debug log", false);
+            tw.com.c_trec.rtmr.compat.config.LegacyConfiguration.Property modPro3 = cfg.get("Mod", "debug log", false);
             modPro3.setComment("");
             debugLog = modPro3.getBoolean();
         } catch (Exception e) {
@@ -106,7 +106,7 @@ public class NGTCore {
         } catch (java.io.IOException e) {
             e.printStackTrace();
         }
-        // the client half (ClientTickEvent END) is registered by jp.ngt.rtm.client.RTMClient
+        // the client half (ClientTickEvent END) is registered by tw.com.c_trec.rtmr.client.RTMClient
     }
 
     private static CommonProxy createClientProxy() {

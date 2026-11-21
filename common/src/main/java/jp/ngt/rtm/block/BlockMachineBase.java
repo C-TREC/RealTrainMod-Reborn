@@ -17,8 +17,8 @@ package jp.ngt.rtm.block;
 import com.anatawa12.fixRtm.rtm.block.BlockOrnamentMain;
 import jp.ngt.ngtlib.block.BlockArgHolder;
 import jp.ngt.ngtlib.block.BlockContainerCustomWithMeta;
-import jp.ngt.ngtlib.block.LegacyBlockProps;
-import jp.ngt.ngtlib.block.LegacyLight;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyLight;
 import jp.ngt.ngtlib.util.NGTUtil;
 import jp.ngt.rtm.RTMItem;
 import jp.ngt.rtm.item.ItemInstalledObject;
@@ -42,7 +42,7 @@ public abstract class BlockMachineBase extends BlockContainerCustomWithMeta {
     @Override
     protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<net.minecraft.world.level.block.Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
-        builder.add(jp.ngt.ngtlib.block.LegacyLight.LIGHT);
+        builder.add(tw.com.c_trec.rtmr.ngtlib.block.LegacyLight.LIGHT);
     }
 
     @Override
@@ -59,7 +59,7 @@ public abstract class BlockMachineBase extends BlockContainerCustomWithMeta {
                 return true;
             }
             if (player.isShiftKeyDown()) {
-                jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdSelectTileEntityModel, player.level(), x, y, z);
+                tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdSelectTileEntityModel, player.level(), x, y, z);
                 return true;
             }
             // KaizPatchX behavior (user decision 2026-11-11): K BlockMachineBase#clickMachine - a plain right click opens
@@ -67,14 +67,14 @@ public abstract class BlockMachineBase extends BlockContainerCustomWithMeta {
             net.minecraft.world.level.block.entity.BlockEntity tile = world.getBlockEntity(new net.minecraft.core.BlockPos(x, y, z));
             if (tile instanceof jp.ngt.rtm.modelpack.DataFormProvider provider
                     && provider.getDataFormConfig() != null && provider.getDataFormConfig().isValid()) {
-                jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.KaizGuiIds.guiIdDataForm, player.level(), x, y, z);
+                tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, tw.com.c_trec.rtmr.KaizGuiIds.guiIdDataForm, player.level(), x, y, z);
                 return true;
             }
         }
 
         if (player.isShiftKeyDown()) {
             if (world.isClientSide) {
-                jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdSelectTileEntityModel, player.level(), x, y, z);
+                tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdSelectTileEntityModel, player.level(), x, y, z);
             }
 
             return true;

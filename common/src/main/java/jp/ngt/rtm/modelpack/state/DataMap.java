@@ -164,16 +164,16 @@ public final class DataMap {
         if (target.equals("E")) {
             int id = Integer.valueOf(targetId);
             Entity entity = world.getEntity(id);
-            if (sender != null && !jp.ngt.rtm.network.PacketGuard.canSee(sender, entity)) {
-                jp.ngt.rtm.network.PacketGuard.refuse("DataMap edit (entity not visible)", sender, msg);
+            if (sender != null && !tw.com.c_trec.rtmr.network.PacketGuard.canSee(sender, entity)) {
+                tw.com.c_trec.rtmr.network.PacketGuard.refuse("DataMap edit (entity not visible)", sender, msg);
             } else if (entity instanceof IResourceSelector) {
                 ((IResourceSelector) entity).getResourceState().getDataMap().set(key, de, flag);
             }
         } else if (target.equals("T")) {
             String[] sa2 = targetId.split(" ");
             BlockPos pos = new BlockPos(Integer.valueOf(sa2[0]), Integer.valueOf(sa2[1]), Integer.valueOf(sa2[2]));
-            if (sender != null && !jp.ngt.rtm.network.PacketGuard.canSee(sender, pos)) {
-                jp.ngt.rtm.network.PacketGuard.refuse("DataMap edit (block not visible)", sender, msg);
+            if (sender != null && !tw.com.c_trec.rtmr.network.PacketGuard.canSee(sender, pos)) {
+                tw.com.c_trec.rtmr.network.PacketGuard.refuse("DataMap edit (block not visible)", sender, msg);
                 return;
             }
             BlockEntity entity = world.getBlockEntity(pos);

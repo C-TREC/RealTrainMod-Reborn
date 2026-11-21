@@ -14,7 +14,7 @@
 
 package jp.ngt.rtm.modelpack.state;
 
-import jp.ngt.rtm.compat.legacy.LegacyBlocks;
+import tw.com.c_trec.rtmr.compat.legacy.LegacyBlocks;
 import jp.ngt.rtm.modelpack.ResourceType;
 import jp.ngt.rtm.modelpack.modelset.ModelSetBase;
 import net.minecraft.core.registries.BuiltInRegistries;

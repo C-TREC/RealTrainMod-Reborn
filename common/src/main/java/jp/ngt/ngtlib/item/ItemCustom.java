@@ -14,6 +14,8 @@
 
 package jp.ngt.ngtlib.item;
 
+import tw.com.c_trec.rtmr.ngtlib.item.ICreativeSubItems;
+
 import jp.ngt.ngtlib.item.ItemArgHolderBase.ItemArgHolder;
 import jp.ngt.ngtlib.util.NGTRegHandler;
 import net.fabricmc.api.EnvType;

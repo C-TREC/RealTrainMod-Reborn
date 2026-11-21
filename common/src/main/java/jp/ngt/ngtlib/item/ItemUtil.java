@@ -14,6 +14,8 @@
 
 package jp.ngt.ngtlib.item;
 
+import tw.com.c_trec.rtmr.ngtlib.item.IItemBlockMeta;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -85,7 +87,7 @@ public final class ItemUtil {
      * アイテムをNBTへ書き込む（スタックサイズをIntegerで保存）
      * <p>1.12 wrote the numeric item id (short "id"); 1.20 has no stable numeric ids, so "id" is the registry
      * name string (ItemStack#save format). Numeric ids of old data are mapped by the world converter
-     * (jp.ngt.rtm.compat.world.convert.LegacyNbt#modernStack, through the world's Forge id table).
+     * (tw.com.c_trec.rtmr.compat.world.convert.LegacyNbt#modernStack, through the world's Forge id table).
      */
     public static CompoundTag writeToNBT(CompoundTag par1, ItemStack par2) {
         par1.putString("id", BuiltInRegistries.ITEM.getKey(par2.getItem()).toString());

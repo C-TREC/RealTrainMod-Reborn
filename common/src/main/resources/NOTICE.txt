@@ -3,7 +3,7 @@
 このModは以下のライブラリを含んでいます。
 This mod contains the following third-party libraries:
 
-1. OpenJDK Nashorn (org.openjdk.nashorn:nashorn-core 15.4)
+1. OpenJDK Nashorn (org.openjdk.nashorn:nashorn-core 15.4, relocated to jp.ngt.rtm.libs.nashorn)
    - License: GNU GPL v2 with the Classpath Exception
    - (c) Oracle and/or its affiliates
 

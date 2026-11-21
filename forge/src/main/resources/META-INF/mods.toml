@@ -1,0 +1,57 @@
+modLoader = "javafml"
+loaderVersion = "[47,)"
+license = "LicenseRef-RTM"
+
+[[mods]]
+modId = "rtm"
+version = "${version}"
+displayName = "RealTrainMod:Reborn"
+authors = "ngt5683 (RTM), Kai-Z-JP (KaizPatchX)"
+description = '''
+Private port of KaizPatchX (RTM 1.7.10) to Minecraft 1.20.1 (Architectury; this is the Forge build), aiming at unchanged 1.7.10 / 1.12.2 add-on pack compatibility.
+'''
+logoFile = "assets/rtm/icon.png"
+
+[[dependencies.rtm]]
+modId = "forge"
+mandatory = true
+versionRange = "[47,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.rtm]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[1.20.1,1.20.2)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.rtm]]
+modId = "architectury"
+mandatory = true
+versionRange = "[9.2.14,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.rtm]]
+modId = "kotlinforforge"
+mandatory = true
+versionRange = "[4.10,)"
+ordering = "AFTER"
+side = "BOTH"
+
+# MCTerrainEditor: part of RTM (1.12: a separate @Mod in the AppleExtended jar); Fabric "provides": ["mcte"]
+[[mods]]
+modId = "mcte"
+version = "${version}"
+displayName = "MCTerrainEditor (RealTrainMod:Reborn)"
+description = '''
+MCTerrainEditor, included in RealTrainMod:Reborn.
+'''
+
+[[dependencies.mcte]]
+modId = "rtm"
+mandatory = true
+versionRange = "[${version},)"
+ordering = "AFTER"
+side = "BOTH"

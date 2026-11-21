@@ -1,10 +1,10 @@
 package jp.kaiz.kaizpatch.gui;
 
 import jp.ngt.ngtlib.gui.GuiButtonCustom;
-import jp.ngt.ngtlib.renderer.compat.GL11;
-import jp.ngt.ngtlib.renderer.compat.LegacyGL;
-import jp.ngt.rtm.compat.gui.FontRenderer;
-import jp.ngt.rtm.compat.gui.LegacyGui;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL;
+import tw.com.c_trec.rtmr.compat.gui.FontRenderer;
+import tw.com.c_trec.rtmr.compat.gui.LegacyGui;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;

@@ -18,11 +18,11 @@ import jp.ngt.ngtlib.renderer.NGTTessellator;
 import jp.ngt.rtm.block.tt.SignboardText;
 import jp.ngt.rtm.modelpack.cfg.SignboardConfig;
 import jp.ngt.rtm.modelpack.modelset.TextureSetSignboard;
-import jp.ngt.ngtlib.renderer.compat.TileEntitySpecialRenderer;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.TileEntitySpecialRenderer;
 import jp.ngt.ngtlib.util.NGTUtilClient;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 import org.lwjgl.opengl.GL12;
 
 @Environment(EnvType.CLIENT)

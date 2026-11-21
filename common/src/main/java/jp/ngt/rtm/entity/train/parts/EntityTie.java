@@ -18,7 +18,7 @@ import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.rtm.RTMEntity;
 import jp.ngt.rtm.entity.EntityInstalledObject;
 import jp.ngt.rtm.entity.train.EntityBogie;
-import jp.ngt.rtm.entity.util.EntityLookup;
+import tw.com.c_trec.rtmr.entity.util.EntityLookup;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.InteractionHand;

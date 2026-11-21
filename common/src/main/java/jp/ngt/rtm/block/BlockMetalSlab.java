@@ -16,7 +16,7 @@ package jp.ngt.rtm.block;
 
 import jp.ngt.ngtlib.block.BlockCustomWithMeta;
 import jp.ngt.ngtlib.block.BlockUtil;
-import jp.ngt.ngtlib.block.LegacyBlockProps;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
 import jp.ngt.rtm.RTMMaterial;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;

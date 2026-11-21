@@ -26,6 +26,6 @@ public class AppleSound {
             SoundEvent.createVariableRangeEvent(new ResourceLocation("rtm", "ats.chime"));
 
     public static void registerSounds() {
-        jp.ngt.rtm.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.SOUND_EVENT, ATS_CHIME.getLocation(), ATS_CHIME);
+        tw.com.c_trec.rtmr.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.SOUND_EVENT, ATS_CHIME.getLocation(), ATS_CHIME);
     }
 }

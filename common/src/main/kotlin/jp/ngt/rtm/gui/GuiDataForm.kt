@@ -9,12 +9,12 @@ import jp.ngt.rtm.gui.dataform.*
 import jp.ngt.rtm.modelpack.DataFormProvider
 import jp.ngt.rtm.modelpack.cfg.DataFormConfig
 import jp.ngt.rtm.network.PacketDataForm
-import jp.ngt.rtm.compat.gui.GuiButton
-import jp.ngt.rtm.compat.gui.GuiScreen
-import jp.ngt.rtm.compat.gui.LegacyGui
-import jp.ngt.rtm.compat.gui.GuiTextField
-import jp.ngt.ngtlib.renderer.compat.Keyboard
-import jp.ngt.ngtlib.renderer.compat.Mouse
+import tw.com.c_trec.rtmr.compat.gui.GuiButton
+import tw.com.c_trec.rtmr.compat.gui.GuiScreen
+import tw.com.c_trec.rtmr.compat.gui.LegacyGui
+import tw.com.c_trec.rtmr.compat.gui.GuiTextField
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Keyboard
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Mouse
 import kotlin.math.max
 import kotlin.math.min
 

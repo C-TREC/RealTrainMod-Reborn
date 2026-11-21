@@ -14,6 +14,9 @@
 
 package jp.ngt.ngtlib.renderer.media;
 
+import tw.com.c_trec.rtmr.ngtlib.renderer.media.LegacyTextureUtil;
+import tw.com.c_trec.rtmr.ngtlib.renderer.media.MediaLimits;
+
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 

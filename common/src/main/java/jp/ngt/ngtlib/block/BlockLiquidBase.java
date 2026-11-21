@@ -14,9 +14,13 @@
 
 package jp.ngt.ngtlib.block;
 
+import tw.com.c_trec.rtmr.ngtlib.block.ILegacyMetaBlock;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyLiquidFluid;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyMaterial;
+
 import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.rtm.RTMMaterial;
-import jp.ngt.rtm.compat.legacy.LegacyBlocks;
+import tw.com.c_trec.rtmr.compat.legacy.LegacyBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;

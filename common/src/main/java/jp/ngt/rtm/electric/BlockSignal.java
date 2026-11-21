@@ -17,8 +17,8 @@ package jp.ngt.rtm.electric;
 import com.anatawa12.fixRtm.rtm.block.BlockOrnamentMain;
 import jp.ngt.ngtlib.block.BlockArgHolder;
 import jp.ngt.ngtlib.block.BlockContainerCustomWithMeta;
-import jp.ngt.ngtlib.block.LegacyBlockProps;
-import jp.ngt.ngtlib.block.LegacyMaterial;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyMaterial;
 import jp.ngt.ngtlib.item.ItemUtil;
 import jp.ngt.rtm.RTMItem;
 import jp.ngt.rtm.item.ItemInstalledObject;
@@ -63,7 +63,7 @@ public class BlockSignal extends BlockContainerCustomWithMeta implements IBlockC
                 int x = holder.getBlockPos().getX();
                 int y = holder.getBlockPos().getY();
                 int z = holder.getBlockPos().getZ();
-                jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(holder.getPlayer(), jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdSelectTileEntityModel, holder.getWorld(), x, y, z);
+                tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(holder.getPlayer(), jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdSelectTileEntityModel, holder.getWorld(), x, y, z);
                 return true;
             }
         }
@@ -75,7 +75,7 @@ public class BlockSignal extends BlockContainerCustomWithMeta implements IBlockC
                 && provider.getDataFormConfig() != null && provider.getDataFormConfig().isValid()) {
             if (holder.getWorld().isClientSide) {
                 BlockPos pos = holder.getBlockPos();
-                jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(holder.getPlayer(), jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.KaizGuiIds.guiIdDataForm, holder.getWorld(), pos.getX(), pos.getY(), pos.getZ());
+                tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(holder.getPlayer(), jp.ngt.rtm.RTMCore.MODID, tw.com.c_trec.rtmr.KaizGuiIds.guiIdDataForm, holder.getWorld(), pos.getX(), pos.getY(), pos.getZ());
             }
             return true;
         }

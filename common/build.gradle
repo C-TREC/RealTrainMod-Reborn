@@ -22,7 +22,8 @@ dependencies {
 	modApi "dev.architectury:architectury:${rootProject.architectury_version}"
 
 	// Pack JS runtime (JDK Nashorn was removed in Java 15); jar-in-jar in each loader jar
-	api "org.openjdk.nashorn:nashorn-core:15.4"
+	// Nashorn 15.4 relocated to jp.ngt.rtm.libs.nashorn (rtm-nashorn)
+	api project(path: ":rtm-nashorn", configuration: "shadowRuntimeElements")
 	// fixRTM scripting mode "cache-with-sai" (Rhino fork, MPL 2.0)
 	api "com.anatawa12.sai:sai:0.0.2"
 	// AppleExtended Groovy pack scripts (Apache-2.0)

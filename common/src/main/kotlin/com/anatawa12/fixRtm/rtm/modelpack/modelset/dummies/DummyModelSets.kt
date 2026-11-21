@@ -7,7 +7,7 @@ package com.anatawa12.fixRtm.rtm.modelpack.modelset.dummies
 import com.anatawa12.fixRtm.DummyModelPackManager
 import com.anatawa12.fixRtm.asm.MultiModelObject
 import jp.ngt.ngtlib.io.ResourceLocationCustom
-import jp.ngt.rtm.compat.pack.PackPaths
+import tw.com.c_trec.rtmr.compat.pack.PackPaths
 import jp.ngt.ngtlib.renderer.model.IModelNGT
 import jp.ngt.ngtlib.renderer.model.Material
 import jp.ngt.ngtlib.renderer.model.TextureSet
@@ -19,6 +19,7 @@ import jp.ngt.rtm.modelpack.cfg.*
 import jp.ngt.rtm.modelpack.model.ModelBogie
 import jp.ngt.rtm.modelpack.modelset.*
 import jp.ngt.rtm.render.*
+import tw.com.c_trec.rtmr.render.*
 import net.minecraft.core.Direction
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3

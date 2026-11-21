@@ -14,6 +14,8 @@
 
 package jp.ngt.rtm.block.decoration;
 
+import tw.com.c_trec.rtmr.block.decoration.DecorationTextures;
+
 import jp.ngt.ngtlib.io.NGTFileLoader;
 import jp.ngt.ngtlib.io.NGTJson;
 import jp.ngt.ngtlib.io.NGTText;

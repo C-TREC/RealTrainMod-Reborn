@@ -5,8 +5,8 @@ package jp.ngt.rtm.gui.dataform
 import jp.ngt.rtm.modelpack.cfg.DataFormConfig
 import jp.ngt.rtm.modelpack.cfg.DataFormValidator
 import jp.ngt.rtm.modelpack.state.DataEntry
-import jp.ngt.rtm.compat.gui.GuiButton
-import jp.ngt.rtm.compat.gui.GuiTextField
+import tw.com.c_trec.rtmr.compat.gui.GuiButton
+import tw.com.c_trec.rtmr.compat.gui.GuiTextField
 import net.minecraft.client.resources.language.I18n
 
 internal data class DataFormSubmission(

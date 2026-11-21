@@ -14,6 +14,8 @@
 
 package jp.ngt.rtm.gui;
 
+import tw.com.c_trec.rtmr.gui.RTMGuiClientInit;
+
 import jp.ngt.ngtlib.io.ScriptUtil;
 import jp.ngt.ngtlib.renderer.NGTTessellator;
 import jp.ngt.ngtlib.util.NGTUtilClient;
@@ -22,14 +24,14 @@ import jp.ngt.rtm.entity.train.EntityTrainBase;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import jp.ngt.rtm.modelpack.modelset.ModelSetVehicleBase;
 import net.minecraft.client.Minecraft;
-import jp.ngt.rtm.compat.gui.FontRenderer;
-import jp.ngt.rtm.compat.gui.GuiScreen;
-import jp.ngt.rtm.compat.gui.ScaledResolution;
+import tw.com.c_trec.rtmr.compat.gui.FontRenderer;
+import tw.com.c_trec.rtmr.compat.gui.GuiScreen;
+import tw.com.c_trec.rtmr.compat.gui.ScaledResolution;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.resources.ResourceLocation;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 @Environment(EnvType.CLIENT)
 public class GuiIngameCustom extends GuiScreen {
@@ -114,7 +116,10 @@ public class GuiIngameCustom extends GuiScreen {
         ModelSetVehicleBase modelSet = (ModelSetVehicleBase) vehicle.getResourceState().getResourceSet();
         if (modelSet != null && modelSet.guiSE != null) {
             NGTUtilClient.bindTexture(modelSet.guiTexture != null ? modelSet.guiTexture : TEX_CAB);
-            ScriptUtil.doScriptIgnoreError(modelSet.guiSE, "renderGui", vehicle, this);
+            // port: a failing GUI script is reported and its unpopped drawing state put back
+            int[] gl = tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.snapshot();
+            ScriptUtil.callSafely(modelSet.guiSE, "renderGui", null, vehicle, this);
+            tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.restore(gl); // (nothing to do after a script that finished)
         } else if (vehicle instanceof EntityTrainBase) {
             this.renderDefaultTrainGui((EntityTrainBase) vehicle);
         }

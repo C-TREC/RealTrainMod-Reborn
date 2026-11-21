@@ -26,8 +26,9 @@
     "rtm:hot_stove_brick",
     "rtm:slot",
     "rtm:pipe",
-    "arse:sounder",
-    "arse:sound_remover",
-    "artpe:trainplacerblock"
+    "mcte:minesweeper",
+    "mcte:miniature",
+    "mcte:port_in",
+    "mcte:port_out"
   ]
 }

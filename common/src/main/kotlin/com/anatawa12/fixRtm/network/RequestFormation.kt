@@ -7,9 +7,9 @@ package com.anatawa12.fixRtm.network
 import com.anatawa12.fixRtm.Loggers
 import io.netty.buffer.ByteBuf
 import jp.ngt.rtm.RTMCore
-import jp.ngt.rtm.compat.net.IMessage
-import jp.ngt.rtm.compat.net.IMessageHandler
-import jp.ngt.rtm.compat.net.MessageContext
+import tw.com.c_trec.rtmr.compat.net.IMessage
+import tw.com.c_trec.rtmr.compat.net.IMessageHandler
+import tw.com.c_trec.rtmr.compat.net.MessageContext
 import jp.ngt.rtm.entity.train.util.FormationManager
 import jp.ngt.rtm.network.PacketFormation
 

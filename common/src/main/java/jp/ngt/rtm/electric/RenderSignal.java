@@ -15,10 +15,10 @@
 package jp.ngt.rtm.electric;
 
 import jp.ngt.ngtlib.block.TileEntityCustom;
-import jp.ngt.ngtlib.renderer.compat.GL11;
-import jp.ngt.ngtlib.renderer.compat.LegacyBlockRenderer;
-import jp.ngt.ngtlib.renderer.compat.MinecraftForgeClient;
-import jp.ngt.ngtlib.renderer.compat.TileEntitySpecialRenderer;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyBlockRenderer;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.MinecraftForgeClient;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.TileEntitySpecialRenderer;
 import jp.ngt.ngtlib.util.NGTUtilClient;
 import jp.ngt.rtm.modelpack.modelset.ModelSetSignal;
 import net.fabricmc.api.EnvType;
@@ -100,7 +100,7 @@ public class RenderSignal extends TileEntitySpecialRenderer<TileEntitySignal> {
                 if (renderer instanceof TileEntitySpecialRenderer) {
                     ((TileEntitySpecialRenderer) renderer).render(tile, 0, 0, 0, partialTicks, 0, 1.0F);
                 } else {
-                    jp.ngt.ngtlib.renderer.compat.LegacyVanillaBridge.renderBlockEntity(renderer, tile, partialTicks);
+                    tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyVanillaBridge.renderBlockEntity(renderer, tile, partialTicks);
                 }
             } catch (Exception e) {
                 e.printStackTrace();

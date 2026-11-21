@@ -6,10 +6,10 @@ package com.anatawa12.fixRtm
 
 import com.anatawa12.fixRtm.rtm.modelpack.modelset.dummies.DummyModelObject
 import jp.ngt.ngtlib.block.BlockContainerCustom
-import jp.ngt.ngtlib.block.LegacyBlockProps
-import jp.ngt.ngtlib.block.LegacyMaterial
-import jp.ngt.ngtlib.renderer.compat.GL11
-import jp.ngt.ngtlib.renderer.compat.TileEntitySpecialRenderer
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyMaterial
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.TileEntitySpecialRenderer
 import jp.ngt.ngtlib.util.NGTRegHandler
 import net.fabricmc.api.EnvType
 import net.fabricmc.api.Environment

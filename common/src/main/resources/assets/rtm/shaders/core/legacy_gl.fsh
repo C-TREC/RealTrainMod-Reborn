@@ -12,6 +12,10 @@ uniform int LegacyAlphaFunc;
 uniform float FogStart;
 uniform float FogEnd;
 uniform vec4 FogColor;
+// lightmap table (vehicle light gradient sampled along the car): entry i = m[i / 4][i % 4], genLightUV.x = position
+uniform int LegacyGenTableCount;
+uniform mat4 LegacyGenTableU;
+uniform mat4 LegacyGenTableV;
 
 in float vertexDistance;
 in vec4 vertexColor;
@@ -43,7 +47,17 @@ void main() {
     vec4 lightColor = lightMapColor;
     if ((LegacyFlags & 48) == 32) {
         // 1.12: texgen coordinates through the lightmap texture matrix (1/256, +8/256), GL_LINEAR, GL_CLAMP
-        vec2 p = clamp(genLightUV / 16.0, vec2(0.0), vec2(15.0));
+        vec2 uv = genLightUV;
+        if (LegacyGenTableCount > 1) {
+            // per fragment: a light between two samples of the car stays where it is on a large face
+            float t = clamp(genLightUV.x, 0.0, float(LegacyGenTableCount - 1));
+            int a = min(int(floor(t)), LegacyGenTableCount - 2);
+            int b = a + 1;
+            float f = t - float(a);
+            uv = mix(vec2(LegacyGenTableU[a / 4][a % 4], LegacyGenTableV[a / 4][a % 4]),
+                     vec2(LegacyGenTableU[b / 4][b % 4], LegacyGenTableV[b / 4][b % 4]), f);
+        }
+        vec2 p = clamp(uv / 16.0, vec2(0.0), vec2(15.0));
         ivec2 i0 = ivec2(floor(p));
         ivec2 i1 = min(i0 + 1, ivec2(15));
         vec2 t = p - vec2(i0);

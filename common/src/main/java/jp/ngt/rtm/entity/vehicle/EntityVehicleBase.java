@@ -228,7 +228,7 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
     public void setDead() {
         // port: the players tracking this vehicle, taken before super.setDead() removes it from the tracker
         java.util.Collection<net.minecraft.server.level.ServerPlayer> trackers = this.level().isClientSide
-                ? java.util.List.of() : java.util.List.copyOf(jp.ngt.rtm.platform.RtmPlatform.trackingPlayers(this));
+                ? java.util.List.of() : java.util.List.copyOf(tw.com.c_trec.rtmr.platform.RtmPlatform.trackingPlayers(this));
         super.setDead();
 
         if (this.level().isClientSide) {

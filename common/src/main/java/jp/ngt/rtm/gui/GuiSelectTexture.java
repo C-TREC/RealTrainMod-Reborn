@@ -23,11 +23,11 @@ import jp.ngt.rtm.modelpack.modelset.ResourceSet;
 import jp.ngt.rtm.modelpack.modelset.TextureSetBase;
 import jp.ngt.rtm.modelpack.state.ResourceState;
 import jp.ngt.rtm.network.PacketSelectResource;
-import jp.ngt.rtm.compat.gui.GuiButton;
-import jp.ngt.rtm.compat.gui.GuiScreen;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiScreen;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.Mouse;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Mouse;
 
 import org.jetbrains.annotations.Nullable;
 import java.io.IOException;

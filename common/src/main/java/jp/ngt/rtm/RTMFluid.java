@@ -15,7 +15,7 @@
 package jp.ngt.rtm;
 
 import jp.ngt.ngtlib.block.BlockLiquidBase;
-import jp.ngt.ngtlib.block.LegacyLiquidFluid;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyLiquidFluid;
 import jp.ngt.ngtlib.util.NGTRegHandler;
 import jp.ngt.rtm.block.BlockFurnaceFire;
 import jp.ngt.rtm.block.BlockMeltedMetal;
@@ -64,7 +64,7 @@ public final class RTMFluid {
     }
 
     public static LegacyLiquidFluid registerFluid(String name, boolean lavaMaterial) {
-        LegacyLiquidFluid fluid = jp.ngt.rtm.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.FLUID, new ResourceLocation(RTMCore.MODID, name), new LegacyLiquidFluid(name, lavaMaterial));
+        LegacyLiquidFluid fluid = tw.com.c_trec.rtmr.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.FLUID, new ResourceLocation(RTMCore.MODID, name), new LegacyLiquidFluid(name, lavaMaterial));
         // vanilla fills Fluid.FLUID_STATE_REGISTRY for its own fluids only (Fluids static init)
         for (FluidState state : fluid.getStateDefinition().getPossibleStates()) {
             if (Fluid.FLUID_STATE_REGISTRY.getId(state) < 0) {
@@ -82,6 +82,6 @@ public final class RTMFluid {
      */
     @Environment(EnvType.CLIENT)
     public static void initClient() {
-        jp.ngt.rtm.client.RTMWorldClient.initFluids();
+        tw.com.c_trec.rtmr.client.RTMWorldClient.initFluids();
     }
 }

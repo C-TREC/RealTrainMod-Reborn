@@ -15,7 +15,7 @@
 package jp.ngt.rtm.block.tileentity;
 
 import jp.ngt.ngtlib.block.BlockUtil;
-import jp.ngt.ngtlib.block.ITickableTileEntity;
+import tw.com.c_trec.rtmr.ngtlib.block.ITickableTileEntity;
 import jp.ngt.ngtlib.block.TileEntityPlaceable;
 import jp.ngt.ngtlib.util.NGTRegHandler;
 import jp.ngt.rtm.RTMResource;
@@ -32,7 +32,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
 @SuppressWarnings("rawtypes")
-public class TileEntitySignBoard extends TileEntityPlaceable implements IResourceSelector, ITickableTileEntity, jp.ngt.ngtlib.block.LegacyLight.ILightValueTile {
+public class TileEntitySignBoard extends TileEntityPlaceable implements IResourceSelector, ITickableTileEntity, tw.com.c_trec.rtmr.ngtlib.block.LegacyLight.ILightValueTile {
     private ResourceStateSignboard state = new ResourceStateSignboard(RTMResource.SIGNBOARD, this);
     public boolean isGettingPower;
     private byte direction;
@@ -73,7 +73,7 @@ public class TileEntitySignBoard extends TileEntityPlaceable implements IResourc
 
         boolean b = this.level.getBestNeighborSignal(this.getPos()) > 0;
         // 1.12 relights (every tick for the random light -16); the value is the light state property synced after
-        // this update (getLightValue, jp.ngt.ngtlib.block.LegacyLight)
+        // this update (getLightValue, tw.com.c_trec.rtmr.ngtlib.block.LegacyLight)
         if (this.isGettingPower ^ b) {
             this.isGettingPower = b;
             this.level.getChunkSource().getLightEngine().checkBlock(this.getPos());
@@ -83,7 +83,7 @@ public class TileEntitySignBoard extends TileEntityPlaceable implements IResourc
     }
 
     /**
-     * 1.12 BlockSignBoard#getLightValue (see jp.ngt.ngtlib.block.LegacyLight). port: the random light (-16) is drawn
+     * 1.12 BlockSignBoard#getLightValue (see tw.com.c_trec.rtmr.ngtlib.block.LegacyLight). port: the random light (-16) is drawn
      * once per server tick (1.12 relit it every tick on each side separately).
      */
     @Override

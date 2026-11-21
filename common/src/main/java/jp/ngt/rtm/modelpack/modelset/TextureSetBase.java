@@ -14,7 +14,7 @@
 
 package jp.ngt.rtm.modelpack.modelset;
 
-import jp.ngt.rtm.compat.pack.PackPaths;
+import tw.com.c_trec.rtmr.compat.pack.PackPaths;
 import jp.ngt.ngtlib.io.ResourceLocationCustom;
 import jp.ngt.rtm.modelpack.cfg.TextureConfig;
 import net.minecraft.resources.ResourceLocation;
@@ -44,6 +44,6 @@ public abstract class TextureSetBase<T extends TextureConfig> extends ResourceSe
         super.constructOnClient();
 
         this.texture = PackPaths.toMinecraft(new ResourceLocationCustom("minecraft", this.getConfig().texture));
-        jp.ngt.rtm.compat.pack.PackTextures.notePreload(this.texture); // port (async pack textures): preload candidate
+        tw.com.c_trec.rtmr.compat.pack.PackTextures.notePreload(this.texture); // port (async pack textures): preload candidate
     }
 }

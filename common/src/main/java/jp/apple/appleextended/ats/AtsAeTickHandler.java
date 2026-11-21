@@ -14,6 +14,8 @@
 
 package jp.apple.appleextended.ats;
 
+import tw.com.c_trec.rtmr.appleextended.ats.ArisBridge;
+
 import jp.apple.appleextended.AppleSound;
 
 import jp.ngt.rtm.entity.train.EntityTrainBase;

@@ -1,0 +1,26 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "tw.com.c_trec.rtmr.forge.mixin",
+	"plugin": "tw.com.c_trec.rtmr.forge.mixin.ForgeMixinPlugin",
+	"compatibilityLevel": "JAVA_17",
+	"mixins": [
+		"EntityLavaMixin",
+		"LegacyLiquidFluidMixin",
+		"MinecraftServerReloadMixin",
+		"ServerEntityCallbacksMixin",
+		"ServerPlayerGameModeMixin",
+		"WalkNodeEvaluatorMixin"
+	],
+	"client": [
+		"BlockEntityWithoutLevelRendererMixin",
+		"ClientEntityCallbacksMixin",
+		"HumanoidArmorLayerMixin",
+		"LevelRendererEventsMixin",
+		"MultiPlayerGameModeMixin",
+		"ScreenInvoker"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

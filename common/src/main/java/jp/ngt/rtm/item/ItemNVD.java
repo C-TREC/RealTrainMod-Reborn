@@ -20,7 +20,7 @@ import net.minecraft.world.item.Item;
 
 /**
  * Night vision device: 1.12 ItemArmor(ArmorMaterial.IRON, renderIndex 2, HEAD).
- * 1.12 getArmorTexture ("rtm:textures/models/nvd_layer_1.png"): jp.ngt.rtm.client.RTMFirearmClient (Fabric ArmorRenderer);
+ * 1.12 getArmorTexture ("rtm:textures/models/nvd_layer_1.png"): tw.com.c_trec.rtmr.client.RTMFirearmClient (Fabric ArmorRenderer);
  * the night vision view (overlay, entity tint): ClientProxy#getViewMode, GuiIngameCustom, NVDEntityRenderMixin.
  * (1.12 ItemNVD had no onArmorTick.)
  */

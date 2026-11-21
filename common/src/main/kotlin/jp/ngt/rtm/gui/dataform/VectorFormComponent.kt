@@ -9,8 +9,8 @@ import jp.ngt.rtm.modelpack.cfg.ResourceConfig
 import jp.ngt.rtm.modelpack.state.DataEntry
 import jp.ngt.rtm.modelpack.state.DataType
 import jp.ngt.rtm.modelpack.state.DataTypeHandlers
-import jp.ngt.rtm.compat.gui.GuiButton
-import jp.ngt.rtm.compat.gui.GuiTextField
+import tw.com.c_trec.rtmr.compat.gui.GuiButton
+import tw.com.c_trec.rtmr.compat.gui.GuiTextField
 
 @Environment(EnvType.CLIENT)
 internal class VectorFormComponent(

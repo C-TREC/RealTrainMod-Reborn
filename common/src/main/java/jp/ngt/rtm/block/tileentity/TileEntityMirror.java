@@ -14,8 +14,10 @@
 
 package jp.ngt.rtm.block.tileentity;
 
+import tw.com.c_trec.rtmr.block.tileentity.MirrorWorldRenderer;
+
 import jp.ngt.ngtlib.block.BlockUtil;
-import jp.ngt.ngtlib.block.ITickableTileEntity;
+import tw.com.c_trec.rtmr.ngtlib.block.ITickableTileEntity;
 import jp.ngt.ngtlib.util.NGTRegHandler;
 import jp.ngt.rtm.block.BlockMirror;
 import jp.ngt.rtm.block.BlockMirror.MirrorType;

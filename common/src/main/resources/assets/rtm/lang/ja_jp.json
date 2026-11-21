@@ -54,6 +54,7 @@
   ,"rtm.packmgr.errors_line": "%s 個失敗－クリックで詳細"
   ,"gui.apply": "適用"
   ,"item.rtm:bullet.6.name": "ロケット弾"
+  ,"mcte.editor.undo": "元に戻す(MCTE)"
   ,"key.rtm.pantograph": "パンタグラフ上げ下げ"
   ,"key.rtm.destination_prev": "前の行先"
   ,"key.rtm.destination_next": "次の行先"

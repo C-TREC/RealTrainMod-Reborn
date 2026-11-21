@@ -49,9 +49,9 @@ public final class CreativeTabRTM {
 
     /** registers the three tabs (call before RTMBlock / RTMItem init) */
     public static void init() {
-        jp.ngt.rtm.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.CREATIVE_MODE_TAB, new ResourceLocation(RTMCore.MODID, "rtm_railway"), RAILWAY);
-        jp.ngt.rtm.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.CREATIVE_MODE_TAB, new ResourceLocation(RTMCore.MODID, "rtm_industry"), INDUSTRY);
-        jp.ngt.rtm.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.CREATIVE_MODE_TAB, new ResourceLocation(RTMCore.MODID, "rtm_tools"), TOOLS);
+        tw.com.c_trec.rtmr.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.CREATIVE_MODE_TAB, new ResourceLocation(RTMCore.MODID, "rtm_railway"), RAILWAY);
+        tw.com.c_trec.rtmr.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.CREATIVE_MODE_TAB, new ResourceLocation(RTMCore.MODID, "rtm_industry"), INDUSTRY);
+        tw.com.c_trec.rtmr.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.CREATIVE_MODE_TAB, new ResourceLocation(RTMCore.MODID, "rtm_tools"), TOOLS);
     }
 
     private static ItemStack getTabIconItem(String label) {

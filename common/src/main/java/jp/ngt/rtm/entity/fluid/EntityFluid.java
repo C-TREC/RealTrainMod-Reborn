@@ -14,8 +14,10 @@
 
 package jp.ngt.rtm.entity.fluid;
 
+import tw.com.c_trec.rtmr.entity.fluid.EntityFluidClient;
+
 import jp.ngt.ngtlib.block.BlockUtil;
-import jp.ngt.ngtlib.entity.ILegacyCollisionBox;
+import tw.com.c_trec.rtmr.ngtlib.entity.ILegacyCollisionBox;
 import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.ngtlib.util.NGTUtil;
 import jp.ngt.rtm.RTMCore;

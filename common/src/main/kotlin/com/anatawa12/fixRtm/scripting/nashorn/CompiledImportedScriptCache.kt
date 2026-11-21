@@ -5,8 +5,8 @@
 package com.anatawa12.fixRtm.scripting.nashorn
 
 import com.anatawa12.fixRtm.utils.DigestUtils
-import org.openjdk.nashorn.api.scripting.NashornScriptEngine
-import org.openjdk.nashorn.api.scripting.NashornScriptEngineFactory
+import jp.ngt.rtm.libs.nashorn.api.scripting.NashornScriptEngine
+import jp.ngt.rtm.libs.nashorn.api.scripting.NashornScriptEngineFactory
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
 import javax.script.CompiledScript

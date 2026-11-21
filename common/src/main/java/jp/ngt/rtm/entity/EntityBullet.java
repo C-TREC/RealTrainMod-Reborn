@@ -14,6 +14,9 @@
 
 package jp.ngt.rtm.entity;
 
+import tw.com.c_trec.rtmr.entity.EntityBulletClient;
+import tw.com.c_trec.rtmr.entity.LegacyBlockMaterial;
+
 import jp.ngt.ngtlib.NGTCore;
 import jp.ngt.ngtlib.block.BlockUtil;
 import jp.ngt.ngtlib.math.NGTMath;
@@ -21,7 +24,7 @@ import jp.ngt.rtm.RTMBlock;
 import jp.ngt.rtm.RTMConfig;
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.RTMEntity;
-import jp.ngt.rtm.compat.legacy.LegacyBlocks;
+import tw.com.c_trec.rtmr.compat.legacy.LegacyBlocks;
 import jp.ngt.rtm.item.ItemAmmunition.BulletType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;

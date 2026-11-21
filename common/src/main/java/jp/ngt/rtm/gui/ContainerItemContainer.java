@@ -15,7 +15,7 @@
 package jp.ngt.rtm.gui;
 
 import jp.ngt.rtm.RTMCore;
-import jp.ngt.rtm.compat.gui.LegacyContainer;
+import tw.com.c_trec.rtmr.compat.gui.LegacyContainer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;

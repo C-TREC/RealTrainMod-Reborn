@@ -16,7 +16,7 @@ package jp.ngt.rtm.block.tileentity;
 
 import jp.ngt.ngtlib.block.BlockSet;
 import jp.ngt.ngtlib.block.BlockUtil;
-import jp.ngt.ngtlib.block.ITickableTileEntity;
+import tw.com.c_trec.rtmr.ngtlib.block.ITickableTileEntity;
 import jp.ngt.ngtlib.block.NGTOUtil;
 import jp.ngt.ngtlib.block.NGTObject;
 import jp.ngt.ngtlib.block.TileEntityCustom;

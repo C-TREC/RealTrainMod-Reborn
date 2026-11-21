@@ -22,7 +22,7 @@ import jp.ngt.ngtlib.io.NGTFileLoader;
 import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.ngtlib.util.ColorUtil;
-import jp.ngt.rtm.compat.gui.FontRenderer;
+import tw.com.c_trec.rtmr.compat.gui.FontRenderer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;

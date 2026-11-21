@@ -14,6 +14,14 @@
 
 package jp.ngt.ngtlib.block;
 
+import tw.com.c_trec.rtmr.ngtlib.block.ILegacyMetaBlock;
+import tw.com.c_trec.rtmr.ngtlib.block.IRemovedByPlayer;
+import tw.com.c_trec.rtmr.ngtlib.block.ISubBlocks;
+import tw.com.c_trec.rtmr.ngtlib.block.ITickableTileEntity;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyLight;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyMaterial;
+
 import jp.ngt.ngtlib.util.NGTRegHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;

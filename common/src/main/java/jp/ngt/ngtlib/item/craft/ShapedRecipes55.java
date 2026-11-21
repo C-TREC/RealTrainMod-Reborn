@@ -14,6 +14,9 @@
 
 package jp.ngt.ngtlib.item.craft;
 
+import tw.com.c_trec.rtmr.ngtlib.item.craft.LegacyIngredient;
+import tw.com.c_trec.rtmr.ngtlib.item.craft.LegacyRecipe;
+
 import jp.ngt.ngtlib.item.ItemUtil;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;

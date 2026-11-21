@@ -16,11 +16,11 @@ package jp.ngt.rtm.gui;
 
 import jp.ngt.ngtlib.gui.GuiScreenCustom;
 import jp.ngt.rtm.gui.GuiButtonIcon.IconElement;
-import jp.ngt.rtm.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.Keyboard;
-import jp.ngt.ngtlib.renderer.compat.Mouse;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Keyboard;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Mouse;
 
 import java.io.IOException;
 import java.util.ArrayList;

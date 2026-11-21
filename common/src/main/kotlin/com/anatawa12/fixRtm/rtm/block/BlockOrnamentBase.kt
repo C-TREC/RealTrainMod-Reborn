@@ -27,7 +27,7 @@ object BlockOrnamentMain {
         }
         if (holder.player.isShiftKeyDown) {
             if (holder.world.isClientSide)
-                jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(holder.player, RTMCore.MODID, RTMCore.guiIdSelectTileEntityModel.toInt(),
+                tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(holder.player, RTMCore.MODID, RTMCore.guiIdSelectTileEntityModel.toInt(),
                     holder.player.level(), holder.blockPos.x, holder.blockPos.y, holder.blockPos.z)
             return true
         }

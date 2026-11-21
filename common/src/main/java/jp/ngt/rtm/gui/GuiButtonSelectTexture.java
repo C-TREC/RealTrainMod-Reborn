@@ -13,8 +13,8 @@
  */
 
 package jp.ngt.rtm.gui;
-import jp.ngt.rtm.compat.gui.FontRenderer;
-import jp.ngt.rtm.compat.gui.LegacyGui;
+import tw.com.c_trec.rtmr.compat.gui.FontRenderer;
+import tw.com.c_trec.rtmr.compat.gui.LegacyGui;
 
 import jp.ngt.ngtlib.renderer.NGTTessellator;
 import jp.ngt.rtm.RTMResource;
@@ -22,10 +22,10 @@ import jp.ngt.rtm.modelpack.ResourceType;
 import jp.ngt.rtm.modelpack.modelset.TextureSetBase;
 import jp.ngt.rtm.modelpack.modelset.TextureSetSignboard;
 import net.minecraft.client.Minecraft;
-import jp.ngt.rtm.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 @Environment(EnvType.CLIENT)
 public class GuiButtonSelectTexture extends GuiButton {

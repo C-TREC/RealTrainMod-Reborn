@@ -18,7 +18,7 @@ import io.netty.buffer.ByteBuf;
 import jp.ngt.ngtlib.network.PacketCustom;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import jp.ngt.rtm.compat.net.ByteBufUtils;
+import tw.com.c_trec.rtmr.compat.net.ByteBufUtils;
 
 public class PacketNotice extends PacketCustom {
     public static final byte Side_SERVER = 0;

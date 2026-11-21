@@ -22,6 +22,7 @@ import jp.apple.appleextended.highlight.HighlightRegistry;
 import jp.apple.appleextended.render.item.ClientIconSetup;
 import jp.apple.appleextended.train.PlayerCameraTrain;
 import jp.apple.appleextended.train.render.TrainFrontLightRenderer;
+import jp.ngt.mcte.block.BlockMiniature;
 import jp.ngt.rtm.block.BlockCrossingGate;
 import jp.ngt.rtm.block.BlockLight;
 import jp.ngt.rtm.electric.BlockConnector;
@@ -52,9 +53,7 @@ public class ClientProxy {
         // 1.12: in the ItemWithModel constructor
         ClientIconSetup.applyAll();
         // dev-only: -PrtmAetest
-        if (Boolean.getBoolean("rtm.aetest")) {
-            jp.ngt.rtm.client.AppleExtendedSelfTest.register();
-        }
+        tw.com.c_trec.rtmr.devtest.SelfTestChain.add("aetest", Boolean.getBoolean("rtm.aetest"), tw.com.c_trec.rtmr.client.AppleExtendedSelfTest.class, tw.com.c_trec.rtmr.client.AppleExtendedSelfTest::register);
 
         HighlightRegistry.register( //試しにやってみたけど別に需要ないなと後から気づいたコネクター
                 HighlightEntry.builder()
@@ -86,9 +85,9 @@ public class ClientProxy {
         );
         HighlightRegistry.register(
                 HighlightEntry.builder()
-                        .item(stack -> HighlightItemChecker.isItemBlockTrainModel(stack))
-                        .block(block -> block instanceof jp.apple.appleextended.block.BlockTrainModel)
-                        .color(0.0F, 0.8F, 1.0F) //みずいろ
+                        .item(stack -> HighlightItemChecker.isMiniatureItem(stack))
+                        .block(block -> block instanceof BlockMiniature)
+                        .color(0.5F, 0.0F, 1.0F)  // 紫
                         .build()
         );
     }

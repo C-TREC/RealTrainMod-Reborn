@@ -170,7 +170,7 @@ public final class PermissionManager {
     /** 1.12 ICommandSender#getName: the player name for players, "Server" for the server */
     private static String getName(CommandSource sender) {
         // port: also rcon "Rcon" and command blocks (their name, "@") as 1.12; see LegacyCommand#getName
-        return jp.ngt.ngtlib.command.LegacyCommand.getName(sender);
+        return tw.com.c_trec.rtmr.ngtlib.command.LegacyCommand.getName(sender);
     }
 
     public boolean isOp(CommandSource player) {

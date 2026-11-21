@@ -15,8 +15,8 @@
 package jp.ngt.ngtlib.network;
 
 import io.netty.buffer.ByteBuf;
-import jp.ngt.rtm.compat.net.ByteBufUtils;
-import jp.ngt.rtm.compat.net.IMessage;
+import tw.com.c_trec.rtmr.compat.net.ByteBufUtils;
+import tw.com.c_trec.rtmr.compat.net.IMessage;
 
 public class PacketNotice implements IMessage {
     public static final byte Side_SERVER = 0;

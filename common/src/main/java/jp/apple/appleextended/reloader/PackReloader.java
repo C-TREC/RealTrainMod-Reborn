@@ -16,7 +16,7 @@ package jp.apple.appleextended.reloader;
 
 import com.anatawa12.fixRtm.rtm.modelpack.init.UnconstructSetsQueue;
 import jp.ngt.ngtlib.io.NGTLog;
-import jp.ngt.rtm.compat.pack.PackLoadReport;
+import tw.com.c_trec.rtmr.compat.pack.PackLoadReport;
 import jp.ngt.rtm.modelpack.ModelPackManager;
 import jp.ngt.rtm.modelpack.init.ModelPackLoadThread;
 import jp.ngt.rtm.modelpack.init.ProgressStateHolder.ProgressState;
@@ -54,7 +54,7 @@ public class PackReloader {
 
         if (isReloading) return true;
         // port (pack manager): the staged reload (RtmPackManager)
-        if (jp.ngt.rtm.compat.pack.RtmPackManager.isReloading()) return true;
+        if (tw.com.c_trec.rtmr.compat.pack.RtmPackManager.isReloading()) return true;
 
 
         if (!m.modelLoaded || !m.modelConstructed) return true;
@@ -77,7 +77,7 @@ public class PackReloader {
             startLegacyReload();
             return;
         }
-        jp.ngt.rtm.compat.pack.RtmPackManager.reloadWithWindow();
+        tw.com.c_trec.rtmr.compat.pack.RtmPackManager.reloadWithWindow();
     }
 
     /** the AppleExtended reset-and-load (-Drtm.legacyPackReload=true, kept for comparison) */
@@ -114,7 +114,7 @@ public class PackReloader {
                 NGTLog.debug("[AppleLib] Reload process finished.");
             }
         }, "AppleReloader-Main");
-        com.anatawa12.fixRtm.rtm.modelpack.init.LoadThreads.lower(reloader); // port (user decision 2026-11-13): pack-loading threads below normal
+        tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.lower(reloader); // port (user decision 2026-11-13): pack-loading threads below normal
         reloader.start();
     }
 

@@ -16,7 +16,7 @@ package jp.ngt.rtm.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import jp.ngt.ngtlib.command.LegacyCommand;
+import tw.com.c_trec.rtmr.ngtlib.command.LegacyCommand;
 import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.entity.train.EntityBogie;

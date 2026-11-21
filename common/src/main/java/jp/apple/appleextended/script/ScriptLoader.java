@@ -1,6 +1,6 @@
 package jp.apple.appleextended.script;
 
-import com.anatawa12.fixRtm.scripting.FIXScriptUtil;
+import tw.com.c_trec.rtmr.fixrtm.scripting.FIXScriptUtil;
 import jp.ngt.ngtlib.io.NGTFileLoader;
 import jp.ngt.rtm.modelpack.ModelPackManager;
 import net.minecraft.resources.ResourceLocation;

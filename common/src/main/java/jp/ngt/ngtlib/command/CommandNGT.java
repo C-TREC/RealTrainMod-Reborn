@@ -14,6 +14,9 @@
 
 package jp.ngt.ngtlib.command;
 
+import tw.com.c_trec.rtmr.ngtlib.command.CommandNGTClient;
+import tw.com.c_trec.rtmr.ngtlib.command.LegacyCommand;
+
 import com.mojang.brigadier.CommandDispatcher;
 import jp.ngt.ngtlib.NGTCore;
 import jp.ngt.ngtlib.io.NGTLog;

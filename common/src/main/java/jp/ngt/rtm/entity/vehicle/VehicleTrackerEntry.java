@@ -21,7 +21,7 @@ import net.minecraft.world.entity.Entity;
 
 /**
  * port: 1.12 VehicleTrackerEntry replaced the EntityTrackerEntry of vehicles and bogies. The 1.20 counterpart is
- * {@code ServerEntity}; {@link jp.ngt.rtm.mixin.ServerEntityMixin} runs {@link #sendChanges} instead of the vanilla
+ * {@code ServerEntity}; {@link tw.com.c_trec.rtmr.mixin.ServerEntityMixin} runs {@link #sendChanges} instead of the vanilla
  * update for these entities, with the same behavior as 1.12 {@code updatePlayerList}:
  * <ul>
  * <li>passengers changed -> set passengers packet,</li>

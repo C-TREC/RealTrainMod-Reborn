@@ -21,16 +21,16 @@ import jp.ngt.ngtlib.util.ColorUtil;
 import jp.ngt.rtm.item.PaintProperty;
 import jp.ngt.rtm.item.PaintProperty.EnumPaintType;
 import net.minecraft.client.Minecraft;
-import jp.ngt.rtm.compat.gui.GuiButton;
-import jp.ngt.rtm.compat.gui.GuiTextField;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiTextField;
 import net.minecraft.client.resources.language.I18n;
-import jp.ngt.rtm.compat.gui.LegacyGui;
+import tw.com.c_trec.rtmr.compat.gui.LegacyGui;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.resources.ResourceLocation;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 import java.io.IOException;
 

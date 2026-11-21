@@ -25,6 +25,7 @@ import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.RTMItem;
 import jp.ngt.rtm.RTMResource;
 import jp.ngt.rtm.entity.train.*;
+import tw.com.c_trec.rtmr.entity.train.*;
 import jp.ngt.rtm.entity.train.parts.EntityVehiclePart;
 import jp.ngt.rtm.entity.train.util.FormationEntry;
 import jp.ngt.rtm.modelpack.ResourceType;
@@ -224,7 +225,7 @@ public final class ItemTrain extends ItemWithModel {
 
     @net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)
     @Override
-    public jp.ngt.rtm.compat.gui.GuiScreen newGuiScreen(ItemArgHolder holder) {
+    public tw.com.c_trec.rtmr.compat.gui.GuiScreen newGuiScreen(ItemArgHolder holder) {
         return newGuiSelectModel(holder);
     }
 

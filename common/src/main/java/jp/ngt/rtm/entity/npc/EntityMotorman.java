@@ -19,7 +19,7 @@ import jp.ngt.ngtlib.io.NGTText;
 import jp.ngt.ngtlib.util.NGTUtil;
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.RTMEntity;
-import jp.ngt.rtm.compat.gui.LegacyGuiHandler;
+import tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler;
 import jp.ngt.rtm.entity.ai.EntityAIDriveWithMacro;
 import jp.ngt.rtm.entity.ai.EntityAIDrivingWithDiagram;
 import jp.ngt.rtm.entity.ai.EntityAIDrivingWithSignal;

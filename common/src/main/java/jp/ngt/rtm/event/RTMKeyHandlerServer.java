@@ -42,7 +42,7 @@ public final class RTMKeyHandlerServer {
                 this.playSound(player, sound, 1.0F, true);
                 break;
             case RTMCore.KEY_ControlPanel:
-                jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(player, RTMCore.MODID, RTMCore.guiIdTrainControlPanel, player.level(), player.getVehicle().getId(), 0, 0);
+                tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(player, RTMCore.MODID, RTMCore.guiIdTrainControlPanel, player.level(), player.getVehicle().getId(), 0, 0);
                 break;
             case RTMCore.KEY_Fire:
                 if (player.getVehicle() instanceof jp.ngt.rtm.entity.train.parts.EntityArtillery) {

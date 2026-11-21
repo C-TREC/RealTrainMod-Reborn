@@ -76,7 +76,7 @@ public class ItemNPC extends ItemWithModel {
 
     @net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)
     @Override
-    public jp.ngt.rtm.compat.gui.GuiScreen newGuiScreen(ItemArgHolder holder) {
+    public tw.com.c_trec.rtmr.compat.gui.GuiScreen newGuiScreen(ItemArgHolder holder) {
         return newGuiSelectModel(holder);
     }
 

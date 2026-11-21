@@ -15,9 +15,9 @@
 package jp.ngt.rtm.modelpack.model;
 
 import jp.ngt.rtm.entity.train.ModelTrainBase;
-import jp.ngt.ngtlib.renderer.compat.model.ModelRenderer;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.model.ModelRenderer;
 import net.minecraft.world.entity.Entity;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 public final class ModelTrain_kiha600 extends ModelTrainBase {
     public ModelRenderer Yukasita;

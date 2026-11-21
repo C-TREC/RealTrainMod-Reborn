@@ -14,12 +14,14 @@
 
 package jp.ngt.ngtlib.renderer.model;
 
+import tw.com.c_trec.rtmr.ngtlib.renderer.model.ParseText;
+
 import com.anatawa12.fixRtm.ngtlib.renderer.model.PolygonModelCharsetDetector;
 import jp.ngt.ngtlib.renderer.NGTTessellator;
 import kotlin.Pair;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -32,7 +34,7 @@ import java.util.stream.Stream;
 
 @Environment(EnvType.CLIENT)
 public abstract class PolygonModel implements IModelNGT {
-    protected String fileName;
+    public String fileName; // port: public for tw.com.c_trec.rtmr.ngtlib.renderer.model.PackCheck (was protected)
     protected int drawMode;
     public VecAccuracy accuracy;
     protected float[] sizeBox = new float[6];

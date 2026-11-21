@@ -20,7 +20,9 @@ import com.anatawa12.fixRtm.asm.config.MainConfig;
 import com.anatawa12.fixRtm.rtm.modelpack.init.UnconstructSetsQueue;
 import jp.apple.appleextended.script.ScriptLoader;
 import jp.ngt.ngtlib.io.*;
+import tw.com.c_trec.rtmr.ngtlib.io.*;
 import jp.ngt.ngtlib.renderer.model.*;
+import tw.com.c_trec.rtmr.ngtlib.renderer.model.*;
 import jp.ngt.ngtlib.util.NGTUtil;
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.RTMResource;
@@ -73,7 +75,7 @@ public final class ModelPackManager {
     public boolean modelLoaded;
     public volatile boolean modelConstructed;
 
-    // ---- port (pack manager): staged pack reload (jp.ngt.rtm.compat.pack.RtmPackManager) ----
+    // ---- port (pack manager): staged pack reload (tw.com.c_trec.rtmr.compat.pack.RtmPackManager) ----
     /**
      * Generation of the model sets in {@link #allModelSetMap}; incremented by {@link #commitStaging()}. A
      * {@link jp.ngt.rtm.modelpack.state.ResourceState} looks its set up again when the generation changed. Stays 0
@@ -374,7 +376,7 @@ public final class ModelPackManager {
         }
         String name = set.getConfig() == null ? "?" : set.getConfig().getName();
         File file = set.getConfig() == null ? null : set.getConfig().file;
-        jp.ngt.rtm.compat.pack.PackLoadReport.error("Constructing model " + name
+        tw.com.c_trec.rtmr.compat.pack.PackLoadReport.error("Constructing model " + name
                 + (file == null ? "" : " (source file: " + file + ")") + "; the model is skipped", t);
         String typeName = "?";
         modelSetMapLock.writeLock().lock();
@@ -388,7 +390,7 @@ public final class ModelPackManager {
             modelSetMapLock.writeLock().unlock();
         }
         // listed by pack in the log when loading finishes, and noticed once on the first world join (RTMClient)
-        jp.ngt.rtm.compat.pack.PackLoadReport.failedModel(name, typeName, file, t);
+        tw.com.c_trec.rtmr.compat.pack.PackLoadReport.failedModel(name, typeName, file, t);
     }
 
     public void addModelSetName(int count, String typeName, String name) {
@@ -426,7 +428,7 @@ public final class ModelPackManager {
                         }
                     };
                     // port (user decision 2026-11-13): below normal, like the other pack-loading threads
-                    com.anatawa12.fixRtm.rtm.modelpack.init.LoadThreads.lower(thread);
+                    tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.lower(thread);
                     thread.start();
                 }
             }

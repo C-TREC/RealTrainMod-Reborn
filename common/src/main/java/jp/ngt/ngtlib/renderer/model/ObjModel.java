@@ -17,7 +17,7 @@ package jp.ngt.ngtlib.renderer.model;
 import jp.ngt.ngtlib.io.FileType;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 import java.io.InputStream;
 import java.util.ArrayList;

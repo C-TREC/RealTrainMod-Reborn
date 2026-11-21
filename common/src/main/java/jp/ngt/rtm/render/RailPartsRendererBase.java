@@ -17,6 +17,7 @@ package jp.ngt.rtm.render;
 import jp.ngt.ngtlib.io.ScriptUtil;
 import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.ngtlib.renderer.*;
+import tw.com.c_trec.rtmr.ngtlib.renderer.*;
 import jp.ngt.ngtlib.renderer.model.Face;
 import jp.ngt.ngtlib.renderer.model.GroupObject;
 import jp.ngt.ngtlib.util.NGTUtilClient;
@@ -35,7 +36,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.Level;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
@@ -75,15 +76,15 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
     public void renderRail(TileEntityLargeRailCore tileEntity, int index, double par2, double par4, double par6, float par8) {
         try {
             this.currentRailIndex = index;
-            long t0 = jp.ngt.ngtlib.renderer.compat.RenderProfiler.ON ? System.nanoTime() : 0L;
+            long t0 = tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.ON ? System.nanoTime() : 0L;
             this.renderRailStatic(tileEntity, par2, par4, par6, par8);
-            long t1 = jp.ngt.ngtlib.renderer.compat.RenderProfiler.ON ? System.nanoTime() : 0L;
+            long t1 = tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.ON ? System.nanoTime() : 0L;
 
             this.renderRailDynamic(tileEntity, par2, par4, par6, par8);
-            if (jp.ngt.ngtlib.renderer.compat.RenderProfiler.ON) {
-                jp.ngt.ngtlib.renderer.compat.RenderProfiler.SUB[1] += t1 - t0;
-                jp.ngt.ngtlib.renderer.compat.RenderProfiler.SUB[2] += System.nanoTime() - t1;
-                if (this.isSwitchRail(tileEntity)) jp.ngt.ngtlib.renderer.compat.RenderProfiler.SUB[4]++;
+            if (tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.ON) {
+                tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.SUB[1] += t1 - t0;
+                tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.SUB[2] += System.nanoTime() - t1;
+                if (this.isSwitchRail(tileEntity)) tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.SUB[4]++;
             }
         } catch (Exception e) {
             throw new RuntimeException("On init script : " + this.modelSet.getConfig().getName(), e);
@@ -122,7 +123,7 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
      * 形状が変化する部分を描画
      */
     protected void renderRailDynamic(TileEntityLargeRailCore tileEntity, double x, double y, double z, float par8) {
-        ScriptUtil.doScriptFunction(this.getScript(), "renderRailDynamic", tileEntity, x, y, z, par8, 0);
+        this.callScript("renderRailDynamic", null, tileEntity, x, y, z, par8, 0);
     }
 
     /**
@@ -134,7 +135,7 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
      *
      */
     protected boolean shouldRenderObject(TileEntityLargeRailCore tileEntity, String objName, int len, int pos) {
-        return (Boolean) ScriptUtil.doScriptFunction(this.getScript(), "shouldRenderObject", tileEntity, objName, len, pos);
+        return (Boolean) this.callScript("shouldRenderObject", Boolean.TRUE, tileEntity, objName, len, pos);
     }
 
     /*+***************************************************************************************************/
@@ -205,7 +206,7 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
             double[] origin = this.getRailRenderOrigin(tileEntity);
             // Static display lists are translated again at draw time, so scripts that
             // apply the rail origin manually need the inverse offset while compiling.
-            ScriptUtil.doScriptFunction(this.getScript(), "renderRailStatic",
+            this.callScript("renderRailStatic", null,
                     tileEntity, -origin[0], -origin[1], -origin[2], par8, 0);
             if (!this.renderedStaticGeometry) {
                 tileEntity.shouldRerenderRail = false;

@@ -24,6 +24,7 @@ import jp.ngt.rtm.RTMBlock;
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.RTMResource;
 import jp.ngt.rtm.block.tileentity.*;
+import tw.com.c_trec.rtmr.block.tileentity.*;
 import jp.ngt.rtm.electric.Connection.ConnectionType;
 import jp.ngt.rtm.electric.IBlockConnective;
 import jp.ngt.rtm.entity.EntityATC;
@@ -415,7 +416,7 @@ public class ItemInstalledObject extends ItemWithModel {
 
     @net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)
     @Override
-    public jp.ngt.rtm.compat.gui.GuiScreen newGuiScreen(ItemArgHolder holder) {
+    public tw.com.c_trec.rtmr.compat.gui.GuiScreen newGuiScreen(ItemArgHolder holder) {
         int i = ItemUtil.getMetadata(holder.getItemStack());
         IstlObjType iteminstalledobject$istlobjtype = IstlObjType.getType(i);
         if (iteminstalledobject$istlobjtype != IstlObjType.RAILLOAD_SIGN && iteminstalledobject$istlobjtype != IstlObjType.FLAG) {
@@ -426,7 +427,7 @@ public class ItemInstalledObject extends ItemWithModel {
     }
 
     @net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)
-    private jp.ngt.rtm.compat.gui.GuiScreen newGuiSignboard(ItemArgHolder holder) {
+    private tw.com.c_trec.rtmr.compat.gui.GuiScreen newGuiSignboard(ItemArgHolder holder) {
         return new jp.ngt.rtm.gui.GuiSignboard(new ResourceSelector(holder));
     }
 
