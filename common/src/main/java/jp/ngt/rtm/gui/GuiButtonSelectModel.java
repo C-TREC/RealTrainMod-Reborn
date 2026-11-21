@@ -58,6 +58,11 @@ public class GuiButtonSelectModel extends GuiButton {
     @Override
     public void drawButton(Minecraft mc, int posX, int posY, float ptick) {
         if (this.visible && (this.notCheckPos || (this.y >= -20 && this.y < this.parentGui.height + 20))) {
+            // port (memory, lazy construct option): the set is constructed when its button is first drawn; a set
+            // that fails then is skipped (as a set failing at load is not listed)
+            if (!tw.com.c_trec.rtmr.modelpack.LazyConstruct.ensure(this.modelSet)) {
+                return;
+            }
             GL11.glPushMatrix();
 
             LegacyGui.bindTexture(this.modelSet.buttonTexture);
@@ -102,6 +107,9 @@ public class GuiButtonSelectModel extends GuiButton {
     }
 
     public void renderButtonNormal(Minecraft mc) {
+        if (!tw.com.c_trec.rtmr.modelpack.LazyConstruct.ensure(this.modelSet)) {
+            return; // port (memory, lazy construct option)
+        }
         LegacyGui.bindTexture(this.modelSet.buttonTexture);
         this.drawTexturedModalRect(this.x, this.y, 0, 0, TEX_W, TEX_H);
     }
