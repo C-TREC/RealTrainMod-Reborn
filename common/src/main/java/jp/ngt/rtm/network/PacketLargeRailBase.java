@@ -21,9 +21,9 @@ import jp.ngt.ngtlib.network.PacketCustom;
 import jp.ngt.rtm.rail.TileEntityLargeRailBase;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.Level;
-import jp.ngt.rtm.compat.net.IMessage;
-import jp.ngt.rtm.compat.net.IMessageHandler;
-import jp.ngt.rtm.compat.net.MessageContext;
+import tw.com.c_trec.rtmr.compat.net.IMessage;
+import tw.com.c_trec.rtmr.compat.net.IMessageHandler;
+import tw.com.c_trec.rtmr.compat.net.MessageContext;
 import net.fabricmc.api.EnvType;
 
 public class PacketLargeRailBase extends PacketCustom implements IMessageHandler<PacketLargeRailBase, IMessage> {

@@ -17,7 +17,7 @@ package jp.ngt.rtm.entity.train.parts;
 import jp.ngt.ngtlib.entity.EntityCustom;
 import jp.ngt.ngtlib.math.PooledVec3;
 import jp.ngt.ngtlib.math.Vec3;
-import jp.ngt.rtm.entity.util.EntityLookup;
+import tw.com.c_trec.rtmr.entity.util.EntityLookup;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import net.minecraft.core.Rotations;
 import net.minecraft.nbt.CompoundTag;
@@ -36,7 +36,7 @@ import java.util.UUID;
  * port: 1.12 {@code getVehicle()} (the parent vehicle) clashes with the 1.20 {@code Entity#getVehicle()} (the entity
  * this one rides, used by vanilla to decide riding / ticking), so it is {@link #getParentVehicle()} here. Pack
  * scripts calling {@code getVehicle()} on a vehicle part are linked to it by
- * {@code jp.ngt.rtm.compat.script.LegacyMappings}.
+ * {@code tw.com.c_trec.rtmr.compat.script.LegacyMappings}.
  */
 public abstract class EntityVehiclePart extends EntityCustom {
     private static final EntityDataAccessor<Integer> TRAIN_ID = SynchedEntityData.<Integer>defineId(EntityVehiclePart.class, EntityDataSerializers.INT);

@@ -108,7 +108,7 @@ public final class NGTImage {
         public void bindTexture() {
             // port: through the legacy GL state (LegacyGL), which the NGTTessellator draws with; a raw GL bind was ignored
             // (the thumbnail was drawn with the previously bound GUI texture)
-            jp.ngt.ngtlib.renderer.compat.GL11.glBindTexture(GL11.GL_TEXTURE_2D, this.glID);
+            tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11.glBindTexture(GL11.GL_TEXTURE_2D, this.glID);
         }
 
         public void deleteTexture() {

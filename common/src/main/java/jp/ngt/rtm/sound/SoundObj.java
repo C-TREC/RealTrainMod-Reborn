@@ -16,7 +16,7 @@ package jp.ngt.rtm.sound;
 
 import jp.ngt.ngtlib.io.ResourceLocationCustom;
 import net.minecraft.resources.ResourceLocation;
-import jp.ngt.rtm.compat.pack.PackPaths;
+import tw.com.c_trec.rtmr.compat.pack.PackPaths;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.sounds.SoundEvent;
@@ -45,7 +45,7 @@ public class SoundObj {
      */
     public void init() {
         // port: Forge registry -> vanilla registry (only valid during init, like 1.12 RegistryEvent)
-        jp.ngt.rtm.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.SOUND_EVENT, this.sound.getLocation(), this.sound);
+        tw.com.c_trec.rtmr.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.SOUND_EVENT, this.sound.getLocation(), this.sound);
     }
 
     public SoundEvent getSound() {

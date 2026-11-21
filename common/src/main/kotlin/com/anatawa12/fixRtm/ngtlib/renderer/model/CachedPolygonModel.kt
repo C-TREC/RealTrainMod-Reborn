@@ -13,6 +13,7 @@ import com.anatawa12.fixRtm.utils.DigestUtils
 import com.anatawa12.fixRtm.writeUTFNullable
 import jp.ngt.ngtlib.io.FileType
 import jp.ngt.ngtlib.renderer.model.*
+import tw.com.c_trec.rtmr.ngtlib.renderer.model.*
 import jp.ngt.ngtlib.io.ResourceLocationCustom
 import net.fabricmc.api.EnvType
 import net.fabricmc.api.Environment

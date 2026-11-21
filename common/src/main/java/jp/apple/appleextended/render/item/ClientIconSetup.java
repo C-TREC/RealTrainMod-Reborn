@@ -17,7 +17,7 @@ package jp.apple.appleextended.render.item;
 import jp.ngt.rtm.item.ItemWithModel;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.rtm.platform.client.RtmClientPlatform;
+import tw.com.c_trec.rtmr.platform.client.RtmClientPlatform;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 

@@ -20,7 +20,7 @@ import jp.ngt.ngtlib.item.ItemCustom;
 import jp.ngt.rtm.RTMBlock;
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.block.tileentity.TileEntityPaint;
-import jp.ngt.rtm.compat.gui.LegacyGuiHandler;
+import tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler;
 import jp.ngt.rtm.item.PaintProperty.EnumPaintType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionResultHolder;

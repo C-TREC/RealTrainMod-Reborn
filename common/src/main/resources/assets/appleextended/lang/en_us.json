@@ -1,6 +1,5 @@
 {
   "key.categories.appleextended": "AppleExtended",
   "key.appleextended.light": "Head light ON/OFF",
-  "key.appleextended.beam": "High beam / low beam",
-  "itemGroup.applelib_tab": "AppleLibs"
+  "key.appleextended.beam": "High beam / low beam"
 }

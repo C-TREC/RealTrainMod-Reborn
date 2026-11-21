@@ -14,10 +14,10 @@
 
 package jp.apple.appleextended.config;
 
-import jp.ngt.ngtlib.renderer.compat.Keyboard;
-import jp.ngt.rtm.compat.config.LegacyConfiguration;
-import jp.ngt.rtm.compat.gui.GuiButton;
-import jp.ngt.rtm.compat.gui.GuiScreen;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Keyboard;
+import tw.com.c_trec.rtmr.compat.config.LegacyConfiguration;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiScreen;
 import jp.ngt.rtm.gui.RTMConfigGuiFactory;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;

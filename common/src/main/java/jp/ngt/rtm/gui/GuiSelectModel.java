@@ -13,7 +13,9 @@
  */
 
 package jp.ngt.rtm.gui;
-import jp.ngt.rtm.compat.gui.LegacyGui;
+
+import tw.com.c_trec.rtmr.gui.SwingHelperClient;
+import tw.com.c_trec.rtmr.compat.gui.LegacyGui;
 
 import jp.ngt.ngtlib.gui.GuiButtonCustom;
 import jp.ngt.ngtlib.gui.GuiScreenCustom;
@@ -31,15 +33,15 @@ import jp.ngt.rtm.modelpack.state.DataMap;
 import jp.ngt.rtm.modelpack.state.IDataFilter;
 import jp.ngt.rtm.modelpack.state.ResourceState;
 import jp.ngt.rtm.network.PacketSelectResource;
-import jp.ngt.rtm.compat.gui.GuiButton;
-import jp.ngt.rtm.compat.gui.GuiTextField;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiTextField;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.Keyboard;
-import jp.ngt.ngtlib.renderer.compat.Mouse;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Keyboard;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Mouse;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 import javax.swing.*;
 import java.awt.*;
@@ -358,8 +360,8 @@ public class GuiSelectModel extends GuiScreenCustom {
     }
 
     private void openColorChooser() {
-        // port: window code in jp.ngt.rtm.gui.swing.SwingWindows (shared with the macOS helper process), as 1.12
-        jp.ngt.rtm.gui.swing.SwingWindows.openColorChooser(this.modelColor, color -> {
+        // port: window code in tw.com.c_trec.rtmr.gui.swing.SwingWindows (shared with the macOS helper process), as 1.12
+        tw.com.c_trec.rtmr.gui.swing.SwingWindows.openColorChooser(this.modelColor, color -> {
             this.setColorToButton(color);
             this.resetColor();
         });
@@ -367,7 +369,7 @@ public class GuiSelectModel extends GuiScreenCustom {
 
     /** port: macOS, the colour chooser in the Swing helper process; every change applied on the client thread */
     private void openColorChooserHelper() {
-        SwingHelperClient.open("color", jp.ngt.rtm.gui.swing.SwingHelperMain.enc(String.valueOf(this.modelColor)), (cmd, args, reply) -> {
+        SwingHelperClient.open("color", tw.com.c_trec.rtmr.gui.swing.SwingHelperMain.enc(String.valueOf(this.modelColor)), (cmd, args, reply) -> {
             if (cmd.equals("COLOR")) {
                 int color = Integer.parseInt(args[0]);
                 net.minecraft.client.Minecraft.getInstance().execute(() -> {
@@ -395,11 +397,11 @@ public class GuiSelectModel extends GuiScreenCustom {
     private void openDataMapEditorHelper() {
         ResourceState state = this.selector.getResourceState();
         String[][] rowData = this.dataMapRows(state);
-        String params = jp.ngt.rtm.gui.swing.SwingHelperMain.dataMapParams(this.dataMapScale(), rowData, this.dataMapSuggestions(state, rowData));
+        String params = tw.com.c_trec.rtmr.gui.swing.SwingHelperMain.dataMapParams(this.dataMapScale(), rowData, this.dataMapSuggestions(state, rowData));
         SwingHelperClient.open("datamap", params, (cmd, args, reply) -> {
             if (cmd.equals("CHECK")) {
-                String key = jp.ngt.rtm.gui.swing.SwingHelperMain.dec(args[1]);
-                String value = jp.ngt.rtm.gui.swing.SwingHelperMain.dec(args[2]);
+                String key = tw.com.c_trec.rtmr.gui.swing.SwingHelperMain.dec(args[1]);
+                String value = tw.com.c_trec.rtmr.gui.swing.SwingHelperMain.dec(args[2]);
                 boolean ok;
                 try {
                     IDataFilter filter = state.getResourceSet().dataFormatter.getFilter(key);
@@ -413,7 +415,7 @@ public class GuiSelectModel extends GuiScreenCustom {
                 String[][] rows = new String[n][3];
                 for (int i = 0; i < n; ++i) {
                     for (int j = 0; j < 3; ++j) {
-                        rows[i][j] = jp.ngt.rtm.gui.swing.SwingHelperMain.dec(args[1 + i * 3 + j]);
+                        rows[i][j] = tw.com.c_trec.rtmr.gui.swing.SwingHelperMain.dec(args[1 + i * 3 + j]);
                     }
                 }
                 net.minecraft.client.Minecraft.getInstance().execute(() -> this.applyDataMap(state, rows));
@@ -508,10 +510,10 @@ public class GuiSelectModel extends GuiScreenCustom {
         GL11.glMatrixMode(GL11.GL_PROJECTION);
         GL11.glPushMatrix();
         GL11.glLoadIdentity();
-        jp.ngt.ngtlib.renderer.compat.Project.gluPerspective(80.0F, 1.0F, 5.0F, 1000.0F);//視野角,アスペクト比,奥行きのmin, max
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.Project.gluPerspective(80.0F, 1.0F, 5.0F, 1000.0F);//視野角,アスペクト比,奥行きのmin, max
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glLoadIdentity();
-        jp.ngt.ngtlib.renderer.compat.RenderHelper.enableStandardItemLighting();
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderHelper.enableStandardItemLighting();
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glEnable(org.lwjgl.opengl.GL12.GL_RESCALE_NORMAL);
 
@@ -519,7 +521,7 @@ public class GuiSelectModel extends GuiScreenCustom {
         par1.renderModelInGui(par2);
         GL11.glDisable(org.lwjgl.opengl.GL12.GL_RESCALE_NORMAL);
         GL11.glDisable(GL11.GL_DEPTH_TEST);
-        jp.ngt.ngtlib.renderer.compat.RenderHelper.disableStandardItemLighting();
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderHelper.disableStandardItemLighting();
         GL11.glMatrixMode(GL11.GL_PROJECTION);
         GL11.glViewport(0, 0, par2.getWindow().getWidth(), par2.getWindow().getHeight());
         GL11.glPopMatrix();
@@ -527,7 +529,7 @@ public class GuiSelectModel extends GuiScreenCustom {
         GL11.glPopMatrix();
         com.mojang.blaze3d.systems.RenderSystem.depthMask(prevDepthMask);
         if (prevCull) com.mojang.blaze3d.systems.RenderSystem.enableCull(); else com.mojang.blaze3d.systems.RenderSystem.disableCull();
-        jp.ngt.ngtlib.renderer.compat.RenderHelper.disableStandardItemLighting();
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderHelper.disableStandardItemLighting();
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 

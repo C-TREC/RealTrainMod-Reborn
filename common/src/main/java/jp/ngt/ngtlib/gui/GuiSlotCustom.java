@@ -13,17 +13,17 @@
  */
 
 package jp.ngt.ngtlib.gui;
-import jp.ngt.rtm.compat.gui.LegacyGui;
+import tw.com.c_trec.rtmr.compat.gui.LegacyGui;
 
 import jp.ngt.ngtlib.renderer.NGTRenderHelper;
 import jp.ngt.ngtlib.renderer.NGTTessellator;
 import net.minecraft.client.Minecraft;
-import jp.ngt.rtm.compat.gui.Gui;
-import jp.ngt.rtm.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.Gui;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.Mouse;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Mouse;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 import java.io.IOException;
 

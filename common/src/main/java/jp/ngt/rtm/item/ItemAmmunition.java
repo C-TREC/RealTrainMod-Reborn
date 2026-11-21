@@ -14,7 +14,7 @@
 
 package jp.ngt.rtm.item;
 
-import jp.ngt.ngtlib.item.ICreativeSubItems;
+import tw.com.c_trec.rtmr.ngtlib.item.ICreativeSubItems;
 import jp.ngt.ngtlib.item.ItemUtil;
 import jp.ngt.ngtlib.util.NGTRegHandler;
 import net.minecraft.core.NonNullList;

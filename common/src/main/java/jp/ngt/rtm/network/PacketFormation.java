@@ -19,10 +19,10 @@ import io.netty.buffer.ByteBuf;
 import jp.ngt.rtm.entity.train.util.Formation;
 import jp.ngt.rtm.entity.train.util.FormationManager;
 import net.minecraft.nbt.CompoundTag;
-import jp.ngt.rtm.compat.net.ByteBufUtils;
-import jp.ngt.rtm.compat.net.IMessage;
-import jp.ngt.rtm.compat.net.IMessageHandler;
-import jp.ngt.rtm.compat.net.MessageContext;
+import tw.com.c_trec.rtmr.compat.net.ByteBufUtils;
+import tw.com.c_trec.rtmr.compat.net.IMessage;
+import tw.com.c_trec.rtmr.compat.net.IMessageHandler;
+import tw.com.c_trec.rtmr.compat.net.MessageContext;
 
 public class PacketFormation implements IMessage, IMessageHandler<PacketFormation, IMessage> {
     private long formationId;

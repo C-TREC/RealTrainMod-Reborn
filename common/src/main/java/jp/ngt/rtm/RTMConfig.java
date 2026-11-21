@@ -1,6 +1,6 @@
 package jp.ngt.rtm;
 
-import jp.ngt.rtm.compat.config.LegacyConfiguration;
+import tw.com.c_trec.rtmr.compat.config.LegacyConfiguration;
 import dev.architectury.platform.Platform;
 
 /**
@@ -92,7 +92,7 @@ public final class RTMConfig {
             // port addition (pack manager, user decision 2026-11-13): where add-on packs load from; takes effect at once (pack reload)
             LegacyConfiguration.Property packPro1 = cfg.get("ModelPack", "packLoadMode", "mods");
             packPro1.setComment("Where RTM add-on packs are loaded from: mods = every pack in mods/ (1.12 behaviour), resourcepacks = the packs enabled in resourcepacks/rtm/ (config/rtm_modelpacks.json; packs in mods/ are ignored). Changing it reloads the packs at once. (default:mods)");
-            packPro1.setValidValues(jp.ngt.rtm.compat.pack.PackLoadMode.CONFIG_VALUES);
+            packPro1.setValidValues(tw.com.c_trec.rtmr.compat.pack.PackLoadMode.CONFIG_VALUES);
             LegacyConfiguration.Property modPro1 = cfg.get("Mod", "version check", true);
             modPro1.setComment("");
             LegacyConfiguration.Property blockPro1 = cfg.get("Block", "mirror texture size", 512);
@@ -130,7 +130,7 @@ public final class RTMConfig {
             boolean sameName = legacyPro1.getBoolean();
             if (synced && sameName != autoRestoreSameName) {
                 autoRestoreSameName = sameName;
-                jp.ngt.rtm.compat.world.convert.LegacyRestore.onSameNameOptionChanged(sameName);
+                tw.com.c_trec.rtmr.compat.world.convert.LegacyRestore.onSameNameOptionChanged(sameName);
             }
             autoRestoreSameName = sameName;
             RTMCore.useServerModelPack = modelPro1.getBoolean();
@@ -139,21 +139,21 @@ public final class RTMConfig {
             boolean preload = modelPro4.getBoolean();
             if (synced && preload && !preloadTextures && Platform.getEnv() == net.fabricmc.api.EnvType.CLIENT) {
                 preloadTextures = true;
-                jp.ngt.rtm.compat.pack.PackTextures.preloadInBackground();
+                tw.com.c_trec.rtmr.compat.pack.PackTextures.preloadInBackground();
             }
             preloadTextures = preload;
             versionCheck = modPro1.getBoolean();
             mirrorTextureSize = blockPro1.getInt();
             mirrorRenderingFrequency = (byte) blockPro2.getInt();
             RTMCore.connectorSearchRange = blockPro3.getInt();
-            jp.ngt.ngtlib.renderer.media.MediaLimits.maxBytes = Math.max(1, mediaPro1.getInt()) * 1024L;
-            jp.ngt.ngtlib.renderer.media.MediaLimits.maxImageSize = Math.max(1, mediaPro2.getInt());
-            jp.ngt.rtm.compat.pack.PackLoadMode mode = jp.ngt.rtm.compat.pack.PackLoadMode.fromConfig(packPro1.getString());
-            jp.ngt.rtm.compat.pack.PackLoadMode oldMode = jp.ngt.rtm.compat.pack.PackLoadMode.setFromConfig(mode);
+            tw.com.c_trec.rtmr.ngtlib.renderer.media.MediaLimits.maxBytes = Math.max(1, mediaPro1.getInt()) * 1024L;
+            tw.com.c_trec.rtmr.ngtlib.renderer.media.MediaLimits.maxImageSize = Math.max(1, mediaPro2.getInt());
+            tw.com.c_trec.rtmr.compat.pack.PackLoadMode mode = tw.com.c_trec.rtmr.compat.pack.PackLoadMode.fromConfig(packPro1.getString());
+            tw.com.c_trec.rtmr.compat.pack.PackLoadMode oldMode = tw.com.c_trec.rtmr.compat.pack.PackLoadMode.setFromConfig(mode);
             if (synced && oldMode != mode) {
-                jp.ngt.rtm.compat.pack.RtmPackManager.onModeChanged(oldMode, mode);
-            } else if (!synced && mode == jp.ngt.rtm.compat.pack.PackLoadMode.RESOURCEPACKS) {
-                jp.ngt.rtm.compat.pack.PackSelection.ensureDir();
+                tw.com.c_trec.rtmr.compat.pack.RtmPackManager.onModeChanged(oldMode, mode);
+            } else if (!synced && mode == tw.com.c_trec.rtmr.compat.pack.PackLoadMode.RESOURCEPACKS) {
+                tw.com.c_trec.rtmr.compat.pack.PackSelection.ensureDir();
             }
             synced = true;
         } catch (RuntimeException e) {

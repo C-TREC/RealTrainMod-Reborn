@@ -39,7 +39,7 @@ public final class NGTUtil {
         if (Platform.getEnv() == EnvType.CLIENT) {
             return ClientAccess.getIntegratedServer();
         }
-        return (MinecraftServer) jp.ngt.rtm.platform.RtmPlatform.gameInstance();
+        return (MinecraftServer) tw.com.c_trec.rtmr.platform.RtmPlatform.gameInstance();
     }
 
     public static boolean isServer() {
@@ -127,7 +127,7 @@ public final class NGTUtil {
     public static void setValueToField(Class<?> clazz, Object instance, Object value, String... names) {
         // port: legacy MCP / SRG names of Minecraft members (pack scripts) through the script compat tables
         for (String n : names) {
-            if (jp.ngt.rtm.compat.script.LegacyMembers.reflectSet(clazz, instance, n, value)) return;
+            if (tw.com.c_trec.rtmr.compat.script.LegacyMembers.reflectSet(clazz, instance, n, value)) return;
         }
         Field field = findField(clazz, names);
         try {
@@ -142,8 +142,8 @@ public final class NGTUtil {
     public static Object getField(Class<?> clazz, Object instance, String... names) {
         // port: legacy MCP / SRG names of Minecraft members (pack scripts) through the script compat tables
         for (String n : names) {
-            Object v = jp.ngt.rtm.compat.script.LegacyMembers.reflectGet(clazz, instance, n);
-            if (v != jp.ngt.rtm.compat.script.LegacyMembers.NOT_FOUND) return v;
+            Object v = tw.com.c_trec.rtmr.compat.script.LegacyMembers.reflectGet(clazz, instance, n);
+            if (v != tw.com.c_trec.rtmr.compat.script.LegacyMembers.NOT_FOUND) return v;
         }
         Field field = findField(clazz, names);
         try {

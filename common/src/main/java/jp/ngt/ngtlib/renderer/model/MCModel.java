@@ -15,10 +15,10 @@
 package jp.ngt.ngtlib.renderer.model;
 
 import jp.ngt.ngtlib.io.FileType;
-import jp.ngt.ngtlib.renderer.compat.model.ModelBase;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.model.ModelBase;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 import java.util.ArrayList;
 import java.util.HashMap;

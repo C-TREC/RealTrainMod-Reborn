@@ -17,9 +17,9 @@ package jp.ngt.rtm.modelpack.init;
 import com.anatawa12.fixRtm.FixRtm;
 import com.anatawa12.fixRtm.rtm.modelpack.init.ExModelPackConstructThread;
 import jp.ngt.ngtlib.io.NGTLog;
-import jp.ngt.rtm.client.LoadThreadClientAccess;
+import tw.com.c_trec.rtmr.client.LoadThreadClientAccess;
 import jp.ngt.rtm.RTMCore;
-import jp.ngt.rtm.compat.pack.PackLoadReport;
+import tw.com.c_trec.rtmr.compat.pack.PackLoadReport;
 import jp.ngt.rtm.modelpack.ModelPackManager;
 import jp.ngt.rtm.modelpack.init.ProgressStateHolder.ProgressState;
 import jp.ngt.rtm.network.PacketModelPack;
@@ -58,7 +58,7 @@ public final class ModelPackLoadThread extends Thread {
         super("RTM ModelPack Load");
         // port (user decision 2026-11-13): pack loading runs below normal priority (LoadThreads.PRIORITY); the threads it
         // starts (construct thread, its pool, window updates) inherit or set it
-        this.setPriority(com.anatawa12.fixRtm.rtm.modelpack.init.LoadThreads.PRIORITY);
+        this.setPriority(tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.PRIORITY);
         this.threadSide = par1;
         this.reload = false;
         this.progress = null;
@@ -69,7 +69,7 @@ public final class ModelPackLoadThread extends Thread {
         }
     }
 
-    // ---- port (pack manager): staged reload (jp.ngt.rtm.compat.pack.RtmPackManager) ----
+    // ---- port (pack manager): staged reload (tw.com.c_trec.rtmr.compat.pack.RtmPackManager) ----
     /** progress of a reload: bar 0 = stage (value / max), bar 1 = item (value / max, label) */
     public interface Progress {
         void update(int barId, int value, int max, String label);
@@ -87,7 +87,7 @@ public final class ModelPackLoadThread extends Thread {
      */
     public ModelPackLoadThread(EnvType side, boolean displayWindow, Progress progress) {
         super("RTM ModelPack Reload");
-        this.setPriority(com.anatawa12.fixRtm.rtm.modelpack.init.LoadThreads.PRIORITY); // port (2026-11-13), see above
+        this.setPriority(tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.PRIORITY); // port (2026-11-13), see above
         this.threadSide = side;
         this.reload = true;
         this.progress = progress;
@@ -234,7 +234,7 @@ public final class ModelPackLoadThread extends Thread {
         NGTLog.startTimer();
         // port (pack manager): the pack list must match packLoadMode of config/rtm.cfg (see FIXFileLoader#ensureMode)
         com.anatawa12.fixRtm.io.FIXFileLoader.ensureMode();
-        com.anatawa12.fixRtm.rtm.modelpack.init.PackLoadMemory.check(this.threadSide); // port (2026-11-13): -Xmx vs the packs
+        tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.PackLoadMemory.check(this.threadSide); // port (2026-11-13): -Xmx vs the packs
         ExModelPackConstructThread thread2 = new ExModelPackConstructThread(this.threadSide, this);
         thread2.start();
         // dev-only (multiplayer self test): -Drtm.mptest.packdelay=<ms> delays the pack registration, i.e. a slow pack load

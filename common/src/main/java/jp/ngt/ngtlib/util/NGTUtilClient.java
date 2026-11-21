@@ -14,7 +14,7 @@
 
 package jp.ngt.ngtlib.util;
 
-import jp.ngt.ngtlib.renderer.compat.LegacyGL;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
@@ -45,14 +45,14 @@ public final class NGTUtilClient {
      * Raw pack names (ResourceLocationCustom) are mapped with PackPaths.toMinecraft.
      */
     public static void bindTexture(ResourceLocation par1) {
-        ResourceLocation rl = MC_LOCATIONS.computeIfAbsent(par1, jp.ngt.rtm.compat.pack.PackPaths::toMinecraft);
+        ResourceLocation rl = MC_LOCATIONS.computeIfAbsent(par1, tw.com.c_trec.rtmr.compat.pack.PackPaths::toMinecraft);
         // port (user decision 2026-11-14, async pack textures): pack textures load in the background (PackTextures);
         // until loaded the placeholder is bound. In a display list the id is looked up at replay, so a list compiled
         // while the texture was loading binds the loaded texture later (and the current one after a resource reload).
         if (LegacyGL.isRecording()) {
-            LegacyGL.bindTexture(() -> jp.ngt.rtm.compat.pack.PackTextures.bindId(rl));
+            LegacyGL.bindTexture(() -> tw.com.c_trec.rtmr.compat.pack.PackTextures.bindId(rl));
         } else {
-            LegacyGL.bindTexture(jp.ngt.rtm.compat.pack.PackTextures.bindId(rl));
+            LegacyGL.bindTexture(tw.com.c_trec.rtmr.compat.pack.PackTextures.bindId(rl));
         }
     }
 
@@ -76,7 +76,7 @@ public final class NGTUtilClient {
         // 1.12 searched the reparseable coremods for NGTCore.shaderModName ("ShadersModCore"); callers turn off the effects
         // shaders draw themselves (vehicle light effect, AE head light). port (user decision 2026-11-14): a shader pack
         // in use under Iris (Iris without a pack renders like vanilla, so those effects stay on)
-        return jp.ngt.ngtlib.renderer.compat.IrisCompat.isShaderPackInUse();
+        return tw.com.c_trec.rtmr.ngtlib.renderer.compat.IrisCompat.isShaderPackInUse();
     }
 
     /**

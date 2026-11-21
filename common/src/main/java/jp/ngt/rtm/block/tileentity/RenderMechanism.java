@@ -22,13 +22,13 @@ import jp.ngt.rtm.modelpack.cfg.MechanismConfig;
 import jp.ngt.rtm.modelpack.cfg.WireConfig;
 import jp.ngt.rtm.modelpack.modelset.ModelSetMechanism;
 import jp.ngt.rtm.modelpack.modelset.ModelSetWire;
-import jp.ngt.ngtlib.renderer.compat.TileEntitySpecialRenderer;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.TileEntitySpecialRenderer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.core.Direction;
-import jp.ngt.ngtlib.renderer.compat.MinecraftForgeClient;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.MinecraftForgeClient;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 import org.lwjgl.opengl.GL12;
 
 @Environment(EnvType.CLIENT)

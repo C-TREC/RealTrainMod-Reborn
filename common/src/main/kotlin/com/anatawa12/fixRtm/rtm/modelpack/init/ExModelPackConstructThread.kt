@@ -4,13 +4,17 @@
 
 package com.anatawa12.fixRtm.rtm.modelpack.init
 
+import tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads
+import tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.ConcurrencyGate
+import tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.MemoryThrottle
+
 import com.anatawa12.fixRtm.FixRtm
 import com.anatawa12.fixRtm.asm.config.MainConfig
 import com.anatawa12.fixRtm.asm.config.MainConfig.ModelPackLoadSpeed.*
 import com.anatawa12.fixRtm.asm.config.MainConfig.modelPackLoadSpeed
 import com.anatawa12.fixRtm.rtm.modelpack.ModelState
 import jp.ngt.ngtlib.io.NGTLog
-import jp.ngt.rtm.client.LoadThreadClientAccess
+import tw.com.c_trec.rtmr.client.LoadThreadClientAccess
 import jp.ngt.rtm.modelpack.ModelPackManager
 import jp.ngt.rtm.modelpack.init.ModelPackConstructThread
 import jp.ngt.rtm.modelpack.init.ModelPackLoadThread
@@ -49,7 +53,7 @@ class ExModelPackConstructThread(val threadSide: EnvType, val parent: ModelPackL
         } catch (throwable: Throwable) {
             if (parent.isReload && throwable !is VirtualMachineError) {
                 // port (pack manager): a failed reload keeps the current model sets instead of a crash report
-                jp.ngt.rtm.compat.pack.PackLoadReport.error("Constructing RTM ModelPack (reload)", throwable)
+                tw.com.c_trec.rtmr.compat.pack.PackLoadReport.error("Constructing RTM ModelPack (reload)", throwable)
                 parent.markReloadFailed()
                 constructFailed = true
                 loading = false
@@ -57,7 +61,7 @@ class ExModelPackConstructThread(val threadSide: EnvType, val parent: ModelPackL
             }
             val crashReport: CrashReport = CrashReport.forThrowable(throwable, "Constructing RTM ModelPack")
             crashReport.addCategory("Initialization")
-            jp.ngt.rtm.compat.pack.PackLoadReport.error("Constructing RTM ModelPack", throwable) // port: kept for /rtm packs
+            tw.com.c_trec.rtmr.compat.pack.PackLoadReport.error("Constructing RTM ModelPack", throwable) // port: kept for /rtm packs
             if (threadSide == EnvType.CLIENT) {
                 // port: NGTUtilClient.getMinecraft().addGraphicsAndWorldToCrashReport + displayCrashReport
                 LoadThreadClientAccess.displayCrashReport(crashReport)

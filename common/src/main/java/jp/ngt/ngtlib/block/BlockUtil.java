@@ -14,6 +14,8 @@
 
 package jp.ngt.ngtlib.block;
 
+import tw.com.c_trec.rtmr.ngtlib.block.ILegacyMetaBlock;
+
 import jp.ngt.ngtlib.math.NGTMath;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -167,7 +169,7 @@ public final class BlockUtil {
         // other vanilla blocks: the pre-flattening metadata of the state (legacy block table; chest facing, standing
         // sign / banner rotation, ...). States without a legacy block (and other mods' blocks) give 0 as before.
         if ("minecraft".equals(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).getNamespace())) {
-            return jp.ngt.rtm.compat.legacy.LegacyBlocks.metaOf(state);
+            return tw.com.c_trec.rtmr.compat.legacy.LegacyBlocks.metaOf(state);
         }
         return 0;
     }

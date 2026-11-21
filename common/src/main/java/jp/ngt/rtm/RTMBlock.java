@@ -15,17 +15,20 @@
 package jp.ngt.rtm;
 
 import jp.ngt.ngtlib.block.BlockUtil;
-import jp.ngt.ngtlib.block.LegacyBlockProps;
-import jp.ngt.ngtlib.block.LegacyMaterial;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyMaterial;
 import jp.ngt.ngtlib.item.ItemBlockCustom;
 import jp.ngt.ngtlib.item.ItemColoredBlock;
 import jp.ngt.ngtlib.util.NGTRegHandler;
 import jp.ngt.rtm.block.*;
+import tw.com.c_trec.rtmr.block.*;
 import jp.ngt.rtm.block.BlockMirror.MirrorType;
 import jp.ngt.rtm.block.tileentity.*;
+import tw.com.c_trec.rtmr.block.tileentity.*;
 import jp.ngt.rtm.electric.*;
 import jp.ngt.rtm.electric.TileEntitySignalConverter.*;
 import jp.ngt.rtm.rail.*;
+import tw.com.c_trec.rtmr.rail.*;
 import jp.ngt.rtm.rail.BlockMarker.MarkerType;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -185,17 +188,17 @@ public final class RTMBlock {
 
     /**
      * 1.12 initClient (block item models: assets/rtm/models/item) + getBlockLayer.
-     * TESR bindings (RenderMachine, RenderOrnament, RenderSignal, ...): jp.ngt.rtm.client.RTMClient#bindTileEntityRenderers.
+     * TESR bindings (RenderMachine, RenderOrnament, RenderSignal, ...): tw.com.c_trec.rtmr.client.RTMClient#bindTileEntityRenderers.
      */
     @Environment(EnvType.CLIENT)
     public static void initClient() {
-        // 1.12 ClientRegistry.bindTileEntitySpecialRenderer: rail part in jp.ngt.rtm.client.RTMClient#bindTileEntityRenderers
+        // 1.12 ClientRegistry.bindTileEntitySpecialRenderer: rail part in tw.com.c_trec.rtmr.client.RTMClient#bindTileEntityRenderers
         // (lambdas returning client classes cannot live in this common class: the verifier would load them on servers)
         RenderTypeRegistry.register(RenderType.cutout(), ironPillar);
         RenderTypeRegistry.register(RenderType.cutoutMipped(), hotStoveBrick);
         RenderTypeRegistry.register(RenderType.cutoutMipped(), marker, markerSwitch);
         RTMFluid.initClient();
-        jp.ngt.rtm.client.RTMWorldClient.init();
+        tw.com.c_trec.rtmr.client.RTMWorldClient.init();
     }
 
     /** 1.12 initClient2: block colors */

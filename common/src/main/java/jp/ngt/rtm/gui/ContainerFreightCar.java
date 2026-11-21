@@ -15,7 +15,7 @@
 package jp.ngt.rtm.gui;
 
 import net.minecraft.world.entity.player.Player;
-import jp.ngt.rtm.compat.gui.LegacyContainer;
+import tw.com.c_trec.rtmr.compat.gui.LegacyContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;

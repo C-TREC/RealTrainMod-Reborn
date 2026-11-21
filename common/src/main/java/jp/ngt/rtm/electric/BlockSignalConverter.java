@@ -17,8 +17,8 @@ package jp.ngt.rtm.electric;
 import jp.ngt.ngtlib.block.BlockArgHolder;
 import jp.ngt.ngtlib.block.BlockContainerCustomWithMeta;
 import jp.ngt.ngtlib.block.BlockUtil;
-import jp.ngt.ngtlib.block.LegacyBlockProps;
-import jp.ngt.ngtlib.block.LegacyMaterial;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyMaterial;
 import jp.ngt.ngtlib.item.ItemUtil;
 import jp.ngt.rtm.RTMBlock;
 import net.minecraft.core.BlockPos;
@@ -62,7 +62,7 @@ public class BlockSignalConverter extends BlockContainerCustomWithMeta implement
         } else {
             if (world.isClientSide) {
                 BlockPos pos = holder.getBlockPos();
-                jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(holder.getPlayer(), jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdSignalConverter, world, pos.getX(), pos.getY(), pos.getZ());
+                tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(holder.getPlayer(), jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdSignalConverter, world, pos.getX(), pos.getY(), pos.getZ());
             }
             return true;
         }

@@ -14,6 +14,8 @@
 
 package jp.ngt.ngtlib.block;
 
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;

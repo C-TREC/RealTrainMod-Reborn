@@ -14,7 +14,9 @@
 
 package jp.ngt.ngtlib.block;
 
-import jp.ngt.rtm.compat.legacy.LegacyBlocks;
+import tw.com.c_trec.rtmr.ngtlib.block.ILegacyMetaBlock;
+
+import tw.com.c_trec.rtmr.compat.legacy.LegacyBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;

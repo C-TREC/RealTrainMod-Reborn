@@ -18,12 +18,12 @@ import jp.ngt.ngtlib.gui.GuiScreenCustom;
 import jp.ngt.rtm.RTMSound;
 import jp.ngt.rtm.electric.TileEntitySpeaker;
 import jp.ngt.rtm.sound.SpeakerSounds;
-import jp.ngt.rtm.compat.gui.GuiButton;
-import jp.ngt.rtm.compat.gui.GuiTextField;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiTextField;
 import net.minecraft.client.resources.language.I18n;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.Mouse;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Mouse;
 
 import java.io.IOException;
 import java.util.ArrayList;

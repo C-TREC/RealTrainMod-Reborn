@@ -69,7 +69,7 @@ public class ItemRail extends ItemWithModel {
         Player player = holder.getPlayer();
         if (player.isShiftKeyDown() && player.getAbilities().instabuild) {
             if (!holder.getWorld().isClientSide) {
-                jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.KaizGuiIds.guiIdRailItemSettings, holder.getWorld(), 0, 0, 0);
+                tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, tw.com.c_trec.rtmr.KaizGuiIds.guiIdRailItemSettings, holder.getWorld(), 0, 0, 0);
             }
             return holder.success();
         }
@@ -206,7 +206,7 @@ public class ItemRail extends ItemWithModel {
 
     @net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)
     @Override
-    public jp.ngt.rtm.compat.gui.GuiScreen newGuiScreen(ItemArgHolder holder) {
+    public tw.com.c_trec.rtmr.compat.gui.GuiScreen newGuiScreen(ItemArgHolder holder) {
         // KaizPatchX behavior (user decision 2026-11-11): K GuiSelectRailModel (model selection + "Disable Auto Split")
         return new jp.ngt.rtm.gui.GuiSelectRailModel(holder.getWorld(), new ResourceSelector(holder));
     }

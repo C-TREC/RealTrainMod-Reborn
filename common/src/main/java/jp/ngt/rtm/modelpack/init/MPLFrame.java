@@ -14,7 +14,7 @@
 
 package jp.ngt.rtm.modelpack.init;
 
-import jp.ngt.rtm.client.LoadThreadClientAccess;
+import tw.com.c_trec.rtmr.client.LoadThreadClientAccess;
 
 import javax.swing.*;
 

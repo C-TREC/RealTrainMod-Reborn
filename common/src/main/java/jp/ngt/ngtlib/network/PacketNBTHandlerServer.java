@@ -16,9 +16,9 @@ package jp.ngt.ngtlib.network;
 
 import com.anatawa12.fixRtm.ThreadUtil;
 import net.minecraft.world.level.Level;
-import jp.ngt.rtm.compat.net.IMessage;
-import jp.ngt.rtm.compat.net.IMessageHandler;
-import jp.ngt.rtm.compat.net.MessageContext;
+import tw.com.c_trec.rtmr.compat.net.IMessage;
+import tw.com.c_trec.rtmr.compat.net.IMessageHandler;
+import tw.com.c_trec.rtmr.compat.net.MessageContext;
 
 public class PacketNBTHandlerServer implements IMessageHandler<PacketNBT, IMessage> {
     @Override

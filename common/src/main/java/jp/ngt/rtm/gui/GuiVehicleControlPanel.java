@@ -14,17 +14,19 @@
 
 package jp.ngt.rtm.gui;
 
+import tw.com.c_trec.rtmr.gui.TrainControlPanelTab;
+
 import jp.kaiz.kaizpatch.gui.GuiButtonWithScrollingListBox;
-import jp.ngt.ngtlib.renderer.compat.GL11;
-import jp.ngt.ngtlib.renderer.compat.Keyboard;
-import jp.ngt.ngtlib.renderer.compat.Mouse;
-import jp.ngt.ngtlib.renderer.compat.RenderHelper;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Keyboard;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Mouse;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderHelper;
 import jp.ngt.rtm.RTMCore;
-import jp.ngt.rtm.compat.gui.FontRenderer;
-import jp.ngt.rtm.compat.gui.GuiButton;
-import jp.ngt.rtm.compat.gui.GuiInventoryCompat;
-import jp.ngt.rtm.compat.gui.InventoryEffectRenderer;
-import jp.ngt.rtm.compat.gui.LegacyGui;
+import tw.com.c_trec.rtmr.compat.gui.FontRenderer;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiInventoryCompat;
+import tw.com.c_trec.rtmr.compat.gui.InventoryEffectRenderer;
+import tw.com.c_trec.rtmr.compat.gui.LegacyGui;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
 import jp.ngt.rtm.entity.train.util.Formation;
 import jp.ngt.rtm.entity.train.util.FormationEntry;
@@ -72,7 +74,7 @@ import java.util.stream.Collectors;
 @Environment(EnvType.CLIENT)
 public class GuiVehicleControlPanel extends InventoryEffectRenderer {
     // port (1.20.1): the 1.12-layout copy (vanilla 1.20.1 tabs.png has 26 px wide tabs, 1.12 had 28)
-    private static final ResourceLocation tabTexture = jp.ngt.rtm.compat.gui.LegacyGuiTextures.TABS;
+    private static final ResourceLocation tabTexture = tw.com.c_trec.rtmr.compat.gui.LegacyGuiTextures.TABS;
     private static final int CUSTOM_BUTTOM_ID = 2000;
 
     private int selectedTabIndex = TabTrainControlPanel.TAB_Inventory.getTabIndex();
@@ -105,7 +107,7 @@ public class GuiVehicleControlPanel extends InventoryEffectRenderer {
     private TrainControlPanelTab tabContent;
     private final TrainControlPanelTab.Context tabContext = new TabContext();
 
-    static void registerTabContent(TabTrainControlPanel tab, java.util.function.Supplier<? extends TrainControlPanelTab> factory) {
+    public static void registerTabContent(TabTrainControlPanel tab, java.util.function.Supplier<? extends TrainControlPanelTab> factory) {
         TAB_CONTENTS.put(tab.getTabIndex(), factory);
     }
 

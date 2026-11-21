@@ -1,6 +1,8 @@
 package jp.ngt.rtm;
 
-import jp.ngt.rtm.compat.pack.PackLoadReport;
+import tw.com.c_trec.rtmr.TrainServerSelfTest;
+
+import tw.com.c_trec.rtmr.compat.pack.PackLoadReport;
 import jp.ngt.rtm.modelpack.ModelPackManager;
 import jp.ngt.rtm.modelpack.init.ModelPackLoadThread;
 import dev.architectury.event.events.common.CommandRegistrationEvent;
@@ -31,7 +33,7 @@ public class RTMCore {
 	/** "Block / connector search range", default 32 */
 	public static int connectorSearchRange = 32;
 
-	public static final jp.ngt.rtm.compat.net.SimpleNetworkWrapper NETWORK_WRAPPER = new jp.ngt.rtm.compat.net.SimpleNetworkWrapper(MODID);
+	public static final tw.com.c_trec.rtmr.compat.net.SimpleNetworkWrapper NETWORK_WRAPPER = new tw.com.c_trec.rtmr.compat.net.SimpleNetworkWrapper(MODID);
 	public static final int PACKET_SIZE = 512;
 
 	// 1.12 @SidedProxy(clientSide = "jp.ngt.rtm.ClientProxy", serverSide = "jp.ngt.rtm.CommonProxy")
@@ -124,13 +126,14 @@ public class RTMCore {
 		// The 1.12 config values are only stored here (same values as when read after NGTLib preInit).
 		RTMConfig.ensureLoaded();
 		// fixRTM @Mod construct (FMLConstructionEvent: before every preInit): fix-rtm.cfg, crash callable, scripting mode
+		tw.com.c_trec.rtmr.compat.script.ScriptModuleAccess.init(); // port (Forge): Nashorn module reads (before any script)
 		com.anatawa12.fixRtm.FixRtm.INSTANCE.construct();
 		// NGTLib is a separate @Mod in 1.12 that preInits before RTM
 		jp.ngt.ngtlib.NGTCore.preInit();
-		jp.ngt.rtm.compat.script.LegacyMappings.init();
+		tw.com.c_trec.rtmr.compat.script.LegacyMappings.init();
 		if (Boolean.getBoolean("rtm.selftest")) {
-			jp.ngt.rtm.compat.script.ScriptSelfTest.run();
-			jp.apple.appleextended.script.GroovyScriptSelfTest.run(); // port: AppleExtended Groovy scripts, same names
+			tw.com.c_trec.rtmr.compat.script.ScriptSelfTest.run();
+			tw.com.c_trec.rtmr.appleextended.script.GroovyScriptSelfTest.run(); // port: AppleExtended Groovy scripts, same names
 		}
 
 		// 1.12.2 preInit: config first (RTMConfig), then RTMResource.init()
@@ -144,14 +147,12 @@ public class RTMCore {
 		RTMItem.init();
 		RTMEntity.init();
 		RTMRecipe.init();
-		// AppleExtended 1.12 AppleLib / ARSE / ARTPE registrations (separate @Mods in 1.12: applelib_tab, train model block, sound blocks, formation maker)
-		jp.apple.appleextended.AppleLibContent.init();
 		// port: automatic conversion of 1.7.10 / 1.12.2 RTM worlds (placeholders, server warning, record)
-		jp.ngt.rtm.compat.world.convert.LegacyWorldConversion.init();
+		tw.com.c_trec.rtmr.compat.world.convert.LegacyWorldConversion.init();
 		RTMPacket.init();
 		// 1.12 NetworkRegistry.registerGuiHandler (RTMCore.init, FixRtm.init)
-		jp.ngt.rtm.compat.gui.LegacyGuiHandler.registerGuiHandler(MODID, new jp.ngt.rtm.gui.RTMGuiHandler());
-		jp.ngt.rtm.compat.gui.LegacyGuiHandler.registerGuiHandler("fix-rtm", new com.anatawa12.fixRtm.gui.GuiHandler());
+		tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.registerGuiHandler(MODID, new jp.ngt.rtm.gui.RTMGuiHandler());
+		tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.registerGuiHandler("fix-rtm", new com.anatawa12.fixRtm.gui.GuiHandler());
 		com.anatawa12.fixRtm.network.NetworkHandler.init();
 		// fixRTM preInit (after RTM's: fixRTM depends on RTM): permissions, fix-rtm:test, login notice
 		com.anatawa12.fixRtm.FixRtm.INSTANCE.preInit();
@@ -165,37 +166,30 @@ public class RTMCore {
 		// 1.12.2 init: RTMTooltip.init(); MinecraftForge.EVENT_BUS.register(new RTMEventHandler())
 		RTMTooltip.init();
 		jp.ngt.rtm.event.RTMEventHandler.register();
-		// port (perf): chunks that may hold conveyor scaffolds (jp.ngt.rtm.util.EntityPerfIndex)
-		jp.ngt.rtm.platform.event.ServerChunkEvents.CHUNK_LOAD.register(jp.ngt.rtm.util.EntityPerfIndex::onChunkLoad);
-		jp.ngt.rtm.platform.event.ServerChunkEvents.CHUNK_UNLOAD.register(jp.ngt.rtm.util.EntityPerfIndex::onChunkUnload);
-		if (jp.ngt.rtm.util.EntityPerfIndex.CHECK) {
-			dev.architectury.event.events.common.LifecycleEvent.SERVER_STOPPING.register(s -> LOGGER.info("[perfcheck] {}", jp.ngt.rtm.util.EntityPerfIndex.checkSummary()));
+		// port (perf): chunks that may hold conveyor scaffolds (tw.com.c_trec.rtmr.util.EntityPerfIndex)
+		tw.com.c_trec.rtmr.platform.event.ServerChunkEvents.CHUNK_LOAD.register(tw.com.c_trec.rtmr.util.EntityPerfIndex::onChunkLoad);
+		tw.com.c_trec.rtmr.platform.event.ServerChunkEvents.CHUNK_UNLOAD.register(tw.com.c_trec.rtmr.util.EntityPerfIndex::onChunkUnload);
+		if (tw.com.c_trec.rtmr.util.EntityPerfIndex.CHECK) {
+			dev.architectury.event.events.common.LifecycleEvent.SERVER_STOPPING.register(s -> LOGGER.info("[perfcheck] {}", tw.com.c_trec.rtmr.util.EntityPerfIndex.checkSummary()));
 		}
 
 		// fixRTM ThreadUtil: subscribed to TickEvent.ServerTickEvent without a phase check (runs at START and END)
 		TickEvent.SERVER_PRE.register(server -> com.anatawa12.fixRtm.ThreadUtil.INSTANCE.onServerTick());
 		TickEvent.SERVER_POST.register(server -> com.anatawa12.fixRtm.ThreadUtil.INSTANCE.onServerTick());
 
-		if (Boolean.getBoolean("rtm.entityservertest")) {
-			jp.ngt.rtm.entitytest.EntityServerSelfTest.register();
-		}
+		// dev-only chain (-PrtmAll on runServer): the -Drtm.autostop run below as a step of its own (no listener)
+		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("autostop", false, null, () -> {
+		});
+		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("entityservertest", Boolean.getBoolean("rtm.entityservertest"), tw.com.c_trec.rtmr.entitytest.EntityServerSelfTest.class, tw.com.c_trec.rtmr.entitytest.EntityServerSelfTest::register);
 		// dev-only: -PrtmMptest (server half of the multiplayer self test; LAN host or dedicated server)
-		if (jp.ngt.rtm.mptest.MpSelfTestServer.enabled()) {
-			jp.ngt.rtm.mptest.MpSelfTestServer.register();
-		}
-		if (Boolean.getBoolean("rtm.trainservertest")) {
-			TrainServerSelfTest.register();
-		}
+		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("mptest", tw.com.c_trec.rtmr.mptest.MpSelfTestServer.enabled(), tw.com.c_trec.rtmr.mptest.MpSelfTestServer.class, tw.com.c_trec.rtmr.mptest.MpSelfTestServer::register);
+		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("trainservertest", Boolean.getBoolean("rtm.trainservertest"), TrainServerSelfTest.class, TrainServerSelfTest::register);
 
 		// 1.12 RTMCore#init: ForgeChunkManager.setForcedChunkLoadingCallback(this, RTMChunkManager.INSTANCE)
 		//  (the chunk loader tickets are saved with each level and handed back to the loaders on load)
-		jp.ngt.rtm.compat.world.ForgeChunkManager.setForcedChunkLoadingCallback(jp.ngt.rtm.world.RTMChunkManager.INSTANCE);
-		if (Boolean.getBoolean("rtm.tickettest")) {
-			jp.ngt.rtm.entitytest.TicketServerSelfTest.register();
-		}
-		if (Boolean.getBoolean("rtm.wiretest")) {
-			jp.ngt.rtm.entitytest.WireServerSelfTest.register();
-		}
+		tw.com.c_trec.rtmr.compat.world.ForgeChunkManager.setForcedChunkLoadingCallback(jp.ngt.rtm.world.RTMChunkManager.INSTANCE);
+		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("tickettest", Boolean.getBoolean("rtm.tickettest"), tw.com.c_trec.rtmr.entitytest.TicketServerSelfTest.class, tw.com.c_trec.rtmr.entitytest.TicketServerSelfTest::register);
+		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("wiretest", Boolean.getBoolean("rtm.wiretest"), tw.com.c_trec.rtmr.entitytest.WireServerSelfTest.class, tw.com.c_trec.rtmr.entitytest.WireServerSelfTest::register);
 
 		// RTMEventHandler#onLoadWorld (WorldEvent.Load): FormationManager.loadData (overworld only)
 		dev.architectury.event.events.common.LifecycleEvent.SERVER_LEVEL_LOAD.register(world ->
@@ -203,26 +197,26 @@ public class RTMCore {
 
 		// RTMEventHandler#onServerConnectionFromClient: send the model set names to clients of a multiplayer / LAN server.
 		// 1.12 fired on the netty thread while the FML handshake ran; the packets are queued the same way here.
-		jp.ngt.rtm.platform.event.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+		tw.com.c_trec.rtmr.platform.event.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
 			if (jp.ngt.ngtlib.util.NGTUtil.isSMP() || jp.ngt.ngtlib.util.NGTUtil.openedLANWorld()) {
 				ModelPackManager.INSTANCE.sendModelSetsToClient(handler.player);
 			}
 		});
 		// RTMEventHandler#onPlayerLoggedIn: DecorationStore.loadModels (decoration block models saved in the world)
-		jp.ngt.rtm.platform.event.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+		tw.com.c_trec.rtmr.platform.event.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
 				jp.ngt.rtm.block.decoration.DecorationStore.INSTANCE.loadModels(handler.player.level()));
 
 		// port: optional Patchouli guide book rtm:guide (multiblock previews, the book once per player and world)
-		jp.ngt.rtm.compat.patchouli.RTMGuideBook.init();
+		tw.com.c_trec.rtmr.compat.patchouli.RTMGuideBook.init();
 
 		// fixRTM: FixRtm.onServerTick rethrows a crash reported by the model pack threads on the server thread
 		TickEvent.SERVER_POST.register(server -> {
 			com.anatawa12.fixRtm.FixRtm.INSTANCE.onServerTick();
 			// dev-only: -Drtm.autostop runs "/rtm packs" once model packs are constructed, then stops the server
-			if ((Boolean.getBoolean("rtm.autostop") || jp.ngt.rtm.compat.pack.PackStartSelfTest.enabled()) && !autoStopDone && ModelPackManager.INSTANCE.modelConstructed) {
+			if ((Boolean.getBoolean("rtm.autostop") || tw.com.c_trec.rtmr.compat.pack.PackStartSelfTest.enabled()) && !autoStopDone && ModelPackManager.INSTANCE.modelConstructed) {
 				autoStopDone = true;
 				server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "rtm packs");
-				if (jp.ngt.rtm.compat.pack.PackStartSelfTest.enabled()) jp.ngt.rtm.compat.pack.PackStartSelfTest.run();
+				if (tw.com.c_trec.rtmr.compat.pack.PackStartSelfTest.enabled()) tw.com.c_trec.rtmr.compat.pack.PackStartSelfTest.run();
 				LOGGER.info("[rtm.autostop] model packs constructed, stopping server");
 				server.halt(false);
 			}
@@ -236,13 +230,11 @@ public class RTMCore {
 			jp.ngt.rtm.command.RTMCommand.initNGT(dispatcher);
 			jp.ngt.rtm.command.RTMCommand.init(dispatcher);
 		});
-		if (Boolean.getBoolean("rtm.commandtest")) {
-			jp.ngt.rtm.command.CommandServerSelfTest.register();
-		}
+		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("commandtest", Boolean.getBoolean("rtm.commandtest"), tw.com.c_trec.rtmr.command.CommandServerSelfTest.class, tw.com.c_trec.rtmr.command.CommandServerSelfTest::register);
 		// port: /rtm packs (load summary); pack manager phase 2: list / enable / disable / reload
 		CommandRegistrationEvent.EVENT.register((dispatcher, registryAccess, environment) ->
-				jp.ngt.rtm.compat.pack.PackCommands.register(dispatcher));
+				tw.com.c_trec.rtmr.compat.pack.PackCommands.register(dispatcher));
 		// pack manager: after a reload of this server's packs, send the model list to the players again
-		jp.ngt.rtm.compat.pack.RtmPackManager.installServerListResend();
+		tw.com.c_trec.rtmr.compat.pack.RtmPackManager.installServerListResend();
 	}
 }

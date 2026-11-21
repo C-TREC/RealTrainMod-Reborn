@@ -27,7 +27,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.Level;
-import jp.ngt.rtm.compat.net.ByteBufUtils;
+import tw.com.c_trec.rtmr.compat.net.ByteBufUtils;
 
 public class PacketNBT extends PacketCustom {
     private static final byte Type_Entity = 0;
@@ -103,7 +103,7 @@ public class PacketNBT extends PacketCustom {
      * position stay the server's)</li>
      * <li>block entity: the offset screens (TileEntityPlaceable, crowbar) and GuiMovingMachine, within reach</li>
      * <li>held item: the sender's own selected item, if it is one of the items whose screens send it (model items,
-     * paint tool, decoration); enchantment / attribute / placement tags stay the server's</li>
+     * paint tool, decoration, MCTE painter / miniature); enchantment / attribute / placement tags stay the server's</li>
      * </ul>
      * Public for the server self-test.
      */
@@ -112,36 +112,37 @@ public class PacketNBT extends PacketCustom {
         byte type = this.nbtData.getByte("DataType");
         if (type == Type_Entity) {
             Entity entity = this.getEntity(world);
-            if (!(entity instanceof jp.ngt.rtm.entity.npc.EntityNPC npc) || !jp.ngt.rtm.network.PacketGuard.inReach(sender, entity)) {
-                jp.ngt.rtm.network.PacketGuard.refuse("entity NBT (not an NPC within reach)", sender, entity);
+            if (!(entity instanceof jp.ngt.rtm.entity.npc.EntityNPC npc) || !tw.com.c_trec.rtmr.network.PacketGuard.inReach(sender, entity)) {
+                tw.com.c_trec.rtmr.network.PacketGuard.refuse("entity NBT (not an NPC within reach)", sender, entity);
                 return false;
             }
             npc.setMenu(this.nbtData.getString("menu"));
             return true;
         } else if (type == Type_TileEntity) {
             net.minecraft.core.BlockPos pos = this.getTargetPos();
-            BlockEntity tile = jp.ngt.rtm.network.PacketGuard.canSee(sender, pos) ? world.getBlockEntity(pos) : null;
+            BlockEntity tile = tw.com.c_trec.rtmr.network.PacketGuard.canSee(sender, pos) ? world.getBlockEntity(pos) : null;
             boolean ok;
             if (tile instanceof jp.ngt.rtm.block.tileentity.TileEntityMovingMachine machine) {
-                ok = jp.ngt.rtm.network.PacketGuard.inReach(sender, machine);
+                ok = tw.com.c_trec.rtmr.network.PacketGuard.inReach(sender, machine);
             } else {
-                ok = tile instanceof jp.ngt.ngtlib.block.TileEntityPlaceable && jp.ngt.rtm.network.PacketGuard.inReach(sender, pos);
+                ok = tile instanceof jp.ngt.ngtlib.block.TileEntityPlaceable && tw.com.c_trec.rtmr.network.PacketGuard.inReach(sender, pos);
             }
             if (!ok) {
-                jp.ngt.rtm.network.PacketGuard.refuse("block entity NBT (not an offset / moving machine block within reach)", sender, pos);
+                tw.com.c_trec.rtmr.network.PacketGuard.refuse("block entity NBT (not an offset / moving machine block within reach)", sender, pos);
                 return false;
             }
             return this.onGetPacket(world);
         } else if (type == Type_PlayerItem) {
             if (this.getTargetEntityId() != sender.getId()) {
-                jp.ngt.rtm.network.PacketGuard.refuse("item NBT for another player", sender, this.getTargetEntityId());
+                tw.com.c_trec.rtmr.network.PacketGuard.refuse("item NBT for another player", sender, this.getTargetEntityId());
                 return false;
             }
             ItemStack stack = sender.getInventory().getSelected();
             net.minecraft.world.item.Item item = stack.getItem();
             if (!stack.isEmpty() && !(item instanceof jp.ngt.rtm.item.ItemWithModel || item instanceof jp.ngt.rtm.item.ItemPaintTool
-                    || item instanceof jp.ngt.rtm.item.ItemDecoration)) {
-                jp.ngt.rtm.network.PacketGuard.refuse("item NBT (not an item with a settings screen)", sender, item);
+                    || item instanceof jp.ngt.rtm.item.ItemDecoration || item instanceof jp.ngt.mcte.item.ItemPainter
+                    || item instanceof jp.ngt.mcte.item.ItemMiniature)) {
+                tw.com.c_trec.rtmr.network.PacketGuard.refuse("item NBT (not an item with a settings screen)", sender, item);
                 return false;
             }
             CompoundTag data = this.nbtData.getCompound("TagData");

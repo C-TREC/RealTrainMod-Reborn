@@ -34,7 +34,7 @@ public class ItemCamera extends ItemCustom {
         Player player = holder.getPlayer();
 
         if (world.isClientSide) {
-            jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(player, RTMCore.MODID, RTMCore.guiIdCamera, world, player.getId(), 0, 0);
+            tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(player, RTMCore.MODID, RTMCore.guiIdCamera, world, player.getId(), 0, 0);
         }
 
         return holder.success();

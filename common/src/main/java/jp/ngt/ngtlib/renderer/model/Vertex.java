@@ -14,6 +14,8 @@
 
 package jp.ngt.ngtlib.renderer.model;
 
+import tw.com.c_trec.rtmr.ngtlib.renderer.model.PackedGeometry;
+
 import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.ngtlib.math.PooledVec3;
 import jp.ngt.ngtlib.math.Vec3;
@@ -114,33 +116,33 @@ public abstract class Vertex implements Comparable<Vertex> {
     // arrays and recreates identical objects (same class, same stored fields) when something reads them.
 
     /** 0 = VertexFloat, 1 = VertexShort, -1 = another subclass (not packed) */
-    int packKind() {
+    public int packKind() {
         return -1;
     }
 
     /** the stored field i (0..2): float bits of VertexFloat, the short of VertexShort */
-    int packRaw(int i) {
+    public int packRaw(int i) {
         throw new UnsupportedOperationException();
     }
 
-    static Vertex unpack(int kind, int x, int y, int z) {
+    public static Vertex unpack(int kind, int x, int y, int z) {
         return kind == 0 ? new VertexFloat(Float.intBitsToFloat(x), Float.intBitsToFloat(y), Float.intBitsToFloat(z))
                 : new VertexShort((short) x, (short) y, (short) z);
     }
 
     /** what getX/Y/Z of the object {@link #unpack} creates returns, without creating it */
-    static float unpackedValue(int kind, int raw) {
+    public static float unpackedValue(int kind, int raw) {
         return kind == 0 ? Float.intBitsToFloat(raw) : VertexShort.decodeShort((short) raw);
     }
 
     private static final class VertexFloat extends Vertex {
         @Override
-        int packKind() {
+        public int packKind() {
             return 0;
         }
 
         @Override
-        int packRaw(int i) {
+        public int packRaw(int i) {
             return Float.floatToRawIntBits(i == 0 ? this.x : i == 1 ? this.y : this.z);
         }
 
@@ -191,12 +193,12 @@ public abstract class Vertex implements Comparable<Vertex> {
         }
 
         @Override
-        int packKind() {
+        public int packKind() {
             return 1;
         }
 
         @Override
-        int packRaw(int i) {
+        public int packRaw(int i) {
             return i == 0 ? this.x : i == 1 ? this.y : this.z;
         }
 

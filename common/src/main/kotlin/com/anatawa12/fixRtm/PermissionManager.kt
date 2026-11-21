@@ -6,6 +6,7 @@ package com.anatawa12.fixRtm
 
 import com.anatawa12.fixRtm.api.IPermissionManager
 import com.anatawa12.fixRtm.asm.config.MainConfig
+import dev.architectury.platform.Platform
 import net.minecraft.commands.CommandSource
 import java.util.*
 import jp.ngt.ngtlib.util.PermissionManager as NGTPermissionManager
@@ -33,6 +34,9 @@ object PermissionManager : IPermissionManager() {
     fun registerBuiltinPermissions() {
         registerFixRtmPermissions()
         registerRTMPermissions()
+        // port: Loader.instance().activeModList (modId "mcte") -> FabricLoader (MCTE is part of this mod, "provides": ["mcte"])
+        if (Platform.isModLoaded("mcte"))
+            registerMCTEPermissions()
     }
 
     private fun registerFixRtmPermissions() {
@@ -49,5 +53,9 @@ object PermissionManager : IPermissionManager() {
         registerPermission("editRail")
         registerPermission("changeModel")
         registerPermission("editOrnament")
+    }
+
+    private fun registerMCTEPermissions() {
+        registerPermission("useEditor")
     }
 }

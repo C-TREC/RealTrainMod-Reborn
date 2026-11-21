@@ -16,8 +16,8 @@ package jp.ngt.rtm.electric;
 
 import com.anatawa12.fixRtm.rtm.block.BlockOrnamentMain;
 import jp.ngt.ngtlib.block.BlockArgHolder;
-import jp.ngt.ngtlib.block.LegacyBlockProps;
-import jp.ngt.ngtlib.block.LegacyMaterial;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyMaterial;
 import jp.ngt.ngtlib.item.ItemUtil;
 import jp.ngt.rtm.RTMItem;
 import jp.ngt.rtm.block.BlockMachineBase;
@@ -61,9 +61,9 @@ public class BlockTicketVendor extends BlockMachineBase {
             }
         } else {
             if (!player.isShiftKeyDown()) {
-                jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdTicketVendor, world, x, y, z);
+                tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdTicketVendor, world, x, y, z);
             } else {
-                jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdSelectTileEntityModel, world, x, y, z);
+                tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdSelectTileEntityModel, world, x, y, z);
             }
         }
 

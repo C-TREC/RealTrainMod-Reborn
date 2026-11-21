@@ -182,7 +182,7 @@ public final class EntityFreightCar extends EntityTrainBase implements Container
             return true;
         } else {
             if (!this.level().isClientSide) {
-                jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdFreightCar, player.level(), this.getId(), 0, 0);
+                tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdFreightCar, player.level(), this.getId(), 0, 0);
             }
             return true;
         }

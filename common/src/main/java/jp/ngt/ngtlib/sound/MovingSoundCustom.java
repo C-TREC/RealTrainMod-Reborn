@@ -15,7 +15,7 @@
 package jp.ngt.ngtlib.sound;
 
 import jp.ngt.ngtlib.io.ResourceLocationCustom;
-import jp.ngt.rtm.compat.pack.PackPaths;
+import tw.com.c_trec.rtmr.compat.pack.PackPaths;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.resources.sounds.AbstractSoundInstance;

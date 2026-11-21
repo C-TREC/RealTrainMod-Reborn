@@ -19,6 +19,7 @@ import jp.ngt.ngtlib.io.NGTText;
 import jp.ngt.ngtlib.io.ResourceLocationCustom;
 import jp.ngt.ngtlib.renderer.GLHelper;
 import jp.ngt.ngtlib.renderer.model.*;
+import tw.com.c_trec.rtmr.ngtlib.renderer.model.*;
 import jp.ngt.ngtlib.util.NGTUtilClient;
 
 import jp.ngt.rtm.modelpack.IResourceSelector;
@@ -30,7 +31,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import org.lwjgl.opengl.ARBShaderObjects;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 import java.io.IOException;
 import java.util.HashMap;

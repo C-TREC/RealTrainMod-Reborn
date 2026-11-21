@@ -13,7 +13,8 @@ architectury {
 	minecraft = rootProject.minecraft_version
 }
 
-subprojects {
+// the Minecraft subprojects (rtm-nashorn is a plain library)
+configure(subprojects.findAll { it.name != 'rtm-nashorn' }) {
 	apply plugin: 'dev.architectury.loom'
 
 	loom {
@@ -28,7 +29,7 @@ subprojects {
 
 allprojects {
 	apply plugin: 'java'
-	apply plugin: 'architectury-plugin'
+	if (it.name != 'rtm-nashorn') apply plugin: 'architectury-plugin'
 	apply plugin: 'maven-publish'
 	apply plugin: 'org.jetbrains.kotlin.jvm'
 

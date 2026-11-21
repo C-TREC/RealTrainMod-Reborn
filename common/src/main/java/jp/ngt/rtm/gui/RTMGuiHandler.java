@@ -14,8 +14,10 @@
 
 package jp.ngt.rtm.gui;
 
+import tw.com.c_trec.rtmr.gui.RTMGuiHandlerClient;
+
 import jp.ngt.rtm.RTMCore;
-import jp.ngt.rtm.compat.gui.IGuiHandler;
+import tw.com.c_trec.rtmr.compat.gui.IGuiHandler;
 import jp.ngt.rtm.entity.train.EntityFreightCar;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import net.minecraft.world.entity.Entity;
@@ -57,7 +59,7 @@ public class RTMGuiHandler implements IGuiHandler {
             if (tile instanceof jp.ngt.rtm.electric.TileEntityTicketVendor) {
                 return new jp.ngt.rtm.gui.vendor.ContainerTicketVendor(player.getInventory(), (jp.ngt.rtm.electric.TileEntityTicketVendor) tile);
             }
-        } else if (ID == jp.ngt.rtm.KaizGuiIds.guiIdRailItemSettings) {
+        } else if (ID == tw.com.c_trec.rtmr.KaizGuiIds.guiIdRailItemSettings) {
             // KaizPatchX behavior (user decision 2026-11-11): K rail item settings container
             return new ContainerRailItemSettings(player.getInventory());
         } else if (ID == RTMCore.guiIdNPC) {

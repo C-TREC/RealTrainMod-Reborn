@@ -73,7 +73,7 @@ object ScriptCompiledClassCache {
                 throw ClassNotFoundException(name)
             // port: 1.7.10 / 1.12.2 class names used by pack scripts (Nashorn gets them from NashornContextMixin). Rhino
             //  resolves Packages.x.y.Z with this loader's loadClass, so the class under its 1.20 name is returned here.
-            if (name != null) jp.ngt.rtm.compat.script.LegacyClassAliases.resolve(name)?.let { return it }
+            if (name != null) tw.com.c_trec.rtmr.compat.script.LegacyClassAliases.resolve(name)?.let { return it }
             val loaded = super.loadClass(name, resolve)
             if (loaded.name != name) {
                 invalids.add(name)

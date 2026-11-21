@@ -18,7 +18,7 @@ import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.rtm.modelpack.IResourceSelector;
 import jp.ngt.rtm.modelpack.ResourceType;
 import jp.ngt.rtm.modelpack.modelset.ModelSetBase;
-import jp.ngt.rtm.util.EntityPerfIndex;
+import tw.com.c_trec.rtmr.util.EntityPerfIndex;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
@@ -41,14 +41,14 @@ public final class CollisionHelper {
                     modelSet.getCollisionObj().syncCollisionObj(type, modelSet, this);
                 }
             };
-            com.anatawa12.fixRtm.rtm.modelpack.init.LoadThreads.lower(thread); // port (user decision 2026-11-13)
+            tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.lower(thread); // port (user decision 2026-11-13)
             thread.start();
         }
     }
 
     /**
      * 1.12 onCollison(GetCollisionBoxesEvent): event.getEntity() / getAabb() / getCollisionBoxesList().
-     * port: called from jp.ngt.rtm.mixin.CollisionPartsMixin with the box of Entity#collide (the entity box expanded by
+     * port: called from tw.com.c_trec.rtmr.mixin.CollisionPartsMixin with the box of Entity#collide (the entity box expanded by
      * the movement, as 1.12 World#getCollisionBoxes in Entity#move); the boxes added here join the collision shapes.
      */
     public void onCollison(Entity eventEntity, AABB box, List<AABB> aabbList) {

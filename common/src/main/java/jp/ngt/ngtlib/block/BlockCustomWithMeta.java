@@ -14,6 +14,8 @@
 
 package jp.ngt.ngtlib.block;
 
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
+
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;

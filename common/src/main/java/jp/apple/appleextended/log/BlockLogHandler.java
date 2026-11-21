@@ -15,7 +15,7 @@
 package jp.apple.appleextended.log;
 
 import jp.apple.appleextended.config.AppleConfig;
-import jp.ngt.rtm.platform.event.PlayerBlockBreakEvents;
+import tw.com.c_trec.rtmr.platform.event.PlayerBlockBreakEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -33,7 +33,7 @@ import net.minecraft.world.level.block.state.BlockState;
  *     the server (ForgeHooks#onPlaceItemIntoWorld, not for buckets) and, when the use returned SUCCESS, posted one
  *     PlaceEvent for a single change or one MultiPlaceEvent (a PlaceEvent of the first change) for several; the placed
  *     block is the state at that time. port: the same capture around {@code ItemStack#useOn} (mixin
- *     jp.apple.appleextended.mixin.ItemStackPlaceCaptureMixin / LevelSetBlockCaptureMixin), "SUCCESS" =
+ *     tw.com.c_trec.rtmr.appleextended.mixin.ItemStackPlaceCaptureMixin / LevelSetBlockCaptureMixin), "SUCCESS" =
  *     {@link InteractionResult#consumesAction()}.</li>
  * <li>BreakEvent: posted before a player breaks a block (not when the game mode forbids it). port: Fabric
  *     PlayerBlockBreakEvents.BEFORE, which never cancels here.</li>

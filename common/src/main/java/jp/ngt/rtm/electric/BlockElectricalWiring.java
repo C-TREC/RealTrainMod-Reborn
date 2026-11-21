@@ -18,7 +18,7 @@ import com.anatawa12.fixRtm.rtm.block.BlockOrnamentMain;
 import jp.ngt.ngtlib.block.BlockArgHolder;
 import jp.ngt.ngtlib.block.BlockContainerCustomWithMeta;
 import jp.ngt.ngtlib.block.BlockUtil;
-import jp.ngt.ngtlib.block.LegacyBlockProps;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
 import jp.ngt.rtm.RTMItem;
 import jp.ngt.rtm.item.ItemInstalledObject;
 import net.minecraft.core.BlockPos;

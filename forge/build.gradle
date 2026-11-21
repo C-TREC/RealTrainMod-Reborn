@@ -1,0 +1,179 @@
+// Forge loader part (Forge 47.x = Minecraft 1.20.1; NeoForge 1.20.1 loads Forge 47 mods): @Mod classes / Forge event glue
+// (jp.ngt.rtm.forge), META-INF/mods.toml, the dev runs (shared with fabric/: gradle/rtm-devruns.gradle) and the jar
+// forge/build/libs/rtm-forge-1201-<version>.jar (common classes shadowed in, remapped to SRG).
+plugins {
+	id 'com.github.johnrengelman.shadow'
+}
+
+architectury {
+	platformSetupLoomIde()
+	forge()
+}
+
+base {
+	archivesName = "${rootProject.archives_base_name}-forge-1201"
+}
+
+// The mixin configs (common's + the forge-only ones) are named in the jar manifest (MixinConfigs), which FML reads once
+// the mods are on the game layer, as in a production jar. Not loom.forge.mixinConfig: its "-mixin.config" arguments are
+// read at bootstrap, where the dev common jar (Architectury transformer, a mod of its own) is not visible yet.
+// Dev runs: src/main/resources/META-INF/MANIFEST.MF; jars: the same attribute below.
+def rtmMixinConfigs = "rtm.mixins.json,rtm.ae.mixins.json,rtm.fixrtm.mixins.json,mcte.mixins.json,rtm.forge.mixins.json,rtm.forge.devtest.mixins.json"
+
+configurations {
+	common
+	shadowCommon // common classes / resources go into this jar
+	compileClasspath.extendsFrom common
+	runtimeClasspath.extendsFrom common
+	developmentForge.extendsFrom common
+}
+
+// dev runs (run directory, -Prtm... self tests, chain): gradle/rtm-devruns.gradle, shared with fabric/
+apply from: rootProject.file('gradle/rtm-devruns.gradle')
+
+loom {
+	runs {
+		client {
+			rtmClientRun(delegate)
+		}
+		server {
+			rtmServerRun(delegate)
+		}
+	}
+}
+
+// The script runtimes with "FMLModType: GAMELIBRARY" added to their manifests (else Forge loads a jar-in-jar library
+// below the game layer: not transformed by mixins, game classes not visible), served from a local repository as
+// <group>:<name>-gamelib:<version> (jar-in-jar needs maven coordinates)
+def rtmGameLibs = ["com.anatawa12.sai:sai:0.0.2", "org.apache.groovy:groovy:4.0.27", "org.apache.groovy:groovy-jsr223:4.0.27"]
+def rtmGameLibRepo = layout.buildDirectory.dir("gamelib-repo").get().asFile
+
+repositories {
+	maven {
+		url rtmGameLibRepo
+		content { includeVersionByRegex(".*", ".*-gamelib", ".*") }
+	}
+	// Kotlin for Forge
+	maven {
+		url "https://thedarkcolour.github.io/KotlinForForge/"
+		content { includeGroup "thedarkcolour" }
+	}
+}
+
+rtmGameLibs.each { coord ->
+	def (g, a, v) = coord.split(':')
+	def dir = new File(rtmGameLibRepo, "${g.replace('.', '/')}/${a}-gamelib/${v}")
+	def out = new File(dir, "${a}-gamelib-${v}.jar")
+	if (out.exists()) return
+	def src = configurations.detachedConfiguration(dependencies.create(coord)).with { transitive = false; it }.resolve().first()
+	dir.mkdirs()
+	new java.util.jar.JarFile(src).withCloseable { jar ->
+		def mf = new java.util.jar.Manifest(jar.manifest ?: new java.util.jar.Manifest())
+		mf.mainAttributes.putValue("Manifest-Version", "1.0")
+		mf.mainAttributes.putValue("FMLModType", "GAMELIBRARY")
+		new java.util.jar.JarOutputStream(new FileOutputStream(out), mf).withCloseable { os ->
+			jar.entries().each { e ->
+				if (e.name.equalsIgnoreCase("META-INF/MANIFEST.MF")) return
+				os.putNextEntry(new java.util.jar.JarEntry(e.name))
+				if (!e.directory) jar.getInputStream(e).withCloseable { os << it }
+				os.closeEntry()
+			}
+		}
+	}
+	new File(dir, "${a}-gamelib-${v}.pom").text = """<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>
+<groupId>${g}</groupId><artifactId>${a}-gamelib</artifactId><version>${v}</version></project>
+"""
+}
+
+def kffNestedJars() {
+	def all = configurations.detachedConfiguration(dependencies.create("thedarkcolour:kotlinforforge:${rootProject.kotlin_for_forge_version}")).resolve().find { it.name.endsWith("-all.jar") }
+	def dir = layout.buildDirectory.dir("kff").get().asFile
+	copy {
+		from(zipTree(all)) { include "META-INF/jarjar/*.jar" }
+		into dir
+		eachFile { it.path = it.name }
+		includeEmptyDirs = false
+	}
+	return fileTree(dir) { include "*.jar" }.files
+}
+
+dependencies {
+	forge "net.minecraftforge:forge:${rootProject.minecraft_version}-${rootProject.forge_version}"
+	modApi "dev.architectury:architectury-forge:${rootProject.architectury_version}"
+	// Kotlin for Forge: the Kotlin runtime of the fixRTM / NGTLib Kotlin code (mods.toml dependency "kotlinforforge")
+	modImplementation "thedarkcolour:kotlinforforge:${rootProject.kotlin_for_forge_version}"
+	// dev runs: the KFF jar is found on the class path as a plain library, without its jar-in-jar mod (kffmod = mod id
+	// "kotlinforforge"), language provider and library; those three go on the class path themselves (in a game's mods/
+	// folder the KFF jar unpacks them)
+	runtimeOnly files(provider { kffNestedJars() })
+
+	common(project(path: ':common', configuration: 'namedElements')) { transitive false }
+	shadowCommon(project(path: ':common', configuration: 'transformProductionForge')) { transitive false }
+
+	// MixinExtras (@WrapOperation, @Local, ...): Fabric Loader ships it, Forge 47 does not -> jar-in-jar
+	compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:${rootProject.mixinextras_version}"))
+	implementation(include("io.github.llamalad7:mixinextras-forge:${rootProject.mixinextras_version}"))
+
+	// jar-in-jar script runtimes (see common/build.gradle) as Forge GAMELIBRARY jars (rtmGameLibs below): on the game
+	// layer, where pack scripts see the game classes and NashornContextMixin (legacy class names) can apply. Dev runs:
+	// the same jars on the class path (Forge's ClasspathLocator puts them on the game layer as well).
+	rtmGameLibs.each { coord ->
+		def (g, a, v) = coord.split(':')
+		include("${g}:${a}-gamelib:${v}")
+		runtimeOnly("${g}:${a}-gamelib:${v}")
+	}
+	// Nashorn: RTM's relocated copy (rtm-nashorn, a GAMELIBRARY already); Forge's own 15.3 serves its coremods
+	include(project(path: ":rtm-nashorn", configuration: "shadowRuntimeElements"))
+	runtimeOnly(project(path: ":rtm-nashorn", configuration: "shadowRuntimeElements"))
+
+	// REI on Forge: the @REIPluginClient annotation of tw.com.c_trec.rtmr.forge.compat.RTMReiPluginForge (compile-only, as in common)
+	modCompileOnly("me.shedaniel:RoughlyEnoughItems-api-forge:${rootProject.rei_version}") { transitive = false }
+	modCompileOnly("me.shedaniel:RoughlyEnoughItems-forge:${rootProject.rei_version}") { transitive = false }
+	modCompileOnly("mezz.jei:jei-${rootProject.minecraft_version}-common-api:${rootProject.jei_version}") { transitive = false }
+}
+
+processResources {
+	def version = project.version
+	inputs.property 'version', version
+
+	filesMatching('META-INF/mods.toml') {
+		expand 'version': version
+	}
+}
+
+shadowJar {
+	exclude 'fabric.mod.json'
+	exclude 'META-INF/MANIFEST.MF'
+	manifest { attributes('MixinConfigs': rtmMixinConfigs) }
+	exclude 'architectury.common.json'
+	configurations = [project.configurations.shadowCommon]
+	archiveClassifier = 'dev-shadow'
+}
+
+remapJar {
+	inputFile.set shadowJar.archiveFile
+	dependsOn shadowJar
+	archiveClassifier = null
+}
+
+jar {
+	exclude 'META-INF/MANIFEST.MF'
+	manifest { attributes('MixinConfigs': rtmMixinConfigs) }
+	archiveClassifier = 'dev'
+	from(rootProject.file('LICENSE')) {
+		rename { "${it}_rtm" }
+	}
+}
+
+sourcesJar {
+	def commonSources = project(':common').sourcesJar
+	dependsOn commonSources
+	from commonSources.archiveFile.map { zipTree(it) }
+}
+
+components.java {
+	withVariantsFromConfiguration(project.configurations.shadowRuntimeElements) {
+		skip()
+	}
+}

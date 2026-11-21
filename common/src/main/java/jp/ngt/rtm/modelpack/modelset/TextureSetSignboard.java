@@ -15,7 +15,7 @@
 package jp.ngt.rtm.modelpack.modelset;
 
 import jp.ngt.ngtlib.io.ResourceLocationCustom;
-import jp.ngt.rtm.compat.pack.PackPaths;
+import tw.com.c_trec.rtmr.compat.pack.PackPaths;
 import jp.ngt.rtm.modelpack.cfg.SignboardConfig;
 import net.minecraft.resources.ResourceLocation;
 import net.fabricmc.api.EnvType;

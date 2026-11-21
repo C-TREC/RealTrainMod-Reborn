@@ -38,7 +38,7 @@ public class ItemDecoration extends ItemCustom {
     @Override
     protected InteractionResultHolder<ItemStack> onItemRightClick(ItemArgHolder holder) {
         if (holder.getWorld().isClientSide) {
-            jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(holder.getPlayer(), jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdDecoration, holder.getWorld(), holder.getPlayer().getId(), 0, 0);
+            tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(holder.getPlayer(), jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdDecoration, holder.getWorld(), holder.getPlayer().getId(), 0, 0);
         }
         return holder.success();
     }

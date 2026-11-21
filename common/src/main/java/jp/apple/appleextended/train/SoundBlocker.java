@@ -22,7 +22,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 /**
  * Mutes RTM's standard joint sounds / notch (lever) sound when disabled in the config.
  * 1.12: PlaySoundEvent (posted for every sound about to play, name = path of the sound location) ->
- * setResultSound(null). port: mixin jp.apple.appleextended.mixin.SoundEnginePlayMixin at SoundEngine#play
+ * setResultSound(null). port: mixin tw.com.c_trec.rtmr.appleextended.mixin.SoundEnginePlayMixin at SoundEngine#play
  * (where queued / delayed sounds end up too, as 1.12 SoundManager#playSound).
  */
 @Environment(EnvType.CLIENT)

@@ -13,17 +13,17 @@
  */
 
 package jp.ngt.rtm.gui;
-import jp.ngt.rtm.compat.gui.LegacyGui;
+import tw.com.c_trec.rtmr.compat.gui.LegacyGui;
 
 import jp.ngt.ngtlib.util.NGTUtilClient;
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.RTMSound;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.sounds.SoundManager;
-import jp.ngt.rtm.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 @Environment(EnvType.CLIENT)
 public class GuiButtonDoor extends GuiButton {

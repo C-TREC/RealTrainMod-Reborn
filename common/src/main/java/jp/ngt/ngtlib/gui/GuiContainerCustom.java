@@ -15,12 +15,12 @@
 package jp.ngt.ngtlib.gui;
 
 import com.anatawa12.fixRtm.ngtlib.gui.GUINumberFieldCustom;
-import jp.ngt.rtm.compat.gui.GuiTextField;
-import jp.ngt.rtm.compat.gui.GuiContainer;
-import jp.ngt.rtm.compat.gui.LegacyContainer;
+import tw.com.c_trec.rtmr.compat.gui.GuiTextField;
+import tw.com.c_trec.rtmr.compat.gui.GuiContainer;
+import tw.com.c_trec.rtmr.compat.gui.LegacyContainer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.Keyboard;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Keyboard;
 
 import java.io.IOException;
 import java.util.ArrayList;

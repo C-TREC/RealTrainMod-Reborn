@@ -8,14 +8,15 @@
 	"license": "LicenseRef-RTM",
 	"icon": "assets/rtm/icon.png",
 	"environment": "*",
+	"provides": ["mcte"],
 	"entrypoints": {
-		"main": ["jp.ngt.rtm.fabric.RTMFabric"],
-		"client": ["jp.ngt.rtm.fabric.RTMFabricClient"],
-		"modmenu": ["jp.ngt.rtm.client.RTMModMenu"],
-		"jei_mod_plugin": ["jp.ngt.rtm.compat.jei.RTMJeiPlugin"],
-		"rei_client": ["jp.ngt.rtm.compat.rei.RTMReiPlugin"]
+		"main": ["tw.com.c_trec.rtmr.fabric.RTMFabric"],
+		"client": ["tw.com.c_trec.rtmr.fabric.RTMFabricClient"],
+		"modmenu": ["tw.com.c_trec.rtmr.client.RTMModMenu"],
+		"jei_mod_plugin": ["tw.com.c_trec.rtmr.compat.jei.RTMJeiPlugin"],
+		"rei_client": ["tw.com.c_trec.rtmr.compat.rei.RTMReiPlugin"]
 	},
-	"mixins": ["rtm.mixins.json", "rtm.ae.mixins.json", "rtm.fixrtm.mixins.json"],
+	"mixins": ["rtm.mixins.json", "rtm.ae.mixins.json", "rtm.fixrtm.mixins.json", "mcte.mixins.json", "rtm.devtest.mixins.json", "rtm.fabric.mixins.json"],
 	"depends": {
 		"fabricloader": ">=0.15.0",
 		"minecraft": "1.20.1",

@@ -1,9 +1,9 @@
 package jp.ngt.rtm.gui.dataform
 
 import jp.kaiz.kaizpatch.gui.GuiButtonWithScrollingListBox
-import jp.ngt.rtm.compat.gui.GuiButton
-import jp.ngt.rtm.compat.gui.LegacyGui
-import jp.ngt.rtm.compat.gui.ScaledResolution
+import tw.com.c_trec.rtmr.compat.gui.GuiButton
+import tw.com.c_trec.rtmr.compat.gui.LegacyGui
+import tw.com.c_trec.rtmr.compat.gui.ScaledResolution
 import net.fabricmc.api.EnvType
 import net.fabricmc.api.Environment
 import net.minecraft.client.Minecraft

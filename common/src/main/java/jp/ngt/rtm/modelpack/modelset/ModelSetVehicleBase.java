@@ -14,7 +14,7 @@
 
 package jp.ngt.rtm.modelpack.modelset;
 
-import jp.ngt.rtm.compat.pack.PackPaths;
+import tw.com.c_trec.rtmr.compat.pack.PackPaths;
 import jp.ngt.rtm.modelpack.ModelPackManager;
 import jp.ngt.rtm.modelpack.cfg.VehicleBaseConfig;
 import jp.ngt.rtm.render.BasicVehiclePartsRenderer;
@@ -63,7 +63,7 @@ public abstract class ModelSetVehicleBase<T extends VehicleBaseConfig> extends M
 
             this.buttonTexture = PackPaths.toMinecraft(ModelPackManager.INSTANCE.getResource(cfg.buttonTexture));
             this.rollsignTexture = cfg.rollsignTexture == null ? null : PackPaths.toMinecraft(ModelPackManager.INSTANCE.getResource(cfg.rollsignTexture));
-            jp.ngt.rtm.compat.pack.PackTextures.notePreload(this.rollsignTexture); // port (async pack textures): preload candidate
+            tw.com.c_trec.rtmr.compat.pack.PackTextures.notePreload(this.rollsignTexture); // port (async pack textures): preload candidate
 
             if (this.cfg.soundScriptPath != null) {
                 this.soundSE = ScriptLoader.load(this.getConfig().soundScriptPath);

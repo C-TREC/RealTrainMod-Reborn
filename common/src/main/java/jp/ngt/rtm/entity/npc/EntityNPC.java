@@ -14,6 +14,8 @@
 
 package jp.ngt.rtm.entity.npc;
 
+import tw.com.c_trec.rtmr.entity.npc.NPCGuns;
+
 import com.anatawa12.fixRtm.rtm.entity.npc.EntityNPCKt;
 import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.ngtlib.math.NGTMath;
@@ -61,7 +63,7 @@ import java.util.List;
 
 /**
  * 1.12 EntityNPC (EntityTameable) on a 1.20 {@link TamableAnimal}. The 1.12 AI tasks are 1.20 goals (see {@link Role},
- * {@link jp.ngt.rtm.entity.ai.LegacyEntityAIBase}); NBT keys as in 1.12 (State, Inventory, menu).
+ * {@link tw.com.c_trec.rtmr.entity.ai.LegacyEntityAIBase}); NBT keys as in 1.12 (State, Inventory, menu).
  * <p>
  * 1.12 → 1.20 names: onUpdate = {@link #tick()}, onLivingUpdate = {@link #aiStep()}, readFromNBT = {@link #load},
  * read/writeEntityToNBT = read/addAdditionalSaveData, attackEntityFrom = {@link #hurt}, attackEntityAsMob =
@@ -396,7 +398,7 @@ public class EntityNPC extends TamableAnimal implements IResourceSelector<ModelS
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (!this.level().isClientSide) {
-            jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(player, RTMCore.MODID, RTMCore.guiIdNPC, this.level(), this.getId(), 0, 0);
+            tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(player, RTMCore.MODID, RTMCore.guiIdNPC, this.level(), this.getId(), 0, 0);
         }
         return InteractionResult.CONSUME; // 1.12 true: handled, no arm swing (as EntityBogie)
     }

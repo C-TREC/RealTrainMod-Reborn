@@ -14,6 +14,8 @@
 
 package jp.ngt.rtm.block.tileentity;
 
+import tw.com.c_trec.rtmr.block.tileentity.MirrorWorldRenderer;
+
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import jp.ngt.ngtlib.block.EnumFace;

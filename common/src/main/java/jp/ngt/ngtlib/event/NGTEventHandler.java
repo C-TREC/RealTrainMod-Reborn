@@ -20,9 +20,9 @@ import jp.ngt.ngtlib.protection.ProtectionManager;
 import dev.architectury.event.events.common.LifecycleEvent;
 import dev.architectury.event.EventResult;
 import dev.architectury.event.events.common.InteractionEvent;
-import jp.ngt.rtm.platform.event.PlayerBlockBreakEvents;
-import jp.ngt.rtm.platform.event.UseBlockCallback;
-import jp.ngt.rtm.platform.event.ServerPlayConnectionEvents;
+import tw.com.c_trec.rtmr.platform.event.PlayerBlockBreakEvents;
+import tw.com.c_trec.rtmr.platform.event.UseBlockCallback;
+import tw.com.c_trec.rtmr.platform.event.ServerPlayConnectionEvents;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -36,7 +36,7 @@ import net.minecraft.world.phys.Vec3;
  * <ul>
  *   <li>WorldTickEvent / ClientTickEvent (TickProcessQueue): NGTCore#preInit / RTMClient (already there).</li>
  *   <li>ClientConnectedToServerEvent: {@link NGTEventHandlerClient}.</li>
- *   <li>EntityInteract / AttackEntityEvent: {@code jp.ngt.rtm.mixin.NGTPlayerEventsMixin} at the same places as Forge
+ *   <li>EntityInteract / AttackEntityEvent: {@code tw.com.c_trec.rtmr.mixin.NGTPlayerEventsMixin} at the same places as Forge
  *       (Player#interactOn / Player#attack, client after the packet was sent, and server), which the Fabric
  *       entity callbacks are not (they run on the client before the packet, so a key click would never reach the
  *       server).</li>

@@ -4,7 +4,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * Prints the constant block of {@code jp.ngt.ngtlib.renderer.compat.GL11}: every public static final field of
+ * Prints the constant block of {@code tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11}: every public static final field of
  * LWJGL3 {@code org.lwjgl.opengl.GL11} (its own and the ones inherited from GL11C), redeclared.
  * <p>
  * Why: Nashorn (dynalink) shows a class's own static members only, so a script's {@code GL11.GL_TEXTURE_2D} on the

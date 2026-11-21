@@ -14,7 +14,7 @@
 
 package jp.ngt.rtm.modelpack.modelset;
 
-import jp.ngt.rtm.compat.pack.PackPaths;
+import tw.com.c_trec.rtmr.compat.pack.PackPaths;
 import jp.ngt.rtm.modelpack.ModelPackManager;
 import jp.ngt.rtm.modelpack.cfg.FirearmConfig;
 import jp.ngt.rtm.render.ModelObject;

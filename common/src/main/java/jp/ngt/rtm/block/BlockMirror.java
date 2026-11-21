@@ -16,8 +16,8 @@ package jp.ngt.rtm.block;
 
 import jp.ngt.ngtlib.block.BlockContainerCustomWithMeta;
 import jp.ngt.ngtlib.block.BlockUtil;
-import jp.ngt.ngtlib.block.LegacyBlockProps;
-import jp.ngt.ngtlib.block.LegacyMaterial;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyMaterial;
 import jp.ngt.rtm.block.tileentity.TileEntityMirror;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;

@@ -55,7 +55,7 @@ object GeneratedResourcePack {
 
     /**
      * port: the generated file at [path] of the fix-rtm domain, or null. Called by
-     * jp.ngt.rtm.compat.pack.RTMPackResources; computed once per session (1.12: once per resource reload).
+     * tw.com.c_trec.rtmr.compat.pack.RTMPackResources; computed once per session (1.12: once per resource reload).
      */
     @JvmStatic
     fun getGeneratedFile(namespace: String, path: String, reader: Reader): ByteArray? {

@@ -14,6 +14,8 @@
 
 package jp.ngt.ngtlib.item;
 
+import tw.com.c_trec.rtmr.ngtlib.item.IItemBlockMeta;
+
 import jp.ngt.ngtlib.util.NGTRegHandler;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;

@@ -14,12 +14,14 @@
 
 package jp.ngt.rtm.entity.npc;
 
+import tw.com.c_trec.rtmr.entity.npc.NPCGuns;
+
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import jp.ngt.ngtlib.renderer.compat.GL11;
-import jp.ngt.ngtlib.renderer.compat.LegacyGL;
-import jp.ngt.ngtlib.renderer.compat.MinecraftForgeClient;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.MinecraftForgeClient;
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.entity.vehicle.RenderVehicleBase;
 import jp.ngt.rtm.modelpack.modelset.ModelSetNPC;

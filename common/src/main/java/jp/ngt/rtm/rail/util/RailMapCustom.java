@@ -49,7 +49,7 @@ public final class RailMapCustom extends RailMap {
     }
 
     public static String getDefaultArgs(ScriptEngine se) {
-        return (String) ScriptUtil.doScriptFunction(se, "getDefaultArgs");
+        return (String) ScriptUtil.callSafely(se, "getDefaultArgs", "");
     }
 
     @Override
@@ -62,40 +62,54 @@ public final class RailMapCustom extends RailMap {
         return this.endRP;
     }
 
+    /**
+     * port (user decision 2026-11-22): the shape script's answer; a script that fails (or answers nothing) leaves the
+     * rail a plain one between its two ends (reported once) instead of crashing the game
+     */
+    private Object shape(String func, Object... args) {
+        return ScriptUtil.callSafely(this.script, func, null, args);
+    }
+
+    private RailMapBasic plain;
+
+    private RailMapBasic plain() {
+        if (this.plain == null) this.plain = new RailMapBasic(this.startRP, this.endRP);
+        return this.plain;
+    }
+
     @Override
     public double getLength() {
-        return (double) ScriptUtil.doScriptFunction(this.script, "getLength");
+        return this.shape("getLength") instanceof Number n ? n.doubleValue() : this.plain().getLength();
     }
 
     @Override
     public int getNearlestPoint(int split, double x, double z) {
-        return (int) ScriptUtil.doScriptFunction(this.script, "getNearlestPoint", split, x, z);
+        return this.shape("getNearlestPoint", split, x, z) instanceof Number n ? n.intValue() : this.plain().getNearlestPoint(split, x, z);
     }
 
     @Override
     public double[] getRailPos(int split, int index) {
-        return (double[]) ScriptUtil.doScriptFunction(this.script, "getPos", split, index);
+        return this.shape("getPos", split, index) instanceof double[] d ? d : this.plain().getRailPos(split, index);
     }
 
     @Override
     public double getRailHeight(int split, int index) {
-        return (double) ScriptUtil.doScriptFunction(this.script, "getHeight", split, index);
+        return this.shape("getHeight", split, index) instanceof Number n ? n.doubleValue() : this.plain().getRailHeight(split, index);
     }
 
     @Override
     public float getRailYaw(int split, int index) {
-        float yaw = (float) ScriptUtil.doScriptFunction(this.script, "getYaw", split, index);
-        return yaw + this.startRP.anchorYaw;
+        return this.shape("getYaw", split, index) instanceof Number n ? n.floatValue() + this.startRP.anchorYaw : this.plain().getRailYaw(split, index);
     }
 
     @Override
     public float getRailPitch(int split, int index) {
-        return (float) ScriptUtil.doScriptFunction(this.script, "getPitch", split, index);
+        return this.shape("getPitch", split, index) instanceof Number n ? n.floatValue() : this.plain().getRailPitch(split, index);
     }
 
     @Override
     public float getRailRoll(int split, int index) {
-        return (float) ScriptUtil.doScriptFunction(this.script, "getRoll", split, index);
+        return this.shape("getRoll", split, index) instanceof Number n ? n.floatValue() : this.plain().getRailRoll(split, index);
     }
 
 }

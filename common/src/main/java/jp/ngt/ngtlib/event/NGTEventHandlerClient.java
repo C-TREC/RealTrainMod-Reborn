@@ -19,7 +19,7 @@ import jp.ngt.ngtlib.util.NGTUtil;
 import jp.ngt.ngtlib.util.VersionChecker;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.rtm.platform.client.ClientPlayConnectionEvents;
+import tw.com.c_trec.rtmr.platform.client.ClientPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;

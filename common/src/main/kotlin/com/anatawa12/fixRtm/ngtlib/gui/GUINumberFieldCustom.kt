@@ -5,9 +5,9 @@
 package com.anatawa12.fixRtm.ngtlib.gui
 
 import jp.ngt.ngtlib.gui.GuiTextFieldCustom
-import jp.ngt.rtm.compat.gui.FontRenderer
-import jp.ngt.rtm.compat.gui.GuiScreen
-import jp.ngt.rtm.compat.gui.GuiTextField
+import tw.com.c_trec.rtmr.compat.gui.FontRenderer
+import tw.com.c_trec.rtmr.compat.gui.GuiScreen
+import tw.com.c_trec.rtmr.compat.gui.GuiTextField
 import kotlin.math.max
 import kotlin.math.min
 

@@ -16,16 +16,16 @@ package jp.ngt.ngtlib.renderer.media;
 
 
 import com.mojang.blaze3d.platform.NativeImage;
-import jp.ngt.ngtlib.renderer.compat.BufferBuilder;
-import jp.ngt.ngtlib.renderer.compat.DefaultVertexFormats;
-import jp.ngt.ngtlib.renderer.compat.GL11;
-import jp.ngt.ngtlib.renderer.compat.GlStateManager;
-import jp.ngt.ngtlib.renderer.compat.Tessellator;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.BufferBuilder;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.DefaultVertexFormats;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GlStateManager;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Tessellator;
 import jp.ngt.ngtlib.util.NGTUtil;
 import jp.ngt.ngtlib.util.NGTUtilClient;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.rtm.platform.client.ClientPlayConnectionEvents;
+import tw.com.c_trec.rtmr.platform.client.ClientPlayConnectionEvents;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.MapColor;

@@ -14,9 +14,9 @@
 
 package jp.ngt.ngtlib.util;
 
-import jp.ngt.ngtlib.block.ISubBlocks;
-import jp.ngt.ngtlib.block.ITickableTileEntity;
-import jp.ngt.ngtlib.item.ICreativeSubItems;
+import tw.com.c_trec.rtmr.ngtlib.block.ISubBlocks;
+import tw.com.c_trec.rtmr.ngtlib.block.ITickableTileEntity;
+import tw.com.c_trec.rtmr.ngtlib.item.ICreativeSubItems;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -82,13 +82,13 @@ public class NGTRegHandler {
                                                Function<Block, ? extends BlockItem> itemFactory, String modID) {
         checkName(name);
         INSTANCE.blocks.add(block);
-        jp.ngt.rtm.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.BLOCK, new ResourceLocation(modID, name), block);
+        tw.com.c_trec.rtmr.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.BLOCK, new ResourceLocation(modID, name), block);
         UNLOCALIZED.put(block, "tile." + unlocalizedName);
 
         BlockItem item = itemFactory != null ? itemFactory.apply(block) : new BlockItem(block, new Item.Properties());
         INSTANCE.items.add(item);
-        // Items.registerBlock also fills Item.BY_BLOCK (Block#asItem)
-        Items.registerBlock(item);
+        // Items.registerBlock: the item under the block's id, Item.BY_BLOCK (Block#asItem)
+        tw.com.c_trec.rtmr.platform.RtmRegistry.registerBlockItem(new ResourceLocation(modID, name), item);
         // 1.12 ItemBlock#getUnlocalizedName returns the block's ("tile." + name); the item tab is the block's
         UNLOCALIZED.put(item, "tile." + unlocalizedName);
         if (tab != null) {
@@ -100,7 +100,7 @@ public class NGTRegHandler {
     public static <T extends Item> T register(T item, String name, String unlocalizedName, CreativeModeTab tab, String modID) {
         checkName(name);
         INSTANCE.items.add(item);
-        jp.ngt.rtm.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.ITEM, new ResourceLocation(modID, name), item);
+        tw.com.c_trec.rtmr.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.ITEM, new ResourceLocation(modID, name), item);
         UNLOCALIZED.put(item, "item." + unlocalizedName);
         if (tab != null) {
             TABS.put(item, tab);
@@ -116,7 +116,7 @@ public class NGTRegHandler {
     public static <T extends BlockEntity> BlockEntityType<T> registerTileEntity(Class<T> clazz, BlockEntityType.BlockEntitySupplier<T> factory,
                                                                                String key, String modID, Block... blocks) {
         BlockEntityType<T> type = BlockEntityType.Builder.<T>of(factory, blocks).build(null);
-        jp.ngt.rtm.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.BLOCK_ENTITY_TYPE, new ResourceLocation(modID, key.toLowerCase()), type);
+        tw.com.c_trec.rtmr.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.BLOCK_ENTITY_TYPE, new ResourceLocation(modID, key.toLowerCase()), type);
         TILE_TYPES.put(clazz, type);
         if (ITickableTileEntity.class.isAssignableFrom(clazz)) {
             TICKING.add(type);
@@ -183,9 +183,9 @@ public class NGTRegHandler {
     public static <T extends net.minecraft.world.entity.Entity> net.minecraft.world.entity.EntityType<T> register(Class<T> clazz,
             net.minecraft.world.entity.EntityType.EntityFactory<T> factory, String regName, String name, int id, int range,
             int freq, boolean velUpdate, String modID, float width, float height) {
-        net.minecraft.world.entity.EntityType<T> type = jp.ngt.rtm.platform.RtmPlatform.entityType(factory,
+        net.minecraft.world.entity.EntityType<T> type = tw.com.c_trec.rtmr.platform.RtmPlatform.entityType(factory,
                 net.minecraft.world.entity.EntityDimensions.scalable(width, height), range, freq, velUpdate, true);
-        jp.ngt.rtm.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.ENTITY_TYPE, new ResourceLocation(modID, regName), type);
+        tw.com.c_trec.rtmr.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.ENTITY_TYPE, new ResourceLocation(modID, regName), type);
         ENTITY_TYPES.put(clazz, type);
         return type;
     }

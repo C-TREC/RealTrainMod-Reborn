@@ -213,7 +213,7 @@ public class EntityTrolley extends Minecart implements IResourceSelector {
     public InteractionResult interact(Player player, InteractionHand hand) {
         if (player.isShiftKeyDown()) {
             if (this.level().isClientSide) {
-                jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(player, RTMCore.MODID, RTMCore.guiIdSelectEntityModel, player.level(), this.getId(), 0, 0);
+                tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(player, RTMCore.MODID, RTMCore.guiIdSelectEntityModel, player.level(), this.getId(), 0, 0);
             }
             return InteractionResult.CONSUME; // 1.12 true
         }

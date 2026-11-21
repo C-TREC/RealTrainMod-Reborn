@@ -19,7 +19,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import jp.ngt.rtm.item.ItemWithModel;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.rtm.platform.client.RtmClientPlatform;
+import tw.com.c_trec.rtmr.platform.client.RtmClientPlatform;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -49,7 +49,7 @@ public class CustomIconItemStackRenderer implements RtmClientPlatform.DynamicIte
         if (tex == null) {
             return;
         }
-        tex = jp.ngt.rtm.compat.pack.PackPaths.toMinecraft(tex);
+        tex = tw.com.c_trec.rtmr.compat.pack.PackPaths.toMinecraft(tex);
 
         VertexConsumer buffer = vertexConsumers.getBuffer(RenderType.entityTranslucent(tex));
         Matrix4f m = matrices.last().pose();

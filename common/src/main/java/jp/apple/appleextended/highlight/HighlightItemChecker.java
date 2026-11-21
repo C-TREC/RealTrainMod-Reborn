@@ -17,6 +17,7 @@ package jp.apple.appleextended.highlight;
 import jp.ngt.ngtlib.item.ItemUtil;
 import jp.ngt.rtm.item.ItemInstalledObject;
 import jp.ngt.rtm.item.ItemWire;
+import jp.ngt.mcte.item.ItemMiniature;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.world.entity.player.Player;
@@ -66,8 +67,8 @@ public class HighlightItemChecker {
                 == ItemInstalledObject.IstlObjType.LIGHT;
     }
 
-    public static boolean isItemBlockTrainModel(ItemStack stack) {
+    public static boolean isMiniatureItem(ItemStack stack) {
         if (stack.isEmpty()) return false;
-        return stack.getItem() instanceof jp.apple.appleextended.item.ItemBlockTrainModel;
+        return stack.getItem() instanceof ItemMiniature;
     }
 }

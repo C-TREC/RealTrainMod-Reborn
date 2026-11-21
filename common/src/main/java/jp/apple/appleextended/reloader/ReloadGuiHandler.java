@@ -16,8 +16,8 @@ package jp.apple.appleextended.reloader;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.rtm.platform.client.ScreenEvents;
-import jp.ngt.rtm.platform.client.Screens;
+import tw.com.c_trec.rtmr.platform.client.ScreenEvents;
+import tw.com.c_trec.rtmr.platform.client.Screens;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;

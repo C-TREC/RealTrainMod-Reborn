@@ -45,4 +45,4 @@ tools/mappings/
 release/
 
 # optional compile-time mod jars (MTR for the MTR rail compat, see build.gradle)
-libs/
+/libs/

@@ -19,7 +19,7 @@ import jp.ngt.ngtlib.io.FileType;
 import jp.ngt.ngtlib.io.NGTFileLoader;
 import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.ngtlib.renderer.model.EncryptedModel;
-import jp.ngt.rtm.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.world.entity.player.Player;
 import net.fabricmc.api.EnvType;

@@ -18,7 +18,7 @@ import java.util.function.Predicate;
 import jp.ngt.rtm.entity.train.parts.EntityFloor;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import net.minecraft.world.entity.Entity;
-import jp.ngt.rtm.entity.ai.LegacyEntityAIBase;
+import tw.com.c_trec.rtmr.entity.ai.LegacyEntityAIBase;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 

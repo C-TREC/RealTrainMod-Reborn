@@ -14,9 +14,9 @@
 
 package jp.ngt.rtm.entity;
 
-import jp.ngt.ngtlib.renderer.compat.GL11;
-import jp.ngt.ngtlib.renderer.compat.LegacyEntityRenderer;
-import jp.ngt.ngtlib.renderer.compat.MinecraftForgeClient;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyEntityRenderer;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.MinecraftForgeClient;
 import jp.ngt.rtm.modelpack.cfg.MachineConfig;
 import jp.ngt.rtm.modelpack.modelset.ModelSetMachine;
 import net.fabricmc.api.EnvType;

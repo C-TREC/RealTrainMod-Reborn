@@ -4,8 +4,8 @@ package jp.ngt.rtm.gui.dataform
 
 import net.fabricmc.api.EnvType
 import net.fabricmc.api.Environment
-import jp.ngt.rtm.compat.gui.GuiScreen
-import jp.ngt.rtm.compat.gui.GuiTextField
+import tw.com.c_trec.rtmr.compat.gui.GuiScreen
+import tw.com.c_trec.rtmr.compat.gui.GuiTextField
 import kotlin.math.max
 import kotlin.math.min
 

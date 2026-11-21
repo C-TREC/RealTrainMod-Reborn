@@ -22,7 +22,7 @@ import jp.ngt.rtm.modelpack.modelset.ModelSetVehicleBase;
 import net.minecraft.world.entity.Entity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 import java.util.ArrayList;
 import java.util.Arrays;

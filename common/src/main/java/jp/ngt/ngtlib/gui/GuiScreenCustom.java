@@ -16,15 +16,15 @@ package jp.ngt.ngtlib.gui;
 
 import com.anatawa12.fixRtm.ngtlib.gui.GUINumberFieldCustom;
 import jp.ngt.ngtlib.util.NGTUtilClient;
-import jp.ngt.rtm.compat.gui.GuiButton;
-import jp.ngt.rtm.compat.gui.GuiScreen;
-import jp.ngt.rtm.compat.gui.GuiTextField;
-import jp.ngt.ngtlib.renderer.compat.GlStateManager;
-import jp.ngt.ngtlib.renderer.compat.RenderHelper;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiScreen;
+import tw.com.c_trec.rtmr.compat.gui.GuiTextField;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GlStateManager;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderHelper;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.Keyboard;
-import jp.ngt.ngtlib.renderer.compat.Mouse;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Keyboard;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Mouse;
 
 import java.io.IOException;
 import java.util.ArrayList;

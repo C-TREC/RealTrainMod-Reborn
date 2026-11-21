@@ -22,7 +22,7 @@ import jp.ngt.rtm.item.ItemGun.GunType;
 import jp.ngt.rtm.entity.vehicle.VehicleType;
 import jp.ngt.rtm.item.ItemInstalledObject.IstlObjType;
 import jp.ngt.ngtlib.item.ItemUtil;
-import jp.ngt.ngtlib.item.craft.LegacyIngredient;
+import tw.com.c_trec.rtmr.ngtlib.item.craft.LegacyIngredient;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;

@@ -14,7 +14,7 @@
 
 package jp.ngt.ngtlib.renderer.model;
 
-import jp.ngt.rtm.compat.pack.PackPaths;
+import tw.com.c_trec.rtmr.compat.pack.PackPaths;
 import jp.ngt.rtm.modelpack.ModelPackManager;
 import net.minecraft.resources.ResourceLocation;
 import net.fabricmc.api.EnvType;
@@ -52,9 +52,9 @@ public class TextureSet {
             this.subTextures = null;
         }
         // port (async pack textures): candidates of the texture preload (rtm.cfg Model / preloadTextures)
-        jp.ngt.rtm.compat.pack.PackTextures.notePreload(mat.texture);
+        tw.com.c_trec.rtmr.compat.pack.PackTextures.notePreload(mat.texture);
         if (this.subTextures != null) {
-            for (ResourceLocation rl : this.subTextures) jp.ngt.rtm.compat.pack.PackTextures.notePreload(rl);
+            for (ResourceLocation rl : this.subTextures) tw.com.c_trec.rtmr.compat.pack.PackTextures.notePreload(rl);
         }
     }
 }

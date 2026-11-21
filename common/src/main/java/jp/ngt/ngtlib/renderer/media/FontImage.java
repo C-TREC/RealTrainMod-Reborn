@@ -169,7 +169,7 @@ public class FontImage {
         if (this.pendingImage != null) {
             this.upload();
         }
-        jp.ngt.ngtlib.renderer.compat.GlStateManager.bindTexture(this.textureId);
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.GlStateManager.bindTexture(this.textureId);
     }
 
     //キャッシュの内容どうするか?

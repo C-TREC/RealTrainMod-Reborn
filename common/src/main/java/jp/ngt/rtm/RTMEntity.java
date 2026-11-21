@@ -21,6 +21,7 @@ import jp.ngt.rtm.entity.EntityTrainDetector;
 import jp.ngt.rtm.entity.npc.EntityMotorman;
 import jp.ngt.rtm.entity.npc.EntityNPC;
 import jp.ngt.rtm.entity.train.*;
+import tw.com.c_trec.rtmr.entity.train.*;
 import jp.ngt.rtm.entity.train.parts.EntityFloor;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -72,7 +73,7 @@ public final class RTMEntity {
         dev.architectury.registry.level.entity.EntityAttributeRegistry.register(() -> MOTORMAN, EntityNPC::createAttributes);
         NPC = NGTRegHandler.register(EntityNPC.class, EntityNPC::new, "npc", "RTM.E.NPC", getNextId(), RANGE, 3, true, RTMCore.MODID, 0.6F, 1.8F);
         dev.architectury.registry.level.entity.EntityAttributeRegistry.register(() -> NPC, EntityNPC::createAttributes);
-        jp.ngt.rtm.entity.npc.NPCGuns.init();
+        tw.com.c_trec.rtmr.entity.npc.NPCGuns.init();
 
         ATC = NGTRegHandler.register(EntityATC.class, EntityATC::new, "atc", "RTM.E.ATC", getNextId(), 160, FREQ_INSTALLED, false, RTMCore.MODID, 1.0F, 0.0625F);
         TRAIN_DETECTOR = NGTRegHandler.register(EntityTrainDetector.class, EntityTrainDetector::new, "train_detector", "RTM.E.TrainDetector", getNextId(), 160, FREQ_INSTALLED, false, RTMCore.MODID, 1.0F, 0.0625F);

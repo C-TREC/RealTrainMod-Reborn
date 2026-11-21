@@ -2,9 +2,9 @@ package jp.ngt.rtm.gui;
 
 import com.anatawa12.fixRtm.ngtlib.gui.GUINumberFieldCustom;
 import jp.ngt.ngtlib.gui.GuiScreenCustom;
-import jp.ngt.ngtlib.renderer.compat.Keyboard;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Keyboard;
 import jp.ngt.rtm.RTMCore;
-import jp.ngt.rtm.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
 import jp.ngt.rtm.item.ItemBlockMarker;
 import jp.ngt.rtm.network.PacketMarkerItemSettings;
 import net.fabricmc.api.EnvType;

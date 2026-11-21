@@ -14,9 +14,9 @@
 
 package jp.ngt.rtm.gui;
 
-import jp.ngt.rtm.compat.gui.LegacyGuiHandler;
+import tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
-import jp.ngt.rtm.mixin.AbstractContainerMenuAccessor;
+import tw.com.c_trec.rtmr.mixin.AbstractContainerMenuAccessor;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;

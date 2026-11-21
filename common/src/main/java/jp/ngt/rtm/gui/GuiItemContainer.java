@@ -14,9 +14,9 @@
 
 package jp.ngt.rtm.gui;
 
-import jp.ngt.ngtlib.renderer.compat.GL11;
-import jp.ngt.rtm.compat.gui.GuiContainer;
-import jp.ngt.rtm.compat.gui.LegacyGui;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.compat.gui.GuiContainer;
+import tw.com.c_trec.rtmr.compat.gui.LegacyGui;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.resources.language.I18n;

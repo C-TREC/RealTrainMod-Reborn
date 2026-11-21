@@ -79,6 +79,11 @@ public final class MPLAdButton extends JButton {
      * jsonから広告を取得
      */
     private Advertisement[] getAds() {
+        // dev-only (self-test chains, -Drtm.noAds): no ad instead of waiting for the network (a slow dropbox answer
+        // held a pack reload for 5 minutes)
+        if (Boolean.getBoolean("rtm.noAds")) {
+            return null;
+        }
         try {
             URL url = new URL(RTMCore.AD_URL);
             String json = NGTText.append(NGTText.readTextL(url.openStream(), ""), true);

@@ -14,8 +14,8 @@
 
 package jp.ngt.rtm.entity.train.parts;
 
-import jp.ngt.ngtlib.renderer.compat.model.ModelBase;
-import jp.ngt.ngtlib.renderer.compat.model.ModelRenderer;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.model.ModelBase;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.model.ModelRenderer;
 import net.minecraft.world.entity.Entity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;

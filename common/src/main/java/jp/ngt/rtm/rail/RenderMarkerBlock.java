@@ -14,7 +14,7 @@
 
 package jp.ngt.rtm.rail;
 
-import jp.ngt.ngtlib.renderer.compat.Mouse;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Mouse;
 
 import com.anatawa12.fixRtm.asm.config.MainConfig;
 import jp.ngt.ngtlib.block.BlockUtil;
@@ -34,7 +34,7 @@ import jp.ngt.rtm.rail.util.RailMap;
 import jp.ngt.rtm.rail.util.RailPosition;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.client.Minecraft;
-import jp.ngt.ngtlib.renderer.compat.TileEntitySpecialRenderer;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.TileEntitySpecialRenderer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -45,7 +45,7 @@ import jp.ngt.ngtlib.renderer.NGTRenderHelper;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 import org.lwjgl.opengl.GL12;
 
 @Environment(EnvType.CLIENT)

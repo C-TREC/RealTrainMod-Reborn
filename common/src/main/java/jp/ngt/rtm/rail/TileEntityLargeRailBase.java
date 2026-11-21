@@ -14,6 +14,8 @@
 
 package jp.ngt.rtm.rail;
 
+import tw.com.c_trec.rtmr.rail.RailBaseTicking;
+
 import jp.ngt.ngtlib.block.BlockUtil;
 import jp.ngt.ngtlib.block.TileEntityCustom;
 import jp.ngt.ngtlib.math.NGTMath;
@@ -28,7 +30,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import jp.ngt.ngtlib.block.ITickableTileEntity;
+import tw.com.c_trec.rtmr.ngtlib.block.ITickableTileEntity;
 import jp.ngt.ngtlib.util.NGTRegHandler;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.core.BlockPos;
@@ -96,7 +98,7 @@ public class TileEntityLargeRailBase extends TileEntityCustom implements ILargeR
     }
 
     /** port (perf): the client-side setup of update() is done (see RailBaseTicking) */
-    boolean isClientSetupDone() {
+    public boolean isClientSetupDone() {
         return this.finishSetupBlockBounds;
     }
 

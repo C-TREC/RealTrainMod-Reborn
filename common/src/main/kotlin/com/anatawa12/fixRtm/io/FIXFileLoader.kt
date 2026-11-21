@@ -4,13 +4,15 @@
 
 package com.anatawa12.fixRtm.io
 
+import tw.com.c_trec.rtmr.fixrtm.io.BuiltinModelPack
+
 import com.anatawa12.fixRtm.Loggers
 import com.anatawa12.fixRtm.MS932
 import com.anatawa12.fixRtm.directoryDigestBaseStream
 import com.anatawa12.fixRtm.minecraftDir
 import com.anatawa12.fixRtm.utils.DigestUtils
-import jp.ngt.rtm.compat.pack.PackLoadMode
-import jp.ngt.rtm.compat.pack.PackSelection
+import tw.com.c_trec.rtmr.compat.pack.PackLoadMode
+import tw.com.c_trec.rtmr.compat.pack.PackSelection
 import net.minecraft.resources.ResourceLocation
 import dev.architectury.platform.Platform
 import java.io.File
@@ -55,7 +57,7 @@ object FIXFileLoader {
     private val opened = HashMap<String, Opened>()
     /** packs dropped by a rescan; closed by [closeRetired] once nothing reads them any more */
     private val retired = ArrayList<FIXModelPack>()
-    private var builtin: BuiltinModelPack? = null
+    private var builtins: List<BuiltinModelPack> = emptyList()
     private var builtinSearched = false
 
     init {
@@ -97,10 +99,10 @@ object FIXFileLoader {
 
         // port: RTM/NGTLib built-in assets (see BuiltinModelPack); after the packs = lowest priority in RESOURCEPACKS mode
         if (!builtinSearched) {
-            builtin = BuiltinModelPack.find()
+            builtins = BuiltinModelPack.findAll()
             builtinSearched = true
         }
-        builtin?.let { builtin ->
+        for (builtin in builtins) {
             for (domain in builtin.domains) {
                 packs.computeIfAbsent(domain) { if (mode == PackLoadMode.MODS) HashSet() else LinkedHashSet() }.add(builtin)
             }
@@ -120,12 +122,12 @@ object FIXFileLoader {
         allModelPacks = if (mode == PackLoadMode.MODS) packs.flatMapTo(mutableSetOf()) { it.value } else {
             // priority order (top first, built-in last), whatever domains the packs have
             val set = LinkedHashSet<FIXModelPack>(ordered.filter { it.domains.isNotEmpty() })
-            builtin?.let { set += it }
+            set += builtins
             set
         }
         packScanRoots = if (mode == PackLoadMode.MODS) null else {
             val roots = ArrayList<File>()
-            builtin?.let { roots += it.file }
+            for (b in builtins) roots += b.file
             roots += files.asReversed()
             roots
         }
@@ -208,24 +210,29 @@ object FIXFileLoader {
         files += minecraftDir.resolve("mods").listFiles()?.filter(File::isDirectory).orEmpty()
         if (Platform.isDevelopmentEnvironment()) {
             val loader = FIXFileLoader::class.java.classLoader
-            fun zipUrlToFile(loader: ClassLoader, relative: String): File? {
-                val url = loader.getResource(relative)
-                    ?: return null
+            fun urlToFile(url: java.net.URL, relative: String): File {
                 return when (url.protocol) {
                     "zip", "jar" -> File(URI(url.path.substringBefore('!')))
                     "file" -> File(URI(url.toString().dropLast(relative.length)))
+                    // port (Forge): mod jar contents, "union:/C:/.../x.jar%23215!/<relative>" (the module index after %23)
+                    "union" -> File(URI("file:" + url.path.substringBefore('!').let { p ->
+                        p.lastIndexOf("%23").let { i -> if (i >= 0) p.substring(0, i) else p } }))
                     else -> error("unsupported protocol: ${url.protocol}")
                 }
             }
+            fun zipUrlToFile(loader: ClassLoader, relative: String): File? = loader.getResource(relative)?.let { urlToFile(it, relative) }
             // add fixRTM, rtm and
-            // port (Architectury): the dev classes may come from a transformed jar in the system temp folder; as in
-            // the 1.20.4 dev runs (and production) only class / resource directories are added here, never a jar
-            // (its parent folder would become an NGTLib "mods dir")
-            zipUrlToFile(loader, FIXFileLoader::class.java.name.replace('.', '/') + ".class")?.takeIf { it.isDirectory }?.let { files += it }
-            // port: built-in RTM/NGTLib assets live under rtm_builtin/ (see BuiltinModelPack)
-            zipUrlToFile(loader, "rtm_builtin/rtm_builtin.marker")?.let { files += it.resolve("rtm_builtin") }
+            // port (Architectury): the dev classes and resources come from one transformed jar in the system temp
+            // folder, like the production jar in mods/ (NGTFileLoader#getModsDir does not use its folder)
+            zipUrlToFile(loader, FIXFileLoader::class.java.name.replace('.', '/') + ".class")?.let { files += it }
+            // port: built-in RTM/NGTLib assets live under rtm_builtin/ (see BuiltinModelPack); add-ons with their own
+            //  marker (dev runs: their resources folder) are scanned the same way
+            for (url in loader.getResources(BuiltinModelPack.MARKER)) {
+                val f = urlToFile(url, BuiltinModelPack.MARKER)
+                files += if (f.isDirectory) f.resolve("rtm_builtin") else f
+            }
         }
-        return files.filter { it.isDirectory || it.extension == "jar" || it.extension == "zip" }
+        return files.filter { it.isDirectory || it.extension == "jar" || it.extension == "zip" }.distinctBy { it.absoluteFile }
     }
 
     fun getResource(location: ResourceLocation): FIXResource {
@@ -263,7 +270,8 @@ object FIXFileLoader {
     }
 
     private class ZipModelPack(override val file: File, charset: Charset = Charsets.UTF_8) : FIXModelPack {
-        private val zipFile = ZipFile(file, charset)
+        // non-UTF-8 packs: the ZipFile object other readers of the same archive use too (SharedZipFile)
+        private val zipFile = tw.com.c_trec.rtmr.ngtlib.io.SharedZipFile.open(file, charset)
 
         // port (load-time optimization): lazy. fixRTM keyed its model cache with it (not ported); hashing every pack
         // file (~1 GB here) at start-up only delayed the loading. Same value whenever it is read.
@@ -332,7 +340,7 @@ object FIXFileLoader {
             if ("minecraft" in domains) {
                 // port: 1.12.2 did Launch.classLoader.addURL(file.toURI().toURL()) so that vanilla's classpath based
                 //  DefaultResourcePack could see assets/minecraft/* of folder packs. Superseded: every pack (zip, jar and
-                //  folder, all namespaces) reaches Minecraft through jp.ngt.rtm.compat.pack.RTMPackResources (entryNames).
+                //  folder, all namespaces) reaches Minecraft through tw.com.c_trec.rtmr.compat.pack.RTMPackResources (entryNames).
             }
         }
 

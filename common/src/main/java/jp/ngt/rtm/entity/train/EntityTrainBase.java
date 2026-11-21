@@ -14,6 +14,8 @@
 
 package jp.ngt.rtm.entity.train;
 
+import tw.com.c_trec.rtmr.entity.train.PantographTargets;
+
 import com.anatawa12.fixRtm.network.NetworkHandler;
 import com.anatawa12.fixRtm.network.RequestFormation;
 import jp.apple.appleextended.ats.AtsAeTickHandler;
@@ -27,9 +29,10 @@ import jp.ngt.ngtlib.renderer.NGTParticle;
 import jp.ngt.ngtlib.util.NGTUtil;
 import jp.ngt.ngtlib.util.PermissionManager;
 import jp.ngt.rtm.*;
-import jp.ngt.rtm.compat.world.ForgeChunkManager;
-import jp.ngt.rtm.compat.world.ForgeChunkManager.Ticket;
-import jp.ngt.rtm.compat.world.ForgeChunkManager.Type;
+import tw.com.c_trec.rtmr.*;
+import tw.com.c_trec.rtmr.compat.world.ForgeChunkManager;
+import tw.com.c_trec.rtmr.compat.world.ForgeChunkManager.Ticket;
+import tw.com.c_trec.rtmr.compat.world.ForgeChunkManager.Type;
 import jp.ngt.rtm.electric.WireManager;
 import jp.ngt.rtm.entity.train.util.*;
 import jp.ngt.rtm.entity.train.util.BogieController.MotionState;
@@ -81,7 +84,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
     /** AppleExtended ReplaySyncManager SYNC_MODEL_TRAIN (registered only with ReplayMod), see ReplaySyncManager */
     public static final EntityDataAccessor<String> REPLAY_SYNC_MODEL = SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.STRING);
     /**
-     * port addition (add-on data, see {@link jp.ngt.rtm.entity.train.ext.TrainAddonData}): one compound per add-on
+     * port addition (add-on data, see {@link tw.com.c_trec.rtmr.entity.train.ext.TrainAddonData}): one compound per add-on
      * namespace, saved with the car ("AddonData") and synced to the clients. Empty unless an add-on writes to it.
      */
     private static final EntityDataAccessor<CompoundTag> ADDON_DATA = SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.COMPOUND_TAG);
@@ -153,7 +156,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
 
     /**
      * port addition (add-on data): a copy of the compound of the namespace (empty when there is none). See
-     * {@link jp.ngt.rtm.entity.train.ext.TrainAddonData}.
+     * {@link tw.com.c_trec.rtmr.entity.train.ext.TrainAddonData}.
      */
     public CompoundTag getAddonData(String namespace) {
         CompoundTag all = this.getEntityData().get(ADDON_DATA);
@@ -162,7 +165,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
 
     /**
      * port addition (add-on data): replaces the compound of the namespace (null or empty removes it). On the server it
-     * is saved with the car and synced to the clients. See {@link jp.ngt.rtm.entity.train.ext.TrainAddonData}.
+     * is saved with the car and synced to the clients. See {@link tw.com.c_trec.rtmr.entity.train.ext.TrainAddonData}.
      */
     public void setAddonData(String namespace, CompoundTag tag) {
         CompoundTag current = this.getEntityData().get(ADDON_DATA);
@@ -872,7 +875,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
     public boolean processInitialInteract(Player player, InteractionHand hand) {
         if (player.isShiftKeyDown()) {
             if (this.level().isClientSide) {
-                jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdSelectEntityModel, player.level(), this.getId(), 0, 0);
+                tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdSelectEntityModel, player.level(), this.getId(), 0, 0);
             }
             return true;
         }

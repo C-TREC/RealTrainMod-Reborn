@@ -2,9 +2,9 @@ package jp.ngt.rtm.network;
 
 import com.anatawa12.fixRtm.ThreadUtil;
 import io.netty.buffer.ByteBuf;
-import jp.ngt.rtm.compat.net.IMessage;
-import jp.ngt.rtm.compat.net.IMessageHandler;
-import jp.ngt.rtm.compat.net.MessageContext;
+import tw.com.c_trec.rtmr.compat.net.IMessage;
+import tw.com.c_trec.rtmr.compat.net.IMessageHandler;
+import tw.com.c_trec.rtmr.compat.net.MessageContext;
 import jp.ngt.rtm.item.ItemBlockMarker;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.server.level.ServerPlayer;

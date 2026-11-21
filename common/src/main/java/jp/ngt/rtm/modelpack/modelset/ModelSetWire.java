@@ -15,7 +15,7 @@
 package jp.ngt.rtm.modelpack.modelset;
 
 import jp.ngt.ngtlib.util.NGTUtilClient;
-import jp.ngt.rtm.compat.pack.PackPaths;
+import tw.com.c_trec.rtmr.compat.pack.PackPaths;
 import jp.ngt.rtm.modelpack.ModelPackManager;
 import jp.ngt.rtm.modelpack.cfg.WireConfig;
 import jp.ngt.rtm.render.ModelObject;

@@ -15,10 +15,10 @@
 package jp.ngt.rtm.entity.vehicle;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import jp.ngt.ngtlib.renderer.compat.GL11;
-import jp.ngt.ngtlib.renderer.compat.LegacyGL;
-import jp.ngt.ngtlib.renderer.compat.LegacyTranslucentPass;
-import jp.ngt.ngtlib.renderer.compat.MinecraftForgeClient;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyTranslucentPass;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.MinecraftForgeClient;
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.modelpack.modelset.ModelSetVehicleBase;
 import net.fabricmc.api.EnvType;

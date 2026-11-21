@@ -14,13 +14,15 @@
 
 package jp.ngt.rtm.network;
 
+import tw.com.c_trec.rtmr.network.PacketGuard;
+
 import com.anatawa12.fixRtm.ThreadUtil;
 import jp.ngt.ngtlib.item.ItemUtil;
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.RTMItem;
-import jp.ngt.rtm.compat.net.IMessage;
-import jp.ngt.rtm.compat.net.IMessageHandler;
-import jp.ngt.rtm.compat.net.MessageContext;
+import tw.com.c_trec.rtmr.compat.net.IMessage;
+import tw.com.c_trec.rtmr.compat.net.IMessageHandler;
+import tw.com.c_trec.rtmr.compat.net.MessageContext;
 import jp.ngt.rtm.modelpack.IResourceSelector;
 import jp.ngt.rtm.modelpack.init.ModelPackUploadThread;
 import jp.ngt.rtm.modelpack.state.DataMap;
@@ -60,13 +62,13 @@ public class PacketNoticeHandlerServer implements IMessageHandler<PacketNotice, 
                 if (entity instanceof IResourceSelector) {
                     ((IResourceSelector) entity).updateResourceState();
                 }
-            } else if (msg.equals(jp.ngt.rtm.compat.pack.RtmPackManager.REQUEST_MODEL_SETS)) {
+            } else if (msg.equals(tw.com.c_trec.rtmr.compat.pack.RtmPackManager.REQUEST_MODEL_SETS)) {
                 // port (pack manager): a joined client reloaded its packs; rate-limited per player
                 net.minecraft.server.MinecraftServer server = player.getServer();
                 if (server != null && player instanceof net.minecraft.server.level.ServerPlayer sp
-                        && jp.ngt.rtm.compat.pack.RtmPackManager.sendsModelLists(server)
+                        && tw.com.c_trec.rtmr.compat.pack.RtmPackManager.sendsModelLists(server)
                         && !server.isSingleplayerOwner(sp.getGameProfile())
-                        && jp.ngt.rtm.compat.pack.RtmPackManager.acceptListRequest(sp.getUUID(), System.currentTimeMillis())) {
+                        && tw.com.c_trec.rtmr.compat.pack.RtmPackManager.acceptListRequest(sp.getUUID(), System.currentTimeMillis())) {
                     jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.sendModelSetsToClient(sp);
                 }
             } else if (msg.startsWith("getModelPack")) {

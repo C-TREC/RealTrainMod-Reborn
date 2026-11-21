@@ -17,8 +17,8 @@ package jp.ngt.rtm.block;
 import com.anatawa12.fixRtm.rtm.block.BlockOrnamentMain;
 import jp.ngt.ngtlib.block.BlockArgHolder;
 import jp.ngt.ngtlib.block.BlockContainerCustomWithMeta;
-import jp.ngt.ngtlib.block.LegacyBlockProps;
-import jp.ngt.ngtlib.block.LegacyMaterial;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyMaterial;
 import jp.ngt.ngtlib.item.ItemUtil;
 import jp.ngt.rtm.RTMItem;
 import jp.ngt.rtm.block.tileentity.TileEntityFluorescent;
@@ -39,7 +39,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Meta: installed-object damage (0 glass fluorescent, 2 broken fluorescent; ItemInstalledObject places i1).
  * 1.12 getLightValue returned a random 0/4/8/12 for meta 2 (flicker) and 15 otherwise: here the state property
- * {@link jp.ngt.ngtlib.block.LegacyLight#LIGHT}, kept in sync by TileEntityFluorescent.
+ * {@link tw.com.c_trec.rtmr.ngtlib.block.LegacyLight#LIGHT}, kept in sync by TileEntityFluorescent.
  */
 public class BlockFluorescent extends BlockContainerCustomWithMeta {
     public BlockFluorescent() {
@@ -49,7 +49,7 @@ public class BlockFluorescent extends BlockContainerCustomWithMeta {
     @Override
     protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<net.minecraft.world.level.block.Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
-        builder.add(jp.ngt.ngtlib.block.LegacyLight.LIGHT);
+        builder.add(tw.com.c_trec.rtmr.ngtlib.block.LegacyLight.LIGHT);
     }
 
     /** 1.12 NULL_AABB collision */

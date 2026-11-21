@@ -19,6 +19,7 @@ import jp.ngt.ngtlib.item.ItemUtil;
 import jp.ngt.ngtlib.item.SerializableItemType;
 import jp.ngt.ngtlib.util.NGTRegHandler;
 import jp.ngt.rtm.item.*;
+import tw.com.c_trec.rtmr.item.*;
 import jp.ngt.rtm.item.ItemGun.GunType;
 import jp.ngt.rtm.rail.BlockMarker;
 import net.fabricmc.api.EnvType;

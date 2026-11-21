@@ -36,7 +36,7 @@ import java.util.List;
  * 1.12 (ModelBakeEvent): the inventory model of every ItemWithModel was wrapped so that a stack whose model set has a
  * customIconTexture resolves (item overrides) to an empty built-in model, i.e. {@link CustomIconItemStackRenderer}
  * draws it; other stacks keep the original model.
- * port: mixin jp.apple.appleextended.mixin.ItemRendererCustomIconMixin on ItemRenderer#getModel (the model every item
+ * port: mixin tw.com.c_trec.rtmr.appleextended.mixin.ItemRendererCustomIconMixin on ItemRenderer#getModel (the model every item
  * rendering resolves, overrides included) for the items of {@link ClientIconSetup} (1.12 RTMItem.MODEL_TO_ITEM: the
  * same items): the same result without wrapping baked models.
  */

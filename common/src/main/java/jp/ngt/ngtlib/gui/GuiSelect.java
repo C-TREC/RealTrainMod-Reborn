@@ -19,19 +19,19 @@ import jp.ngt.ngtlib.renderer.NGTRenderHelper;
 import jp.ngt.ngtlib.renderer.NGTTessellator;
 import jp.ngt.ngtlib.util.NGTUtilClient;
 import net.minecraft.client.Minecraft;
-import jp.ngt.rtm.compat.gui.Gui;
-import jp.ngt.rtm.compat.gui.RenderItem;
-import jp.ngt.rtm.compat.gui.LegacyGui;
-import jp.ngt.rtm.compat.gui.FontRenderer;
-import jp.ngt.rtm.compat.gui.GuiButton;
-import jp.ngt.rtm.compat.gui.GuiScreen;
-import jp.ngt.rtm.compat.gui.ScaledResolution;
-import jp.ngt.ngtlib.renderer.compat.RenderHelper;
+import tw.com.c_trec.rtmr.compat.gui.Gui;
+import tw.com.c_trec.rtmr.compat.gui.RenderItem;
+import tw.com.c_trec.rtmr.compat.gui.LegacyGui;
+import tw.com.c_trec.rtmr.compat.gui.FontRenderer;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiScreen;
+import tw.com.c_trec.rtmr.compat.gui.ScaledResolution;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderHelper;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.world.item.ItemStack;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 import org.lwjgl.opengl.GL12;
 
 @Environment(EnvType.CLIENT)

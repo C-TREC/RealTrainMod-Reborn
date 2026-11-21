@@ -15,7 +15,7 @@
 package jp.ngt.rtm.electric;
 
 import jp.ngt.ngtlib.block.BlockUtil;
-import jp.ngt.ngtlib.block.ITickableTileEntity;
+import tw.com.c_trec.rtmr.ngtlib.block.ITickableTileEntity;
 import jp.ngt.ngtlib.block.TileEntityPlaceable;
 import jp.ngt.ngtlib.math.Vec3;
 import jp.ngt.rtm.RTMCore;

@@ -24,7 +24,7 @@ import jp.ngt.rtm.modelpack.cfg.WireConfig;
 import jp.ngt.rtm.modelpack.modelset.ModelSetWire;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -54,7 +54,7 @@ public class WirePartsRenderer extends TileEntityPartsRenderer<ModelSetWire> {
 
     protected void renderWireStatic(TileEntityElectricalWiring tileEntity, Connection connection, Vec3 target, float par8, int pass) {
         if (this.useScript) {
-            ScriptUtil.doScriptFunction(this.getScript(), "renderWireStatic", tileEntity, connection, target, par8, pass);
+            this.callScript("renderWireStatic", null, tileEntity, connection, target, par8, pass);
         } else {
             ;
         }
@@ -62,7 +62,7 @@ public class WirePartsRenderer extends TileEntityPartsRenderer<ModelSetWire> {
 
     protected void renderWireDynamic(TileEntityElectricalWiring tileEntity, Connection connection, Vec3 target, float par8, int pass) {
         if (this.useScript) {
-            ScriptUtil.doScriptFunction(this.getScript(), "renderWireDynamic", tileEntity, connection, target, par8, pass);
+            this.callScript("renderWireDynamic", null, tileEntity, connection, target, par8, pass);
         } else if (pass == RenderPass.NORMAL.id)//スクリプトなしモデルでの発光防止
         {
             WireConfig cfg = connection.getResourceState().getResourceSet().getConfig();
@@ -216,7 +216,7 @@ public class WirePartsRenderer extends TileEntityPartsRenderer<ModelSetWire> {
 
     private boolean shouldRenderObject(TileEntityElectricalWiring tileEntity, int len, int pos, int pass) {
         if (this.useScript) {
-            return (Boolean) ScriptUtil.doScriptFunction(this.getScript(), "shouldRenderObject", tileEntity, len, pos, pass);
+            return (Boolean) this.callScript("shouldRenderObject", Boolean.TRUE, tileEntity, len, pos, pass);
         } else {
             return true;
         }

@@ -15,14 +15,14 @@
 package jp.ngt.rtm.block.tileentity;
 
 import jp.ngt.ngtlib.block.BlockUtil;
-import jp.ngt.ngtlib.block.ITickableTileEntity;
+import tw.com.c_trec.rtmr.ngtlib.block.ITickableTileEntity;
 import jp.ngt.ngtlib.block.TileEntityCustom;
 import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.ngtlib.math.PooledVec3;
 import jp.ngt.ngtlib.math.Vec3;
 import jp.ngt.ngtlib.util.NGTRegHandler;
 import jp.ngt.rtm.RTMCore;
-import jp.ngt.rtm.entity.LegacyBlockMaterial;
+import tw.com.c_trec.rtmr.entity.LegacyBlockMaterial;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.core.BlockPos;

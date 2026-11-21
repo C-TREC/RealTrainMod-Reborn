@@ -5,10 +5,10 @@
 package com.anatawa12.fixRtm.ngtlib.command
 
 import com.anatawa12.fixRtm.PermissionManager
-import jp.ngt.ngtlib.command.LegacyCommand.getListOfStringsMatchingLastWord
+import tw.com.c_trec.rtmr.ngtlib.command.LegacyCommand.getListOfStringsMatchingLastWord
 import net.minecraft.server.MinecraftServer
 
-// port: CommandBase#getListOfStringsMatchingLastWord -> jp.ngt.ngtlib.command.LegacyCommand (same rules),
+// port: CommandBase#getListOfStringsMatchingLastWord -> tw.com.c_trec.rtmr.ngtlib.command.LegacyCommand (same rules),
 //  MinecraftServer#getOnlinePlayerNames -> getPlayerNames
 fun getTabCompletions(
     server: MinecraftServer,

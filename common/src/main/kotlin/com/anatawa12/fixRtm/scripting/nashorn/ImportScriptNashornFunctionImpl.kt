@@ -5,9 +5,9 @@
 package com.anatawa12.fixRtm.scripting.nashorn
 
 import com.anatawa12.fixRtm.io.FIXFileLoader
-import org.openjdk.nashorn.api.scripting.AbstractJSObject
-import org.openjdk.nashorn.api.scripting.NashornScriptEngine
-import org.openjdk.nashorn.api.scripting.ScriptObjectMirror
+import jp.ngt.rtm.libs.nashorn.api.scripting.AbstractJSObject
+import jp.ngt.rtm.libs.nashorn.api.scripting.NashornScriptEngine
+import jp.ngt.rtm.libs.nashorn.api.scripting.ScriptObjectMirror
 import jp.ngt.ngtlib.io.ResourceLocationCustom
 import net.minecraft.resources.ResourceLocation
 import javax.script.CompiledScript

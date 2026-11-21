@@ -17,8 +17,8 @@ package jp.ngt.rtm.block;
 import jp.ngt.ngtlib.block.BlockArgHolder;
 import jp.ngt.ngtlib.block.BlockContainerCustomWithMeta;
 import jp.ngt.ngtlib.block.BlockUtil;
-import jp.ngt.ngtlib.block.LegacyBlockProps;
-import jp.ngt.ngtlib.block.LegacyMaterial;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyMaterial;
 import jp.ngt.ngtlib.item.ItemUtil;
 import jp.ngt.ngtlib.util.NGTUtil;
 import jp.ngt.rtm.RTMBlock;
@@ -71,7 +71,7 @@ public class BlockMovingMachine extends BlockContainerCustomWithMeta {
         } else {
             if (world.isClientSide) {
                 TileEntityMovingMachine core = tile.getCore();
-                jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdMovingMachine, world, core.getPos().getX(), core.getPos().getY(), core.getPos().getZ());
+                tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdMovingMachine, world, core.getPos().getX(), core.getPos().getY(), core.getPos().getZ());
             }
         }
         return true;

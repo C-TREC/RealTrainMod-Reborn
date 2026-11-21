@@ -218,7 +218,7 @@ public class ProtectionManager {
     public void loadData(Level world) {
         // 1.12: WorldServer of DimensionType.OVERWORLD; World#loadData, else new + World#setData
         if (world instanceof ServerLevel && world.dimension() == Level.OVERWORLD) {
-            this.lockObjs = jp.ngt.ngtlib.world.SavedDataFactory.computeIfAbsent(((ServerLevel) world).getDataStorage(), ProtectionData.factory(DATA_NAME), DATA_NAME);
+            this.lockObjs = tw.com.c_trec.rtmr.ngtlib.world.SavedDataFactory.computeIfAbsent(((ServerLevel) world).getDataStorage(), ProtectionData.factory(DATA_NAME), DATA_NAME);
         }
     }
 

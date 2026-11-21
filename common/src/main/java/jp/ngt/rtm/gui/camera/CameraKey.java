@@ -14,7 +14,7 @@
 
 package jp.ngt.rtm.gui.camera;
 
-import jp.ngt.ngtlib.renderer.compat.Keyboard;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Keyboard;
 
 public enum CameraKey {
     ZOOM_IN(Keyboard.KEY_X, 'X'),

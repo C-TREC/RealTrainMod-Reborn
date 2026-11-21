@@ -14,12 +14,14 @@
 
 package jp.ngt.ngtlib.renderer;
 
+import tw.com.c_trec.rtmr.ngtlib.renderer.PackGLTracker;
+
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.ngtlib.math.NGTMath;
-import jp.ngt.ngtlib.renderer.compat.GL11;
-import jp.ngt.ngtlib.renderer.compat.LegacyGL;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL;
 import jp.ngt.ngtlib.util.Locker;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;

@@ -14,7 +14,7 @@
 
 package jp.apple.appleextended.config;
 
-import jp.ngt.rtm.compat.config.LegacyConfiguration;
+import tw.com.c_trec.rtmr.compat.config.LegacyConfiguration;
 
 import java.io.File;
 

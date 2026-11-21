@@ -14,6 +14,8 @@
 
 package jp.ngt.ngtlib.renderer.media;
 
+import tw.com.c_trec.rtmr.ngtlib.renderer.media.MediaLimits;
+
 import jp.ngt.ngtlib.io.NGTFileLoader;
 import jp.ngt.ngtlib.io.ResourceLocationCustom;
 

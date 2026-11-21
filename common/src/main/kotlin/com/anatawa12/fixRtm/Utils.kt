@@ -46,7 +46,7 @@ private val fixRTMCommonThreadFactory = threadFactoryWithPrefix("fixrtm-common-e
 val fixRTMCommonExecutor = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors()) { r ->
     // port (user decision 2026-11-13): below normal priority like the other pack-loading threads (model / script cache
     // files are read and written here while the packs load; about 2 s of CPU for the whole 55-pack test set)
-    fixRTMCommonThreadFactory.newThread(r).also { it.isDaemon = true; it.priority = com.anatawa12.fixRtm.rtm.modelpack.init.LoadThreads.PRIORITY }
+    fixRTMCommonThreadFactory.newThread(r).also { it.isDaemon = true; it.priority = tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.PRIORITY }
 }
 
 fun File.directoryDigestBaseStream() = SequenceInputStream(Iterators.asEnumeration(
@@ -218,13 +218,13 @@ fun <T> T.addEntityCrashInfoAboutModelSet(
     category.setDetailError("Error Getting ModelSet", t)
 }
 
-// fixRTM GUI ids (GuiHandler registered for "fix-rtm" on jp.ngt.rtm.compat.gui.LegacyGuiHandler)
+// fixRTM GUI ids (GuiHandler registered for "fix-rtm" on tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler)
 fun net.minecraft.world.entity.player.Player.openGui(fixGuiId: com.anatawa12.fixRtm.gui.GuiId, world: net.minecraft.world.level.Level, pos: net.minecraft.core.Vec3i) {
-    jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(this, "fix-rtm", fixGuiId.ordinal, world, pos.x, pos.y, pos.z)
+    tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(this, "fix-rtm", fixGuiId.ordinal, world, pos.x, pos.y, pos.z)
 }
 
 fun net.minecraft.world.entity.player.Player.openGui(fixGuiId: com.anatawa12.fixRtm.gui.GuiId, world: net.minecraft.world.level.Level, x: Int, y: Int, z: Int) {
-    jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(this, "fix-rtm", fixGuiId.ordinal, world, x, y, z)
+    tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(this, "fix-rtm", fixGuiId.ordinal, world, x, y, z)
 }
 
 /**

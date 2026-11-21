@@ -14,7 +14,7 @@
 
 package jp.ngt.rtm.block.tileentity;
 
-import jp.ngt.ngtlib.block.ITickableTileEntity;
+import tw.com.c_trec.rtmr.ngtlib.block.ITickableTileEntity;
 import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.ngtlib.util.NGTRegHandler;
 import jp.ngt.rtm.RTMResource;
@@ -26,7 +26,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 
 @SuppressWarnings("rawtypes")
-public class TileEntityFluorescent extends TileEntityOrnament implements ITickableTileEntity, jp.ngt.ngtlib.block.LegacyLight.ILightValueTile {
+public class TileEntityFluorescent extends TileEntityOrnament implements ITickableTileEntity, tw.com.c_trec.rtmr.ngtlib.block.LegacyLight.ILightValueTile {
     private int count = 0;
     /** port: the light value of the last relight (1.12 queried the random value on every relight) */
     private int flickerLight = -1;
@@ -84,7 +84,7 @@ public class TileEntityFluorescent extends TileEntityOrnament implements ITickab
     }
 
     /**
-     * 1.12 BlockFluorescent#getLightValue (see jp.ngt.ngtlib.block.LegacyLight): meta 2 flickers, else 15
+     * 1.12 BlockFluorescent#getLightValue (see tw.com.c_trec.rtmr.ngtlib.block.LegacyLight): meta 2 flickers, else 15
      */
     @Override
     public int getLightValue() {

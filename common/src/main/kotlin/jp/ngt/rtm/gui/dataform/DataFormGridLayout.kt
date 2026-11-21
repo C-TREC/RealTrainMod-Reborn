@@ -5,7 +5,7 @@ package jp.ngt.rtm.gui.dataform
 import net.fabricmc.api.EnvType
 import net.fabricmc.api.Environment
 import jp.ngt.rtm.modelpack.cfg.DataFormConfig
-import jp.ngt.rtm.compat.gui.FontRenderer
+import tw.com.c_trec.rtmr.compat.gui.FontRenderer
 import kotlin.math.max
 
 @Environment(EnvType.CLIENT)

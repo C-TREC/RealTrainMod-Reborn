@@ -18,7 +18,7 @@ import jp.ngt.ngtlib.block.TileEntityPlaceable;
 import jp.ngt.ngtlib.gui.GuiScreenCustom;
 import jp.ngt.ngtlib.gui.GuiTextFieldCustom;
 import jp.ngt.ngtlib.network.PacketNBT;
-import jp.ngt.rtm.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
 import net.minecraft.client.resources.language.I18n;
 
 public class GuiAppleChangeOffset extends GuiScreenCustom {

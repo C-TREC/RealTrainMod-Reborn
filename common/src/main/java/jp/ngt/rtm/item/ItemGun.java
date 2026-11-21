@@ -174,7 +174,7 @@ public class ItemGun extends ItemCustom {
     /**
      * 1.12: {@code player instanceof EntityDummyPlayer ? ((EntityDummyPlayer) player).npc.getBullet(gunType)
      * : new EntityBullet(world, player, gunType.speed, gunType.bulletType)}.
-     * The EntityDummyPlayer branch is {@link #npcBulletFactory}, set by jp.ngt.rtm.entity.npc.NPCGuns#init (RTMEntity.init).
+     * The EntityDummyPlayer branch is {@link #npcBulletFactory}, set by tw.com.c_trec.rtmr.entity.npc.NPCGuns#init (RTMEntity.init).
      * NPCs fire through it as in 1.12: the guard's ranged AI (EntityAIRangedAttackWithItem) -> EntityNPC#performRangedAttack
      * -> use on the dummy player -> EntityNPC tick -> onUsingTick. The dummy player is creative (1.12), so an NPC never
      * uses up rounds nor drops shells; on a multiplayer server it needs the useGun permission (its name "HogeHoge" or

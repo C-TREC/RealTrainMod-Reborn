@@ -14,9 +14,11 @@
 
 package jp.ngt.rtm.rail;
 
+import tw.com.c_trec.rtmr.rail.RailBaseTicking;
+
 import jp.ngt.ngtlib.block.BlockArgHolder;
 import jp.ngt.ngtlib.block.BlockContainerCustomWithMeta;
-import jp.ngt.ngtlib.block.LegacyBlockProps;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
 import jp.ngt.ngtlib.util.PermissionManager;
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.RTMItem;
@@ -24,8 +26,8 @@ import jp.ngt.rtm.RTMMaterial;
 import jp.ngt.rtm.item.ItemRail;
 import jp.ngt.rtm.modelpack.modelset.ModelSetRail;
 import jp.ngt.rtm.modelpack.state.ResourceStateRail;
-import jp.ngt.rtm.platform.RtmPlatform;
-import jp.ngt.rtm.entity.LegacyBlockMaterial;
+import tw.com.c_trec.rtmr.platform.RtmPlatform;
+import tw.com.c_trec.rtmr.entity.LegacyBlockMaterial;
 import jp.ngt.rtm.entity.train.EntityBogie;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
 import net.minecraft.core.BlockPos;
@@ -185,7 +187,10 @@ public class BlockLargeRailBase extends BlockContainerCustomWithMeta {
     @Override
     public void onRemove(BlockState state, Level world, BlockPos pos, BlockState newState, boolean isMoving) {
         if (!state.is(newState.getBlock())) {
-            TileEntityLargeRailCore core = getCore(world, pos);
+            // port: the core block itself is its own core. getCore goes through its start point (= this position), whose
+            // block is already the new one here: BlockUtil#getTileEntity found nothing, the rail was not broken and every
+            // other base block of it was left behind (invisible, still solid)
+            TileEntityLargeRailCore core = world.getBlockEntity(pos) instanceof TileEntityLargeRailCore self ? self : getCore(world, pos);
             if (!world.isClientSide && core != null && !core.breaking) {
                 core.breaking = true;
                 core.breakLogicalRail();

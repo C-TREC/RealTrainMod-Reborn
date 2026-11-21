@@ -14,7 +14,7 @@
 
 package jp.ngt.rtm.modelpack.modelset;
 
-import jp.ngt.rtm.compat.pack.PackPaths;
+import tw.com.c_trec.rtmr.compat.pack.PackPaths;
 import jp.ngt.rtm.entity.util.ColFace;
 import jp.ngt.rtm.entity.util.CollisionObj;
 import jp.ngt.rtm.modelpack.ModelPackManager;

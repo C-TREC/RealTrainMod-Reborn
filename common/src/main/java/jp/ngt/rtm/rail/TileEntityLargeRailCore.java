@@ -246,8 +246,8 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase im
         {
             for (GLObject list : lists) {
                 if (list instanceof jp.ngt.ngtlib.renderer.DisplayList && list.value > 0
-                        && jp.ngt.ngtlib.renderer.compat.GL11.glIsList(list.value)) {
-                    jp.ngt.ngtlib.renderer.compat.GL11.glDeleteLists(list.value, 1);
+                        && tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11.glIsList(list.value)) {
+                    tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11.glDeleteLists(list.value, 1);
                 }
             }
         }

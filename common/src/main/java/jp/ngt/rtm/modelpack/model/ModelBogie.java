@@ -15,7 +15,7 @@
 package jp.ngt.rtm.modelpack.model;
 
 import jp.ngt.rtm.entity.train.ModelBogieBase;
-import jp.ngt.ngtlib.renderer.compat.model.ModelRenderer;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.model.ModelRenderer;
 import net.minecraft.world.entity.Entity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;

@@ -1,11 +1,11 @@
 package jp.apple.appleextended.script.api.gif;
 
-import jp.ngt.rtm.compat.pack.PackPaths;
+import tw.com.c_trec.rtmr.compat.pack.PackPaths;
 import jp.ngt.rtm.modelpack.ModelPackManager;
 import jp.ngt.rtm.render.ModelObject;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
-import org.openjdk.nashorn.api.scripting.ScriptObjectMirror;
+import jp.ngt.rtm.libs.nashorn.api.scripting.ScriptObjectMirror;
 
 import java.io.InputStream;
 import java.util.ArrayList;

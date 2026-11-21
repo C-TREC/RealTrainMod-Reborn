@@ -2,7 +2,7 @@ import java.nio.file.*;
 import java.util.*;
 
 /**
- * Generates jp/ngt/rtm/compat/legacy/LegacyVanillaFields.java: SRG field name + 1.7.10 / 1.12.2 MCP names of
+ * Generates tw/com/c_trec/rtmr/compat/legacy/LegacyVanillaFields.java: SRG field name + 1.7.10 / 1.12.2 MCP names of
  * net.minecraft.init.Blocks and Items, from the MCP data in tools/mappings. Data only; resolution to 1.20.4
  * happens at runtime through the vanilla datafixer tables (see LegacyBlocks).
  * usage: java tools/GenLegacyFields.java tools/mappings src/main/java
@@ -34,7 +34,7 @@ public class GenLegacyFields {
             sb.append("    };\n\n");
         }
         sb.append("}\n");
-        Path out = Paths.get(a[1], "jp/ngt/rtm/compat/legacy/LegacyVanillaFields.java");
+        Path out = Paths.get(a[1], "tw/com/c_trec/rtmr/compat/legacy/LegacyVanillaFields.java");
         Files.createDirectories(out.getParent());
         Files.writeString(out, sb.toString());
         System.out.println("wrote " + out);

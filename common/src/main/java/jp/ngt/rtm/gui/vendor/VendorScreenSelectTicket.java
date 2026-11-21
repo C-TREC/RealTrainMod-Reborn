@@ -16,7 +16,7 @@ package jp.ngt.rtm.gui.vendor;
 
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.gui.GuiButtonColored;
-import jp.ngt.rtm.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
 import jp.ngt.rtm.network.PacketNotice;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;

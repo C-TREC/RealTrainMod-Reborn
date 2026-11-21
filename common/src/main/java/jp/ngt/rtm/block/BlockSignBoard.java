@@ -17,8 +17,8 @@ package jp.ngt.rtm.block;
 import com.anatawa12.fixRtm.rtm.block.BlockOrnamentMain;
 import jp.ngt.ngtlib.block.BlockArgHolder;
 import jp.ngt.ngtlib.block.BlockContainerCustomWithMeta;
-import jp.ngt.ngtlib.block.LegacyBlockProps;
-import jp.ngt.ngtlib.block.LegacyMaterial;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyMaterial;
 import jp.ngt.ngtlib.item.ItemUtil;
 import jp.ngt.rtm.RTMItem;
 import jp.ngt.rtm.block.tileentity.TileEntitySignBoard;
@@ -36,7 +36,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Meta: attached side 0..5 (ItemInstalledObject places sideIndex).
  * 1.12 getLightValue read SignboardConfig.lightValue (fixed / random / powered) from the tile entity: here the state
- * property {@link jp.ngt.ngtlib.block.LegacyLight#LIGHT}, kept in sync by TileEntitySignBoard.
+ * property {@link tw.com.c_trec.rtmr.ngtlib.block.LegacyLight#LIGHT}, kept in sync by TileEntitySignBoard.
  */
 public class BlockSignBoard extends BlockContainerCustomWithMeta {
     public BlockSignBoard() {
@@ -46,7 +46,7 @@ public class BlockSignBoard extends BlockContainerCustomWithMeta {
     @Override
     protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<net.minecraft.world.level.block.Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
-        builder.add(jp.ngt.ngtlib.block.LegacyLight.LIGHT);
+        builder.add(tw.com.c_trec.rtmr.ngtlib.block.LegacyLight.LIGHT);
     }
 
     @Override
@@ -81,7 +81,7 @@ public class BlockSignBoard extends BlockContainerCustomWithMeta {
                 com.anatawa12.fixRtm.UtilsKt.openGui(holder.getPlayer(), com.anatawa12.fixRtm.gui.GuiId.ChangeOffset, holder.getWorld(), x, y, z);
                 return true;
             }
-            jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(holder.getPlayer(), jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdSignboard, holder.getWorld(), x, y, z);
+            tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(holder.getPlayer(), jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdSignboard, holder.getWorld(), x, y, z);
         }
         return true;
     }

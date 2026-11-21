@@ -15,7 +15,7 @@
 package jp.apple.appleextended.train;
 
 import jp.ngt.rtm.entity.train.EntityTrainBase;
-import jp.ngt.rtm.platform.event.ServerEntityEvents;
+import tw.com.c_trec.rtmr.platform.event.ServerEntityEvents;
 import dev.architectury.event.events.common.TickEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;

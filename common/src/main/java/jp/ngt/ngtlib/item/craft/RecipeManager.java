@@ -14,6 +14,9 @@
 
 package jp.ngt.ngtlib.item.craft;
 
+import tw.com.c_trec.rtmr.ngtlib.item.craft.LegacyIngredient;
+import tw.com.c_trec.rtmr.ngtlib.item.craft.LegacyRecipe;
+
 import com.google.common.collect.ImmutableMap;
 import jp.ngt.ngtlib.item.ItemUtil;
 import jp.ngt.rtm.RTMCore;
@@ -43,8 +46,8 @@ public final class RecipeManager {
 
     /** port: 1.12 RecipeSorter names ("rtm:shaped55", "rtm:repair") as the 1.20 serializer ids (client sync) */
     public static void registerSerializers() {
-        jp.ngt.rtm.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.RECIPE_SERIALIZER, new ResourceLocation("rtm", "shaped55"), ShapedRecipes55.SERIALIZER);
-        jp.ngt.rtm.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.RECIPE_SERIALIZER, new ResourceLocation("rtm", "repair"), RepairRecipe.SERIALIZER);
+        tw.com.c_trec.rtmr.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.RECIPE_SERIALIZER, new ResourceLocation("rtm", "shaped55"), ShapedRecipes55.SERIALIZER);
+        tw.com.c_trec.rtmr.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.RECIPE_SERIALIZER, new ResourceLocation("rtm", "repair"), RepairRecipe.SERIALIZER);
     }
 
     /**

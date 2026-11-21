@@ -17,7 +17,7 @@ package jp.ngt.rtm.event;
 import jp.ngt.rtm.RTMConfig;
 import jp.ngt.rtm.entity.util.CollisionHelper;
 import jp.ngt.rtm.sound.SpeakerSounds;
-import jp.ngt.rtm.platform.event.ServerPlayConnectionEvents;
+import tw.com.c_trec.rtmr.platform.event.ServerPlayConnectionEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.phys.AABB;
@@ -27,8 +27,8 @@ import java.util.List;
 /**
  * 1.12 RTMEventHandler (MinecraftForge.EVENT_BUS) on Fabric events / mixins:
  * <ul>
- *   <li>EntityJoinWorldEvent (delete bat): {@code jp.ngt.rtm.mixin.EntityJoinMixin}</li>
- *   <li>GetCollisionBoxesEvent (collisionParts): {@code jp.ngt.rtm.mixin.CollisionPartsMixin}</li>
+ *   <li>EntityJoinWorldEvent (delete bat): {@code tw.com.c_trec.rtmr.mixin.EntityJoinMixin}</li>
+ *   <li>GetCollisionBoxesEvent (collisionParts): {@code tw.com.c_trec.rtmr.mixin.CollisionPartsMixin}</li>
  * </ul>
  */
 public final class RTMEventHandler {
@@ -40,21 +40,13 @@ public final class RTMEventHandler {
         // onPlayerLoggedIn
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> onPlayerLoggedIn(handler.player));
         // dev-only: -PrtmNettest
-        if (Boolean.getBoolean("rtm.nettest")) {
-            jp.ngt.rtm.NetServerSelfTest.register();
-        }
+        tw.com.c_trec.rtmr.devtest.SelfTestChain.add("nettest", Boolean.getBoolean("rtm.nettest"), tw.com.c_trec.rtmr.NetServerSelfTest.class, tw.com.c_trec.rtmr.NetServerSelfTest::register);
         // dev-only: -PrtmMinitest
-        if (Boolean.getBoolean("rtm.minitest")) {
-            jp.ngt.rtm.MiniTagsServerSelfTest.register();
-        }
+        tw.com.c_trec.rtmr.devtest.SelfTestChain.add("minitest", Boolean.getBoolean("rtm.minitest"), tw.com.c_trec.rtmr.MiniTagsServerSelfTest.class, tw.com.c_trec.rtmr.MiniTagsServerSelfTest::register);
         // dev-only: -PrtmSurvivaltest
-        if (Boolean.getBoolean("rtm.survivaltest")) {
-            jp.ngt.rtm.SurvivalServerSelfTest.register();
-        }
+        tw.com.c_trec.rtmr.devtest.SelfTestChain.add("survivaltest", Boolean.getBoolean("rtm.survivaltest"), tw.com.c_trec.rtmr.SurvivalServerSelfTest.class, tw.com.c_trec.rtmr.SurvivalServerSelfTest::register);
         // dev-only: -PrtmSectest
-        if (Boolean.getBoolean("rtm.sectest")) {
-            jp.ngt.rtm.SecurityServerSelfTest.register();
-        }
+        tw.com.c_trec.rtmr.devtest.SelfTestChain.add("sectest", Boolean.getBoolean("rtm.sectest"), tw.com.c_trec.rtmr.SecurityServerSelfTest.class, tw.com.c_trec.rtmr.SecurityServerSelfTest::register);
     }
 
     public static void onPlayerLoggedIn(net.minecraft.server.level.ServerPlayer player) {

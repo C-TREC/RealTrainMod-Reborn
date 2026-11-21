@@ -21,7 +21,7 @@ import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.network.PacketMarkerRPClient;
 import jp.ngt.rtm.rail.TileEntityMarker;
 import jp.ngt.rtm.rail.util.RailPosition;
-import jp.ngt.rtm.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
 import net.minecraft.client.resources.language.I18n;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;

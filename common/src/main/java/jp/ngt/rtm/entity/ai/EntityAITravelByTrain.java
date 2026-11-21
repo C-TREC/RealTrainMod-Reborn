@@ -14,6 +14,8 @@
 
 package jp.ngt.rtm.entity.ai;
 
+import tw.com.c_trec.rtmr.entity.ai.LegacyEntityAIBase;
+
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.entity.npc.EntityNPC;
 import jp.ngt.rtm.entity.npc.NPCAIEnterStation;

@@ -190,7 +190,7 @@ public class NGTWorld implements LevelAccessor, IBlockAccessNGT {
         return this.getBlockState(pos).getFluidState();
     }
 
-    /** the level of the block entities created here (1.12: this world) */
+    /** the level of the block entities created here (1.12: this world); the wrapped world (MCTEWorld: its ServerLevel view) */
     protected Level getTileEntityLevel() {
         return this.world;
     }

@@ -27,8 +27,8 @@ public final class FormationData extends SavedData {
         super();
     }
 
-    public static jp.ngt.ngtlib.world.SavedDataFactory<FormationData> factory(String name) {
-        return new jp.ngt.ngtlib.world.SavedDataFactory<>(() -> new FormationData(name), nbt -> {
+    public static tw.com.c_trec.rtmr.ngtlib.world.SavedDataFactory<FormationData> factory(String name) {
+        return new tw.com.c_trec.rtmr.ngtlib.world.SavedDataFactory<>(() -> new FormationData(name), nbt -> {
             FormationData data = new FormationData(name);
             data.readFromNBT(nbt);
             return data;

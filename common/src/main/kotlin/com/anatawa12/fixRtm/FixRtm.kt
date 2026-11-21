@@ -4,18 +4,20 @@
 
 package com.anatawa12.fixRtm
 
+import tw.com.c_trec.rtmr.fixrtm.FixRtmSelfTest
+
 import com.anatawa12.fixRtm.asm.config.MainConfig
 import com.anatawa12.fixRtm.crash.RTMAllModelPackInfoCrashCallable
 import com.anatawa12.fixRtm.crash.RTMSmallModelPackInfoCrashCallable
 import com.anatawa12.fixRtm.io.FIXFileLoader
-import com.anatawa12.fixRtm.scripting.loadFIXScriptUtil
+import tw.com.c_trec.rtmr.fixrtm.scripting.loadFIXScriptUtil
 import com.anatawa12.fixRtm.scripting.nashorn.CompiledImportedScriptCache
 import com.anatawa12.fixRtm.scripting.sai.ExecutedScriptCache
-import com.anatawa12.fixRtm.utils.ICrashCallable
+import tw.com.c_trec.rtmr.fixrtm.utils.ICrashCallable
 import com.anatawa12.fixRtm.utils.ThreadLocalProperties
 import net.fabricmc.api.EnvType
 import net.fabricmc.api.Environment
-import jp.ngt.rtm.platform.event.ServerPlayConnectionEvents
+import tw.com.c_trec.rtmr.platform.event.ServerPlayConnectionEvents
 import dev.architectury.networking.NetworkManager
 import dev.architectury.platform.Platform
 import net.minecraft.ChatFormatting
@@ -36,7 +38,7 @@ object FixRtm {
     val VERSION: String
         get() = Platform.getOptionalMod("rtm").map { it.version }.orElse("")
 
-    /** the crash callable registered in [construct] (port: read by jp.ngt.rtm.mixin.fixrtm.CrashReportMixin) */
+    /** the crash callable registered in [construct] (port: read by tw.com.c_trec.rtmr.mixin.fixrtm.CrashReportMixin) */
     @JvmStatic
     var crashCallable: ICrashCallable? = null
         private set
@@ -88,7 +90,7 @@ object FixRtm {
     /** 1.12 preInit (client part), `init` (client: registerGenerators) and `registerModel` (ModelRegistryEvent) */
     @Environment(EnvType.CLIENT)
     fun initClient() {
-        // expandPlayableSoundCount: jp.ngt.rtm.mixin.fixrtm.client.SoundLibraryMixin (SoundSystemConfig in 1.12)
+        // expandPlayableSoundCount: tw.com.c_trec.rtmr.mixin.fixrtm.client.SoundLibraryMixin (SoundSystemConfig in 1.12)
         registerGenerators()
         TestBlock.registerRenderer()
         // DummyModelObject.init(): nothing to set up (port: textures are bound by location)
@@ -114,7 +116,7 @@ object FixRtm {
     @Environment(EnvType.CLIENT)
     fun registerGenerators() {
         // port: 1.12 added GeneratedResourcePack to Minecraft.defaultResourcePacks; the generated files are served by
-        //  jp.ngt.rtm.compat.pack.RTMPackResources (see GeneratedResourcePack.getGeneratedFile)
+        //  tw.com.c_trec.rtmr.compat.pack.RTMPackResources (see GeneratedResourcePack.getGeneratedFile)
         com.anatawa12.fixRtm.rtm.modelpack.modelset.dummies.GeneratedResourcePack.registerTestTrainTexture()
     }
     //assets/rtm/models/item/item_train_127.json

@@ -14,7 +14,7 @@
 
 package jp.ngt.rtm.render;
 
-import jp.ngt.ngtlib.renderer.compat.Mouse;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Mouse;
 
 import com.anatawa12.fixRtm.asm.config.MainConfig;
 import jp.ngt.ngtlib.io.NGTLog;
@@ -35,8 +35,8 @@ import net.minecraft.world.level.Level;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
-import jp.ngt.ngtlib.renderer.compat.GL11;
-import jp.ngt.ngtlib.renderer.compat.Vector3f;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Vector3f;
 
 import javax.script.ScriptEngine;
 import java.net.URLClassLoader;
@@ -50,7 +50,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     public static final ResourceLocation TEX_LIGHT = new ResourceLocation("rtm", "textures/effect/light.png");
 
     protected MS modelSet;
-    protected ModelObject modelObj;
+    public ModelObject modelObj; // port: public for tw.com.c_trec.rtmr.render.PartsCapture (was protected)
     private ScriptEngine script;
     protected List<Parts> partsList = new ArrayList<Parts>();
     protected List<ActionParts> targetsList = new ArrayList<ActionParts>();
@@ -75,22 +75,36 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     }
 
     private void execScriptFunc(String func, Object... args) {
+        this.callScript(func, null, args);
+    }
+
+    /**
+     * port (user decision 2026-11-22): a function of this model's script, called while drawing. Whatever it throws (a
+     * legacy member without a mapping, a script bug) is reported once (ScriptUtil#reportError), the drawing state put
+     * back (pushes it left unpopped, a display list it began) and fallback returned; 1.12 threw it into the game and
+     * crashed it.
+     */
+    protected Object callScript(String func, Object fallback, Object... args) {
+        int[] gl = tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.snapshot();
         try {
-            ScriptUtil.doScriptFunction(this.script, func, args);
+            Object r = ScriptUtil.doScriptFunction(this.script, func, args);
+            return r != null ? r : fallback;
         } catch (Throwable e) {
-            try {
-                if (this.script instanceof org.codehaus.groovy.jsr223.GroovyScriptEngineImpl) {
+            if (e instanceof VirtualMachineError vme && !(e instanceof StackOverflowError)) throw vme;
+            tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.restore(gl);
+            ScriptUtil.reportError(this.modelSet != null ? this.modelSet.getConfig().getName() : String.valueOf(this.script), func, e);
+            if (this.script instanceof org.codehaus.groovy.jsr223.GroovyScriptEngineImpl) {
+                try {
                     ClassLoader cl = ((org.codehaus.groovy.jsr223.GroovyScriptEngineImpl) this.script).getClassLoader();
                     NGTLog.debug("[PartsRenderer] exec classloader identityHash=" + System.identityHashCode(cl) + " class=" + cl.getClass().getName());
                     if (cl instanceof URLClassLoader) {
                         NGTLog.debug("[PartsRenderer] urls=" + Arrays.toString(((URLClassLoader) cl).getURLs()));
                     }
-                    NGTLog.debug("[PartsRenderer] classloader toString=" + cl.toString());
+                } catch (Throwable t2) {
+                    NGTLog.debug("[PartsRenderer] failed to inspect classloader: " + t2);
                 }
-            } catch (Throwable t2) {
-                NGTLog.debug("[PartsRenderer] failed to inspect classloader: " + t2);
             }
-            throw new RuntimeException("On " + func + " script : " + this.modelSet.getConfig().getName(), e);
+            return fallback;
         }
     }
 
@@ -495,7 +509,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
         GL11.glPushMatrix();
         GLHelper.enableLighting();
         // 1.12 RenderItem#renderItem(stack, TransformType.NONE): the vanilla item renderer at the legacy modelview
-        jp.ngt.ngtlib.renderer.compat.LegacyVanillaBridge.renderItem(stack, entity == null ? null : this.getWorld(entity));
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyVanillaBridge.renderItem(stack, entity == null ? null : this.getWorld(entity));
         GLHelper.enableLighting();
         GL11.glPopMatrix();
     }

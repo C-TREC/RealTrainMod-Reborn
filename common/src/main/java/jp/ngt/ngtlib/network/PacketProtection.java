@@ -18,10 +18,10 @@ import io.netty.buffer.ByteBuf;
 import jp.ngt.ngtlib.util.NGTUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
-import jp.ngt.rtm.compat.net.ByteBufUtils;
-import jp.ngt.rtm.compat.net.IMessage;
-import jp.ngt.rtm.compat.net.IMessageHandler;
-import jp.ngt.rtm.compat.net.MessageContext;
+import tw.com.c_trec.rtmr.compat.net.ByteBufUtils;
+import tw.com.c_trec.rtmr.compat.net.IMessage;
+import tw.com.c_trec.rtmr.compat.net.IMessageHandler;
+import tw.com.c_trec.rtmr.compat.net.MessageContext;
 
 public class PacketProtection implements IMessage, IMessageHandler<PacketProtection, IMessage> {
     private String name;

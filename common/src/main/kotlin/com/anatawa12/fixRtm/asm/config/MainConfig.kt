@@ -5,7 +5,7 @@
 package com.anatawa12.fixRtm.asm.config
 
 import com.anatawa12.fixRtm.Loggers
-import jp.ngt.rtm.compat.config.LegacyConfiguration
+import tw.com.c_trec.rtmr.compat.config.LegacyConfiguration
 import dev.architectury.platform.Platform
 
 object MainConfig {

@@ -7,7 +7,7 @@ package com.anatawa12.fixRtm.gui
 import com.anatawa12.fixRtm.gui.GuiId.ChangeOffset
 import com.anatawa12.fixRtm.gui.GuiId.values
 import jp.ngt.ngtlib.block.TileEntityPlaceable
-import jp.ngt.rtm.compat.gui.IGuiHandler
+import tw.com.c_trec.rtmr.compat.gui.IGuiHandler
 import net.minecraft.core.BlockPos
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.level.Level

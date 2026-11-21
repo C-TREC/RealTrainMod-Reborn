@@ -14,14 +14,16 @@
 
 package jp.ngt.ngtlib.renderer.media;
 
+import tw.com.c_trec.rtmr.ngtlib.renderer.media.LegacyTextureUtil;
+
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
 import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.ngtlib.renderer.NGTTessellator;
-import jp.ngt.ngtlib.renderer.compat.GlStateManager;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GlStateManager;
 import org.lwjgl.BufferUtils;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 import org.jetbrains.annotations.Nullable;
 import java.awt.image.*;

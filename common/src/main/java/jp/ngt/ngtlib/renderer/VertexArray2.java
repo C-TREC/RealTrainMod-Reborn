@@ -15,7 +15,7 @@
 package jp.ngt.ngtlib.renderer;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import jp.ngt.ngtlib.renderer.compat.LegacyGL;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL;
 
 import java.nio.ByteOrder;
 import java.util.ArrayList;

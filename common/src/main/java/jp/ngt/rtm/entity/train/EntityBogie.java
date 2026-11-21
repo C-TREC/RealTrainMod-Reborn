@@ -24,8 +24,8 @@ import jp.ngt.ngtlib.util.PermissionManager;
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.RTMEntity;
 import jp.ngt.rtm.RTMItem;
-import jp.ngt.rtm.compat.world.ForgeChunkManager;
-import jp.ngt.rtm.compat.world.ForgeChunkManager.Ticket;
+import tw.com.c_trec.rtmr.compat.world.ForgeChunkManager;
+import tw.com.c_trec.rtmr.compat.world.ForgeChunkManager.Ticket;
 import jp.ngt.rtm.entity.train.util.BogieController.MotionState;
 import jp.ngt.rtm.entity.train.util.BogieController.UpdateFlag;
 import jp.ngt.rtm.entity.train.util.TrainState;
@@ -669,7 +669,7 @@ public final class EntityBogie extends Entity implements Lockable, IChunkLoader 
         if (this.getTrain() != null) {
             if (player.isShiftKeyDown()) {
                 if (player.level().isClientSide) {
-                    jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdSelectEntityModel,
+                    tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdSelectEntityModel,
                             player.level(), this.getTrain().getId(), 0, 0);
                 }
                 return true;

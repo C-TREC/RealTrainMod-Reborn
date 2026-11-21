@@ -331,8 +331,15 @@ public class TileEntityLargeRailSectionCore extends TileEntityLargeRailNormalCor
         for (BlockPos pos : candidates) {
             BlockEntity tile = this.level.getBlockEntity(pos);
             if (tile instanceof TileEntityLargeRailBase) {
-                TileEntityLargeRailCore owner = ((TileEntityLargeRailBase) tile).getRailCore();
-                if (owner != null && this.isSameLogicalRail(owner)) {
+                TileEntityLargeRailBase base = (TileEntityLargeRailBase) tile;
+                TileEntityLargeRailCore owner = base.getRailCore();
+                // port: a base whose section core is the one being broken finds no core (its block is already gone):
+                // it is this rail's when its start point is one of this rail's core positions (it was left behind)
+                int[] sp = base.getStartPoint();
+                boolean ours = owner != null ? this.isSameLogicalRail(owner)
+                        : this.containsCorePosition(sp[0], sp[1], sp[2])
+                        || (sp[0] == this.getBlockPos().getX() && sp[1] == this.getBlockPos().getY() && sp[2] == this.getBlockPos().getZ());
+                if (ours) {
                     targets.add(pos);
                 }
             }

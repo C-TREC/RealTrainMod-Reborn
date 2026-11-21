@@ -14,6 +14,8 @@
 
 package jp.ngt.rtm.render;
 
+import tw.com.c_trec.rtmr.render.PartsCapture;
+
 import jp.ngt.ngtlib.renderer.GLHelper;
 import jp.ngt.ngtlib.renderer.GLObject;
 import jp.ngt.ngtlib.renderer.NGTRenderHelper;
@@ -22,7 +24,7 @@ import jp.ngt.ngtlib.renderer.model.IModelNGT;
 import jp.ngt.ngtlib.util.NGTUtil;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 @Environment(EnvType.CLIENT)
 public class Parts {
@@ -77,7 +79,7 @@ public class Parts {
                 NGTRenderHelper.renderCustomModel(model, (byte) i, smoothing, this.objNames);
             } else if (!GLHelper.isValid(this.gLists[i])) {
                 this.gLists[i] = GLHelper.generateGLList(this.gLists[i]);
-                jp.ngt.ngtlib.renderer.PackGLTracker.track(renderer.modelSet == null ? -1 : renderer.modelSet.packGeneration, this.gLists[i]); // port (pack manager)
+                tw.com.c_trec.rtmr.ngtlib.renderer.PackGLTracker.track(renderer.modelSet == null ? -1 : renderer.modelSet.packGeneration, this.gLists[i]); // port (pack manager)
                 GLHelper.startCompile(this.gLists[i]);
                 NGTRenderHelper.renderCustomModel(model, (byte) i, smoothing, this.objNames);
                 GLHelper.endCompile();

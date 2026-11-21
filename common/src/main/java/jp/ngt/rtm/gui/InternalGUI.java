@@ -21,7 +21,7 @@ import jp.ngt.ngtlib.util.NGTUtilClient;
 import net.minecraft.sounds.SoundEvents;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 import java.util.ArrayList;
 import java.util.List;

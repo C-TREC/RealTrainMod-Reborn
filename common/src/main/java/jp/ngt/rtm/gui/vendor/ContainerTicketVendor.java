@@ -19,7 +19,7 @@ import jp.ngt.rtm.electric.TileEntityTicketVendor;
 import jp.ngt.rtm.gui.InventoryVendor;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.Inventory;
-import jp.ngt.rtm.compat.gui.LegacyContainer;
+import tw.com.c_trec.rtmr.compat.gui.LegacyContainer;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 

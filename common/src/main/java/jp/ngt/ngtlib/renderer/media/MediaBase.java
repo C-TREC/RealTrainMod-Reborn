@@ -18,7 +18,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
 import jp.ngt.ngtlib.io.NGTLog;
-import jp.ngt.ngtlib.renderer.compat.GlStateManager;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GlStateManager;
 
 import org.jetbrains.annotations.Nullable;
 import java.util.HashMap;

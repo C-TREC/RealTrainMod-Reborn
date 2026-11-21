@@ -33,8 +33,8 @@ import jp.ngt.rtm.block.tileentity.RenderDecoration;
 import jp.ngt.rtm.gui.GuiButtonIcon.IconElement;
 import jp.ngt.rtm.item.ItemDecoration;
 import net.minecraft.client.Minecraft;
-import jp.ngt.rtm.compat.gui.GuiButton;
-import jp.ngt.rtm.compat.gui.GuiTextField;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiTextField;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.resources.language.I18n;
@@ -43,10 +43,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.resources.ResourceLocation;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.Mouse;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Mouse;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 import org.lwjgl.opengl.GL12;
-import jp.ngt.ngtlib.renderer.compat.Project;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Project;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -533,7 +533,7 @@ public class GuiDecorationBlock extends GuiScreenCustom {
         GL11.glDisable(GL11.GL_DEPTH_TEST);////
         GLHelper.disableLighting();
         GL11.glMatrixMode(GL11.GL_PROJECTION);
-        GL11.glViewport(0, 0, jp.ngt.rtm.compat.gui.LegacyGui.displayWidth(), jp.ngt.rtm.compat.gui.LegacyGui.displayHeight());
+        GL11.glViewport(0, 0, tw.com.c_trec.rtmr.compat.gui.LegacyGui.displayWidth(), tw.com.c_trec.rtmr.compat.gui.LegacyGui.displayHeight());
         GL11.glPopMatrix();
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPopMatrix();

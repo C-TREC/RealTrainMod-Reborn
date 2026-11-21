@@ -1,14 +1,14 @@
 package jp.ngt.rtm.gui;
 
-import jp.ngt.ngtlib.renderer.compat.Keyboard;
-import jp.ngt.ngtlib.renderer.compat.Mouse;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Keyboard;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Mouse;
 import jp.ngt.rtm.RTMConfig;
-import jp.ngt.rtm.compat.config.LegacyConfiguration;
-import jp.ngt.rtm.compat.gui.FontRenderer;
-import jp.ngt.rtm.compat.gui.GuiButton;
-import jp.ngt.rtm.compat.gui.GuiCheckBox;
-import jp.ngt.rtm.compat.gui.GuiScreen;
-import jp.ngt.rtm.compat.gui.GuiTextField;
+import tw.com.c_trec.rtmr.compat.config.LegacyConfiguration;
+import tw.com.c_trec.rtmr.compat.gui.FontRenderer;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiCheckBox;
+import tw.com.c_trec.rtmr.compat.gui.GuiScreen;
+import tw.com.c_trec.rtmr.compat.gui.GuiTextField;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.screens.Screen;
@@ -26,7 +26,7 @@ import java.util.List;
  * "Done" / "Undo changes" / "Reset to default" / "Apply globally" at the bottom. Done writes config/rtm.cfg and re-syncs
  * the values (K: OnConfigChangedEvent -> RTMConfig.syncConfig). The properties are the port's RTM config (the 1.12.2
  * RTM.cfg set, see {@link RTMConfig}); K's own RTM.cfg had other 1.7.10 properties.
- * Opened from Mod Menu's config button (K: Forge's mod list "Config"), see jp.ngt.rtm.client.RTMModMenu.
+ * Opened from Mod Menu's config button (K: Forge's mod list "Config"), see tw.com.c_trec.rtmr.client.RTMModMenu.
  */
 @Environment(EnvType.CLIENT)
 public final class RTMConfigGuiFactory {
@@ -239,7 +239,7 @@ public final class RTMConfigGuiFactory {
         }
 
         /** property name, with a red * when it only takes effect after a restart (port addition, user request 2026-11-11) */
-        static String label(jp.ngt.rtm.compat.config.LegacyConfiguration.Property p) {
+        static String label(tw.com.c_trec.rtmr.compat.config.LegacyConfiguration.Property p) {
             return p.requiresMcRestart() ? p.name + " §c*" : p.name;
         }
 

@@ -1,0 +1,104 @@
+// Nashorn 15.4 relocated to jp.ngt.rtm.libs.nashorn: the script engine of RTM's pack scripts on both loaders (jar-in-jar).
+// Forge ships its own Nashorn (15.3, for its JS coremods) in a lower module layer: a second org.openjdk.nashorn module is
+// refused there, and that copy cannot be transformed (NashornContextMixin: the 1.7.10 / 1.12 class names of pack
+// scripts). The relocated copy is an ordinary library on the game layer (Forge: FMLModType GAMELIBRARY) on both loaders.
+plugins {
+	id 'com.github.johnrengelman.shadow'
+}
+
+group = 'jp.ngt.rtm'
+version = '15.4'
+
+configurations {
+	nashorn
+}
+
+dependencies {
+	nashorn('org.openjdk.nashorn:nashorn-core:15.4') { transitive = false }
+}
+
+jar {
+	enabled = false
+}
+
+shadowJar {
+	configurations = [project.configurations.nashorn]
+	relocate 'org.openjdk.nashorn', 'jp.ngt.rtm.libs.nashorn'
+	exclude 'module-info.class'
+	mergeServiceFiles()
+	archiveClassifier = ''
+	manifest {
+		attributes('FMLModType': 'GAMELIBRARY',
+				'Implementation-Title': 'OpenJDK Nashorn (relocated for RealTrainMod:Reborn)', 'Implementation-Version': '15.4')
+	}
+}
+
+// strings the relocator does not see: an invokedynamic concat recipe "(\u0001)Lorg/openjdk/nashorn/.../NativeArray;"
+// in CodeGenerator (a method descriptor of generated code) and the Packages name in the parser.js resource
+shadowJar.doLast {
+	def jarFile = shadowJar.archiveFile.get().asFile
+	def tmp = new File(jarFile.parentFile, jarFile.name + ".tmp")
+	def fix = { String s -> s.replace("org/openjdk/nashorn", "jp/ngt/rtm/libs/nashorn").replace("org.openjdk.nashorn", "jp.ngt.rtm.libs.nashorn") }
+	def remapper = new org.objectweb.asm.commons.Remapper() {
+		@Override
+		Object mapValue(Object value) {
+			return value instanceof String ? fix(value) : super.mapValue(value)
+		}
+
+		@Override
+		String map(String internalName) {
+			return fix(internalName)
+		}
+
+		@Override
+		String mapPackageName(String name) {
+			return fix(name)
+		}
+
+		@Override
+		String mapModuleName(String name) {
+			return fix(name)
+		}
+	}
+	// the module descriptor, relocated: a named module on Forge's game layer (an automatic module would export
+	// internal.scripts, which Nashorn's own dynamic "structures" module also gets)
+	byte[] moduleInfo
+	new java.util.zip.ZipFile(project.configurations.nashorn.singleFile).withCloseable { z ->
+		def cw = new org.objectweb.asm.ClassWriter(0)
+		new org.objectweb.asm.ClassReader(z.getInputStream(z.getEntry("module-info.class")).bytes).accept(new org.objectweb.asm.commons.ClassRemapper(cw, remapper), 0)
+		moduleInfo = cw.toByteArray()
+	}
+	new java.util.zip.ZipFile(jarFile).withCloseable { zip ->
+		new java.util.zip.ZipOutputStream(new FileOutputStream(tmp)).withCloseable { out ->
+			zip.entries().each { e ->
+				byte[] data = zip.getInputStream(e).bytes
+				def text = new String(data, "ISO-8859-1")
+				if (text.contains("openjdk")) {
+					if (e.name.endsWith(".class")) {
+						def cw = new org.objectweb.asm.ClassWriter(0)
+						new org.objectweb.asm.ClassReader(data).accept(new org.objectweb.asm.commons.ClassRemapper(cw, remapper), 0)
+						data = cw.toByteArray()
+					} else if (e.name.endsWith(".js")) {
+						data = fix(new String(data, "UTF-8")).getBytes("UTF-8")
+					}
+				}
+				def ne = new java.util.zip.ZipEntry(e.name)
+				ne.time = e.time
+				out.putNextEntry(ne)
+				out.write(data)
+				out.closeEntry()
+			}
+			out.putNextEntry(new java.util.zip.ZipEntry("module-info.class"))
+			out.write(moduleInfo)
+			out.closeEntry()
+		}
+	}
+	// a game still running with the old jar keeps it locked (Windows): fail instead of leaving the unpatched jar
+	if (!jarFile.delete() || !tmp.renameTo(jarFile)) {
+		throw new GradleException("could not replace ${jarFile} (in use by a running game?)")
+	}
+}
+
+tasks.named('assemble') {
+	dependsOn shadowJar
+}

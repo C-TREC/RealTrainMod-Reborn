@@ -14,12 +14,12 @@
 
 package jp.ngt.rtm.electric;
 
-import jp.ngt.ngtlib.block.ITickableTileEntity;
+import tw.com.c_trec.rtmr.ngtlib.block.ITickableTileEntity;
 import jp.ngt.ngtlib.block.TileEntityCustom;
 import jp.ngt.ngtlib.io.NGTLog;
-import jp.ngt.rtm.compat.world.ForgeChunkManager;
-import jp.ngt.rtm.compat.world.ForgeChunkManager.Ticket;
-import jp.ngt.rtm.compat.world.ForgeChunkManager.Type;
+import tw.com.c_trec.rtmr.compat.world.ForgeChunkManager;
+import tw.com.c_trec.rtmr.compat.world.ForgeChunkManager.Ticket;
+import tw.com.c_trec.rtmr.compat.world.ForgeChunkManager.Type;
 import jp.ngt.rtm.world.IChunkLoader;
 import jp.ngt.rtm.world.RTMChunkManager;
 import net.minecraft.world.level.ChunkPos;

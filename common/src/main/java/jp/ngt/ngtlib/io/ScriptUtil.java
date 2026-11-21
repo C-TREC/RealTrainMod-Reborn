@@ -14,8 +14,8 @@
 
 package jp.ngt.ngtlib.io;
 
-import com.anatawa12.fixRtm.scripting.FIXScriptUtil;
-import org.openjdk.nashorn.api.scripting.NashornScriptEngineFactory;
+import tw.com.c_trec.rtmr.fixrtm.scripting.FIXScriptUtil;
+import jp.ngt.rtm.libs.nashorn.api.scripting.NashornScriptEngineFactory;
 import net.minecraft.resources.ResourceLocation;
 
 import javax.script.*;
@@ -110,10 +110,59 @@ public final class ScriptUtil {
     public static Object doScriptIgnoreError(ScriptEngine se, String func, Object... args) {
         try {
             return doScriptFunction(se, func, args);
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (Throwable e) {
+            if (e instanceof VirtualMachineError vme && !(e instanceof StackOverflowError)) throw vme;
+            reportError(scriptName(se), func, e);
             return null;
         }
+    }
+
+    /**
+     * port (user decision 2026-11-22): a pack script called from the game (rendering, ticking, a GUI): whatever it throws
+     * (a legacy member without a mapping, a script bug, a missing function) is reported once and fallback returned; it
+     * never reaches the game loop (1.12 crashed the game on a render script error)
+     */
+    public static Object callSafely(ScriptEngine se, String func, Object fallback, Object... args) {
+        if (se == null) return fallback;
+        try {
+            Object r = doScriptFunction(se, func, args);
+            return r != null ? r : fallback;
+        } catch (Throwable e) {
+            if (e instanceof VirtualMachineError vme && !(e instanceof StackOverflowError)) throw vme;
+            reportError(scriptName(se), func, e);
+            return fallback;
+        }
+    }
+
+    private static final org.apache.logging.log4j.Logger SCRIPT_LOG = org.apache.logging.log4j.LogManager.getLogger("RTM Script");
+    /** errors reported (script + function + message), how often each came again */
+    private static final java.util.Map<String, int[]> REPORTED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * a script error: the first of its kind (script, function, message) logged with its cause, then only counted (every
+     * 1000th noted), so a script failing each frame does not flood the log
+     */
+    public static void reportError(String script, String func, Throwable e) {
+        Throwable root = e;
+        while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+        String msg = String.valueOf(root.getMessage());
+        String key = script + "#" + func + "#" + msg;
+        int[] n = REPORTED.computeIfAbsent(key, k -> new int[1]);
+        int c = ++n[0];
+        if (c == 1) {
+            SCRIPT_LOG.error("Script error in {} ({}): {} - skipped, the game goes on (repeats of this error are not logged)", script, func, msg, e);
+        } else if (c % 1000 == 0) {
+            SCRIPT_LOG.warn("Script error in {} ({}) happened {} times: {}", script, func, c, msg);
+        }
+    }
+
+    /** how many times an error of this script / function was reported (self test) */
+    public static int reportedCount(String script, String func) {
+        int n = 0;
+        for (java.util.Map.Entry<String, int[]> e : REPORTED.entrySet()) {
+            if (e.getKey().startsWith(script + "#" + func + "#")) n += e.getValue()[0];
+        }
+        return n;
     }
 
     public static Object getScriptField(ScriptEngine se, String fieldName) {

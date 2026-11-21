@@ -13,15 +13,15 @@
  */
 
 package jp.ngt.ngtlib.gui;
-import jp.ngt.rtm.compat.gui.FontRenderer;
+import tw.com.c_trec.rtmr.compat.gui.FontRenderer;
 
 import net.minecraft.client.Minecraft;
-import jp.ngt.rtm.compat.gui.GuiScreen;
-import jp.ngt.rtm.compat.gui.ScaledResolution;
+import tw.com.c_trec.rtmr.compat.gui.GuiScreen;
+import tw.com.c_trec.rtmr.compat.gui.ScaledResolution;
 import net.minecraft.client.resources.language.I18n;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 @Environment(EnvType.CLIENT)
 public class GuiWarning extends GuiScreen {
@@ -65,7 +65,7 @@ public class GuiWarning extends GuiScreen {
     public void drawTexturedModalRect(int x, int y, int textureX, int textureY, int width, int height) {
         float f = 1.0F / 512.0F;
         float f1 = 1.0F / 512.0F;
-        jp.ngt.ngtlib.renderer.compat.LegacyGL.Mesh m = jp.ngt.ngtlib.renderer.compat.LegacyGL.begin(GL11.GL_QUADS);
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.Mesh m = tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.begin(GL11.GL_QUADS);
         m.tex((float) (textureX + 0) * f, (float) (textureY + height) * f1);
         m.vertex(x + 0, y + height, this.zLevel);
         m.tex((float) (textureX + width) * f, (float) (textureY + height) * f1);

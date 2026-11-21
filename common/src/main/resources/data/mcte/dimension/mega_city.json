@@ -1,0 +1,4 @@
+{
+  "type": "mcte:mega_city",
+  "generator": {"type": "mcte:mega_city", "biome_source": {"type": "minecraft:fixed", "biome": "minecraft:plains"}}
+}

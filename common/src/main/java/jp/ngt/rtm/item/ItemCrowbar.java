@@ -17,7 +17,7 @@ package jp.ngt.rtm.item;
 import jp.ngt.ngtlib.block.BlockUtil;
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.block.BlockConverter;
-import jp.ngt.rtm.compat.gui.LegacyGuiHandler;
+import tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler;
 import jp.ngt.rtm.rail.TileEntityLargeRailBase;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionResult;

@@ -15,7 +15,7 @@
 package jp.ngt.rtm.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import jp.ngt.ngtlib.command.LegacyCommand;
+import tw.com.c_trec.rtmr.ngtlib.command.LegacyCommand;
 import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.rtm.entity.train.util.TrainState;
 import jp.ngt.rtm.entity.train.util.TrainState.TrainStateType;

@@ -14,9 +14,10 @@
 
 package jp.ngt.rtm;
 
-import jp.ngt.rtm.compat.net.IMessage;
-import jp.ngt.rtm.compat.net.IMessageHandler;
+import tw.com.c_trec.rtmr.compat.net.IMessage;
+import tw.com.c_trec.rtmr.compat.net.IMessageHandler;
 import jp.ngt.rtm.network.*;
+import tw.com.c_trec.rtmr.network.*;
 import net.fabricmc.api.EnvType;
 
 public final class RTMPacket {
