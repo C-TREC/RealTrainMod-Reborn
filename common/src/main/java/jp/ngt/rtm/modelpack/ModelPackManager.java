@@ -420,7 +420,24 @@ public final class ModelPackManager {
                 // 1.12: CollisionHelper.INSTANCE.syncCollisionObj(type, (ModelSetBase) modelSet); inlined here because
                 // the GetCollisionBoxesEvent side of CollisionHelper is mixin.CollisionPartsMixin
                 final ModelSetBase set = (ModelSetBase) modelSet;
-                if (set.getCollisionObj() != null) {
+                if (set.lazyState != 0) {
+                    // port (memory, lazy construct option): the set is not constructed yet. Its collision faces (the
+                    // groups listed in collisionParts) are sent as they would have been at load: constructed for it
+                    // on a background thread first. Without collisionParts a constructed set sends no face.
+                    String[] parts = ((jp.ngt.rtm.modelpack.cfg.ModelConfig) set.getConfig()).collisionParts;
+                    if (parts != null && parts.length > 0) {
+                        Thread thread = new Thread() {
+                            @Override
+                            public void run() {
+                                if (tw.com.c_trec.rtmr.modelpack.LazyConstruct.ensure(set) && set.getCollisionObj() != null) {
+                                    set.getCollisionObj().syncCollisionObj(type, set, this);
+                                }
+                            }
+                        };
+                        tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.lower(thread);
+                        thread.start();
+                    }
+                } else if (set.getCollisionObj() != null) {
                     Thread thread = new Thread() {
                         @Override
                         public void run() {
@@ -460,10 +477,26 @@ public final class ModelPackManager {
         if (t == null) {
             return (T) DummyModelPackManager.getSet(type, name);
         }
+        // port (memory, lazy construct option): constructed on first use; one that fails is dropped like at load
+        if (t.lazyState != 0 && !tw.com.c_trec.rtmr.modelpack.LazyConstruct.ensure(t)) {
+            return (T) DummyModelPackManager.getSet(type, name);
+        }
         return t;
     }
 
     public List<ResourceSet> getModelList(ResourceType type) {
+        List<ResourceSet> list = this.getModelListUnconstructed(type);
+        // port (memory, lazy construct option): every set of the list constructed (callers may read anything);
+        // sets that fail are dropped as at load
+        list.removeIf(set -> set.lazyState != 0 && !tw.com.c_trec.rtmr.modelpack.LazyConstruct.ensure(set));
+        return list;
+    }
+
+    /**
+     * port (memory, lazy construct option): {@link #getModelList} without constructing the sets; for callers that only
+     * read the configs or construct what they draw (LazyConstruct#ensure). Without the option the same list.
+     */
+    public List<ResourceSet> getModelListUnconstructed(ResourceType type) {
         if (type.parent != null) {
             type = type.parent;
         }
@@ -487,21 +520,52 @@ public final class ModelPackManager {
      */
     private final Map<String, java.util.concurrent.FutureTask<IModelNGT>> modelsLoading = new ConcurrentHashMap<>();
 
+    /**
+     * port (memory, lazy construct option): models of sets constructed on first use after the load (the load's
+     * {@link #modelCache} is gone by then), shared between those sets as the load shares them; weak, so a model lives as
+     * long as a set uses it. Keyed by the generation of the set and the model name.
+     */
+    private final Map<String, java.lang.ref.WeakReference<IModelNGT>> lazyModelCache = new ConcurrentHashMap<>();
+
+    /** the model cache key: the name, or generation + name while a set is constructed on first use */
+    private static String modelKey(String modelName) {
+        int gen = tw.com.c_trec.rtmr.modelpack.LazyConstruct.constructingGeneration();
+        return gen < 0 ? modelName : gen + ":" + modelName;
+    }
+
+    private IModelNGT cachedModel(String key) {
+        if (tw.com.c_trec.rtmr.modelpack.LazyConstruct.constructingGeneration() < 0) {
+            return this.modelCache.get(key);
+        }
+        java.lang.ref.WeakReference<IModelNGT> ref = this.lazyModelCache.get(key);
+        return ref == null ? null : ref.get();
+    }
+
+    private void cacheModel(String key, IModelNGT model) {
+        if (tw.com.c_trec.rtmr.modelpack.LazyConstruct.constructingGeneration() < 0) {
+            this.modelCache.put(key, model);
+        } else {
+            this.lazyModelCache.values().removeIf(r -> r.get() == null);
+            this.lazyModelCache.put(key, new java.lang.ref.WeakReference<>(model));
+        }
+    }
+
     @Environment(EnvType.CLIENT)
     public IModelNGT loadModel(String modelName, int drawMode, boolean addModelMap, ModelConfig cfg, byte[] md5) {
         if (addModelMap) {
-            IModelNGT cached = this.modelCache.get(modelName);
+            String key = modelKey(modelName);
+            IModelNGT cached = this.cachedModel(key);
             if (cached != null) {
                 return cached;
             }
             java.util.concurrent.FutureTask<IModelNGT> task = new java.util.concurrent.FutureTask<>(
                     () -> this.loadModel0(modelName, drawMode, true, cfg, md5));
-            java.util.concurrent.FutureTask<IModelNGT> running = this.modelsLoading.putIfAbsent(modelName, task);
+            java.util.concurrent.FutureTask<IModelNGT> running = this.modelsLoading.putIfAbsent(key, task);
             if (running == null) {
                 try {
                     task.run();
                 } finally {
-                    this.modelsLoading.remove(modelName, task);
+                    this.modelsLoading.remove(key, task);
                 }
                 try {
                     return task.get();
@@ -529,7 +593,7 @@ public final class ModelPackManager {
     @Environment(EnvType.CLIENT)
     private IModelNGT loadModel0(String modelName, int drawMode, boolean addModelMap, ModelConfig cfg, byte[] md5) {
         if (addModelMap) {
-            IModelNGT cached = this.modelCache.get(modelName);
+            IModelNGT cached = this.cachedModel(modelKey(modelName));
             if (cached != null) {
                 return cached;
             }
@@ -559,9 +623,9 @@ public final class ModelPackManager {
 
         // port (pack manager): display lists of the model are deleted when a reload replaced this load (PackGLTracker)
         if (model instanceof jp.ngt.ngtlib.renderer.model.NGTOModel ngto) {
-            ngto.packGeneration = this.getTargetGeneration();
+            ngto.packGeneration = this.modelGeneration();
         } else if (model instanceof jp.ngt.ngtlib.renderer.model.NGTZModel ngtz) {
-            ngtz.packGeneration = this.getTargetGeneration();
+            ngtz.packGeneration = this.modelGeneration();
         }
 
         if (model instanceof PolygonModel poly) {
@@ -570,7 +634,8 @@ public final class ModelPackManager {
             for (GroupObject g : poly.groupObjects) {
                 if (g != null && g.faces != null) faces += g.faces.size();
             }
-            (this.loadTarget != null ? this.stagingFaces : this.liveFaces).addAndGet(faces);
+            (this.loadTarget != null && tw.com.c_trec.rtmr.modelpack.LazyConstruct.constructingGeneration() < 0
+                    ? this.stagingFaces : this.liveFaces).addAndGet(faces);
         }
         if (model instanceof MqoModel || model instanceof com.anatawa12.fixRtm.ngtlib.renderer.model.CachedPolygonModel.CachedModel) {
             // port (memory): geometry kept in arrays until something other than rendering reads it (PackedGeometry);
@@ -579,10 +644,16 @@ public final class ModelPackManager {
         }
 
         if (addModelMap) {
-            this.modelCache.put(modelName, model);
+            this.cacheModel(modelKey(modelName), model);
         }
 
         return model;
+    }
+
+    /** generation of the sets the model being loaded is for (a set constructed on first use: its own) */
+    private int modelGeneration() {
+        int gen = tw.com.c_trec.rtmr.modelpack.LazyConstruct.constructingGeneration();
+        return gen >= 0 ? gen : this.getTargetGeneration();
     }
 
     private static final String DEFAULT_DOMAIN = "minecraft";

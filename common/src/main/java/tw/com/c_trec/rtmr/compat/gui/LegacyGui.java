@@ -30,7 +30,6 @@ public final class LegacyGui {
     private static GuiGraphics graphics;
     private static Object outerState;
     private static int depth;
-    private static boolean stateInitialized;
 
     private LegacyGui() {
     }
@@ -47,10 +46,12 @@ public final class LegacyGui {
     public static void begin(GuiGraphics g) {
         if (depth++ == 0) {
             outerState = LegacyGL.swapState(GUI_STATE);
-            if (!stateInitialized) {
-                stateInitialized = true;
-                LegacyGL.setLightmapEnabled(false);
-            }
+            // 1.12 turned the lightmap unit off after the world pass every frame (EntityRenderer#disableLightmap), so
+            // GUIs never kept it. Here the GUI state lives across frames: a lightmap left on by an item renderer, with
+            // a model preview's brightness 0 (scripts' setBrightness(entity ? ... : 0) with no entity), darkened every
+            // GUI for the rest of the session
+            LegacyGL.setLightmapEnabled(false);
+            LegacyGL.lightmap(240.0F, 240.0F);
             LegacyGL.color(1.0F, 1.0F, 1.0F, 1.0F);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glEnable(GL11.GL_ALPHA_TEST);

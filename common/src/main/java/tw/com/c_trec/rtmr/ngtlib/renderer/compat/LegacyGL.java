@@ -23,6 +23,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.ListCompiler.Rec;
+
 /**
  * Emulation of the OpenGL 1.x fixed-function subset that RTM / NGTLib and add-on pack scripts use,
  * on top of the 1.20.4 core-profile renderer.
@@ -108,7 +110,7 @@ public final class LegacyGL {
     }
 
     public static void matrixMode(int mode) {
-        if (record(() -> matrixMode(mode))) return;
+        if (recording != null && rec(Rec.i(ListCompiler.MATRIX_MODE, mode))) return;
         matrixMode = mode;
         current = switch (mode) {
             case GL11.GL_TEXTURE -> TEXTURE;
@@ -122,53 +124,53 @@ public final class LegacyGL {
     }
 
     public static void pushMatrix() {
-        if (record(LegacyGL::pushMatrix)) return;
+        if (recording != null && rec(Rec.of(ListCompiler.PUSH))) return;
         current.push(new Matrix4f(current.peek()));
     }
 
     public static void popMatrix() {
-        if (record(LegacyGL::popMatrix)) return;
+        if (recording != null && rec(Rec.of(ListCompiler.POP))) return;
         if (current.size() > 1) {
             current.pop();
         }
     }
 
     public static void loadIdentity() {
-        if (record(LegacyGL::loadIdentity)) return;
+        if (recording != null && rec(Rec.of(ListCompiler.IDENTITY))) return;
         current.peek().identity();
     }
 
     public static void translate(float x, float y, float z) {
-        if (record(() -> translate(x, y, z))) return;
+        if (recording != null && rec(Rec.f(ListCompiler.TRANSLATE, x, y, z))) return;
         current.peek().translate(x, y, z);
     }
 
     public static void rotate(float angleDeg, float x, float y, float z) {
-        if (record(() -> rotate(angleDeg, x, y, z))) return;
+        if (recording != null && rec(Rec.f(ListCompiler.ROTATE, angleDeg, x, y, z))) return;
         float len = (float) Math.sqrt(x * x + y * y + z * z);
         if (len == 0.0F) return;
         current.peek().rotate((float) Math.toRadians(angleDeg), x / len, y / len, z / len);
     }
 
     public static void scale(float x, float y, float z) {
-        if (record(() -> scale(x, y, z))) return;
+        if (recording != null && rec(Rec.f(ListCompiler.SCALE, x, y, z))) return;
         current.peek().scale(x, y, z);
     }
 
     public static void multMatrix(FloatBuffer m) {
         Matrix4f mat = new Matrix4f().set(m.duplicate());
-        if (record(() -> current.peek().mul(mat))) return;
+        if (recording != null && rec(new Rec(ListCompiler.MULT, null, null, new Object[]{mat}))) return;
         current.peek().mul(mat);
     }
 
     public static void loadMatrix(FloatBuffer m) {
         Matrix4f mat = new Matrix4f().set(m.duplicate());
-        if (record(() -> current.peek().set(mat))) return;
+        if (recording != null && rec(new Rec(ListCompiler.LOAD, null, null, new Object[]{mat}))) return;
         current.peek().set(mat);
     }
 
     public static void ortho(double l, double r, double b, double t, double n, double f) {
-        if (record(() -> ortho(l, r, b, t, n, f))) return;
+        if (recording != null && rec(Rec.f(ListCompiler.ORTHO, (float) l, (float) r, (float) b, (float) t, (float) n, (float) f))) return;
         current.peek().ortho((float) l, (float) r, (float) b, (float) t, (float) n, (float) f);
     }
 
@@ -280,7 +282,7 @@ public final class LegacyGL {
     }
 
     public static void color(float r, float g, float b, float a) {
-        if (record(() -> color(r, g, b, a))) return;
+        if (recording != null && rec(Rec.f(ListCompiler.COLOR, r, g, b, a))) return;
         state.r = r;
         state.g = g;
         state.b = b;
@@ -293,7 +295,7 @@ public final class LegacyGL {
 
     /** glNormal3f outside glBegin / glEnd: the GL current normal (recorded into a display list being compiled) */
     public static void normal(float x, float y, float z) {
-        if (record(() -> normal(x, y, z))) return;
+        if (recording != null && rec(Rec.f(ListCompiler.NORMAL, x, y, z))) return;
         currentNormal(x, y, z);
     }
 
@@ -312,7 +314,7 @@ public final class LegacyGL {
     /** glEnable / glDisable. Returns false for capabilities this layer does not track (caller may pass them to GL). */
     public static boolean setCapability(int cap, boolean on) {
         if (!isTracked(cap)) return false;
-        if (record(() -> setCapability(cap, on))) return true;
+        if (recording != null && rec(Rec.i(ListCompiler.CAP, cap, on ? 1 : 0))) return true;
         switch (cap) {
             case GL11.GL_TEXTURE_2D -> state.texture2D = on;
             case GL11.GL_LIGHTING -> state.lighting = on;
@@ -443,7 +445,7 @@ public final class LegacyGL {
 
     /** glTexParameteri on the texture the legacy state has bound (1.12: the texture bound to GL_TEXTURE_2D) */
     public static void texParameter(int target, int pname, int param) {
-        if (record(() -> texParameter(target, pname, param))) return;
+        if (recording != null && rec(Rec.i(ListCompiler.TEXPARAM, target, pname, param))) return;
         int tex = state.texture >= 0 ? state.texture : RenderSystem.getShaderTexture(0);
         if (tex == placeholderTexture && tex >= 0 && target == GL11.GL_TEXTURE_2D) {
             // port (async pack textures): applied to the pack texture once it is loaded, not to the shared placeholder
@@ -455,13 +457,13 @@ public final class LegacyGL {
     }
 
     public static void blendFunc(int src, int dst) {
-        if (record(() -> blendFunc(src, dst))) return;
+        if (recording != null && rec(Rec.i(ListCompiler.BLEND_FUNC, src, dst))) return;
         state.blendSrc = src;
         state.blendDst = dst;
     }
 
     public static void alphaFunc(int func, float ref) {
-        if (record(() -> alphaFunc(func, ref))) return;
+        if (recording != null && rec(new Rec(ListCompiler.ALPHA_FUNC, new int[]{func}, new float[]{ref}, null))) return;
         state.alphaRef = (func == GL11.GL_ALWAYS) ? -1.0F : ref;
         state.alphaFunc = alphaFuncCode(func);
         state.alphaFuncGL = func;
@@ -482,23 +484,23 @@ public final class LegacyGL {
     }
 
     public static void depthMask(boolean flag) {
-        if (record(() -> depthMask(flag))) return;
+        if (recording != null && rec(Rec.i(ListCompiler.DEPTH_MASK, flag ? 1 : 0))) return;
         state.depthMask = flag;
     }
 
     public static void depthFunc(int func) {
-        if (record(() -> depthFunc(func))) return;
+        if (recording != null && rec(Rec.i(ListCompiler.DEPTH_FUNC, func))) return;
         state.depthFunc = func;
     }
 
     public static void polygonOffset(float factor, float units) {
-        if (record(() -> polygonOffset(factor, units))) return;
+        if (recording != null && rec(Rec.f(ListCompiler.POLY_OFFSET, factor, units))) return;
         state.offsetFactor = factor;
         state.offsetUnits = units;
     }
 
     public static void colorMask(boolean r, boolean g, boolean b, boolean a) {
-        if (record(() -> colorMask(r, g, b, a))) return;
+        if (recording != null && rec(Rec.i(ListCompiler.COLOR_MASK, (r ? 1 : 0) | (g ? 2 : 0) | (b ? 4 : 0) | (a ? 8 : 0)))) return;
         state.colorR = r;
         state.colorG = g;
         state.colorB = b;
@@ -510,7 +512,7 @@ public final class LegacyGL {
      * lightmap texture the fixed-function fragment was not darkened by the lightmap
      */
     public static void setLightmapEnabled(boolean on) {
-        if (record(() -> setLightmapEnabled(on))) return;
+        if (recording != null && rec(Rec.i(ListCompiler.LIGHTMAP_ENABLED, on ? 1 : 0))) return;
         state.lightmapTex = on;
     }
 
@@ -526,7 +528,7 @@ public final class LegacyGL {
     }
 
     private static void lightmapState(float u, float v) {
-        if (record(() -> lightmapState(u, v))) return;
+        if (recording != null && rec(Rec.f(ListCompiler.LIGHTMAP_STATE, u, v))) return;
         state.lightU = (int) u;
         state.lightV = (int) v;
     }
@@ -544,7 +546,7 @@ public final class LegacyGL {
      */
     public static void pointLight(int index, float x, float y, float z, float r, float g, float b) {
         if (index < 0 || index > 3) return;
-        if (record(() -> pointLight(index, x, y, z, r, g, b))) return;
+        if (recording != null && rec(new Rec(ListCompiler.POINT_LIGHT, new int[]{index}, new float[]{x, y, z, r, g, b}, null))) return;
         org.joml.Vector4f p = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(MODELVIEW.peek()).transform(new org.joml.Vector4f(x, y, z, 1.0F));
         state.pointPos[index * 3] = p.x;
         state.pointPos[index * 3 + 1] = p.y;
@@ -560,7 +562,7 @@ public final class LegacyGL {
     }
 
     public static void lightmapTexGen(boolean on) {
-        if (record(() -> lightmapTexGen(on))) return;
+        if (recording != null && rec(Rec.i(ListCompiler.TEXGEN, on ? 1 : 0))) return;
         state.lightGen = on; // the table (if any) stays: GLHelper suspends / resumes the gradient with this
     }
 
@@ -577,7 +579,7 @@ public final class LegacyGL {
     public static void lightmapTexGenTable(float a, float b, float c, float d, float[] u, float[] v, int n) {
         float[] cu = java.util.Arrays.copyOf(u, LIGHT_TABLE_MAX), cv = java.util.Arrays.copyOf(v, LIGHT_TABLE_MAX);
         int count = Math.max(2, Math.min(n, LIGHT_TABLE_MAX));
-        if (record(() -> lightmapTexGenTable(a, b, c, d, cu, cv, count))) return;
+        if (recording != null && rec(new Rec(ListCompiler.TEXGEN_TABLE, new int[]{count}, new float[]{a, b, c, d}, new Object[]{cu, cv}))) return;
         org.joml.Vector4f p = new Matrix4f(MODELVIEW.peek()).invert().transpose().transform(new org.joml.Vector4f(a, b, c, d));
         state.lightGenS.set(p);
         state.lightGenT.set(0.0F, 0.0F, 0.0F, 0.0F);
@@ -593,11 +595,16 @@ public final class LegacyGL {
      * plane is given in object coordinates and stored in eye coordinates (times the inverse of the current modelview).
      */
     public static void lightmapTexGenPlane(int coord, float a, float b, float c, float d) {
-        if (record(() -> lightmapTexGenPlane(coord, a, b, c, d))) return;
+        if (recording != null && rec(new Rec(ListCompiler.TEXGEN_PLANE, new int[]{coord}, new float[]{a, b, c, d}, null))) return;
         // p_eye = p_obj * M^-1 (row vector) = (M^-1)^T p_obj
         org.joml.Vector4f p = new Matrix4f(MODELVIEW.peek()).invert().transpose().transform(new org.joml.Vector4f(a, b, c, d));
         (coord == GL11.GL_S ? state.lightGenS : state.lightGenT).set(p);
         state.lightTableCount = 0; // plane mode
+    }
+
+    /** test hook: the lightmap texture unit is on (setLightmapEnabled) */
+    public static boolean lightmapEnabled() {
+        return state.lightmapTex;
     }
 
     /** current lightmap coordinates as a 1.20 packed light value */
@@ -606,7 +613,7 @@ public final class LegacyGL {
     }
 
     public static void bindTexture(int glId) {
-        if (record(() -> bindTexture(glId))) return;
+        if (recording != null && rec(Rec.i(ListCompiler.BIND_TEX, glId))) return;
         state.texture = glId;
     }
 
@@ -615,7 +622,7 @@ public final class LegacyGL {
      * replay (a pack texture that was still loading when the list was compiled is bound once it is loaded).
      */
     public static void bindTexture(java.util.function.IntSupplier glId) {
-        if (record(() -> bindTexture(glId))) return;
+        if (recording != null && rec(new Rec(ListCompiler.BIND_TEX_SUPPLIER, null, null, new Object[]{glId}))) return;
         state.texture = glId.getAsInt();
     }
 
@@ -639,12 +646,12 @@ public final class LegacyGL {
     }
 
     public static void pushAttrib() {
-        if (record(LegacyGL::pushAttrib)) return;
+        if (recording != null && rec(Rec.of(ListCompiler.PUSH_ATTRIB))) return;
         ATTRIB_STACK.push(state.copy());
     }
 
     public static void popAttrib() {
-        if (record(LegacyGL::popAttrib)) return;
+        if (recording != null && rec(Rec.of(ListCompiler.POP_ATTRIB))) return;
         if (!ATTRIB_STACK.isEmpty()) {
             State keepTex = state;
             state = ATTRIB_STACK.pop();
@@ -658,14 +665,32 @@ public final class LegacyGL {
         void run();
     }
 
+    /** one compiled form of a display list */
+    private static final class Variant {
+        /** op codes ({@link RenderPerf#compactlists}), null if not built */
+        ListCompiler.Program compact;
+        /** one lambda per op (the form before compactlists), null if not built */
+        Op[] lambdas;
+        /** unmerged ops for a call in another matrix mode than GL_MODELVIEW ({@link ListCompiler}), null if not needed */
+        ListCompiler.Program fallback;
+    }
+
     private static final class DisplayList {
-        final List<Op> ops = new ArrayList<>();
+        /** ops recorded while the list is compiled ({@link ListCompiler}) */
+        List<Rec> rec = new ArrayList<>();
+        /** vertices of recorded draws waiting for the end of the list (merging), null if none */
+        ListCompiler.Store store;
+        /** the list without / with merged draws (both only with {@link RenderPerf#DUAL}); null = empty */
+        Variant plain, merged;
         final List<GpuMesh> buffers = new ArrayList<>();
 
         void free() {
             this.buffers.forEach(GpuMesh::close);
             this.buffers.clear();
-            this.ops.clear();
+            this.rec = new ArrayList<>();
+            this.store = null;
+            this.plain = null;
+            this.merged = null;
         }
     }
 
@@ -703,10 +728,9 @@ public final class LegacyGL {
     private static int recordingId;
     private static boolean compileAndExecute;
 
-    /** if a list is being compiled, append op and report whether the caller must skip execution */
-    private static boolean record(Op op) {
-        if (recording == null) return false;
-        recording.ops.add(op);
+    /** appends {@code r} to the list being compiled; true if the caller must not execute it (GL_COMPILE) */
+    private static boolean rec(Rec r) {
+        recording.rec.add(r);
         return !compileAndExecute;
     }
 
@@ -729,6 +753,8 @@ public final class LegacyGL {
     }
 
     public static void newList(int id, int mode) {
+        // a glNewList while compiling another list (a GL error): that list keeps what was recorded so far
+        if (recording != null) endList();
         DisplayList list = getList(id);
         if (list == null) {
             list = new DisplayList();
@@ -741,9 +767,83 @@ public final class LegacyGL {
     }
 
     public static void endList() {
+        DisplayList list = recording;
+        int id = recordingId;
         recording = null;
         recordingId = 0;
         compileAndExecute = false;
+        if (list != null) finish(list, id);
+    }
+
+    /** list compile statistics ({@link ListCompiler}) */
+    public static String listStats() {
+        return ListCompiler.stats();
+    }
+
+    /** glEndList: the recorded ops in their replay form(s), see {@link ListCompiler} */
+    private static void finish(DisplayList list, int id) {
+        List<Rec> ops = list.rec;
+        ListCompiler.Store store = list.store;
+        list.rec = new ArrayList<>();
+        list.store = null;
+        if (getList(id) != list) {
+            // deleted while it was compiled
+            list.free();
+            return;
+        }
+        ListCompiler.lists++;
+        ListCompiler.recordedOps += ops.size();
+        ListCompiler.recordedDraws += countDraws(ops);
+        boolean dual = RenderPerf.DUAL;
+        List<Rec> reduced = RenderPerf.compactlists || dual ? ListCompiler.reduce(ops) : ops;
+        List<Rec> kept;
+        if (dual) {
+            // benchmark: every form, so that merge / compactlists can be switched at run time (merged meshes in the
+            // arena only, no merge that needs a fallback)
+            Variant plain = new Variant();
+            plain.lambdas = lambdas(ListCompiler.merge(ops, store, list.buffers, false, false).ops);
+            plain.compact = ListCompiler.Program.of(kept = ListCompiler.merge(reduced, store, list.buffers, false, false).ops);
+            list.plain = plain;
+            if (store != null) {
+                ListCompiler.Merged m = ListCompiler.merge(reduced, store, list.buffers, true, false);
+                Variant v = new Variant();
+                v.lambdas = lambdas(m.ops);
+                v.compact = ListCompiler.Program.of(kept = m.ops);
+                list.merged = v;
+            }
+        } else {
+            boolean merge = store != null; // draws are only left pending with RenderPerf.merge (see Mesh#end)
+            ListCompiler.Merged m = ListCompiler.merge(reduced, store, list.buffers, merge, true);
+            kept = m.ops;
+            Variant v = new Variant();
+            if (RenderPerf.compactlists) {
+                v.compact = ListCompiler.Program.of(m.ops);
+            } else {
+                v.lambdas = lambdas(m.ops);
+            }
+            if (m.fallback != null) v.fallback = ListCompiler.Program.of(m.fallback);
+            if (ListVerifier.ON) {
+                try {
+                    ListVerifier.verify(id, ops, store, m.ops, m.fallback);
+                } catch (RuntimeException e) {
+                    ListVerifier.mismatches++;
+                    org.slf4j.LoggerFactory.getLogger("RTM").warn("[verifylists] list " + id + " failed", e);
+                }
+            }
+            if (merge) {
+                list.merged = v;
+            } else {
+                list.plain = v;
+            }
+        }
+        ListCompiler.keptOps += kept.size();
+        ListCompiler.keptDraws += countDraws(kept);
+    }
+
+    private static int countDraws(List<Rec> ops) {
+        int n = 0;
+        for (Rec r : ops) if (r.code == ListCompiler.DRAW || r.code == ListCompiler.STATIC_DRAW || r.code == ListCompiler.SUB_DRAW) n++;
+        return n;
     }
 
     public static boolean isRecording() {
@@ -755,12 +855,227 @@ public final class LegacyGL {
         DisplayList list = getList(id);
         if (list == null) return;
         if (recording != null) {
-            recording.ops.add(() -> callList(id));
+            recording.rec.add(Rec.i(ListCompiler.CALL_LIST, id));
             if (!compileAndExecute) return;
         }
         if (recording != null && recordingId == id) return; // self call while compiling
-        for (Op op : list.ops) {
-            op.run();
+        Variant v = list.merged != null && (RenderPerf.merge || list.plain == null) ? list.merged : list.plain;
+        if (v == null) return;
+        if (v.fallback != null && matrixMode != GL11.GL_MODELVIEW) {
+            // merged across matrix ops that go to another stack in this call
+            run(v.fallback);
+        } else if (v.compact != null && (RenderPerf.compactlists || v.lambdas == null)) {
+            run(v.compact);
+        } else {
+            for (Op op : v.lambdas) {
+                op.run();
+            }
+        }
+    }
+
+    /**
+     * Replays a compact list: the same calls as the recorded lambdas made (the public methods, which record into a list
+     * being compiled with GL_COMPILE_AND_EXECUTE as before; matrix multiply / load and draws directly).
+     */
+    static void run(ListCompiler.Program p) {
+        final int[] c = p.code;
+        final float[] f = p.f;
+        final Object[] o = p.o;
+        int ci = 0, fi = 0, oi = 0;
+        while (ci < c.length) {
+            switch (c[ci++]) {
+                case ListCompiler.MATRIX_MODE -> matrixMode(c[ci++]);
+                case ListCompiler.PUSH -> pushMatrix();
+                case ListCompiler.POP -> popMatrix();
+                case ListCompiler.IDENTITY -> loadIdentity();
+                case ListCompiler.TRANSLATE -> {
+                    translate(f[fi], f[fi + 1], f[fi + 2]);
+                    fi += 3;
+                }
+                case ListCompiler.ROTATE -> {
+                    rotate(f[fi], f[fi + 1], f[fi + 2], f[fi + 3]);
+                    fi += 4;
+                }
+                case ListCompiler.SCALE -> {
+                    scale(f[fi], f[fi + 1], f[fi + 2]);
+                    fi += 3;
+                }
+                case ListCompiler.MULT -> current.peek().mul((Matrix4f) o[oi++]);
+                case ListCompiler.LOAD -> current.peek().set((Matrix4f) o[oi++]);
+                case ListCompiler.ORTHO -> {
+                    ortho(f[fi], f[fi + 1], f[fi + 2], f[fi + 3], f[fi + 4], f[fi + 5]);
+                    fi += 6;
+                }
+                case ListCompiler.COLOR -> {
+                    color(f[fi], f[fi + 1], f[fi + 2], f[fi + 3]);
+                    fi += 4;
+                }
+                case ListCompiler.NORMAL -> {
+                    normal(f[fi], f[fi + 1], f[fi + 2]);
+                    fi += 3;
+                }
+                case ListCompiler.CAP -> {
+                    setCapability(c[ci], c[ci + 1] != 0);
+                    ci += 2;
+                }
+                case ListCompiler.TEXPARAM -> {
+                    texParameter(c[ci], c[ci + 1], c[ci + 2]);
+                    ci += 3;
+                }
+                case ListCompiler.BLEND_FUNC -> {
+                    blendFunc(c[ci], c[ci + 1]);
+                    ci += 2;
+                }
+                case ListCompiler.ALPHA_FUNC -> alphaFunc(c[ci++], f[fi++]);
+                case ListCompiler.DEPTH_MASK -> depthMask(c[ci++] != 0);
+                case ListCompiler.DEPTH_FUNC -> depthFunc(c[ci++]);
+                case ListCompiler.POLY_OFFSET -> {
+                    polygonOffset(f[fi], f[fi + 1]);
+                    fi += 2;
+                }
+                case ListCompiler.COLOR_MASK -> {
+                    int m = c[ci++];
+                    colorMask((m & 1) != 0, (m & 2) != 0, (m & 4) != 0, (m & 8) != 0);
+                }
+                case ListCompiler.LIGHTMAP_ENABLED -> setLightmapEnabled(c[ci++] != 0);
+                case ListCompiler.LIGHTMAP_STATE -> {
+                    lightmapState(f[fi], f[fi + 1]);
+                    fi += 2;
+                }
+                case ListCompiler.POINT_LIGHT -> {
+                    pointLight(c[ci++], f[fi], f[fi + 1], f[fi + 2], f[fi + 3], f[fi + 4], f[fi + 5]);
+                    fi += 6;
+                }
+                case ListCompiler.TEXGEN -> lightmapTexGen(c[ci++] != 0);
+                case ListCompiler.TEXGEN_TABLE -> {
+                    lightmapTexGenTable(f[fi], f[fi + 1], f[fi + 2], f[fi + 3], (float[]) o[oi], (float[]) o[oi + 1], c[ci++]);
+                    fi += 4;
+                    oi += 2;
+                }
+                case ListCompiler.TEXGEN_PLANE -> {
+                    lightmapTexGenPlane(c[ci++], f[fi], f[fi + 1], f[fi + 2], f[fi + 3]);
+                    fi += 4;
+                }
+                case ListCompiler.BIND_TEX -> bindTexture(c[ci++]);
+                case ListCompiler.BIND_TEX_SUPPLIER -> bindTexture((java.util.function.IntSupplier) o[oi++]);
+                case ListCompiler.PUSH_ATTRIB -> pushAttrib();
+                case ListCompiler.POP_ATTRIB -> popAttrib();
+                case ListCompiler.CALL_LIST -> callList(c[ci++]);
+                case ListCompiler.DRAW -> {
+                    int flags = c[ci++];
+                    boolean n = c[ci++] != 0;
+                    draw((GpuMesh) o[oi++], flags);
+                    if (n) {
+                        currentNormal(f[fi], f[fi + 1], f[fi + 2]);
+                        fi += 3;
+                    }
+                }
+                case ListCompiler.STATIC_DRAW -> ((StaticMesh) o[oi++]).drawRecorded();
+                case ListCompiler.SUB_DRAW -> {
+                    int flags = c[ci++];
+                    boolean n = c[ci++] != 0;
+                    drawPart((GpuMesh) o[oi], flags, (Matrix4f) o[oi + 1]);
+                    oi += 2;
+                    if (n) {
+                        currentNormal(f[fi], f[fi + 1], f[fi + 2]);
+                        fi += 3;
+                    }
+                }
+                default -> throw new IllegalStateException("display list op " + c[ci - 1]);
+            }
+        }
+    }
+
+    private static Op[] lambdas(List<Rec> ops) {
+        Op[] out = new Op[ops.size()];
+        for (int k = 0; k < out.length; ++k) out[k] = lambda(ops.get(k));
+        return out;
+    }
+
+    /** {@code r} as the lambda recorded before {@link ListCompiler} (the same call as {@link #run} makes) */
+    private static Op lambda(Rec r) {
+        final int[] i = r.i;
+        final float[] f = r.f;
+        final Object[] o = r.o;
+        return switch (r.code) {
+            case ListCompiler.MATRIX_MODE -> () -> matrixMode(i[0]);
+            case ListCompiler.PUSH -> LegacyGL::pushMatrix;
+            case ListCompiler.POP -> LegacyGL::popMatrix;
+            case ListCompiler.IDENTITY -> LegacyGL::loadIdentity;
+            case ListCompiler.TRANSLATE -> () -> translate(f[0], f[1], f[2]);
+            case ListCompiler.ROTATE -> () -> rotate(f[0], f[1], f[2], f[3]);
+            case ListCompiler.SCALE -> () -> scale(f[0], f[1], f[2]);
+            case ListCompiler.MULT -> {
+                Matrix4f m = (Matrix4f) o[0];
+                yield () -> current.peek().mul(m);
+            }
+            case ListCompiler.LOAD -> {
+                Matrix4f m = (Matrix4f) o[0];
+                yield () -> current.peek().set(m);
+            }
+            case ListCompiler.ORTHO -> () -> ortho(f[0], f[1], f[2], f[3], f[4], f[5]);
+            case ListCompiler.COLOR -> () -> color(f[0], f[1], f[2], f[3]);
+            case ListCompiler.NORMAL -> () -> normal(f[0], f[1], f[2]);
+            case ListCompiler.CAP -> () -> setCapability(i[0], i[1] != 0);
+            case ListCompiler.TEXPARAM -> () -> texParameter(i[0], i[1], i[2]);
+            case ListCompiler.BLEND_FUNC -> () -> blendFunc(i[0], i[1]);
+            case ListCompiler.ALPHA_FUNC -> () -> alphaFunc(i[0], f[0]);
+            case ListCompiler.DEPTH_MASK -> () -> depthMask(i[0] != 0);
+            case ListCompiler.DEPTH_FUNC -> () -> depthFunc(i[0]);
+            case ListCompiler.POLY_OFFSET -> () -> polygonOffset(f[0], f[1]);
+            case ListCompiler.COLOR_MASK -> () -> colorMask((i[0] & 1) != 0, (i[0] & 2) != 0, (i[0] & 4) != 0, (i[0] & 8) != 0);
+            case ListCompiler.LIGHTMAP_ENABLED -> () -> setLightmapEnabled(i[0] != 0);
+            case ListCompiler.LIGHTMAP_STATE -> () -> lightmapState(f[0], f[1]);
+            case ListCompiler.POINT_LIGHT -> () -> pointLight(i[0], f[0], f[1], f[2], f[3], f[4], f[5]);
+            case ListCompiler.TEXGEN -> () -> lightmapTexGen(i[0] != 0);
+            case ListCompiler.TEXGEN_TABLE -> () -> lightmapTexGenTable(f[0], f[1], f[2], f[3], (float[]) o[0], (float[]) o[1], i[0]);
+            case ListCompiler.TEXGEN_PLANE -> () -> lightmapTexGenPlane(i[0], f[0], f[1], f[2], f[3]);
+            case ListCompiler.BIND_TEX -> () -> bindTexture(i[0]);
+            case ListCompiler.BIND_TEX_SUPPLIER -> {
+                java.util.function.IntSupplier s = (java.util.function.IntSupplier) o[0];
+                yield () -> bindTexture(s);
+            }
+            case ListCompiler.PUSH_ATTRIB -> LegacyGL::pushAttrib;
+            case ListCompiler.POP_ATTRIB -> LegacyGL::popAttrib;
+            case ListCompiler.CALL_LIST -> () -> callList(i[0]);
+            case ListCompiler.DRAW -> {
+                GpuMesh m = (GpuMesh) o[0];
+                int flags = i[0];
+                yield f != null ? () -> {
+                    draw(m, flags);
+                    currentNormal(f[0], f[1], f[2]);
+                } : () -> draw(m, flags);
+            }
+            case ListCompiler.STATIC_DRAW -> ((StaticMesh) o[0])::drawRecorded;
+            case ListCompiler.SUB_DRAW -> {
+                GpuMesh m = (GpuMesh) o[0];
+                Matrix4f undo = (Matrix4f) o[1];
+                int flags = i[0];
+                yield () -> {
+                    drawPart(m, flags, undo);
+                    if (f != null) currentNormal(f[0], f[1], f[2]);
+                };
+            }
+            default -> throw new IllegalStateException("display list op " + r.code);
+        };
+    }
+
+    /**
+     * fallback of a merged list ({@link ListCompiler}): {@code part} of a merged mesh, its vertices baked with a
+     * transform that {@code undo} (null = none) takes back
+     */
+    private static void drawPart(GpuMesh part, int flags, Matrix4f undo) {
+        if (undo == null) {
+            draw(part, flags);
+            return;
+        }
+        Matrix4f top = MODELVIEW.peek();
+        Matrix4f saved = new Matrix4f(top);
+        top.mul(undo);
+        try {
+            draw(part, flags);
+        } finally {
+            top.set(saved);
         }
     }
 
@@ -1011,12 +1326,27 @@ public final class LegacyGL {
             boolean setsNormal = this.hasNormal;
             float lx = this.nx, ly = this.ny, lz = this.nz;
             if (recording != null) {
+                float[] normal = setsNormal ? new float[]{lx, ly, lz} : null;
+                BufferBuilder.DrawState ds = rendered.drawState();
+                if (!compileAndExecute && (RenderPerf.DUAL || (RenderPerf.merge && RenderPerf.arena))
+                        && ds.format() == DefaultVertexFormat.NEW_ENTITY && !ds.indexOnly() && ds.sequentialIndex()
+                        && ListCompiler.mergeable(ds.mode(), ds.vertexCount())
+                        && rendered.vertexBuffer().remaining() == ds.vertexCount() * ListCompiler.STRIDE) {
+                    // uploaded when the list ends, merged with neighbouring draws where possible (ListCompiler)
+                    if (recording.store == null) recording.store = new ListCompiler.Store();
+                    ListCompiler.Pending p = recording.store.add(rendered.vertexBuffer(), ds.vertexCount(), ds.mode());
+                    if (RenderPerf.DUAL) {
+                        p.single = uploadStatic(rendered); // the unmerged form as before
+                        recording.buffers.add(p.single);
+                    } else {
+                        rendered.release();
+                    }
+                    recording.rec.add(Rec.draw(p, flags, normal));
+                    return;
+                }
                 GpuMesh gm = uploadStatic(rendered);
                 recording.buffers.add(gm);
-                recording.ops.add(setsNormal ? () -> {
-                    draw(gm, flags);
-                    currentNormal(lx, ly, lz);
-                } : () -> draw(gm, flags));
+                recording.rec.add(Rec.draw(gm, flags, normal));
                 if (!compileAndExecute) return;
                 draw(gm, flags);
                 if (setsNormal) currentNormal(lx, ly, lz);
@@ -1081,16 +1411,19 @@ public final class LegacyGL {
         public void draw() {
             if (this.closed) return;
             if (recording != null) {
-                recording.ops.add(() -> {
-                    if (!this.closed) {
-                        LegacyGL.draw(this.buffer, this.flags);
-                        if (this.lastNormal != null) currentNormal(this.lastNormal[0], this.lastNormal[1], this.lastNormal[2]);
-                    }
-                });
+                recording.rec.add(new Rec(ListCompiler.STATIC_DRAW, null, null, new Object[]{this}));
                 if (!compileAndExecute) return;
             }
             LegacyGL.draw(this.buffer, this.flags);
             if (this.lastNormal != null) currentNormal(this.lastNormal[0], this.lastNormal[1], this.lastNormal[2]);
+        }
+
+        /** the draw as recorded into a display list (skipped once closed) */
+        void drawRecorded() {
+            if (!this.closed) {
+                LegacyGL.draw(this.buffer, this.flags);
+                if (this.lastNormal != null) currentNormal(this.lastNormal[0], this.lastNormal[1], this.lastNormal[2]);
+            }
         }
 
         public boolean isClosed() {
@@ -1173,6 +1506,8 @@ public final class LegacyGL {
     private static final org.joml.Vector4f TMP_GEN = new org.joml.Vector4f();
 
     public static int DRAW_CALLS, NO_SHADER;
+    /** legacy draws of the last level pass (dev statistics, see LegacyTranslucentPass) */
+    public static int LAST_FRAME_DRAWS;
     public static int CULLED;
     private static final Matrix4f TMP_MVP = new Matrix4f();
     /** GL_DEPTH_CLAMP at the start of the current legacy section (then the near / far planes do not clip) */

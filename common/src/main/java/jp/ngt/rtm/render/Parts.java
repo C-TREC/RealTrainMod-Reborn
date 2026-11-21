@@ -83,6 +83,8 @@ public class Parts {
                 GLHelper.startCompile(this.gLists[i]);
                 NGTRenderHelper.renderCustomModel(model, (byte) i, smoothing, this.objNames);
                 GLHelper.endCompile();
+                // port (memory): the geometry is on the GPU now; its arrays may leave the heap until read again
+                tw.com.c_trec.rtmr.ngtlib.renderer.model.GeometryRelease.noteUploaded(model);
             } else {
                 if (smoothing) {
                     GL11.glShadeModel(GL11.GL_SMOOTH);

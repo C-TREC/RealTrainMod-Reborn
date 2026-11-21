@@ -153,11 +153,13 @@ class ExModelPackConstructThread(val threadSide: EnvType, val parent: ModelPackL
         try {
             if (threadSide == EnvType.SERVER) {
                 set.constructOnServer()
-            } else {
+                set.state = ModelState.CONSTRUCTED
+            } else if (!tw.com.c_trec.rtmr.modelpack.LazyConstruct.defer(set, threadSide)) {
+                // port (memory): with the lazy construct option a set is constructed on its first use instead
                 set.constructOnClient()
                 set.finishConstruct()
+                set.state = ModelState.CONSTRUCTED
             }
-            set.state = ModelState.CONSTRUCTED
             val index = index.incrementAndGet()
             lastLoadedModelName = set.config.name
             if (!MainConfig.reduceConstructModelLog) {

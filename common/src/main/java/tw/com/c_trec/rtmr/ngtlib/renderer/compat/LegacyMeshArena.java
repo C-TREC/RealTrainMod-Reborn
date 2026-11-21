@@ -135,6 +135,31 @@ final class LegacyMeshArena {
         ByteBuffer data = rendered.vertexBuffer();
         if (data.remaining() != n * STRIDE) return null;
         float[] bounds = GpuMesh.boundsOf(rendered);
+        if (release) {
+            Range r = put(data, n, ds.indexCount(), mode, bounds);
+            rendered.release();
+            return r;
+        }
+        return put(data, n, ds.indexCount(), mode, bounds);
+    }
+
+    /** NEW_ENTITY vertices per arena chunk: the most {@link #uploadRaw} takes */
+    static final int MAX_VERTICES = CHUNK_VERTICES;
+
+    /**
+     * {@link #upload} of {@code n} NEW_ENTITY vertices of a QUADS or TRIANGLES mesh (sequential indices) given as
+     * bytes (a direct buffer, from its position, {@code n} vertices long): display lists merged when compiled
+     * ({@link ListCompiler}). The mesh is the same as {@link #upload} of a rendered buffer with these bytes.
+     */
+    static GpuMesh uploadRaw(ByteBuffer data, int n, VertexFormat.Mode mode) {
+        if (n <= 0 || n > CHUNK_VERTICES || data.remaining() != n * STRIDE
+                || (mode != VertexFormat.Mode.QUADS && mode != VertexFormat.Mode.TRIANGLES)) {
+            throw new IllegalArgumentException("arena mesh " + mode + " " + n);
+        }
+        return put(data, n, mode == VertexFormat.Mode.QUADS ? n / 4 * 6 : n, mode, GpuMesh.boundsOf(data, n, STRIDE));
+    }
+
+    private static Range put(ByteBuffer data, int n, int indexCount, VertexFormat.Mode mode, float[] bounds) {
         Chunk chunk = null;
         int start = -1;
         for (Chunk c : CHUNKS) {
@@ -151,9 +176,8 @@ final class LegacyMeshArena {
         }
         GlStateManager._glBindBuffer(GL15C.GL_ARRAY_BUFFER, chunk.vbo);
         GL15C.glBufferSubData(GL15C.GL_ARRAY_BUFFER, (long) start * STRIDE, data);
-        if (release) rendered.release();
         ranges++;
-        return new Range(chunk, start, n, ds.indexCount(), mode, bounds);
+        return new Range(chunk, start, n, indexCount, mode, bounds);
     }
 
     // ---- immediate geometry (glBegin/glEnd, Tessellator.draw): appended to a streaming buffer instead of re-uploading
@@ -240,10 +264,23 @@ final class LegacyMeshArena {
 
         @Override
         public void close() {
-            if (!this.closed) {
+            if (!this.closed && !this.view) {
                 this.closed = true;
                 this.chunk.release(this.first, this.count);
             }
+        }
+
+        /** a {@link #sub} range: draws part of another range, owns nothing */
+        boolean view;
+
+        @Override
+        public GpuMesh sub(int first, int count) {
+            if (first < 0 || count <= 0 || first + count > this.count) return null;
+            int prim = this.mode == VertexFormat.Mode.QUADS ? 4 : this.mode == VertexFormat.Mode.TRIANGLES ? 3 : 0;
+            if (prim == 0 || first % prim != 0 || count % prim != 0) return null;
+            Range r = new Range(this.chunk, this.first + first, count, prim == 4 ? count / 4 * 6 : count, this.mode, null);
+            r.view = true;
+            return r;
         }
 
         @Override

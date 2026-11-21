@@ -76,10 +76,10 @@ public class GuiSelectModel extends GuiScreenCustom {
 
         ResourceState state = par2.getResourceState();
         if (state.type.subType == null) {
-            this.modelListAll = ModelPackManager.INSTANCE.getModelList(state.type);
+            this.modelListAll = ModelPackManager.INSTANCE.getModelListUnconstructed(state.type); // port (memory): the buttons construct what they draw
         } else {
             String subType = state.type.subType;
-            List<ResourceSet> list = ModelPackManager.INSTANCE.getModelList(state.type);
+            List<ResourceSet> list = ModelPackManager.INSTANCE.getModelListUnconstructed(state.type); // port (memory): the buttons construct what they draw
             this.modelListAll = new ArrayList<>();
             for (ResourceSet modelSet : list) {
                 if (((IConfigWithType) modelSet.getConfig()).getSubType().equals(subType)) {
@@ -502,9 +502,14 @@ public class GuiSelectModel extends GuiScreenCustom {
      * size-fitted preview. The modelview matrix is reset as in K, so the model sits at the same place for every button.
      */
     public static void renderModel(ModelSetBase par1, net.minecraft.client.Minecraft par2) {
+        if (!tw.com.c_trec.rtmr.modelpack.LazyConstruct.ensure(par1)) {
+            return; // port (memory, lazy construct option): constructed on first use, skipped when that failed
+        }
         // port: some model scripts leave depth writes / face culling off (seen in render diagnostics); restore the GUI's values
         boolean prevDepthMask = org.lwjgl.opengl.GL11.glGetBoolean(org.lwjgl.opengl.GL11.GL_DEPTH_WRITEMASK);
         boolean prevCull = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_CULL_FACE);
+        // port: the preview's legacy GL state (a script's brightness, lightmap, colour, lighting) does not stay in the GUI
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.pushAttrib();
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         GL11.glPushMatrix();
         GL11.glMatrixMode(GL11.GL_PROJECTION);
@@ -531,6 +536,7 @@ public class GuiSelectModel extends GuiScreenCustom {
         if (prevCull) com.mojang.blaze3d.systems.RenderSystem.enableCull(); else com.mojang.blaze3d.systems.RenderSystem.disableCull();
         tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderHelper.disableStandardItemLighting();
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.popAttrib();
     }
 
     /** the first lines of K's renderModelInGui of each ModelSet*Client */

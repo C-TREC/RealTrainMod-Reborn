@@ -126,7 +126,7 @@ public class ItemRail extends ItemWithModel {
             return;
         }
 
-        List<ResourceSet> rails = ModelPackManager.INSTANCE.getModelList(RTMResource.RAIL);
+        List<ResourceSet> rails = ModelPackManager.INSTANCE.getModelListUnconstructed(RTMResource.RAIL); // port (memory): configs only
         for (ResourceSet modelSet : rails) {
             RailConfig cfg = (RailConfig) modelSet.getConfig();
             if (cfg.defaultBallast == null) {

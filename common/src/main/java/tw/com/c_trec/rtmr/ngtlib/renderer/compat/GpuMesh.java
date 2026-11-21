@@ -34,6 +34,14 @@ interface GpuMesh {
         return null;
     }
 
+    /**
+     * a mesh drawing vertices {@code first} .. {@code first + count - 1} of this one (same primitive mode, whole
+     * primitives), sharing its storage: closing it does nothing, no bounds. Null when this kind of mesh cannot do that.
+     */
+    default GpuMesh sub(int first, int count) {
+        return null;
+    }
+
     /** {@link #bounds()} of the vertices of {@code rendered} (call before uploading / releasing it) */
     static float[] boundsOf(BufferBuilder.RenderedBuffer rendered) {
         BufferBuilder.DrawState ds = rendered.drawState();
@@ -42,8 +50,12 @@ interface GpuMesh {
                 && mode != VertexFormat.Mode.QUADS && mode != VertexFormat.Mode.TRIANGLE_STRIP && mode != VertexFormat.Mode.TRIANGLE_FAN)) {
             return null;
         }
-        int n = ds.vertexCount(), stride = ds.format().getVertexSize();
-        ByteBuffer buf = rendered.vertexBuffer().duplicate().order(ByteOrder.nativeOrder());
+        return boundsOf(rendered.vertexBuffer(), ds.vertexCount(), ds.format().getVertexSize());
+    }
+
+    /** {@link #bounds()} of {@code n} NEW_ENTITY vertices of {@code stride} bytes from the position of {@code data} */
+    static float[] boundsOf(ByteBuffer data, int n, int stride) {
+        ByteBuffer buf = data.duplicate().order(ByteOrder.nativeOrder());
         int base = buf.position();
         if (n <= 0 || buf.remaining() < n * stride) return null;
         float[] b = {Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY,
