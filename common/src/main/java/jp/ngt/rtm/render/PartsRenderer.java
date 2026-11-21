@@ -85,13 +85,16 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
      * crashed it.
      */
     protected Object callScript(String func, Object fallback, Object... args) {
-        int[] gl = tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.snapshot();
+        // the drawing state only on the render thread: init() runs on fixRTM's model construct threads, which have no GL
+        // context, and touching LegacyGL there loads Iris' GL classes off-thread (a native crash in glGetInteger)
+        boolean render = com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread();
+        int[] gl = render ? tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.snapshot() : null;
         try {
             Object r = ScriptUtil.doScriptFunction(this.script, func, args);
             return r != null ? r : fallback;
         } catch (Throwable e) {
             if (e instanceof VirtualMachineError vme && !(e instanceof StackOverflowError)) throw vme;
-            tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.restore(gl);
+            if (gl != null) tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.restore(gl);
             ScriptUtil.reportError(this.modelSet != null ? this.modelSet.getConfig().getName() : String.valueOf(this.script), func, e);
             if (this.script instanceof org.codehaus.groovy.jsr223.GroovyScriptEngineImpl) {
                 try {
