@@ -60,7 +60,7 @@ public final class RTMSound {
 
     /** registers the sound events used by blocks (1.12: SoundObj, resolved lazily) */
     public static void init() {
-        jp.ngt.rtm.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.SOUND_EVENT, BLOCK_METAL.getLocation(), BLOCK_METAL);
+        tw.com.c_trec.rtmr.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.SOUND_EVENT, BLOCK_METAL.getLocation(), BLOCK_METAL);
     }
 
     /**

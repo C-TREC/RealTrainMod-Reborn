@@ -1,10 +1,12 @@
 package jp.ngt.rtm.block.tileentity;
 
+import tw.com.c_trec.rtmr.block.tileentity.MirrorWorldRenderer;
+
 import jp.ngt.ngtlib.block.EnumFace;
 import jp.ngt.ngtlib.renderer.GLHelper;
 import jp.ngt.ngtlib.renderer.NGTTessellator;
-import jp.ngt.ngtlib.renderer.compat.GL11;
-import jp.ngt.ngtlib.renderer.compat.TileEntitySpecialRenderer;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.TileEntitySpecialRenderer;
 import jp.ngt.ngtlib.block.BlockUtil;
 import jp.ngt.rtm.block.BlockMirror.MirrorType;
 import net.fabricmc.api.EnvType;

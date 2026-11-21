@@ -1,9 +1,11 @@
 package jp.apple.appleextended.script;
 
+import tw.com.c_trec.rtmr.appleextended.script.GroovyScriptSelfTest;
+
 import groovy.lang.GroovyClassLoader;
 import jp.ngt.ngtlib.io.NGTFileLoader;
 import jp.ngt.ngtlib.io.NGTLog;
-import jp.ngt.rtm.compat.script.GroovyLegacyNames;
+import tw.com.c_trec.rtmr.compat.script.GroovyLegacyNames;
 import jp.ngt.rtm.modelpack.ModelPackManager;
 import org.codehaus.groovy.jsr223.GroovyScriptEngineImpl;
 
@@ -36,7 +38,7 @@ public final class GroovyScriptEngine {
     }
 
     /** port (self-test): an engine with the pack loader setup but no pack root (GroovyScriptSelfTest) */
-    static ScriptEngine newEngineWithoutPack() {
+    public static ScriptEngine newEngineWithoutPack() {
         GroovyLegacyNames.install();
         return new GroovyScriptEngineImpl(new GroovyClassLoader(PARENT));
     }

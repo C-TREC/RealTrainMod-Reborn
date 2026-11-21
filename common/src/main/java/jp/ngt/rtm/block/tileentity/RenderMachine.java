@@ -16,13 +16,13 @@ package jp.ngt.rtm.block.tileentity;
 
 import jp.ngt.rtm.modelpack.cfg.MachineConfig;
 import jp.ngt.rtm.modelpack.modelset.ModelSetMachine;
-import jp.ngt.ngtlib.renderer.compat.TileEntitySpecialRenderer;
-import jp.ngt.ngtlib.renderer.compat.MinecraftForgeClient;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.TileEntitySpecialRenderer;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.MinecraftForgeClient;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 import org.lwjgl.opengl.GL12;
-import jp.ngt.ngtlib.renderer.compat.BlockEntityCulling;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.BlockEntityCulling;
 import jp.ngt.ngtlib.block.TileEntityCustom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;

@@ -6,9 +6,9 @@ package com.anatawa12.fixRtm.network
 
 import com.anatawa12.fixRtm.DummyModelPackManager
 import io.netty.buffer.ByteBuf
-import jp.ngt.rtm.compat.net.IMessage
-import jp.ngt.rtm.compat.net.IMessageHandler
-import jp.ngt.rtm.compat.net.MessageContext
+import tw.com.c_trec.rtmr.compat.net.IMessage
+import tw.com.c_trec.rtmr.compat.net.IMessageHandler
+import tw.com.c_trec.rtmr.compat.net.MessageContext
 
 class SentAllModels() : IMessage {
 
@@ -22,7 +22,7 @@ class SentAllModels() : IMessage {
         override fun onMessage(message: SentAllModels, ctx: MessageContext): IMessage? {
             DummyModelPackManager.gotAllModels = true
             // port (pack manager): states resolve against the new list once; chat notice for model sets not installed here
-            jp.ngt.rtm.compat.pack.PackReloadClient.onServerModelListComplete()
+            tw.com.c_trec.rtmr.compat.pack.PackReloadClient.onServerModelListComplete()
             return null
         }
     }

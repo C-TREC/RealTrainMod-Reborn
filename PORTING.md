@@ -1,4 +1,7 @@
-# RTM (AppleExtended 1.12.2 base) → Fabric 1.20.4 移植筆記
+# RTM (AppleExtended 1.12.2 base) → Fabric 1.20.4 → 1.20.1 Architectury 移植筆記
+
+> 2026-11-21 起目標改為 **Minecraft 1.20.1 + Architectury（common／fabric，之後加 forge）**，見文末「1.20.1／Architectury」。
+> 以下 1.20.4 時期的筆記照原樣保留（類別名稱、決策仍適用；路徑 `src/main` 現在是 `common/src/main`）。
 
 ## 原則
 - 主體：AppleExtended（`..\AppleExtended`，RTM/NGTLib/MCTE 1.12.2 + fixRTM，LGPLv3）。
@@ -30,7 +33,7 @@
 6. 舊世界自動轉換
 
 ## 建置
-JAVA_HOME = JDK 17，`./gradlew build`。Loom 1.6 / Gradle 8.8（新版 Loom 需 Java 25，不要升級）。
+JAVA_HOME = JDK 17，`./gradlew build`。Architectury Loom 1.6.422 / Gradle 8.8（新版 Loom 需要更新的 Gradle／Java，不要升級）。
 
 ## 追加包盤點（2026-11-10，五個伺服器 mods，去重 298 包）
 - 工具：`java tools/PackInventory.java docs/pack-inventory <mods>...`（`-Djsdump=<dir>` 匯出全部 JS），
@@ -2988,3 +2991,210 @@ before = 同一 jar `-Drtm.texture.async=false`（＝原本的同步載入）。
   同一修正也讓看板文字（FontImage，無法線）從 (0,0,76) 變成 (0,0,190)＝1.12 實測值（1.12 端同場景放看板量測）。ornamenttest 其他畫面只有動畫／生物差異。
 - 測試：`./gradlew runClient -PrtmWirerendertest [-PrtmWirerenderTag=before]`（只用內建內容）→ `docs/wirerender_<tag>_*.png`
   （side／above／below／angle／angle_below／close／close_above／close_below／close_below_angle）。
+
+
+## 1.20.1／Architectury（使用者決定 2026-11-21，wip/1201-arch）
+目標改為 **Minecraft 1.20.1**，以 Architectury 分成 `common`（與載入器無關）＋各載入器子專案；第 1 階段只做 `fabric`，第 2 階段加 `forge`（Forge 47，兼顧 NeoForge 1.20.1）。
+1.20.4 版保留在分支 `mc1.20.4`。版本 0.1.3-beta，成品 `fabric/build/libs/rtm-fabric-1201-<版本>.jar`。
+
+### 第 0 階段：移除（行為其餘不變）
+- **MCTE：使用者改變決定（2026-11-21），已還原**（`git revert 607f5e4` 後依 1.20.1／Architectury 移植，見下方「MCTE 還原」）。以下為當時移除的內容：
+- ~~MCTE 全部移除~~：`jp.ngt.mcte`、其 assets／data／內建素材、`mcte.mixins.json`、fabric.mod.json 的 provides／入口、`SlotAccessor`、
+  atlas／tags／world preset 的 mcte 項目、`-PrtmMctetest`／`-PmcteWorld*`、`tools/gen-mcte-assets.sh`。
+  RTM 內的參照：AE 縮圖方塊高亮、PacketNBT 物品白名單、聲音命名空間判斷、fixRTM `useEditor` 權限（1.12 也只在 MCTE 載入時登錄）、
+  舊 level.dat 的 MCTE 世界類型（`LegacyWorldGenerators`）、各自我測試的 MCTE 部分。舊世界轉換把 MCTE 的方塊／物品／TE 當成其他模組內容（佔位物件）。
+  - 影響：NGTO Builder 的 Liner 工具腳本呼叫 MCTE 的腳本 API（`MCTE` 未定義）→ 每次載入 2 個模型組失敗（`Load errors: 2`，用戶端）。
+  - 1.20.4 移植版建立的世界 level.dat 內有 `mcte:mega_city` 維度；1.20.1 本來就不能開 1.20.4 世界，所以不另外處理。
+- **外部軌道掛鉤 `jp.ngt.rtm.rail.ext` 移除**（ExternalRailProvider／ExternalRails／ExternalRailCore、`rtm:rail_ext` 入口），所有呼叫點回到沒有 provider 時的 RTM 路徑；
+  `getRtmRailFromCoordinates` 併回 `getRailFromCoordinates`。RTMR MTR Compat 不再打包。
+
+### 結構
+- `common/`：全部原始碼、Kotlin（fixRTM）、資源、mixin 設定（refmap `rtm-common-refmap.json` 由 Loom 自動寫入）。編譯時只有 Minecraft、fabric-loader（`@Environment`、Mixin）、Architectury API，**沒有 Fabric API**。
+- `fabric/`：`jp.ngt.rtm.fabric.RTMFabric`／`RTMFabricClient`（依 1.20.4 fabric.mod.json 的入口順序呼叫 RTMCore、RTMConfig、AppleLib／RTMClient、各 bench、AE ClientProxy）、
+  `jp.ngt.rtm.platform.(client.)fabric.*`、fabric.mod.json、Mod Menu、開發用執行設定（`runDir` 仍是根目錄的 `run/`，`-PrtmRunDir` 也相對於根目錄）。
+- 版本：Architectury Loom 1.6.422、architectury-plugin 3.4.162、Gradle 8.8／JDK 17、Architectury API 9.2.14、Fabric Loader 0.15.11、
+  Fabric API 0.92.3+1.20.1（0.92.4 起需要 Loader 0.16.10）、FLK 1.10.17+kotlin.1.9.22；編譯用 Mod Menu 7.2.2、JEI 15.20.0.106（common-api）、REI 12.1.785、Patchouli-xplat 1.20.1-84.1。
+- 玩家需要多裝 Architectury API（package_release.sh 一併放入）。
+
+### Fabric API → Architectury／`jp.ngt.rtm.platform`
+原則：Architectury 的事件在 Fabric 上由同一個 Fabric API 事件觸發時才用它；觸發點不同或沒有的，改用 `jp.ngt.rtm.platform` 的 `PlatformEvent`（名稱與 Fabric 相同），
+由 `jp.ngt.rtm.platform.fabric.FabricPlatformEvents`／`client.fabric.FabricClientPlatformEvents` 從原本的 Fabric API 事件觸發 → Fabric 上時機完全相同。
+- Architectury：tick（Client/ServerTickEvents → ClientTickEvent／TickEvent）、伺服器生命週期（**Fabric SERVER_STARTING ＝ Architectury SERVER_BEFORE_START**；
+  Architectury 的 SERVER_STARTING 在 DedicatedServer#initServer 尾端，看門狗已啟動，等模型包會被判定當機）、level load／unload、指令、按鍵、render layer、顏色、
+  實體／方塊實體 renderer、model layer、粒子、實體屬性、燃料、創造分頁、reload listener、HUD、左鍵方塊、物品屬性、網路（SimpleNetworkWrapper → NetworkManager，同樣在網路執行緒處理）、
+  登錄（`RtmRegistry` → RegistrarManager；Fabric 上立即登錄、順序不變）、`Platform`（取代 FabricLoader）。
+- `PlatformEvent`：ServerPlayConnectionEvents.JOIN（Architectury PLAYER_JOIN 較晚）、Server/ClientChunkEvents、Server/ClientEntityEvents、資料包重新載入結束、
+  UseBlockCallback（需要擊中座標）、PlayerBlockBreakEvents.BEFORE、WorldRenderEvents＋WorldRenderContext、ClientPlayConnectionEvents、ClientReceiveMessageEvents、ScreenEvents／Screens。
+- `@ExpectPlatform`（`RtmPlatform`／`RtmClientPlatform`）：fake player／連線、追蹤中的玩家、實體類型建構（FabricEntityTypeBuilder 的參數）、路徑節點類型、
+  built-in 物品 renderer、盔甲 renderer、流體貼圖、core shader、按鍵目前綁定、畫面按鈕、per-screen afterRender、game instance、mod 來源路徑。
+
+### 1.20.4 → 1.20.1 API 差異與處理
+- 配方：RecipeHolder（1.20.2）→ Recipe#getId；`LegacyRecipe#getId` ＝ registry name；serializer 回到 `fromJson`（資料包同類型配方以 JsonParseException 拒絕）／
+  `fromNetwork(id, buf)`（用戶端收到的配方帶 id）；JEI 15（每個配方一個 extension）、REI 12。
+- SavedData.Factory（1.20.2）→ `jp.ngt.ngtlib.world.SavedDataFactory`（computeIfAbsent(load, create, name)）；地圖舊資料 mixin 改用檔名 `map_*`（1.20.1 全部是 SAVED_DATA）。
+- NbtIo：Path 版 → File 版，`NbtAccounter.UNLIMITED`。
+- 實體：`lerpTo` 多一個 teleport 參數（忽略，同 1.20.4）；AbstractArrow 建構子；`getCloneItemStack(BlockGetter…)`；沒有 `Block#codec`。
+- GUI：1.20.1 的 `Screen#render` 不畫背景 → 原本靠它畫背景的三個畫面自己呼叫 `renderBackground(g)`；GuiContainer 不再需要跳過原版變暗（1.20.1 AbstractContainerScreen 直接呼叫 renderBg）；
+  `mouseScrolled(x, y, delta)`；清單元件（y0／y1／setLeftPos／render，關掉 1.20.1 的上下泥土帶）；GUI sprites（1.20.2）→ `resource_packs.png`／`inventory.png` 的 UV（1.20.1 原版程式碼）；
+  `PauseScreen#showPauseMenu` accessor；`InventoryScreen.renderEntityInInventory`；toast id；除錯畫面 `options.renderDebug`；`clearLevel`。
+- 1.12 GUI 貼圖：1.20.1 原版仍有 1.12 配置的 `widgets.png`、`stats_icons.png`，直接使用（1.20.4 版從 sprites 重組）；分頁 `tabs.png` 在 1.20.1 是 26 px 寬，
+  從原版圖拉成 1.12 的 28 px 版放在 `rtm:textures/gui/legacy/creative_tabs_1_12.png`（不能蓋掉原版：原版創造模式畫面還在用）。
+- 資源包：PackMetadataSection（Component, format）、`Pack.ResourcesSupplier` 只有 `open(id)`。
+- Mixin：level.dat 讀取（`readLevelData` ＋ `PrimaryLevelData#parse` 的 Player tag，取代 readLevelDataTagFixed）、聽者位置（setListenerPosition）、
+  atlas 來源（SpriteResourceLoader）、開世界流程（WorldOpenFlows#doLoadLevel，取消回到上一個畫面）、鏡子（renderChunkLayer）、車輛區段判斷（isChunkCompiled）。
+  其他 mixin 目標以 1.20.1 位元組碼逐一核對過。
+- `rtm/mojmap-index.txt.gz` 以 1.20.1 對應表重新產生（59084 個成員）。
+
+### 開發執行（Architectury transformer）
+- common 的類別與資源在開發執行時來自 `%TEMP%` 下的一個轉換後 jar：FIXFileLoader／NGTFileLoader 把它當成正式版放在 mods/ 的 jar 掃描（內建模型），但不把 `%TEMP%` 當 mods 資料夾；
+  什麼都找不到時用遊戲的 mods 資料夾。
+- transformer 留下非 daemon 執行緒池，遊戲結束後 JVM 不會結束 → `DevExitGuard`（只在開發環境）在啟動執行緒與 Server thread 都結束後結束 JVM。
+- 測試世界：1.20.1 不能開 1.20.4 的 `rtmtest`；以同樣設定（superflat 預設層、平原、種子 -8694851867024856911、和平）重新產生；伺服器測試的 `run/world` 以相同種子重新產生。
+
+### 測試（2026-11-21，開發執行；對照：同一台機器上 d2c273c 的 1.20.4 regress）
+| 測試 | 1.20.1 | 1.20.4 | 差異原因 |
+|---|---|---|---|
+| autostop（腳本／Groovy 自我測試、載入報告） | 31 PASS，資源 4627，錯誤 0 | 31，4627，0 | — |
+| trainserver ×2 | 31／32 | 31／32 | — |
+| entityserver ×2 | 52／73 | 52／73 | — |
+| commandtest | 209／0 | 212／0 | 移除的 3 個 /mcte 檢查 |
+| sectest | 84／1 | 89／0 | 4 個 MCTE 檢查移除；1 FAIL：60 格軌道分段後哪端是 core 取決於 `searchAllMarker` 以 identity hashCode 排序（1.12 原樣），測試只看 a／b 端 |
+| railtest／traintest／signaltest／ornament／model／cull／media／entitytest | 全過，截圖與 1.20.4 相同（動畫、生物除外） | 同 | 用戶端 `Load errors: 2`＝NGTO Builder Liner 需要 MCTE |
+| guitest | 72／1 | 72／1 | 同一個 K station 檢查；新產生世界第一次跑時區塊尚未生成會連鎖失敗 |
+| aescripttest | 32／0 | 32／0 | — |
+| mptest lan／server | 27／0、48／4 | 27／0、52／0 | server：用戶端少 1 個模型組（NGTOBuilder_Liner，MCTE） |
+| nettest ×2 | 28／1、16／1 | （未在對照中執行） | usage 文字在專用伺服器已被翻成英文：Fabric API 0.92 的伺服器端語言含模組 en_us |
+| minitest、tickettest ×2、survivaltest、packmgrtest、recipeviewtest（無 JEI／REI）、guidetest（無 Patchouli）、gapstest、retracktest、worldcontenttest | 全過（packmgr 1 FAIL＝載入錯誤 2，MCTE） | — | — |
+| aetest | 23／1 | — | 再上車在 `stopRiding` 後 61 tick，原版 boardingCooldown 60 tick：時間邊緣 |
+
+### MCTE 還原（使用者決定 2026-11-21）
+- `jp.ngt.mcte`、資源、`mcte.mixins.json`、`SlotAccessor`、fabric.mod.json（provides `mcte`）、atlas／tags／world preset／語系、測試參數、
+  RTM 端參照（AE 縮圖高亮、PacketNBT、fixRTM `useEditor`、舊世界 MCTE 世界類型、轉換器把 MCTE 內容對回 MCTE）全部回來；rail.ext 與 AppleLibs 方塊仍移除。
+- `MCTE#onInitialize` 由 `RTMFabric` 在 RTMConfig 之後、AppleLib 之前呼叫（1.20.4 的 main 入口順序）。Fabric API 呼叫同 RTM 改成 Architectury／`jp.ngt.rtm.platform`；
+  TOOLS_AND_UTILITIES 分頁加項目改用 `CreativeTabRegistry.modifyBuiltin`（Fabric 上即 ItemGroupEvents.modifyEntriesEvent）。
+- 1.20.1 差異：`MiniatureServerLevel` 不再覆寫 `tickRateManager`（1.20.3 才有）；舊 level.dat 的 pictorial／script 世界類型改在
+  `LevelStorageSource#getLevelData` 的讀取 lambda（`method_29582`）呼叫 `readWorldGenSettings` 前套用（1.20.4：readLevelDataTagFixed 回傳時）。
+  其餘 MCTE mixin 目標已對 1.20.1 位元組碼核對（DedicatedServerProperties$WorldDimensionData#create、DimensionType#getStorageFolder、InventoryMenu$1#mayPlace、
+  PlayerList#respawn、WorldDimensions#checkStability／bake、ClientLevelData#getHorizonHeight、WorldCreationUiState）。
+
+### 自我測試串接（2026-11-21，開發用）
+- 目的：全部測試只要兩次啟動。`-PrtmAll`（或同時給多個 `-Prtm...test`）時 fabric/build.gradle 設 `-Drtm.chain=<步驟>`，
+  `jp.ngt.rtm.devtest.SelfTestChain` 依序執行各驅動；沒有這個屬性時（正式版一律如此）每個註冊點跟原本的 `if (flag) X.register()` 相同。
+- 驅動本身不改邏輯：註冊點改成 `SelfTestChain.add(名稱, flag, 類別, X::register)`，輪到時才註冊；用戶端驅動的 `mc.stop()` 改成
+  `SelfTestChainClient.quit(mc)`（不在串接中＝`mc.stop()`）。一個驅動結束時，移除它註冊的事件監聽器（Architectury Event／PlatformEvent，
+  依監聽器類別名稱判斷），靜態欄位回到第一次執行前的值（存檔／讀檔兩段的測試第二次執行時如同新的 JVM）。
+- 用戶端（`runClient -PrtmAll`）：等標題畫面，每步之前離開世界、還原 options.txt／HUD／視角，載入該步的世界（rtmtest；entitytest／aetest 為不含
+  entities 的副本，worldcontenttest 為副本；guidetest 從標題畫面自己建世界），最後一步後結束。guitest 的「啟動時的載入視窗」檢查在串接中由
+  RTMClient 於用戶端初始化時就開始觀察視窗。
+- 專用伺服器（`runServer -PrtmAll`）：每步是同一 JVM 內再呼叫一次 `net.minecraft.server.Main#main`（`fabric/.../devtest/DevServerChain`，由
+  DevExitGuard 在伺服器執行緒結束後呼叫）。只在開發＋串接時套用的 mixin（`rtm.devtest.mixins.json`，plugin 檢查）：第二次起不再執行 Fabric 的
+  模組初始化（Hooks.startServer）、換掉 Fabric 記住的舊伺服器（Hooks.setGameInstance）、停止時不關閉 Util 共用執行緒池。survivaltest 用新的平坦
+  世界（暫時改 server.properties 的 level-type，結束後還原）；mptest 用 `mptest_world`（rtmtest 副本）並啟動一個加入用的開發用戶端子程序（它再開
+  自己的分身，同 tools/mptest.sh server）；mptest_lan 啟動 LAN 主機用戶端子程序（同 tools/mptest.sh lan）。子程序用 runClient 的 classpath
+  （gradle 寫到 run/mp/client.classpath）。
+- `sh tools/regress.sh chain`：兩次啟動，日誌 run/regress/chain_client.log、chain_server.log（以 `[chain] ===== step` 分段）。
+
+### 串接測試結果（2026-11-21，兩次啟動；對照 d2c273c 的 1.20.4 regress）
+| 測試 | 1.20.1 | 1.20.4 | 差異 |
+|---|---|---|---|
+| autostop（腳本自我測試、Load errors） | 31／0，0 | 31／0，0 | — |
+| trainserver ×2、entityserver ×2 | 31、32／52、73 | 同 | — |
+| commandtest | 212／0 | 212／0 | — |
+| sectest | 56／0（done 行） | 57／0 | ARTPE 放車方塊檢查：AppleLibs 方塊已移除（00653d5） |
+| nettest ×2 | 60／1、48／1 | 未在對照中 | usage 文字在伺服器被翻成英文（Fabric API 0.92） |
+| minitest、tickettest ×2、survivaltest | 全過 | 未在對照中 | minitest 多了 MCTE 縮圖紅石檢查 |
+| mptest server／LAN | 52／0、27／0 | 52／0、27／0 | — |
+| rail／train／signal（含 placetest、wiretest）／ornament／model／cull 5／media 45／entity 103 | 全過 | 同 | — |
+| mctetest | 26／0 | 26／0 | — |
+| guitest | 71／2 | 72／1 | K station 同；另 1 個為串接造成（啟動時載入視窗），已修正為初始化時觀察，尚未重跑 |
+| aescripttest 32／0、packmgr 59／0、gaps 19／0、retrack 31／0、recipeview 22／0、guide 4／0、worldcontent 34／0 | 全過 | aescript 同 | — |
+| aetest | 23／1 | 未在對照中 | 與單獨執行相同（"Rail not found" 一次） |
+| clienttest、wirerendertest | 截圖 | 未在對照中 | — |
+
+## Forge 47（使用者決定 2026-11-21，wip/forge47）
+- 目標：同一份 common 在 Forge 47.x（Minecraft 1.20.1）執行，行為與 Fabric 版相同；NeoForge 1.20.1 可載入 Forge 47 模組。
+  `forge/`：`architectury { forge() }`、`META-INF/mods.toml`（`rtm`＋空的 `mcte` 模組＝Fabric 的 `"provides": ["mcte"]`）、
+  `pack.mcmeta`，jar `forge/build/libs/rtm-forge-1201-<版本>.jar`。Forge 47.3.0、Kotlin for Forge 4.11.0（mods.toml 必要相依 `kotlinforforge [4.10,)`）、
+  MixinExtras 0.3.5（jar-in-jar；`rtm.forge.mixins.json` 的 plugin 啟動）。
+- 初始化順序與執行緒同 Fabric：Fabric 在主執行緒依序執行所有模組的 main 入口、再依序執行 client 入口；FML 在工作執行緒平行建構模組。
+  因此 `RTMForge` 的建構子只登記 mod bus（Architectury、FluidType 登錄、設定畫面），RTM 的初始化放在 `FMLConstructModEvent#enqueueWork`：
+  所有模組建構完後在主執行緒執行（登錄事件之前），依序 RTMCore、RTMConfig、MCTE、AppleLib，用戶端再 `RTMForgeClient`（RTMClient、bench 工具、AE ClientProxy）。
+  （先前放在建構子裡時，用戶端初始化在 FML 的平行工作執行緒上執行，和模型包載入執行緒同時讀同一個 MS932 zip 而壞掉：ZipCoder 的解碼器不是執行緒安全。）
+  KaizPatchX 設定畫面＝模組清單的「設定」（`ConfigScreenHandler`，Fabric 是 Mod Menu）。
+- 登錄：RTM 在初始化時建立並立刻使用方塊／物品（配方的 ItemStack、`Block#asItem`、腳本讀的 static 欄位），1.12 與 Fabric 都是當場登錄。
+  `RtmRegistry` 改為兩邊都當場登錄（Fabric：`Registry#register`，與 Architectury 的 Fabric 登錄相同；Forge：`ForgeRegistry#register`）；
+  Forge 版在 RTM 初始化期間解除 vanilla 登錄的凍結、結束後再凍結（`RTMForge#openRegistries`，1.12 Forge 在 preInit 的 GameRegistry 也是如此）。
+  方塊物品改經 `RtmRegistry#registerBlockItem`（Forge 自己在登錄時填 `Item.BY_BLOCK`）。
+- 平台事件（`jp.ngt.rtm.platform`）：
+  | 事件 | Forge 來源 | 時機與 Fabric 的差異 |
+  |---|---|---|
+  | WorldRenderEvents START／AFTER_SETUP／AFTER_ENTITIES／AFTER_TRANSLUCENT／LAST／END | mixin，Fabric API WorldRendererMixin 的同一位置 | 無（Forge 的 RenderLevelStageEvent 階段位置不同，不用） |
+  | ServerEntityEvents LOAD／UNLOAD、ClientEntityEvents LOAD | mixin：`EntityCallbacks#onTrackingStart` 結尾／`onTrackingEnd` 開頭 | 無（Forge 的 EntityJoinLevelEvent 在實體加入前） |
+  | DataPackReloadEvents.END | mixin：`reloadResources` 的 future 完成時（含成功與否） | 無（Forge 沒有含成功旗標的事件） |
+  | ServerPlayConnectionEvents.JOIN | PlayerLoggedInEvent | 同在 `PlayerList#placeNewPlayer` 結尾；sender 參數為 null（RTM 未使用） |
+  | ServerChunkEvents、ClientChunkEvents | ChunkEvent.Load／Unload（LevelChunk） | 同在 ChunkMap 完整區塊升級／卸載、ClientChunkCache 收到／丟棄時 |
+  | UseBlockCallback | PlayerInteractEvent.RightClickBlock | 非 PASS＝取消並回傳該結果；用戶端 Forge 一樣會送封包 |
+  | PlayerBlockBreakEvents.BEFORE | BlockEvent.BreakEvent | false＝取消破壞 |
+  | ClientPlayConnectionEvents JOIN／DISCONNECT | ClientPlayerNetworkEvent.LoggingIn／LoggingOut | DISCONNECT 在 `Minecraft#clearLevel`（Fabric：連線處理器 onDisconnect），略晚 |
+  | ClientReceiveMessageEvents.GAME | ClientChatReceivedEvent.System | 同在 `ChatListener#handleSystemMessage`（含 overlay） |
+  | 1.12 RenderGameOverlayEvent.Pre(HELMET)（Fabric：`GunHudMixin`） | RenderGuiOverlayEvent.Pre：SPYGLASS 畫、HELMET 取消 | 同位置（VIGNETTE 之後）；ForgeGui 不執行 `Gui#render` |
+  | ScreenEvents.AFTER_INIT／afterRender | ScreenEvent.Init.Post／Render.Post | 畫面的 afterRender 在下次 init 前清除（同 Fabric） |
+  | 核心 shader | RegisterShadersEvent | 每次資源重新載入（同 CoreShaderRegistrationCallback） |
+- `@ExpectPlatform` 服務（`platform/**/forge`）：假玩家＝`FakePlayerFactory`（與 Fabric 同一個 "[Minecraft]" profile）、假連線＝Forge 假玩家自己的處理器、
+  實體類型＝Forge EntityType 建構子（追蹤距離 (方塊+15)/16、更新間隔、速度更新、可否召喚，同 FabricEntityTypeBuilder）、追蹤中的玩家＝ChunkMap 的 seenBy、
+  路徑節點、物品內建渲染、盔甲渲染＝與 Fabric API 同位置的 mixin（WalkNodeEvaluator、BlockEntityWithoutLevelRenderer、HumanoidArmorLayer）、按鍵＝`KeyMapping#getKey`。
+- 流體：Forge 每個流體都要 FluidType。1.12 Material.LAVA 的三種（在 `minecraft:lava` 標籤）用岩漿的屬性與推力，`Entity#isInLava` 也算它們（mixin；Forge 只看 LAVA_TYPE，
+  Fabric 看標籤）；furnace_fire／exhaust_gas 不推、不游、不溺、不滅火，與 Fabric 上實體忽略它們相同。貼圖＝`registerFluidSprites` 的 still／flow。
+- 方塊被玩家破壞（1.12 Forge `removedByPlayer`）：Fabric 換掉 `removeBlock`；Forge 換掉 Forge 自己的 `onDestroyedByPlayer`（伺服器 willHarvest 同 Fabric 的計算、用戶端 false）。
+  兩個 mixin 從 common 移到各載入器（`rtm.fabric.mixins.json`／`rtm.forge.mixins.json`）。
+- Nashorn：Forge 自帶 Nashorn 15.3（JS coremod）在較低的模組層，第二個 `org.openjdk.nashorn` 模組會被拒絕，而且那份無法被 mixin 改寫
+  （`NashornContextMixin`：追加包腳本的 1.7.10／1.12 類別名）。根本解：`rtm-nashorn` 把 Nashorn 15.4 搬到 `jp.ngt.rtm.libs.nashorn`（含模組描述、
+  relocator 看不到的字串常數），兩個載入器都用這份；Forge 上是遊戲層的具名模組（FMLModType GAMELIBRARY），`RtmModuleReads` 讓它讀取 Mixin 與 RTM 模組
+  （mixin 放進 Context 的程式用到）。Groovy／sai 同樣以 GAMELIBRARY 放進 jar。
+- `@ModifyArgs`（NVD 顏色）改為 `@WrapOperation`：Forge 上 Mixin 產生的 Args 類別在模組類別載入器找不到。結果相同。
+- Iris／Oculus：以 API 類別檔判斷（Forge 在 Minecraft 建構子建立主畫面緩衝時模組清單還不存在）。
+- 開發執行：Forge 的模組內容 URL 是 `union:`（`FIXFileLoader`／`BuiltinModelPack` 解析）；遊戲資料夾是 `.`，截圖目錄改用正規化的上一層；
+  mixin 設定寫在 jar manifest（`MixinConfigs`，開發時 `src/main/resources/META-INF/MANIFEST.MF`），不用 loom 的 `-mixin.config`（啟動時看不到 common 的 jar）；
+  Kotlin for Forge 的內嵌 kffmod／kfflang／kfflib 在開發時放到類別路徑。串接的伺服器重啟：Forge 在 `Main#main` 載入模組（`ServerModLoader.load`），
+  開發用 mixin 讓第二次起略過（`rtm.forge.devtest.mixins.json`）。DevExitGuard／DevServerChain 移到 common。
+- 未涵蓋：Lithium 的 @Pseudo mixin 目標是 Lithium 的類別名（Forge 1.20.1 只有移植版 Radium 等，類別名不同者不套用）；ReplayMod 1.20.1 沒有 Forge 版。
+
+### Forge 47 測試（2026-11-21 最終：`sh tools/regress.sh chain fabric`／`chain forge` 各一次，世界與 run_srv 包皆重置）
+| 測試 | Forge | Fabric | 1.20.4 基準 | 說明 |
+|---|---|---|---|---|
+| autostop、trainserver ×2 | 31、31／32 | 同 | 同 | — |
+| entityserver ×2 | 52／71（2 失敗） | 52／71（2 失敗） | 52／73 | 兩邊相同：重新載入後鋼水／焦炭溫度 0。串接每次從 `run/world` 複製新世界，流體區在 y=60 挖開；y=64、52 時通過 → 依世界（推測含水層的水冷卻），非載入器差異，未改 |
+| commandtest | 212／0 | 212／0 | 212／0 | 焦炭燃燒時間改讀 `FuelRegistry.get` 後 Forge 通過 |
+| sectest | 87／1 | 87／1 | 89／0（當時 57 項；ARTPE 已移除） | 已知的 identity hash 順序 |
+| nettest ×2 | 60／1、48／1 | 同 | 未在對照中 | usage 文字被翻成英文（同前） |
+| minitest | 62／0 | 62／0 | 未在對照中 | — |
+| tickettest ×2 | 全過 | 載入回合 1 失敗 | 未在對照中 | Fabric：重啟後第 20 tick 時列車實體尚未從磁碟載入（實體區段非同步讀取，與用戶端串接同時跑）；先前 Fabric 串接皆通過 |
+| survivaltest | 80／3 | 80／3 | 未在對照中 | 兩邊相同（熔爐站位、鐵礦流體），平行負載下不穩定 |
+| mptest server／LAN | 52／0、27／0 | 52／0、27／0 | 52／0、27／0 | — |
+| rail／train／signal／ornament／model／cull 5／media 45／entity 103／mcte 26／aescript 32／gaps 19／retrack 31／recipeview 22 | 全過 | 全過 | 全過（media 46、entity 104） | — |
+| packmgrtest、guidetest | 59／0、4／0 | 59／0、4／0 | — | 遊戲資料夾正規化、說明書配方 `forge:mod_loaded` 後 Forge 通過 |
+| worldcontenttest | 34／0 | 33／1 | — | Fabric：spark 粒子數量（不穩定） |
+| aetest | 23／1 | 23／1 | — | "Rail not found" 一次（同單獨執行） |
+| guitest | 70／3 | 72／1 | 72／1 | 共同 1 項：K station——相機在 11.3 格外，超過站台封包的 10 格範圍檢查（2026-11-14 安全性決定後的測試位置問題，未改）。Forge 另 2 項：相機模式（見下），已修正、未重跑 |
+
+- guitest 鐵軌（先前 Forge 54／33）：Forge 世界載入較慢（1989 vs 812 ms），標記與啟用在同一個伺服器 tick 執行，標記的 `rp` 還是 null。
+  啟用步驟改為等到兩個標記都有 `getMarkerRP()`（最多 200 tick）；兩邊都形成鐵軌。
+- 相機模式（Forge guitest 2 項）：1.12 RenderGameOverlayEvent.Pre(HELMET) 的位置在 Fabric 是 vanilla `Gui#render` 的 mixin（`GunHudMixin`），
+  但 ForgeGui 覆寫 `render`、不執行原本的 `Gui#render`，所以 Forge 上狙擊鏡／夜視／相機覆蓋層都沒畫（`Camera#render` 未執行 → 模式未啟用、DOF shader 未編譯）。
+  `GunHudMixin` 移到 `rtm.fabric.mixins.json`；Forge 用 `RenderGuiOverlayEvent.Pre`（`RTMForgeClient`）：SPYGLASS（VIGNETTE 之後，即 Fabric 的注入點）畫 RTM 覆蓋層，
+  HELMET 在 RTM 視角模式時取消（＝1.12 取消 HELMET 事件、Fabric 的南瓜檢查 redirect；其他模組的頭盔覆蓋層也略過，與 1.12 相同）。
+- MS932 包的 zip 競爭：JDK 17 讓同一檔案的 ZipFile 共用中央目錄與第一個開啟者的 ZipCoder，非 UTF-8 的 CharsetDecoder 不是執行緒安全，而每個 ZipFile 只鎖自己；
+  模型包載入執行緒（FIXFileLoader）和 `ClientProxy#versionCheck`（NGTFileLoader）同時讀同一個包時會壞（"FLUSHED"）。`SharedZipFile`：非 UTF-8 的封存每檔一個
+  參照計數的 ZipFile（檔案時間或大小改變就另開），名稱解碼都在該物件的鎖內；UTF-8 照舊各自開。讀什麼、何時讀不變，沒有全域鎖。
+
+### 串接加速（2026-11-21）
+- 用戶端與伺服器串接同時跑（`sh tools/regress.sh chain [fabric|forge]`）：伺服器在 `run_srv/`（`run/mods` 的複本；junction 不會被掃描），各 `-Xmx6G`，
+  LAN 步驟（7 GB 主機＋分身）等用戶端串接結束才開始；兩個 gradle 同時執行時不重建 `rtm-nashorn`（遊戲鎖住 jar）；測試用伺服器關閉 watchdog
+  （兩邊搶 CPU 時一次區塊存檔超過 60 秒）。
+- 模型包視窗的廣告：開發串接加 `-Drtm.noAds=true`（MPLAdButton 不連網）；dropbox 回應慢時 aescripttest 的包重新載入卡 5 分鐘。
+- 量測（Fabric）：之前兩次啟動依序 18 分 26 秒＋13 分 43 秒（約 34 分）；之後用戶端 13 分 37 秒、伺服器 13 分 21 秒＋LAN 3 分 45 秒同時跑（約 19 分）。
+  最慢 5 項 之前：aescripttest 5:29、entitytest 2:33、retracktest 1:44、guitest 1:39、packmgrtest 1:30／mptest 4:11、mptest_lan 3:52、survivaltest 1:12；
+  之後：entitytest 2:33、retracktest 1:45、guitest 1:40、packmgrtest 1:29、aescripttest 0:32／mptest 4:17、mptest_lan 3:45、survivaltest 1:22。
+  最終（2026-11-21，含建置）：Fabric 19 分 10 秒（用戶端 908 s、伺服器 1143 s，LAN 步驟含等待用戶端）、Forge 19 分 26 秒（922 s、1157 s）。
+- 未改：驅動內固定的 tick 時間表（改成條件等待會改變檢查時點，保持相同）；重用已載入的世界（每步只省約 1 秒的載入，卻改變驅動的起始狀態）；
+  降低描繪／模擬距離（截圖依賴描繪距離；伺服器測試在出生點附近，世界生成不受影響）。

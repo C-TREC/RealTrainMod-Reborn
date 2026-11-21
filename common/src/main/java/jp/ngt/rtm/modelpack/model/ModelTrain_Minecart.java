@@ -15,11 +15,11 @@
 package jp.ngt.rtm.modelpack.model;
 
 import jp.ngt.ngtlib.renderer.model.MCModel;
-import jp.ngt.ngtlib.renderer.compat.model.ModelBase;
-import jp.ngt.ngtlib.renderer.compat.model.ModelMinecart;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.model.ModelBase;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.model.ModelMinecart;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 @Environment(EnvType.CLIENT)
 public final class ModelTrain_Minecart extends MCModel {

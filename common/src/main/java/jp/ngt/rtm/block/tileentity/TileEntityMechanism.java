@@ -16,7 +16,7 @@ package jp.ngt.rtm.block.tileentity;
 
 import com.anatawa12.fixRtm.rtm.block.tileentity.TileEntityMechanismKt;
 import jp.ngt.ngtlib.block.BlockUtil;
-import jp.ngt.ngtlib.block.ITickableTileEntity;
+import tw.com.c_trec.rtmr.ngtlib.block.ITickableTileEntity;
 import jp.ngt.ngtlib.block.TileEntityCustom;
 import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.ngtlib.math.Mat3;

@@ -16,15 +16,15 @@ package jp.ngt.rtm.rail;
 
 import jp.apple.appleextended.compat.ReplaySyncManager;
 import jp.ngt.ngtlib.renderer.GLHelper;
-import jp.ngt.ngtlib.renderer.compat.RenderProfiler;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler;
 import jp.ngt.ngtlib.util.NGTUtilClient;
 import jp.ngt.rtm.modelpack.modelset.ModelSetRail;
 import jp.ngt.rtm.modelpack.state.ResourceStateRail;
 import jp.ngt.rtm.render.RailPartsRendererBase;
-import jp.ngt.ngtlib.renderer.compat.TileEntitySpecialRenderer;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.TileEntitySpecialRenderer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 import org.lwjgl.opengl.GL12;
 
 @Environment(EnvType.CLIENT)

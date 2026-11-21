@@ -21,8 +21,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
-import jp.ngt.rtm.compat.net.ByteBufUtils;
-import jp.ngt.rtm.compat.net.IMessage;
+import tw.com.c_trec.rtmr.compat.net.ByteBufUtils;
+import tw.com.c_trec.rtmr.compat.net.IMessage;
 
 /**
  * Entity, BlockEntityへのPacket

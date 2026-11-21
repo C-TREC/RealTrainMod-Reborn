@@ -16,7 +16,7 @@ package jp.ngt.rtm.modelpack.init;
 
 import com.anatawa12.fixRtm.rtm.modelpack.ModelState;
 import jp.ngt.ngtlib.io.NGTLog;
-import jp.ngt.rtm.client.LoadThreadClientAccess;
+import tw.com.c_trec.rtmr.client.LoadThreadClientAccess;
 import jp.ngt.rtm.modelpack.ModelPackManager;
 import jp.ngt.rtm.modelpack.init.ProgressStateHolder.ProgressState;
 import jp.ngt.rtm.modelpack.modelset.ResourceSet;
@@ -33,7 +33,7 @@ public class ModelPackConstructThread extends Thread {
 
     public ModelPackConstructThread(EnvType par1, ModelPackLoadThread par2) {
         super("RTM ModelPack Construct");
-        this.setPriority(com.anatawa12.fixRtm.rtm.modelpack.init.LoadThreads.PRIORITY); // port (user decision 2026-11-13)
+        this.setPriority(tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.PRIORITY); // port (user decision 2026-11-13)
         this.threadSide = par1;
         this.parent = par2;
         this.loading = true;

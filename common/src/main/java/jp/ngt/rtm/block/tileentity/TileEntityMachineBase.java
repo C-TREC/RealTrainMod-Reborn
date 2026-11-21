@@ -15,7 +15,7 @@
 package jp.ngt.rtm.block.tileentity;
 
 import jp.ngt.ngtlib.block.BlockUtil;
-import jp.ngt.ngtlib.block.ITickableTileEntity;
+import tw.com.c_trec.rtmr.ngtlib.block.ITickableTileEntity;
 import jp.ngt.ngtlib.block.TileEntityPlaceable;
 import jp.ngt.ngtlib.math.Vec3;
 import jp.ngt.rtm.modelpack.IResourceSelector;
@@ -33,7 +33,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
 @SuppressWarnings({"rawtypes", "unchecked"})
-public abstract class TileEntityMachineBase extends TileEntityPlaceable implements IResourceSelector, ITickableTileEntity, jp.ngt.ngtlib.block.LegacyLight.ILightValueTile {
+public abstract class TileEntityMachineBase extends TileEntityPlaceable implements IResourceSelector, ITickableTileEntity, tw.com.c_trec.rtmr.ngtlib.block.LegacyLight.ILightValueTile {
     private ResourceState<ModelSetMachine> state = new ResourceState<>(this.getSubType(), this);
     private ScriptExecuter executer = new ScriptExecuter();
     private float pitch;
@@ -89,7 +89,7 @@ public abstract class TileEntityMachineBase extends TileEntityPlaceable implemen
     }
 
     /**
-     * 1.12 BlockMachineBase#getLightValue (see jp.ngt.ngtlib.block.LegacyLight)
+     * 1.12 BlockMachineBase#getLightValue (see tw.com.c_trec.rtmr.ngtlib.block.LegacyLight)
      */
     @Override
     public int getLightValue() {

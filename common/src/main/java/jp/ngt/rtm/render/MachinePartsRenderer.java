@@ -18,12 +18,13 @@ import jp.ngt.ngtlib.math.PooledVec3;
 import jp.ngt.ngtlib.math.Vec3;
 import jp.ngt.rtm.RTMBlock;
 import jp.ngt.rtm.block.tileentity.*;
+import tw.com.c_trec.rtmr.block.tileentity.*;
 import jp.ngt.rtm.modelpack.modelset.ModelSetMachine;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.core.BlockPos;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.Vector3f;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Vector3f;
 
 @Environment(EnvType.CLIENT)
 public class MachinePartsRenderer extends TileEntityPartsRenderer<ModelSetMachine> {

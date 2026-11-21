@@ -1,6 +1,6 @@
 package jp.apple.appleextended.script;
 
-import com.anatawa12.fixRtm.scripting.FIXScriptUtil;
+import tw.com.c_trec.rtmr.fixrtm.scripting.FIXScriptUtil;
 import jp.ngt.ngtlib.io.NGTLog;
 import net.minecraft.resources.ResourceLocation;
 import org.codehaus.groovy.jsr223.GroovyScriptEngineImpl;
@@ -77,8 +77,10 @@ public final class GroovyScriptUtil {
     public static Object doScriptIgnoreError(ScriptEngine engine, String func, Object... args) {
         try {
             return doScriptFunction(engine, func, args);
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (Throwable e) {
+            if (e instanceof VirtualMachineError vme && !(e instanceof StackOverflowError)) throw vme;
+            // port: reported once, not a stack trace every call (ScriptUtil#reportError)
+            jp.ngt.ngtlib.io.ScriptUtil.reportError(scriptName(engine), func, e);
             return null;
         }
     }

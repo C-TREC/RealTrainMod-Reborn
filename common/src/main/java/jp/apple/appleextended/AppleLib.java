@@ -28,11 +28,11 @@ import java.io.File;
 
 /**
  * AppleExtended's own mod class (1.12 mod "appleextended" 2.5.5): config, block change log, ReplayMod sync, train
- * safety. The registry part (creative tab applelib_tab, train model block) is {@link AppleLibContent}.
- * port: a "main" entrypoint of the rtm mod (after RTMCore / RTMConfig); the 1.12 preInit and init run in
+ * safety.
+ * port: a "main" entrypoint of the rtm mod (after RTMCore / RTMConfig / MCTE); the 1.12 preInit and init run in
  * {@link #onInitialize()} in the 1.12 order. The client half (1.12 proxy.ClientProxy) is the client entrypoint
- * jp.apple.appleextended.proxy.ClientProxy. The train model block (1.12 RegistryEvents: BlockTrainModel /
- * ItemBlockTrainModel / TileEntityTrainModel) is AppleLibContent; ARSE / ARTPE register themselves.
+ * jp.apple.appleextended.proxy.ClientProxy. The AppleLibs blocks (creative tab applelib_tab, train model block, ARSE
+ * sounder / sound remover, ARTPE train placer) were removed from the port.
  */
 public class AppleLib {
     public static final String MODID = "appleextended";

@@ -33,10 +33,10 @@ public class VehiclePartsRenderer extends EntityPartsRenderer<ModelSetVehicleBas
     static {
         // port (extension point): scripts that read entity.pantograph_F / _B directly see an add-on's smooth value
         // (interpolated between ticks, RTM's 0..40 scale); without one (NaN) exactly the integer field as before
-        jp.ngt.rtm.compat.script.LegacyMembers.field(EntityVehicleBase.class, v -> scriptPantograph(v, 0),
-                (v, x) -> v.pantograph_F = jp.ngt.rtm.compat.script.LegacyMembers.toInt32(x), "pantograph_F");
-        jp.ngt.rtm.compat.script.LegacyMembers.field(EntityVehicleBase.class, v -> scriptPantograph(v, 1),
-                (v, x) -> v.pantograph_B = jp.ngt.rtm.compat.script.LegacyMembers.toInt32(x), "pantograph_B");
+        tw.com.c_trec.rtmr.compat.script.LegacyMembers.field(EntityVehicleBase.class, v -> scriptPantograph(v, 0),
+                (v, x) -> v.pantograph_F = tw.com.c_trec.rtmr.compat.script.LegacyMembers.toInt32(x), "pantograph_F");
+        tw.com.c_trec.rtmr.compat.script.LegacyMembers.field(EntityVehicleBase.class, v -> scriptPantograph(v, 1),
+                (v, x) -> v.pantograph_B = tw.com.c_trec.rtmr.compat.script.LegacyMembers.toInt32(x), "pantograph_B");
     }
 
     private static Object scriptPantograph(EntityVehicleBase v, int id) {

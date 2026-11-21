@@ -20,7 +20,7 @@ import jp.ngt.ngtlib.renderer.model.GroupObject;
 import jp.ngt.ngtlib.renderer.model.IModelNGT;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 import java.nio.FloatBuffer;
 import java.util.List;
@@ -217,9 +217,9 @@ public final class NGTRenderHelper {
     public static void drawLegacyString(String text, float x, float y, int color, boolean shadow) {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         net.minecraft.client.renderer.MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
-        org.joml.Matrix4f m = new org.joml.Matrix4f(jp.ngt.ngtlib.renderer.compat.LegacyGL.modelView());
+        org.joml.Matrix4f m = new org.joml.Matrix4f(tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.modelView());
         mc.font.drawInBatch(text, x, y, color | 0xFF000000, shadow, m, buf, net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0,
-                jp.ngt.ngtlib.renderer.compat.LegacyGL.packedLight());
+                tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.packedLight());
         buf.endBatch();
     }
 }

@@ -14,6 +14,8 @@
 
 package jp.ngt.rtm.gui;
 
+import tw.com.c_trec.rtmr.gui.SwingHelperClient;
+
 import jp.ngt.ngtlib.gui.GuiScreenCustom;
 import jp.ngt.ngtlib.gui.GuiTextFieldCustom;
 import jp.ngt.ngtlib.renderer.NGTRenderHelper;
@@ -26,12 +28,12 @@ import jp.ngt.rtm.modelpack.IResourceSelector;
 import jp.ngt.rtm.modelpack.modelset.TextureSetSignboard;
 import jp.ngt.rtm.modelpack.state.ResourceStateSignboard;
 import jp.ngt.rtm.network.PacketSelectResource;
-import jp.ngt.rtm.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
 import net.minecraft.client.resources.language.I18n;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.Mouse;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Mouse;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 import javax.swing.*;
 import java.awt.*;
@@ -396,7 +398,7 @@ public class GuiSignboard extends GuiScreenCustom {
         {
             // port: macOS (client stays headless, RTMCore.onInitialize): the same Swing window in the helper process
             //  (user decision 2026-11-14, SwingHelperClient); Windows / Linux: in this JVM as 1.12
-            if (jp.ngt.rtm.gui.SwingHelperClient.useHelper()) {
+            if (tw.com.c_trec.rtmr.gui.SwingHelperClient.useHelper()) {
                 this.openFontGuiHelper(this.currentTextObj.getText().getFont());
             } else {
                 try {
@@ -455,16 +457,16 @@ public class GuiSignboard extends GuiScreenCustom {
     }
 
     private void openFontGui(String prevFont) {
-        // port: window code in jp.ngt.rtm.gui.swing.SwingWindows (shared with the macOS helper process), as 1.12
+        // port: window code in tw.com.c_trec.rtmr.gui.swing.SwingWindows (shared with the macOS helper process), as 1.12
         //  (1.12 openListGui / ComboItemFont moved there)
-        jp.ngt.rtm.gui.swing.SwingWindows.openFontList(prevFont, false, GuiSignboard.this::setFont);
+        tw.com.c_trec.rtmr.gui.swing.SwingWindows.openFontList(prevFont, false, GuiSignboard.this::setFont);
     }
 
     /** port: macOS, the font list in the Swing helper process; the choice applied on the client thread */
     private void openFontGuiHelper(String prevFont) {
-        jp.ngt.rtm.gui.SwingHelperClient.open("font", jp.ngt.rtm.gui.swing.SwingHelperMain.enc(prevFont), (cmd, args, reply) -> {
+        tw.com.c_trec.rtmr.gui.SwingHelperClient.open("font", tw.com.c_trec.rtmr.gui.swing.SwingHelperMain.enc(prevFont), (cmd, args, reply) -> {
             if (cmd.equals("OK")) {
-                String fontName = jp.ngt.rtm.gui.swing.SwingHelperMain.dec(args[0]);
+                String fontName = tw.com.c_trec.rtmr.gui.swing.SwingHelperMain.dec(args[0]);
                 net.minecraft.client.Minecraft.getInstance().execute(() -> GuiSignboard.this.setFont(fontName));
             }
         });

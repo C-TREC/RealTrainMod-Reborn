@@ -18,9 +18,9 @@ import jp.ngt.ngtlib.event.TickProcessEntry;
 import jp.ngt.ngtlib.event.TickProcessQueue;
 import jp.ngt.ngtlib.util.NGTUtil;
 import net.minecraft.world.level.Level;
-import jp.ngt.rtm.compat.net.IMessage;
-import jp.ngt.rtm.compat.net.IMessageHandler;
-import jp.ngt.rtm.compat.net.MessageContext;
+import tw.com.c_trec.rtmr.compat.net.IMessage;
+import tw.com.c_trec.rtmr.compat.net.IMessageHandler;
+import tw.com.c_trec.rtmr.compat.net.MessageContext;
 import net.fabricmc.api.EnvType;
 
 public class PacketNBTHandlerClient implements IMessageHandler<PacketNBT, IMessage> {

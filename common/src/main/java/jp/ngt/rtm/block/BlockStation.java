@@ -16,8 +16,8 @@ package jp.ngt.rtm.block;
 
 import jp.ngt.ngtlib.block.BlockArgHolder;
 import jp.ngt.ngtlib.block.BlockContainerCustom;
-import jp.ngt.ngtlib.block.LegacyBlockProps;
-import jp.ngt.ngtlib.block.LegacyMaterial;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyMaterial;
 import jp.ngt.rtm.block.tileentity.TileEntityStation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
@@ -46,7 +46,7 @@ public class BlockStation extends BlockContainerCustom {
             int x = holder.getBlockPos().getX();
             int y = holder.getBlockPos().getY();
             int z = holder.getBlockPos().getZ();
-            jp.ngt.rtm.compat.gui.LegacyGuiHandler.openGui(holder.getPlayer(), jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdStation, holder.getWorld(), x, y, z);
+            tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(holder.getPlayer(), jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdStation, holder.getWorld(), x, y, z);
         }
         return true;
     }

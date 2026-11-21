@@ -24,7 +24,7 @@ import jp.ngt.rtm.item.ItemRail;
 import jp.ngt.rtm.rail.util.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import jp.ngt.ngtlib.block.ITickableTileEntity;
+import tw.com.c_trec.rtmr.ngtlib.block.ITickableTileEntity;
 import jp.ngt.ngtlib.util.NGTRegHandler;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntityType;

@@ -24,11 +24,11 @@ import jp.ngt.ngtlib.util.NGTUtilClient;
 import jp.ngt.ngtlib.world.NGTWorld;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.resources.ResourceLocation;
-import jp.ngt.ngtlib.renderer.compat.MinecraftForgeClient;
-import jp.ngt.ngtlib.renderer.compat.LegacyGL;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.MinecraftForgeClient;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -139,7 +139,7 @@ public final class NGTOModel implements IModelNGT {
         }
         if (!GLHelper.isValid(this.glLists[pass])) {
             this.glLists[pass] = GLHelper.generateGLList(this.glLists[pass]);
-            jp.ngt.ngtlib.renderer.PackGLTracker.track(this.packGeneration, this.glLists[pass]); // port (pack manager)
+            tw.com.c_trec.rtmr.ngtlib.renderer.PackGLTracker.track(this.packGeneration, this.glLists[pass]); // port (pack manager)
             GLHelper.startCompile(this.glLists[pass]);
             NGTObjectRenderer.INSTANCE.renderNGTObject(this.world, this.ngto, true, 0, pass);
             GLHelper.endCompile();

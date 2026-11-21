@@ -1,6 +1,5 @@
 {
   "key.categories.appleextended": "AppleExtended",
   "key.appleextended.light": "頭燈 開/關",
-  "key.appleextended.beam": "遠光燈／近光燈切換",
-  "itemGroup.applelib_tab": "AppleLibs"
+  "key.appleextended.beam": "遠光燈／近光燈切換"
 }

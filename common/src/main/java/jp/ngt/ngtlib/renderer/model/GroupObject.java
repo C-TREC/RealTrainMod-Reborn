@@ -14,6 +14,8 @@
 
 package jp.ngt.ngtlib.renderer.model;
 
+import tw.com.c_trec.rtmr.ngtlib.renderer.model.PackedGeometry;
+
 import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.ngtlib.renderer.IRenderer;
 import jp.ngt.ngtlib.renderer.NGTRenderHelper;

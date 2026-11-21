@@ -16,7 +16,7 @@
 package jp.ngt.rtm.entity.ai;
 
 import jp.ngt.rtm.entity.npc.EntityNPC;
-import jp.ngt.rtm.entity.npc.NPCGuns;
+import tw.com.c_trec.rtmr.entity.npc.NPCGuns;
 import net.minecraft.world.entity.ai.goal.RangedAttackGoal;
 import net.minecraft.world.item.ItemStack;
 

@@ -17,7 +17,7 @@ package jp.ngt.rtm.block;
 import jp.ngt.ngtlib.block.BlockContainerCustom;
 import jp.ngt.ngtlib.block.BlockSet;
 import jp.ngt.ngtlib.block.BlockUtil;
-import jp.ngt.ngtlib.block.LegacyBlockProps;
+import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
 import jp.ngt.rtm.RTMBlock;
 import jp.ngt.rtm.RTMMaterial;
 import jp.ngt.rtm.block.tileentity.TileEntitySlot;

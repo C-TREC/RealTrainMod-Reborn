@@ -1,7 +1,7 @@
 package jp.ngt.rtm.gui;
 
-import jp.ngt.rtm.compat.gui.GuiButton;
-import jp.ngt.rtm.compat.gui.GuiCheckBox;
+import tw.com.c_trec.rtmr.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.compat.gui.GuiCheckBox;
 import jp.ngt.rtm.modelpack.IResourceSelector;
 import jp.ngt.rtm.modelpack.state.ResourceState;
 import jp.ngt.rtm.modelpack.state.ResourceStateRail;

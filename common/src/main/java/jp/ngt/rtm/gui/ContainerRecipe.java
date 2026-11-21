@@ -14,10 +14,10 @@
 
 package jp.ngt.rtm.gui;
 
-import jp.ngt.ngtlib.item.craft.LegacyRecipe;
+import tw.com.c_trec.rtmr.ngtlib.item.craft.LegacyRecipe;
 import jp.ngt.ngtlib.item.craft.RecipeManager;
 import jp.ngt.rtm.block.tileentity.TileEntityTrainWorkBench;
-import jp.ngt.rtm.compat.gui.LegacyContainer;
+import tw.com.c_trec.rtmr.compat.gui.LegacyContainer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.world.Container;

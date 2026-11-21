@@ -51,7 +51,7 @@ public class TileEntityCustom extends BlockEntity {
     public void setPos(int x, int y, int z, int prevX, int prevY, int prevZ) {
         BlockPos pos = this.getBlockPos();
         if (pos.getX() != x || pos.getY() != y || pos.getZ() != z) {
-            // port (limitation): moving to another position needs a new block entity there
+            // port (limitation): moving to another position needs a new block entity there (only MCTE did that)
             throw new UnsupportedOperationException("TileEntityCustom#setPos to another position is not supported on 1.20");
         }
     }
@@ -172,14 +172,14 @@ public class TileEntityCustom extends BlockEntity {
     }
 
 
-    // used by jp.ngt.ngtlib.renderer.compat.TileEntitySpecialRenderer (shouldRender); getRenderBoundingBox: the 1.12
-    // frustum test, done by jp.ngt.ngtlib.renderer.compat.BlockEntityCulling
+    // used by tw.com.c_trec.rtmr.ngtlib.renderer.compat.TileEntitySpecialRenderer (shouldRender); getRenderBoundingBox: the 1.12
+    // frustum test, done by tw.com.c_trec.rtmr.ngtlib.renderer.compat.BlockEntityCulling
     @Environment(EnvType.CLIENT)
     public double getMaxRenderDistanceSquared() {
         return NGTUtil.getChunkLoadDistanceSq();
     }
 
-    /** port: state of jp.ngt.ngtlib.renderer.compat.BlockEntityCulling (client only, never saved) */
+    /** port: state of tw.com.c_trec.rtmr.ngtlib.renderer.compat.BlockEntityCulling (client only, never saved) */
     public AABB legacyCullBox;
     public long legacyCullBoxTime;
     public boolean legacyCullOffScreen;

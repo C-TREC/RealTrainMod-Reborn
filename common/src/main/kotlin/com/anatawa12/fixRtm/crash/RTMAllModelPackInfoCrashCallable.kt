@@ -9,7 +9,7 @@ import com.anatawa12.fixRtm.utils.ToStringOutputStream
 import com.google.gson.GsonBuilder
 import jp.ngt.ngtlib.util.NGTUtil
 import jp.ngt.rtm.modelpack.ModelPackManager
-import com.anatawa12.fixRtm.utils.ICrashCallable
+import tw.com.c_trec.rtmr.fixrtm.utils.ICrashCallable
 import java.util.zip.GZIPOutputStream
 import kotlin.concurrent.withLock
 

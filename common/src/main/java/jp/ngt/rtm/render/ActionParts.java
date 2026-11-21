@@ -14,14 +14,15 @@
 
 package jp.ngt.rtm.render;
 
-import jp.ngt.ngtlib.renderer.compat.Mouse;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Mouse;
 
 import jp.ngt.ngtlib.renderer.GLHelper;
 import jp.ngt.ngtlib.renderer.model.*;
+import tw.com.c_trec.rtmr.ngtlib.renderer.model.*;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 @Environment(EnvType.CLIENT)
 public final class ActionParts extends Parts {

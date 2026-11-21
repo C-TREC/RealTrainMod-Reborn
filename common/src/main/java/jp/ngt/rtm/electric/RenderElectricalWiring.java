@@ -27,13 +27,13 @@ import jp.ngt.rtm.modelpack.modelset.ModelSetWire;
 import jp.ngt.rtm.render.RenderPass;
 import jp.ngt.rtm.render.WirePartsRenderer;
 import net.minecraft.client.Minecraft;
-import jp.ngt.ngtlib.renderer.compat.TileEntitySpecialRenderer;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.TileEntitySpecialRenderer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import jp.ngt.ngtlib.renderer.compat.MinecraftForgeClient;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.MinecraftForgeClient;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 import org.lwjgl.opengl.GL12;
 
 @Environment(EnvType.CLIENT)
@@ -259,13 +259,13 @@ public class RenderElectricalWiring extends TileEntitySpecialRenderer<TileEntity
 
     public static void init() {
         if (!RENDER_ALL_LOADED) return;
-        jp.ngt.rtm.platform.client.WorldRenderEvents.AFTER_ENTITIES.register(ctx -> renderUncompiled(ctx.matrixStack(), ctx.tickDelta()));
+        tw.com.c_trec.rtmr.platform.client.WorldRenderEvents.AFTER_ENTITIES.register(ctx -> renderUncompiled(ctx.matrixStack(), ctx.tickDelta()));
     }
 
     private static void renderUncompiled(com.mojang.blaze3d.vertex.PoseStack poseStack, float partialTicks) {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.level == null || poseStack == null) return;
-        int frame = jp.ngt.ngtlib.renderer.compat.BlockEntityCulling.frame();
+        int frame = tw.com.c_trec.rtmr.ngtlib.renderer.compat.BlockEntityCulling.frame();
         net.minecraft.world.phys.Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
         net.minecraft.client.renderer.MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         for (TileEntityElectricalWiring te : TileEntityElectricalWiring.loadedSnapshot(mc.level)) {

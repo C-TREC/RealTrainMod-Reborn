@@ -25,7 +25,7 @@ import java.util.function.Consumer;
 /**
  * port: Minecraft-free (1.12 took the GuiSelectModel and read its ResourceState here). The rows, suggestions, filter
  * and the OK action come from {@link GuiSelectModel}, so the same window also runs in the Swing helper process on
- * macOS ({@link jp.ngt.rtm.gui.swing.SwingHelperMain}). Look and behaviour are the 1.12 ones.
+ * macOS ({@link tw.com.c_trec.rtmr.gui.swing.SwingHelperMain}). Look and behaviour are the 1.12 ones.
  */
 public class DataMapEditor extends JFrame {
     private static final int DATA_COL = 2;

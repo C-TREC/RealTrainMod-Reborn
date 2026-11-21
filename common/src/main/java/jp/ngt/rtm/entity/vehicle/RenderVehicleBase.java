@@ -21,11 +21,11 @@ import jp.ngt.ngtlib.math.PooledVec3;
 import jp.ngt.ngtlib.math.Vec3;
 import jp.ngt.ngtlib.renderer.GLHelper;
 import jp.ngt.ngtlib.renderer.NGTTessellator;
-import jp.ngt.ngtlib.renderer.compat.GL11;
-import jp.ngt.ngtlib.renderer.compat.LegacyGL;
-import jp.ngt.ngtlib.renderer.compat.LegacyTranslucentPass;
-import jp.ngt.ngtlib.renderer.compat.MinecraftForgeClient;
-import jp.ngt.ngtlib.renderer.compat.Vector3f;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyTranslucentPass;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.MinecraftForgeClient;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Vector3f;
 import jp.ngt.ngtlib.util.NGTUtil;
 import jp.ngt.ngtlib.util.NGTUtilClient;
 import jp.ngt.rtm.RTMCore;
@@ -84,7 +84,7 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
         Matrix4f base = new Matrix4f(poseStack.last().pose()).translate((float) -x, (float) -y, (float) -z);
 
         if (DEBUG_LIGHT) this.debugLight(vehicle, packedLight, partialTicks);
-        jp.ngt.ngtlib.renderer.compat.RenderProfiler.sectionBegin();
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.sectionBegin();
         LegacyGL.begin(base);
         try {
             MinecraftForgeClient.setRenderPass(0);
@@ -97,7 +97,7 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
             LegacyGL.lightmapTexGen(false);
             LegacyGL.end();
             LegacyGL.restoreVanillaState();
-            jp.ngt.ngtlib.renderer.compat.RenderProfiler.sectionEnd();
+            tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.sectionEnd();
         }
         // port: pass 1 (AlphaBlend parts, light effect) in the 1.12 pass-1 slot, after block entities and translucent
         // terrain, without depth writes (see LegacyTranslucentPass); 1.12 vehicles were weather effects (GLOBAL group)
@@ -454,10 +454,11 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
     }
 
     /**
-     * AppleExtended per-car light gradient (A of K/A item 3): the lightmap coordinates of the body run linearly along
-     * the car from the light at the rear end to the light at the front end (GL_EYE_LINEAR texgen on the lightmap
-     * unit), instead of the single entity brightness. Only with the config option {@link RTMConfig#vehicleLightGradient}
-     * (default off: KaizPatchX, user decision 2026-11-11).
+     * AppleExtended per-car light gradient (A of K/A item 3): the lightmap coordinates of the body follow the light
+     * along the car instead of the single entity brightness. AppleExtended sampled the two bogies only (a light beside
+     * the middle of the car was missed); the port samples up to {@link LegacyGL#LIGHT_TABLE_MAX} points from end to
+     * end, linear in between (lightmap table texgen). Only with the config option
+     * {@link RTMConfig#vehicleLightGradient} (default off: KaizPatchX, user decision 2026-11-11).
      */
     private boolean beginLightGradient(EntityVehicleBase vehicle, ModelSetVehicleBase modelSet, float partialTick) {
         if (!RTMConfig.vehicleLightGradient) {
@@ -477,21 +478,29 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
         double cz = vehicle.zOld + (vehicle.getZ() - vehicle.zOld) * partialTick;
         float yawDeg = vehicle.yRotO + NGTMath.wrapAngle(vehicle.getYRot() - vehicle.yRotO) * partialTick;
         double yaw = Math.toRadians(yawDeg);
-        double dx = Math.sin(yaw) * half;
-        double dz = Math.cos(yaw) * half;
+        double sinYaw = Math.sin(yaw);
+        double cosYaw = Math.cos(yaw);
         int y = NGTMath.floor(cy + 0.5D);
 
-        Level world = vehicle.level();
-        float uF, vF, uR, vR;
+        // port (user decision 2026-11-22): sampled along the whole car, not only at the two bogies (AppleExtended),
+        // so a light beside the middle of the car lights the middle; between samples the light is linear, beyond the
+        // last sample at each end it stays at that sample. The car runs a little past its bogies (no length in the
+        // config): the samples cover the bogie distance plus 40 %.
+        double reach = half * 1.4D + 0.5D;
+        int n = Math.max(2, Math.min(LegacyGL.LIGHT_TABLE_MAX, (int) Math.ceil(2.0D * reach / 1.5D) + 1));
+        double step = 2.0D * reach / (n - 1);
 
-        if (AppleConfig.enableSmoothLight) {
-            double[] px = {cx + dx, cx - dx};
-            double[] pz = {cz + dz, cz - dz};
-            float[] us = new float[2];
-            float[] vs = new float[2];
-            for (int n = 0; n < 2; ++n) {
-                double fx = px[n] - 0.5D;
-                double fz = pz[n] - 0.5D;
+        Level world = vehicle.level();
+        float[] us = new float[n];
+        float[] vs = new float[n];
+        boolean uniform = true;
+        for (int i = 0; i < n; ++i) {
+            double s = -reach + step * i;
+            double px = cx + sinYaw * s;
+            double pz = cz + cosYaw * s;
+            if (AppleConfig.enableSmoothLight) {
+                double fx = px - 0.5D;
+                double fz = pz - 0.5D;
                 int x0 = NGTMath.floor(fx);
                 int z0 = NGTMath.floor(fz);
                 float tx = (float) (fx - x0);
@@ -505,39 +514,30 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
                     }
                     float w = (ox == 0 ? 1.0F - tx : tx) * (oz == 0 ? 1.0F - tz : tz);
                     int l = getCombinedLight(world, p);
-                    us[n] += (l & 0xFFFF) * w;
-                    vs[n] += (l >> 16) * w;
+                    us[i] += (l & 0xFFFF) * w;
+                    vs[i] += (l >> 16) * w;
                 }
+            } else {
+                BlockPos p = new BlockPos(NGTMath.floor(px), y, NGTMath.floor(pz));
+                if (!world.hasChunkAt(p)) {
+                    return false;
+                }
+                int l = getCombinedLight(world, p);
+                us[i] = l & 0xFFFF;
+                vs[i] = l >> 16;
             }
-            uF = us[0];
-            vF = vs[0];
-            uR = us[1];
-            vR = vs[1];
-            if (uF == uR && vF == vR) {
-                return false;
+            if (i > 0 && (us[i] != us[0] || vs[i] != vs[0])) {
+                uniform = false;
             }
-        } else {
-            BlockPos frontPos = new BlockPos(NGTMath.floor(cx + dx), y, NGTMath.floor(cz + dz));
-            BlockPos rearPos = new BlockPos(NGTMath.floor(cx - dx), y, NGTMath.floor(cz - dz));
-            if (!world.hasChunkAt(frontPos) || !world.hasChunkAt(rearPos)) {
-                return false;
-            }
-            int front = getCombinedLight(world, frontPos);
-            int rear = getCombinedLight(world, rearPos);
-            if (front == rear) {
-                return false;
-            }
-            uF = front & 0xFFFF;
-            vF = front >> 16;
-            uR = rear & 0xFFFF;
-            vR = rear >> 16;
         }
-        float len2 = (float) (2.0D * half);
-        float offsetZ = modelSet.getConfig().offset[2];
+        if (uniform) {
+            return false;
+        }
 
+        // table position = (body z + config offset z + reach) / step (the body is drawn after the config offset)
+        float offsetZ = modelSet.getConfig().offset[2];
         GLHelper.beginLightGradientState();
-        this.setLightPlane(GL11.GL_S, (uF - uR) / len2, (uF + uR) * 0.5F, offsetZ);
-        this.setLightPlane(GL11.GL_T, (vF - vR) / len2, (vF + vR) * 0.5F, offsetZ);
+        LegacyGL.lightmapTexGenTable(0.0F, 0.0F, (float) (1.0D / step), (float) ((offsetZ + reach) / step), us, vs, n);
         return true;
     }
 
@@ -553,11 +553,6 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
         boolean useInteriorLighting = modelSet.getConfig().interiorLights != null
                 && this.getLightValue(vehicle) < DAYLIGHT_LIMIT;
         return (state > 0 && useInteriorLighting) || modelSet.modelObj.useShader;
-    }
-
-    private void setLightPlane(int coord, float k, float center, float offsetZ) {
-        LegacyGL.lightmapTexGenPlane(coord, 0.0F, 0.0F, k, center + k * offsetZ);
-        LegacyGL.lightmapTexGen(true);
     }
 
     private void endLightGradient() {

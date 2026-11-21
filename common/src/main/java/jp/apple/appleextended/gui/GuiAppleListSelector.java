@@ -18,15 +18,15 @@
  */
 
 package jp.apple.appleextended.gui;
-import jp.ngt.rtm.compat.gui.FontRenderer;
+import tw.com.c_trec.rtmr.compat.gui.FontRenderer;
 
 import net.minecraft.client.Minecraft;
-import jp.ngt.rtm.compat.gui.GuiScreen;
-import jp.ngt.rtm.compat.gui.ScaledResolution;
-import jp.ngt.ngtlib.renderer.compat.Tessellator;
-import jp.ngt.rtm.compat.gui.GuiScrollingList;
-import jp.ngt.ngtlib.renderer.compat.Mouse;
-import jp.ngt.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.compat.gui.GuiScreen;
+import tw.com.c_trec.rtmr.compat.gui.ScaledResolution;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Tessellator;
+import tw.com.c_trec.rtmr.compat.gui.GuiScrollingList;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Mouse;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 import java.io.IOException;
 import java.util.List;
@@ -67,7 +67,7 @@ public class GuiAppleListSelector extends GuiScreen {
 
         if (this.mc != null && (this.width != width || this.height != height)) {
             super.setWorldAndResolution(mc, width, height);
-            ((jp.ngt.rtm.compat.gui.LegacyScreen) this.parentScreen).setWorldAndResolution(mc, width, height);
+            ((tw.com.c_trec.rtmr.compat.gui.LegacyScreen) this.parentScreen).setWorldAndResolution(mc, width, height);
             mc.setScreen(this.parentScreen);
         } else {
             super.setWorldAndResolution(mc, width, height);
@@ -88,9 +88,9 @@ public class GuiAppleListSelector extends GuiScreen {
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
 
         if (this.inRange(mouseX, mouseY)) {
-            ((jp.ngt.rtm.compat.gui.LegacyScreen) this.parentScreen).drawScreen(-1, -1, partialTicks);
+            ((tw.com.c_trec.rtmr.compat.gui.LegacyScreen) this.parentScreen).drawScreen(-1, -1, partialTicks);
         } else {
-            ((jp.ngt.rtm.compat.gui.LegacyScreen) this.parentScreen).drawScreen(mouseX, mouseY, partialTicks);
+            ((tw.com.c_trec.rtmr.compat.gui.LegacyScreen) this.parentScreen).drawScreen(mouseX, mouseY, partialTicks);
         }
 
         super.drawScreen(mouseX, mouseY, partialTicks);

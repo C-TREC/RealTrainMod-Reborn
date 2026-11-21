@@ -14,6 +14,8 @@
 
 package jp.ngt.ngtlib.renderer.model;
 
+import tw.com.c_trec.rtmr.ngtlib.renderer.model.PackedGeometry;
+
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
@@ -39,31 +41,31 @@ public abstract class TextureCoordinate {
     // port (load-time memory): raw access for PackedGeometry (see Vertex)
 
     /** 0 = TexCoordinateFloat, 1 = TexCoordinateShort, -1 = another subclass (not packed) */
-    int packKind() {
+    public int packKind() {
         return -1;
     }
 
-    int packRaw(int i) {
+    public int packRaw(int i) {
         throw new UnsupportedOperationException();
     }
 
-    static TextureCoordinate unpack(int kind, int u, int v) {
+    public static TextureCoordinate unpack(int kind, int u, int v) {
         return kind == 0 ? new TexCoordinateFloat(Float.intBitsToFloat(u), Float.intBitsToFloat(v))
                 : new TexCoordinateShort((short) u, (short) v);
     }
 
-    static float unpackedValue(int kind, int raw) {
+    public static float unpackedValue(int kind, int raw) {
         return kind == 0 ? Float.intBitsToFloat(raw) : TexCoordinateShort.decodeShort((short) raw);
     }
 
     private static final class TexCoordinateFloat extends TextureCoordinate {
         @Override
-        int packKind() {
+        public int packKind() {
             return 0;
         }
 
         @Override
-        int packRaw(int i) {
+        public int packRaw(int i) {
             return Float.floatToRawIntBits(i == 0 ? this.u : this.v);
         }
 
@@ -105,12 +107,12 @@ public abstract class TextureCoordinate {
         }
 
         @Override
-        int packKind() {
+        public int packKind() {
             return 1;
         }
 
         @Override
-        int packRaw(int i) {
+        public int packRaw(int i) {
             return i == 0 ? this.u : this.v;
         }
 

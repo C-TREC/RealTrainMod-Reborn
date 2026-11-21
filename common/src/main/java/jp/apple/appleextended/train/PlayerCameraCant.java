@@ -31,7 +31,7 @@ import net.minecraft.world.entity.player.Player;
  * 車両のカントにプレイヤー視点を追従させる。
  * 運転席・座席・立ち乗りに対応。
  * 1.12: EntityViewRenderEvent.CameraSetup (roll and pitch added before the camera rotation; GL order Z, X, Y).
- * port: mixin jp.apple.appleextended.mixin.GameRendererCameraMixin calls {@link #computeCameraAngles} where
+ * port: mixin tw.com.c_trec.rtmr.appleextended.mixin.GameRendererCameraMixin calls {@link #computeCameraAngles} where
  * GameRenderer#renderLevel rotates the view and applies Z(roll), then X(pitch delta), before the vanilla X / Y
  * rotations: the same matrix as the 1.12 rotate(roll, Z) rotate(pitch, X) rotate(yaw + 180, Y).
  */

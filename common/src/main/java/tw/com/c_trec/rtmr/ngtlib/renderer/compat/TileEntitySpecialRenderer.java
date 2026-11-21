@@ -1,0 +1,127 @@
+package tw.com.c_trec.rtmr.ngtlib.renderer.compat;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import jp.ngt.ngtlib.block.TileEntityCustom;
+import jp.ngt.ngtlib.renderer.GLHelper;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+
+/**
+ * 1.12 {@code TileEntitySpecialRenderer} on a 1.20 {@link BlockEntityRenderer}, drawing through {@link LegacyGL}.
+ * <p>
+ * Reproduces what 1.12's TileEntityRendererDispatcher handed to a TESR: the GL modelview is the camera transform
+ * (not translated to the block), {@code x, y, z} = block position - camera position, the lightmap coordinates are
+ * the combined light of the block (1.20 packedLight has the same packing as 1.12 getCombinedLight), colour white,
+ * standard item lighting (GL_LIGHTING) on.
+ */
+@Environment(EnvType.CLIENT)
+public abstract class TileEntitySpecialRenderer<T extends BlockEntity> implements BlockEntityRenderer<T> {
+    @Override
+    public final void render(T te, float partialTicks, PoseStack poseStack, MultiBufferSource buffers, int packedLight, int packedOverlay) {
+        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        BlockPos pos = te.getBlockPos();
+        double x = (double) pos.getX() - cam.x;
+        double y = (double) pos.getY() - cam.y;
+        double z = (double) pos.getZ() - cam.z;
+        Matrix4f base = new Matrix4f(poseStack.last().pose()).translate((float) -x, (float) -y, (float) -z);
+
+        // 1.12 rendered block entities in pass 0 (opaque) and, when TileEntity#shouldRenderInPass(1), in pass 1
+        // (after the translucent terrain: blend on, SRC_ALPHA / ONE_MINUS_SRC_ALPHA, no depth writes); pass 1 is drawn
+        // in that slot of the frame by LegacyTranslucentPass
+        if (shouldRenderInPass(te, 0)) {
+            RenderProfiler.sectionBegin(); // measurement only (-Drtm.renderprofile=true)
+            LegacyGL.begin(base);
+            try {
+                MinecraftForgeClient.setRenderPass(0);
+                GL11.glEnable(GL11.GL_TEXTURE_2D);
+                GL11.glEnable(GL11.GL_DEPTH_TEST);
+                GL11.glEnable(GL11.GL_CULL_FACE);
+                GL11.glEnable(GL11.GL_ALPHA_TEST);
+                GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
+                GL11.glDisable(GL11.GL_BLEND);
+                GL11.glDepthMask(true);
+                GLHelper.enableLighting();
+                LegacyGL.setLightmapEnabled(true); // 1.12 EntityRenderer#enableLightmap before block entity rendering
+                GLHelper.setBrightness(packedLight);
+                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+                this.render(te, x, y, z, partialTicks, -1, 1.0F);
+            } finally {
+                MinecraftForgeClient.setRenderPass(-1);
+                LegacyGL.end();
+                LegacyGL.restoreVanillaState();
+                RenderProfiler.sectionEnd();
+            }
+        }
+        if (shouldRenderInPass(te, 1)) {
+            LegacyTranslucentPass.renderOrDefer(LegacyTranslucentPass.Group.BLOCK_ENTITY, base, packedLight,
+                    () -> this.render(te, x, y, z, partialTicks, -1, 1.0F));
+        }
+    }
+
+    /** 1.12 TileEntity#shouldRenderInPass (TileEntityCustom keeps the 1.12 overrides; others: pass 0) */
+    public static boolean shouldRenderInPass(BlockEntity te, int pass) {
+        if (te instanceof jp.ngt.rtm.block.tileentity.TileEntityMirror mirror) {
+            return mirror.shouldRenderInPass(pass); // 1.7.10 / 1.12 TileEntityMirror override (mirror cube: pass 1)
+        }
+        return te instanceof TileEntityCustom ? ((TileEntityCustom) te).shouldRenderInPass(pass) : pass == 0;
+    }
+
+    /** 1.12 TileEntitySpecialRenderer#render */
+    public abstract void render(T te, double x, double y, double z, float partialTicks, int destroyStage, float alpha);
+
+    /** 1.12 isGlobalRenderer: rendered regardless of the chunk the block entity is in */
+    public boolean isGlobalRenderer(T te) {
+        return false;
+    }
+
+    /**
+     * 1.12 isGlobalRenderer, or (port, {@link BlockEntityCulling.Mode#EXTENDED}) a culling box reaching outside the
+     * block entity's own section: drawn even when that section is off screen, culled by the box (see
+     * {@link BlockEntityCulling})
+     */
+    @Override
+    public boolean shouldRenderOffScreen(T te) {
+        return BlockEntityCulling.shouldRenderOffScreen(this, te);
+    }
+
+    /**
+     * 1.12 TileEntity#getMaxRenderDistanceSquared (TileEntityCustom keeps the 1.12 value, from the block centre) and
+     * the 1.12 RenderGlobal frustum test of the render bounding box
+     */
+    @Override
+    public boolean shouldRender(T te, Vec3 cameraPos) {
+        BlockPos pos = te.getBlockPos();
+        double dx = pos.getX() + 0.5D - cameraPos.x;
+        double dy = pos.getY() + 0.5D - cameraPos.y;
+        double dz = pos.getZ() + 0.5D - cameraPos.z;
+        double maxSq = te instanceof TileEntityCustom ? ((TileEntityCustom) te).getMaxRenderDistanceSquared() : 4096.0D;
+        return dx * dx + dy * dy + dz * dz < maxSq && BlockEntityCulling.isVisible(this, te);
+    }
+
+    /** 1.12 TileEntity#getRenderBoundingBox (TileEntityCustom keeps the 1.12 overrides; others: INFINITE) */
+    public AABB getLegacyRenderBoundingBox(T te) {
+        return te instanceof TileEntityCustom ? ((TileEntityCustom) te).getRenderBoundingBox() : TileEntityCustom.INFINITE_EXTENT_AABB;
+    }
+
+    /**
+     * port: the box {@link BlockEntityCulling} tests in {@link BlockEntityCulling.Mode#EXTENDED} (world coordinates;
+     * INFINITE = never culled). Default: the 1.12 render bounding box. Renderers whose 1.12 box did not cover the
+     * model (machines, ornaments) override it. Called about once a second per block entity (cached), may allocate.
+     */
+    public AABB getCullingBox(T te) {
+        return this.getLegacyRenderBoundingBox(te);
+    }
+
+    @Override
+    public int getViewDistance() {
+        return 1024; // the real limit is shouldRender (per block entity, as 1.12)
+    }
+}

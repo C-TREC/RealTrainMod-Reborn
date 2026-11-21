@@ -14,8 +14,8 @@
 
 package jp.ngt.rtm.util;
 
-import jp.ngt.ngtlib.renderer.compat.GL11;
-import jp.ngt.ngtlib.renderer.compat.LegacyGL;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 

@@ -14,7 +14,7 @@
 
 package jp.ngt.rtm.world;
 
-import jp.ngt.rtm.compat.world.ForgeChunkManager.Ticket;
+import tw.com.c_trec.rtmr.compat.world.ForgeChunkManager.Ticket;
 
 public interface IChunkLoader {
     /**

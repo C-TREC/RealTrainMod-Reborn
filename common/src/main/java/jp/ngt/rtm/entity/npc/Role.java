@@ -14,6 +14,8 @@
 
 package jp.ngt.rtm.entity.npc;
 
+import tw.com.c_trec.rtmr.entity.npc.NPCGuns;
+
 import jp.ngt.rtm.entity.ai.EntityAIRangedAttackWithItem;
 import jp.ngt.rtm.entity.ai.EntityAITravelByTrain;
 import net.minecraft.world.entity.Mob;

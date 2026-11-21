@@ -5,9 +5,9 @@
 package com.anatawa12.fixRtm.network
 
 import io.netty.buffer.ByteBuf
-import jp.ngt.rtm.compat.net.IMessage
-import jp.ngt.rtm.compat.net.IMessageHandler
-import jp.ngt.rtm.compat.net.MessageContext
+import tw.com.c_trec.rtmr.compat.net.IMessage
+import tw.com.c_trec.rtmr.compat.net.IMessageHandler
+import tw.com.c_trec.rtmr.compat.net.MessageContext
 
 /**
  * The packet to notify the entity was unloaded on client.

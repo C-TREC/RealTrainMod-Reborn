@@ -16,7 +16,7 @@ package jp.ngt.rtm.electric;
 
 import com.anatawa12.fixRtm.rtm.electric.TileEntitySignalKt;
 import jp.ngt.ngtlib.block.BlockUtil;
-import jp.ngt.ngtlib.block.ITickableTileEntity;
+import tw.com.c_trec.rtmr.ngtlib.block.ITickableTileEntity;
 import jp.ngt.ngtlib.block.TileEntityCustom;
 import jp.ngt.ngtlib.block.TileEntityPlaceable;
 import jp.ngt.ngtlib.util.NGTRegHandler;

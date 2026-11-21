@@ -4,7 +4,7 @@
 
 package com.anatawa12.fixRtm.scripting.nashorn
 
-import org.openjdk.nashorn.api.scripting.NashornScriptEngine
+import jp.ngt.rtm.libs.nashorn.api.scripting.NashornScriptEngine
 import java.io.Reader
 import javax.script.*
 

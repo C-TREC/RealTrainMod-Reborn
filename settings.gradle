@@ -7,8 +7,11 @@ pluginManagement {
 	}
 }
 
-// Architectury layout: common (loader independent) + one subproject per loader. Phase 2 adds "forge".
+// Architectury layout: common (loader independent) + one subproject per loader. Forge 47 since phase 2.
 include("common")
 include("fabric")
+include("forge")
+// Nashorn 15.4 relocated for RTM's script engine (rtm-nashorn/build.gradle)
+include("rtm-nashorn")
 
 rootProject.name = 'rtm'

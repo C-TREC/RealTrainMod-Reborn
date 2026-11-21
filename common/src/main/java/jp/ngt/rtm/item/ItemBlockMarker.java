@@ -1,9 +1,9 @@
 package jp.ngt.rtm.item;
 
 import jp.ngt.ngtlib.item.ItemColoredBlock;
-import jp.ngt.rtm.KaizGuiIds;
+import tw.com.c_trec.rtmr.KaizGuiIds;
 import jp.ngt.rtm.RTMCore;
-import jp.ngt.rtm.compat.gui.LegacyGuiHandler;
+import tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;

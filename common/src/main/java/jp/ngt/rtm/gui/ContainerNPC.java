@@ -16,7 +16,7 @@
 package jp.ngt.rtm.gui;
 
 import com.mojang.datafixers.util.Pair;
-import jp.ngt.rtm.compat.gui.LegacyContainer;
+import tw.com.c_trec.rtmr.compat.gui.LegacyContainer;
 import jp.ngt.rtm.entity.npc.EntityNPC;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;

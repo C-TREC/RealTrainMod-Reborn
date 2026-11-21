@@ -4,10 +4,10 @@
 
 package com.anatawa12.fixRtm.network
 
-import jp.ngt.rtm.compat.net.IMessage
-import jp.ngt.rtm.compat.net.IMessageHandler
-import jp.ngt.rtm.compat.net.SimpleNetworkWrapper
-import jp.ngt.rtm.compat.net.TargetPoint
+import tw.com.c_trec.rtmr.compat.net.IMessage
+import tw.com.c_trec.rtmr.compat.net.IMessageHandler
+import tw.com.c_trec.rtmr.compat.net.SimpleNetworkWrapper
+import tw.com.c_trec.rtmr.compat.net.TargetPoint
 import net.fabricmc.api.EnvType
 import net.minecraft.resources.ResourceKey
 import net.minecraft.server.level.ServerPlayer

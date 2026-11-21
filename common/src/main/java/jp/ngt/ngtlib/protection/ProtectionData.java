@@ -36,8 +36,8 @@ public class ProtectionData extends SavedData {
     }
 
     /** 1.12 World#loadData(ProtectionData.class, name) / new ProtectionData(name) as a 1.20 SavedData factory */
-    public static jp.ngt.ngtlib.world.SavedDataFactory<ProtectionData> factory(String name) {
-        return new jp.ngt.ngtlib.world.SavedDataFactory<>(() -> new ProtectionData(name), nbt -> {
+    public static tw.com.c_trec.rtmr.ngtlib.world.SavedDataFactory<ProtectionData> factory(String name) {
+        return new tw.com.c_trec.rtmr.ngtlib.world.SavedDataFactory<>(() -> new ProtectionData(name), nbt -> {
             ProtectionData data = new ProtectionData(name);
             data.readFromNBT(nbt);
             return data;

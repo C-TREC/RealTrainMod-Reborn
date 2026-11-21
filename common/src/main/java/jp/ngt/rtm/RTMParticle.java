@@ -30,6 +30,6 @@ public final class RTMParticle {
     }; // Fabric FabricParticleTypes.simple(): alwaysShow false
 
     public static void init() {
-        jp.ngt.rtm.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.PARTICLE_TYPE, new ResourceLocation(RTMCore.MODID, "spark"), SPARK);
+        tw.com.c_trec.rtmr.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.PARTICLE_TYPE, new ResourceLocation(RTMCore.MODID, "spark"), SPARK);
     }
 }
