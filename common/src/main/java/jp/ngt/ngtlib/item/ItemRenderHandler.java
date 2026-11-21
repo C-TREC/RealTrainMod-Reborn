@@ -50,6 +50,9 @@ public class ItemRenderHandler {
             return;
         }
         LegacyGL.begin(matrices.last().pose());
+        // port: the item's GL state stays with the item (an item drawn inside a GUI section would otherwise leave the
+        // lightmap on in the GUI's state)
+        LegacyGL.pushAttrib();
         try {
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glEnable(GL11.GL_DEPTH_TEST);
@@ -61,6 +64,7 @@ public class ItemRenderHandler {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             renderer.renderItem(itemStack);
         } finally {
+            LegacyGL.popAttrib();
             LegacyGL.end();
             LegacyGL.restoreVanillaState();
         }

@@ -138,6 +138,9 @@ final class PackCheck {
                     }
                 }
             }
+            // port (memory): the spill file format of GeometryRelease gives back the same arrays
+            PackedGeometry.Data data = geo.data();
+            if (!GeometryRelease.roundTrip(data, geo.vKind(), geo.tKind()).contentEquals(data)) fail(name, -1, "spill round trip");
             MODELS.incrementAndGet();
             GROUPS.addAndGet(groups.size());
         } catch (Throwable t) {

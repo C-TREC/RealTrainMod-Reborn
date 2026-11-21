@@ -10,7 +10,11 @@ import jp.ngt.ngtlib.renderer.IRenderer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
@@ -40,32 +44,161 @@ import java.util.function.UnaryOperator;
  * Only models whose every group is well-formed are packed (plain Face objects with normals, one Vertex /
  * TextureCoordinate class each); others keep their objects. -Drtm.packcheck=true compares the render calls, bounds
  * and the inflated object graph with the originals for every packed model.
+ * <p>
+ * port (memory, 2026-11-22): the arrays ({@link Data}) are immutable once built. Models with equal arrays share them
+ * ({@link GeometryInterner}, "D"), and the arrays of a model whose display lists are compiled can leave the heap and
+ * come back unchanged when read again ({@link GeometryRelease}, "A"); every reader goes through {@link #data()}.
  */
 @Environment(EnvType.CLIENT)
 public final class PackedGeometry {
     private final int vKind; // Vertex.packKind of every vertex
     private final int tKind; // TextureCoordinate.packKind of every texture coordinate (-1: none)
-    private final int[] vF; // VertexFloat: 3 float bits per vertex
-    private final short[] vS; // VertexShort: 3 shorts per vertex
-    private final int[] tF; // TexCoordinateFloat: 2 float bits per texture coordinate
-    private final short[] tS; // TexCoordinateShort: 2 shorts
+    private final int vCount, tCount;
+    /** the arrays; null while released (GeometryRelease) */
+    private volatile Data data;
+    /** where the arrays are in the spill file once written (they never change, so one copy serves every release) */
+    private GeometryRelease.Spilled spilled;
+    /** System.currentTimeMillis() of the last read of the arrays */
+    volatile long lastUse;
+    /** a display list of the model was compiled (GeometryRelease candidate) */
+    volatile boolean uploaded;
     /** objects created by inflation, by index; the same index always gives the same object */
     private Vertex[] vObj;
     private TextureCoordinate[] tObj;
 
-    private PackedGeometry(int vKind, int tKind, int vCount, int tCount) {
+    private PackedGeometry(int vKind, int tKind, int vCount, int tCount, Data data) {
         this.vKind = vKind;
         this.tKind = tKind;
-        this.vF = vKind == 0 ? new int[vCount * 3] : null;
-        this.vS = vKind == 1 ? new short[vCount * 3] : null;
-        this.tF = tKind == 0 ? new int[tCount * 2] : null;
-        this.tS = tKind == 1 ? new short[tCount * 2] : null;
+        this.vCount = vCount;
+        this.tCount = tCount;
+        this.data = data;
     }
 
     public static final boolean CHECK = Boolean.getBoolean("rtm.packcheck");
 
     public static String checkSummary() {
         return PackCheck.summary();
+    }
+
+    /** the vertex / texture coordinate values and the face arrays of every group; immutable */
+    static final class Data {
+        final int[] vF; // VertexFloat: 3 float bits per vertex
+        final short[] vS; // VertexShort: 3 shorts per vertex
+        final int[] tF; // TexCoordinateFloat: 2 float bits per texture coordinate
+        final short[] tS; // TexCoordinateShort: 2 shorts
+        final Packed[] groups;
+
+        Data(int[] vF, short[] vS, int[] tF, short[] tS, Packed[] groups) {
+            this.vF = vF;
+            this.vS = vS;
+            this.tF = tF;
+            this.tS = tS;
+            this.groups = groups;
+        }
+
+        /** the same contents, with the arrays already stored by another model where equal (GeometryInterner) */
+        Data interned() {
+            Packed[] g = new Packed[this.groups.length];
+            for (int i = 0; i < g.length; ++i) g[i] = GeometryInterner.intern(this.groups[i]);
+            return new Data(GeometryInterner.intern(this.vF), GeometryInterner.intern(this.vS),
+                    GeometryInterner.intern(this.tF), GeometryInterner.intern(this.tS), g);
+        }
+
+        boolean contentEquals(Data o) {
+            if (!Arrays.equals(this.vF, o.vF) || !Arrays.equals(this.vS, o.vS) || !Arrays.equals(this.tF, o.tF)
+                    || !Arrays.equals(this.tS, o.tS) || this.groups.length != o.groups.length) return false;
+            for (int i = 0; i < this.groups.length; ++i) {
+                if (!this.groups[i].contentEquals(o.groups[i])) return false;
+            }
+            return true;
+        }
+
+        long bytes() {
+            long b = 0L;
+            if (this.vF != null) b += 16L + 4L * this.vF.length;
+            if (this.vS != null) b += 16L + 2L * this.vS.length;
+            if (this.tF != null) b += 16L + 4L * this.tF.length;
+            if (this.tS != null) b += 16L + 2L * this.tS.length;
+            for (Packed p : this.groups) b += p.bytes();
+            return b;
+        }
+
+        private int vRaw(int vKind, int index, int c) {
+            return vKind == 0 ? this.vF[index * 3 + c] : this.vS[index * 3 + c];
+        }
+
+        float vx(int vKind, int index, int c) {
+            return Vertex.unpackedValue(vKind, this.vRaw(vKind, index, c));
+        }
+
+        float tu(int tKind, int index, int c) {
+            return TextureCoordinate.unpackedValue(tKind, this.tF != null ? this.tF[index * 2 + c] : this.tS[index * 2 + c]);
+        }
+
+        // spill file format (GeometryRelease): the arrays as they are
+        void write(DataOutputStream out) throws IOException {
+            writeInts(out, this.vF);
+            writeShorts(out, this.vS);
+            writeInts(out, this.tF);
+            writeShorts(out, this.tS);
+            out.writeInt(this.groups.length);
+            for (Packed p : this.groups) {
+                out.writeInt(p.count);
+                out.writeInt(p.vertex.length);
+                out.write(p.mat);
+                for (int v : p.faceNormal) out.writeInt(v);
+                for (int v : p.start) out.writeInt(v);
+                for (int v : p.vertex) out.writeInt(v);
+                for (int v : p.normal) out.writeInt(v);
+                for (int v : p.tex) out.writeInt(v);
+            }
+        }
+
+        static Data read(DataInputStream in, int vKind, int tKind) throws IOException {
+            int[] vF = readInts(in);
+            short[] vS = readShorts(in);
+            int[] tF = readInts(in);
+            short[] tS = readShorts(in);
+            Packed[] groups = new Packed[in.readInt()];
+            for (int g = 0; g < groups.length; ++g) {
+                int count = in.readInt(), corners = in.readInt();
+                Packed p = new Packed(count, corners);
+                in.readFully(p.mat);
+                for (int i = 0; i < p.faceNormal.length; ++i) p.faceNormal[i] = in.readInt();
+                for (int i = 0; i < p.start.length; ++i) p.start[i] = in.readInt();
+                for (int i = 0; i < corners; ++i) p.vertex[i] = in.readInt();
+                for (int i = 0; i < corners; ++i) p.normal[i] = in.readInt();
+                for (int i = 0; i < corners; ++i) p.tex[i] = in.readInt();
+                groups[g] = p;
+            }
+            return new Data(vF, vS, tF, tS, groups);
+        }
+
+        private static void writeInts(DataOutputStream out, int[] a) throws IOException {
+            out.writeInt(a == null ? -1 : a.length);
+            if (a != null) for (int v : a) out.writeInt(v);
+        }
+
+        private static void writeShorts(DataOutputStream out, short[] a) throws IOException {
+            out.writeInt(a == null ? -1 : a.length);
+            if (a != null) for (short v : a) out.writeShort(v);
+        }
+
+        private static int[] readInts(DataInputStream in) throws IOException {
+            int n = in.readInt();
+            if (n < 0) return null;
+            int[] a = new int[n];
+            for (int i = 0; i < n; ++i) a[i] = in.readInt();
+            return a;
+        }
+
+        private static short[] readShorts(DataInputStream in) throws IOException {
+            int n = in.readInt();
+            if (n < 0) return null;
+            short[] a = new short[n];
+            for (int i = 0; i < n; ++i) a[i] = in.readShort();
+            return a;
+        }
     }
 
     /** Packs every group of the model, or leaves it unchanged when one group cannot be packed exactly. */
@@ -105,23 +238,28 @@ public final class PackedGeometry {
             }
         }
         if (vIndex.isEmpty()) return;
-        PackedGeometry geo = new PackedGeometry(vKind, tKind == -2 ? -1 : tKind, vIndex.size(), tIndex.size());
+        int tk = tKind == -2 ? -1 : tKind;
+        int vCount = vIndex.size(), tCount = tIndex.size();
+        int[] vF = vKind == 0 ? new int[vCount * 3] : null;
+        short[] vS = vKind == 1 ? new short[vCount * 3] : null;
+        int[] tF = tk == 0 ? new int[tCount * 2] : null;
+        short[] tS = tk == 1 ? new short[tCount * 2] : null;
         vIndex.forEach((v, i) -> {
             for (int c = 0; c < 3; ++c) {
-                if (geo.vF != null) geo.vF[i * 3 + c] = v.packRaw(c);
-                else geo.vS[i * 3 + c] = (short) v.packRaw(c);
+                if (vF != null) vF[i * 3 + c] = v.packRaw(c);
+                else vS[i * 3 + c] = (short) v.packRaw(c);
             }
         });
         tIndex.forEach((t, i) -> {
             for (int c = 0; c < 2; ++c) {
-                if (geo.tF != null) geo.tF[i * 2 + c] = t.packRaw(c);
-                else geo.tS[i * 2 + c] = (short) t.packRaw(c);
+                if (tF != null) tF[i * 2 + c] = t.packRaw(c);
+                else tS[i * 2 + c] = (short) t.packRaw(c);
             }
         });
         // pass 2: the per-face arrays
-        List<FaceList> lists = new ArrayList<>(groups.size());
-        for (GroupObject g : groups) {
-            List<Face> faces = g.faces;
+        Packed[] packed = new Packed[groups.size()];
+        for (int gi = 0; gi < groups.size(); ++gi) {
+            List<Face> faces = groups.get(gi).faces;
             int fc = faces.size(), corners = 0;
             for (Face f : faces) corners += f.vertices.length;
             Packed p = new Packed(fc, corners);
@@ -139,47 +277,105 @@ public final class PackedGeometry {
                 }
             }
             p.start[fc] = c;
-            lists.add(new FaceList(geo, p));
+            packed[gi] = p;
+        }
+        Data data = new Data(vF, vS, tF, tS, packed);
+        PackedGeometry geo = new PackedGeometry(vKind, tk, vCount, tCount, data);
+        List<FaceList> lists = new ArrayList<>(groups.size());
+        for (int gi = 0; gi < groups.size(); ++gi) {
+            lists.add(new FaceList(geo, gi, packed[gi].count));
         }
         if (CHECK) {
             PackCheck.check(model, geo, lists);
+        }
+        if (GeometryInterner.ENABLED) {
+            geo.data = data.interned();
         }
         for (int i = 0; i < groups.size(); ++i) {
             groups.get(i).faces = lists.get(i);
         }
     }
 
-    // --- values as the objects return them ---
+    // ---- the arrays: resident, released, read back ----
 
-    private int vRaw(int index, int c) {
-        return this.vF != null ? this.vF[index * 3 + c] : this.vS[index * 3 + c];
+    /** the arrays for a reader, read back from the spill file first when they were released */
+    Data data() {
+        Data d = this.data;
+        if (d == null) {
+            d = this.restore();
+        }
+        this.lastUse = System.currentTimeMillis();
+        return d;
     }
 
-    float vx(int index, int c) {
-        return Vertex.unpackedValue(this.vKind, this.vRaw(index, c));
+    boolean isResident() {
+        return this.data != null;
     }
 
-    float tu(int index, int c) {
-        return TextureCoordinate.unpackedValue(this.tKind, this.tF != null ? this.tF[index * 2 + c] : this.tS[index * 2 + c]);
+    int vKind() {
+        return this.vKind;
     }
 
-    private Vertex vertex(int index) {
-        if (this.vObj == null) this.vObj = new Vertex[(this.vF != null ? this.vF.length : this.vS.length) / 3];
+    int tKind() {
+        return this.tKind;
+    }
+
+    private synchronized Data restore() {
+        Data d = this.data;
+        if (d != null) return d;
+        try {
+            d = GeometryRelease.read(this.spilled, this.vKind, this.tKind);
+        } catch (IOException e) {
+            // the file was written and read back before the arrays were dropped, and this process keeps it open
+            throw new IllegalStateException("RTM: cannot read released model geometry back from the spill file", e);
+        }
+        if (GeometryInterner.ENABLED) d = d.interned();
+        this.lastUse = System.currentTimeMillis();
+        this.data = d;
+        GeometryRelease.noteRestored(d);
+        return d;
+    }
+
+    /** GeometryRelease thread: drops the arrays when they are in the spill file and nobody read them since */
+    void release() {
+        Data d = this.data;
+        if (d == null) return;
+        long seen = this.lastUse;
+        GeometryRelease.Spilled s;
+        synchronized (this) {
+            s = this.spilled;
+        }
+        if (s == null) {
+            s = GeometryRelease.spill(d, this.vKind, this.tKind); // outside the lock: readers are not held up
+            if (s == null) return;
+        }
+        synchronized (this) {
+            this.spilled = s;
+            if (this.data == d && this.lastUse == seen) {
+                this.data = null;
+                GeometryRelease.noteReleased(d);
+            }
+        }
+    }
+
+    private Vertex vertex(Data d, int index) {
+        if (this.vObj == null) this.vObj = new Vertex[this.vCount];
         Vertex v = this.vObj[index];
         if (v == null) {
-            v = Vertex.unpack(this.vKind, this.vRaw(index, 0), this.vRaw(index, 1), this.vRaw(index, 2));
+            int k = this.vKind;
+            v = Vertex.unpack(k, d.vRaw(k, index, 0), d.vRaw(k, index, 1), d.vRaw(k, index, 2));
             this.vObj[index] = v;
         }
         return v;
     }
 
-    private TextureCoordinate texCoord(int index) {
+    private TextureCoordinate texCoord(Data d, int index) {
         if (index < 0) return null;
-        if (this.tObj == null) this.tObj = new TextureCoordinate[(this.tF != null ? this.tF.length : this.tS.length) / 2];
+        if (this.tObj == null) this.tObj = new TextureCoordinate[this.tCount];
         TextureCoordinate t = this.tObj[index];
         if (t == null) {
-            t = TextureCoordinate.unpack(this.tKind, this.tF != null ? this.tF[index * 2] : this.tS[index * 2],
-                    this.tF != null ? this.tF[index * 2 + 1] : this.tS[index * 2 + 1]);
+            t = TextureCoordinate.unpack(this.tKind, d.tF != null ? d.tF[index * 2] : d.tS[index * 2],
+                    d.tF != null ? d.tF[index * 2 + 1] : d.tS[index * 2 + 1]);
             this.tObj[index] = t;
         }
         return t;
@@ -202,6 +398,26 @@ public final class PackedGeometry {
             this.normal = new int[corners];
             this.tex = new int[corners];
         }
+
+        boolean contentEquals(Packed o) {
+            return this.count == o.count && Arrays.equals(this.mat, o.mat) && Arrays.equals(this.faceNormal, o.faceNormal)
+                    && Arrays.equals(this.start, o.start) && Arrays.equals(this.vertex, o.vertex)
+                    && Arrays.equals(this.normal, o.normal) && Arrays.equals(this.tex, o.tex);
+        }
+
+        int contentHash() {
+            int h = this.count;
+            h = 31 * h + Arrays.hashCode(this.mat);
+            h = 31 * h + Arrays.hashCode(this.faceNormal);
+            h = 31 * h + Arrays.hashCode(this.vertex);
+            h = 31 * h + Arrays.hashCode(this.normal);
+            return 31 * h + Arrays.hashCode(this.tex);
+        }
+
+        long bytes() {
+            return 40L + 16L + this.mat.length + 16L * 5 + 4L * (this.faceNormal.length + this.start.length
+                    + this.vertex.length + this.normal.length + this.tex.length);
+        }
     }
 
     /**
@@ -210,19 +426,21 @@ public final class PackedGeometry {
      */
     public static final class FaceList extends ArrayList<Face> {
         private final PackedGeometry geo;
-        private volatile Packed packed;
+        private final int group;
         private final int packedCount;
+        /** false until inflated: the faces are in geo's arrays */
+        private volatile boolean inflated;
 
-        FaceList(PackedGeometry geo, Packed packed) {
+        FaceList(PackedGeometry geo, int group, int packedCount) {
             super(0);
             this.geo = geo;
-            this.packed = packed;
-            this.packedCount = packed.count;
+            this.group = group;
+            this.packedCount = packedCount;
         }
 
-        /** the arrays while the list is not inflated, else null */
+        /** the arrays while the list is not inflated, else null (PackCheck) */
         Packed packed() {
-            return this.packed;
+            return this.inflated ? null : this.geo.data().groups[this.group];
         }
 
         PackedGeometry geometry() {
@@ -230,24 +448,25 @@ public final class PackedGeometry {
         }
 
         private void inflate() {
-            if (this.packed == null) return;
+            if (this.inflated) return;
             synchronized (this.geo) {
-                Packed p = this.packed;
-                if (p == null) return;
+                if (this.inflated) return;
+                Data d = this.geo.data();
+                Packed p = d.groups[this.group];
                 super.ensureCapacity(p.count);
                 for (int j = 0; j < p.count; ++j) {
                     int s = p.start[j], n = p.start[j + 1] - s;
                     Face f = new Face(n, p.mat[j]);
                     f.vertexNormals = new Vertex[n];
                     for (int i = 0; i < n; ++i) {
-                        f.vertices[i] = this.geo.vertex(p.vertex[s + i]);
-                        f.textureCoordinates[i] = this.geo.texCoord(p.tex[s + i]);
-                        f.vertexNormals[i] = this.geo.vertex(p.normal[s + i]);
+                        f.vertices[i] = this.geo.vertex(d, p.vertex[s + i]);
+                        f.textureCoordinates[i] = this.geo.texCoord(d, p.tex[s + i]);
+                        f.vertexNormals[i] = this.geo.vertex(d, p.normal[s + i]);
                     }
-                    f.faceNormal = this.geo.vertex(p.faceNormal[j]);
+                    f.faceNormal = this.geo.vertex(d, p.faceNormal[j]);
                     super.add(f);
                 }
-                this.packed = null;
+                this.inflated = true;
             }
         }
 
@@ -255,28 +474,30 @@ public final class PackedGeometry {
 
         /** renders the faces (of material matId, or all when matId < 0) from the arrays; false when inflated */
         public boolean render(IRenderer tessellator, boolean smoothing, int matId) {
-            Packed p = this.packed;
-            if (p == null) return false;
+            if (this.inflated) return false;
             PackedGeometry g = this.geo;
+            Data d = g.data();
+            Packed p = d.groups[this.group];
+            int vk = g.vKind, tk = g.tKind;
             for (int j = 0; j < p.count; ++j) {
                 if (matId >= 0 && p.mat[j] != matId) continue;
                 if (!smoothing) {
                     int fn = p.faceNormal[j];
-                    tessellator.setNormal(g.vx(fn, 0), g.vx(fn, 1), g.vx(fn, 2));
+                    tessellator.setNormal(d.vx(vk, fn, 0), d.vx(vk, fn, 1), d.vx(vk, fn, 2));
                 }
                 int s = p.start[j], e = p.start[j + 1];
                 boolean hasTexture = e > s && p.tex[s] >= 0;
                 for (int c = s; c < e; ++c) {
                     if (smoothing) {
                         int nv = p.normal[c];
-                        tessellator.setNormal(g.vx(nv, 0), g.vx(nv, 1), g.vx(nv, 2));
+                        tessellator.setNormal(d.vx(vk, nv, 0), d.vx(vk, nv, 1), d.vx(vk, nv, 2));
                     }
                     int v = p.vertex[c];
                     if (hasTexture) {
                         int t = p.tex[c];
-                        tessellator.addVertexWithUV(g.vx(v, 0), g.vx(v, 1), g.vx(v, 2), g.tu(t, 0), g.tu(t, 1));
+                        tessellator.addVertexWithUV(d.vx(vk, v, 0), d.vx(vk, v, 1), d.vx(vk, v, 2), d.tu(tk, t, 0), d.tu(tk, t, 1));
                     } else {
-                        tessellator.addVertexWithUV(g.vx(v, 0), g.vx(v, 1), g.vx(v, 2), 0.0F, 0.0F);
+                        tessellator.addVertexWithUV(d.vx(vk, v, 0), d.vx(vk, v, 1), d.vx(vk, v, 2), 0.0F, 0.0F);
                     }
                 }
             }
@@ -285,12 +506,14 @@ public final class PackedGeometry {
 
         /** BlockEntityCulling bounds loop over every face vertex from the arrays; null when inflated */
         public float[][] accumulateBounds(float[] b) {
-            Packed p = this.packed;
-            if (p == null) return null;
+            if (this.inflated) return null;
             PackedGeometry g = this.geo;
+            Data d = g.data();
+            Packed p = d.groups[this.group];
+            int vk = g.vKind;
             for (int c = 0; c < p.start[p.count]; ++c) {
                 int v = p.vertex[c];
-                float x = g.vx(v, 0), y = g.vx(v, 1), z = g.vx(v, 2);
+                float x = d.vx(vk, v, 0), y = d.vx(vk, v, 1), z = d.vx(vk, v, 2);
                 if (b == null) {
                     b = new float[]{x, y, z, x, y, z};
                 } else {
@@ -309,7 +532,7 @@ public final class PackedGeometry {
 
         @Override
         public int size() {
-            return this.packed != null ? this.packedCount : super.size();
+            return !this.inflated ? this.packedCount : super.size();
         }
 
         @Override

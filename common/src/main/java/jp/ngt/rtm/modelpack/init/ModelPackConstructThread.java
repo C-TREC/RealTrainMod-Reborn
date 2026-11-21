@@ -60,10 +60,12 @@ public class ModelPackConstructThread extends Thread {
             while (true) {
                 ResourceSet set = ModelPackManager.INSTANCE.unconstructSets.poll();
                 if (set == null) break;
+                boolean deferred = false;
                 try {
                     if (this.threadSide == EnvType.SERVER) {
                         set.constructOnServer();
-                    } else {
+                    } else if (!(deferred = tw.com.c_trec.rtmr.modelpack.LazyConstruct.defer(set, this.threadSide))) {
+                        // port (memory): with the lazy construct option a set is constructed on its first use instead
                         set.constructOnClient();
                         set.finishConstruct();
                     }
@@ -73,7 +75,9 @@ public class ModelPackConstructThread extends Thread {
                     ++this.index;
                     continue;
                 }
-                set.state = ModelState.CONSTRUCTED;
+                if (!deferred) {
+                    set.state = ModelState.CONSTRUCTED;
+                }
                 NGTLog.debug("Construct Model : %s (%d / %d)", set.getConfig().getName(),
                         this.index + 1, ModelPackManager.INSTANCE.unconstructSets.size());
                 ++this.index;

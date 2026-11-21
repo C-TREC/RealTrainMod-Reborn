@@ -20,7 +20,10 @@ public final class RenderPerf {
 
     /** display-list geometry in shared arena buffers ({@link LegacyMeshArena}); decided when a list is compiled */
     public static boolean arena = prop("arena");
-    /** benchmark only: compile display lists into both forms so {@link #arena} can be switched at run time */
+    /**
+     * benchmark only: compile display lists into both forms so {@link #arena}, {@link #merge} and {@link #compactlists}
+     * can be switched at run time (merged meshes are arena meshes only)
+     */
     static final boolean DUAL = Boolean.getBoolean("rtm.perf.dual");
 
     /** cheaper per-draw bookkeeping in LegacyGL (list table, cached uniforms, sampler binds only when changed) */
@@ -41,7 +44,28 @@ public final class RenderPerf {
      */
     public static boolean uniforms = prop("uniforms");
 
-    private static final String[] NAMES = {"arena", "drawpath", "cull", "stream", "uniforms"};
+    /**
+     * display lists: consecutive draws of the same render state and modelview (nothing between them but state sets that
+     * change nothing and push / pop pairs) are uploaded as one arena mesh when the list is compiled
+     * ({@link ListCompiler}); decided when a list is compiled, needs {@link #arena}
+     */
+    public static boolean merge = prop("merge");
+
+    /**
+     * with {@link #merge}: also merge across list-local modelview operations that map normals exactly (translation,
+     * uniform scale, axis permutation / mirroring), the vertices baked into the frame of the first draw. Off by
+     * default: the baked positions are rounded differently from the GPU's matrix product, a few edge / depth-tie pixels
+     * per screen of such geometry come out different. Not part of {@link #applyMode} (-Drtm.perf.mergebake=true).
+     */
+    public static boolean mergebake = Boolean.getBoolean("rtm.perf.mergebake");
+
+    /**
+     * display lists replay from op-code / operand arrays instead of one lambda per recorded call, without the state
+     * sets that are provably redundant within the list ({@link ListCompiler}); decided when a list is compiled
+     */
+    public static boolean compactlists = prop("compactlists");
+
+    private static final String[] NAMES = {"arena", "drawpath", "cull", "stream", "uniforms", "merge", "compactlists"};
 
     /**
      * benchmark mode: "base" = every optimization off (the code path before them), "opt" = all on (defaults),
@@ -61,6 +85,8 @@ public final class RenderPerf {
             case "cull" -> cull = on;
             case "stream" -> stream = on;
             case "uniforms" -> uniforms = on;
+            case "merge" -> merge = on;
+            case "compactlists" -> compactlists = on;
             default -> throw new IllegalArgumentException("unknown optimization " + name);
         }
     }

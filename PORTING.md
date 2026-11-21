@@ -2814,8 +2814,39 @@ TileEntityLegacyPlaceholder（移植專用）。新綁定：Effect、ConverterCo
 - 整節車在畫面外時連腳本都不跑：可再省下腳本成本（目前 cab 視點剩下的 RTM CPU 大多是 7 節看不到的車的腳本），但腳本在 render 裡寫 DataMap、算門／遮陽板動畫時間、播聲音（500系就有），
   跳過會改變回到畫面時的狀態與多人同步——1.12 一律繪製（weather effect）。
 - 依距離降低細節（LOD）、半透明 pass 對全不透明材質略過（需逐 texel 判斷，取樣邊緣可能產生中間 alpha）：會改畫面或難以保證相同，不做。
-- 連續 draw 合併（相同狀態、相鄰 arena 範圍）：畫面相同，但腳本可在兩次 draw 之間直接呼叫未模擬的 LWJGL GL 函式，延後送出可能讓狀態套錯，暫不做。
+- 連續 draw 合併（相同狀態、相鄰 arena 範圍）：畫面相同，但腳本可在兩次 draw 之間直接呼叫未模擬的 LWJGL GL 函式，延後送出可能讓狀態套錯，暫不做（immediate 繪製；display list 內的合併見「Display list 合併與精簡重播」）。
 - tick 端：聲音腳本、DataMap 封包字串解析約佔幀時間 1 成，屬遊戲行為，未動。
+
+## Display list 合併與精簡重播（wip/render-opt，2026-11-22）
+- 錄製：`LegacyGL` 編譯 list 時改存結構化 op（`compat.ListCompiler.Rec`：op code＋int／float／物件運算元），不再每次呼叫建一個 lambda
+  （immediate 模式的 translate／color 等原本也每次配置一個 lambda，現在只是 null 判斷）。glEndList 時由 `ListCompiler` 處理：
+  1. `compactlists`（`-Drtm.perf.compactlists=false` 關閉）：刪掉 list 內可證明沒有作用的狀態設定——
+     (a) 設成 list 內先前已設的同一個值（進入 list 時的狀態未知，每個狀態的第一次設定一定保留；未配對的 popAttrib、巢狀 glCallList、
+     貼圖 supplier 之後視為未知）；(b) 在任何讀取之前就被再設一次（讀取者：draw、矩陣 op（讀 matrix mode），以及保守地全部：
+     attrib push／pop、巢狀 list、texParameter、點光源、lightmap texgen、貼圖 supplier、list 結尾）；
+     (c) 本來就沒作用的 glEnable(GL_COLOR_MATERIAL／NORMALIZE／RESCALE_NORMAL／FOG)。
+     重播改為 op code＋運算元陣列的直譯迴圈（`LegacyGL.run`），呼叫的方法與舊 lambda 相同（GL_COMPILE_AND_EXECUTE 中巢狀重播的行為也相同）。
+  2. `merge`（`-Drtm.perf.merge=false` 關閉，需 `arena`）：QUADS／TRIANGLES 的 draw 先把頂點暫存在 CPU，list 結束時把
+     「相同 modelview、中間只有被刪掉的狀態設定或還原 modelview 的 push…pop」的連續 draw（相同模式、相同頂點旗標）合成一個 arena mesh，
+     畫在第一個 draw 的位置（頂點、圖元、順序、uniform 都相同；包圍盒＝聯集）。中間有其他 op（狀態改變、貼圖綁定、glNormal、
+     texture／projection 矩陣、巢狀 glCallList、static mesh、點光源、texgen、attrib）就不合併。之後 push…pop 之間只剩矩陣 op 的整段刪除。
+     先前「連續 draw 合併」不做的顧慮（腳本在兩次 draw 之間直接呼叫未模擬的 GL）不適用於 display list：那些呼叫在編譯時就執行、不錄進 list。
+  3. `-Drtm.perf.mergebake=true`（**預設關閉**，不在 applyMode 內）：也跨 list 內的 modelview 變換合併，只限能讓 byte 法線精確對應的變換
+     （平移、等比縮放、軸置換／鏡像），頂點烘焙到第一個 draw 的座標系；list 沒自己設 matrix mode 時假設 GL_MODELVIEW，在別的 mode 被呼叫時
+     改用保留的未合併 op（各段以逆變換畫合併 mesh 的子範圍）。CPU 烘焙的位置與 GPU 矩陣乘法捨入不同，會有少量邊緣／共面 z 判定像素不同，所以預設不開。
+- `RenderPerf.applyMode` 加入 `merge`、`compactlists`；兩者都在編譯 list 時決定，執行中切換只在 `-Drtm.perf.dual=true` 時有效
+  （同時保留各種形式；合併 mesh 只放 arena，不做需要 fallback 的合併）。
+- 驗證：
+  - `-Drtm.perf.verifylists=true`（`ListVerifier`）：每個編譯的 list 在模擬狀態上把「錄下的 op」與「產生的程式」各跑一次（任意進入狀態、
+    matrix mode GL_MODELVIEW 與 GL_TEXTURE、巢狀 list 以相同的任意變化代替），比對畫出的頂點串流（眼座標位置／法線在捨入內、其他屬性 byte、
+    繪製時狀態與 texture／projection 矩陣）及結束後的狀態與矩陣堆疊。railtest＋traintest＋signaltest＋ornamenttest＋modeltest：663 個 list、1326 次比對、0 不符。
+  - `-PrtmIrisArgs="-Drtm.clienttest.listmerge=true"`（clienttest 內的 `ListMergeSelfTest`）：同一 session 以兩種設定各編一份 list，同一幀畫進兩個離屏
+    target 逐像素比對。9 種情形（平移、軸旋轉／鏡像／縮放、任意旋轉、狀態、巢狀 list、attrib、在 GL_TEXTURE mode 呼叫、頂點色、同矩陣）**全部 0 像素差異**；
+    開 mergebake 時 5 種有 1–14 個像素不同（邊緣與共面 z 判定，最大通道差 112）。
+  - 5 項自測截圖與 master 兩次執行比較：沒有缺少幾何；同一份程式碼跑兩次本身就有同等量的差異（植物大小、列車／相機位置、區塊時機），跨次比對無法逐像素證明。
+- 實際效果：RTM 本身的 list（Parts 每材質一個、軌道 tessellateParts、NGTO）幾乎都只有 1 個 draw，自測場景 0 個可合併；compactlists 刪掉約 6 成的 op
+  （modeltest 結束時 2717 → 1107，多半是軌道每段的 lightmap 設定與重複狀態）。合併只對自己編 list、同矩陣下多次 draw 的包腳本有用（自測 samematrix：
+  200 次呼叫 4.6 → 2.8 ms）；精簡重播本身在以 draw 為主的 list 上量不出差異。
 
 ## 大型追加包貼圖不再卡住畫面（使用者決定 2026-11-14，wip/async-textures）
 - 問題：模型貼圖在第一次繪製時才由 `NGTUtilClient.bindTexture` → `TextureManager#getTexture` 建 SimpleTexture，在 render thread 上
@@ -3198,3 +3229,66 @@ before = 同一 jar `-Drtm.texture.async=false`（＝原本的同步載入）。
   最終（2026-11-21，含建置）：Fabric 19 分 10 秒（用戶端 908 s、伺服器 1143 s，LAN 步驟含等待用戶端）、Forge 19 分 26 秒（922 s、1157 s）。
 - 未改：驅動內固定的 tick 時間表（改成條件等待會改變檢查時點，保持相同）；重用已載入的世界（每步只省約 1 秒的載入，卻改變驅動的起始狀態）；
   降低描繪／模擬距離（截圖依賴描繪距離；伺服器測試在出生點附近，世界生成不受影響）。
+
+## 模型包記憶體：上傳後釋放幾何、延遲建構、跨包去重（使用者核准 A／B／D 2026-11-22，wip/mem-opt）
+目標：降低模型包佔用的用戶端 heap。三項都可個別關閉以便對照；A、D 預設開（行為不變），B 預設關（選項）。
+
+### D：相同幾何只存一份（`tw.com.c_trec.rtmr.ngtlib.renderer.model.GeometryInterner`，`-Drtm.mem.dedupe=false` 關閉）
+- `PackedGeometry` 的陣列（模型的頂點／UV 值、每個 group 的面陣列 `Packed`）建好後不再改變；打包後以**內容**（`Arrays.equals` 逐元素比對，不只比 hash）查表，
+  已有相同內容的陣列就改用那一份。對象：不同包／不同路徑放了同一個模型檔、各車型複製同一個轉向架檔等（同路徑的檔案原本就經 modelCache 共用）。
+- 只共用陣列：每個模型仍有自己的 PolygonModel、GroupObject、FaceList，以及自己的 inflate 物件（`vObj`／`tObj`），所以腳本改某個模型的 Face／Vertex 仍只影響那個模型（同前）。
+- 表為弱參照：重新載入後沒有模型使用的陣列照常回收。fixRTM 快取讀出的模型（float 值）與剛解析的模型（MEDIUM 精度值）內容不同，不會被合併（同前）。
+- 未做：相同檔案的**解析**本身仍各做一次（只省記憶體；跳過解析需要複製 MqoModel 的所有欄位，風險高而只省 CPU）。
+  貼圖去重：pack 貼圖的像素在 NativeImage（off-heap）並在上傳後關閉，heap 上沒有可省的；共用 GL 貼圖還會讓 `TextureManager.release`（停用包）釋放到別的包仍在用的貼圖，未做。
+
+### A：上傳到 GPU 後釋放幾何陣列（`GeometryRelease`，`-Drtm.mem.releaseUploaded=false` 關閉、`-Drtm.mem.releaseDelay=<秒>` 預設 60）
+- `Parts` 編譯完某模型的 display list 後，該模型成為候選；背景執行緒「RTM geometry release」把 **releaseDelay 秒內沒有被讀取**的候選模型的陣列
+  寫到本程序的暫存檔（`<遊戲目錄>/rtm-cache/geometry-<pid>.bin`，Deflate＋CRC32；寫完立刻讀回逐元素比對，相同才釋放），再從 heap 丟掉。
+  一個模型只寫一次（陣列不變）。結束時刪除；當掉留下的檔案下次啟動時刪除。寫入失敗時之後一律留在 heap（行為同關閉）。
+- 所有讀取陣列的地方都經 `PackedGeometry#data()`：display list 重新編譯（F3+T／資源重新載入的 `GLHelper.initGLList`、追加包重新載入、同模型的其他材質或其他 Parts、
+  別的模型組共用同一模型）、inflate（腳本、collisionParts、ActionParts 外框、軌道 renderer）、裁切範圍——先從暫存檔讀回（同一份值），所以行為與從未釋放相同。
+  每次讀取更新 lastUse；每幀都直接從陣列畫（不經 display list）的模型、或 list 一直重編的模型因此不會被釋放。
+- **留在 heap 的**：已 inflate 的 group 的 Face／Vertex 物件（腳本、碰撞、外框、軌道 renderer 持有它們）；未打包的模型（未經 fixRTM 快取的 OBJ、NGTO／NGTZ、class 模型）；
+  只在外層 display list 編譯時直接畫的模型（軌道 static list 在亮度等改變時重編，`GLHelper.isCompiling()` 路徑不算「上傳」）；面數（`size()` 不需要陣列）；快取的裁切範圍；
+  碰撞（`CollisionObj` 在 finishConstruct 時已複製成 ColFace）。
+- 讀回在需要的執行緒上同步進行（通常是 render thread 重新編譯 list 時，幾 ms）。暫存檔在程序執行中一直開著（Windows 上無法被刪除）；讀回失敗（檔案被外力破壞）會丟例外，不會畫出錯的幾何。
+- 追加包重新載入：舊世代的模型被回收；暫存檔中的舊資料成為無用空間，直到程序結束。
+
+### B：延遲建構（選項，預設關；`config/rtm.cfg` ModelPack／`lazyModelConstruct=false`，測試用 `-Drtm.mem.lazyConstruct=true`；`tw.com.c_trec.rtmr.modelpack.LazyConstruct`）
+- 開啟時用戶端載入照常登錄所有 json（名稱、設定、清單、指令、多人模型清單、存檔不變），但 `ModelSetBase` 不在載入時 construct（解析模型、ModelObject／渲染腳本、
+  GUI／聲音腳本、碰撞面）；第一次需要時才 construct（`ResourceSet.lazyState`，其他執行緒等它完成）：
+  - `ModelPackManager#getResourceSet`（放置的物件、物品、實體、腳本查找；單人世界的伺服器執行緒也是）。此時失敗的模型組與載入時失敗相同：記錄（/rtm packs、latest.log）、
+    從清單移除，呼叫者拿到 dummy（同未安裝）。
+  - `getModelList` 會 construct 整個清單（呼叫者可能讀任何欄位）；模型選擇畫面與軌道創造模式分頁改用 `getModelListUnconstructed`，按鈕畫出時才 construct 該模型組（失敗者不畫）。
+  - 多人用戶端收到伺服器模型清單時送 collisionParts 碰撞面給伺服器（同前）：有 collisionParts 的模型組為此在背景執行緒 construct；沒有 collisionParts 的本來就不送。
+  - 延遲建構的模型組之間照樣共用同一模型檔（`lazyModelCache`：依世代＋名稱、弱參照，等同載入時 modelCache 的共用）。
+- 不受影響：專用伺服器（constructOnServer）、dummy 模型組、`TextureSet*`。關閉時這段程式完全不執行，載入與現在相同。
+- 與立即建構的差異（選項本身的性質）：第一次出現的模型在當下 construct（短暫停頓）；`preloadTextures` 只預載當時已 construct 的模型組的貼圖；壞掉的模型在第一次使用時才被發現。
+- 設定畫面 tooltip：`rtm.config.lazyModelConstruct.tooltip`（四語系）。下次載入追加包時生效（重新啟動或重新載入追加包）。
+
+### 量測（`-PrtmBench -PrtmWorld=rtmtest -PrtmBenchArgs="-Xms10G -Xmx10G -Drtm.bench=false -Drtm.loadbench=true -Drtm.loadbench.world=true ..."`，run/mods 58 項，fixRTM 快取已建立）
+| 設定 | 建構完成後 heap（GC 後） | 世界 400 tick 後 | 備註 |
+|---|---|---|---|
+| 全關（`-Drtm.mem.dedupe=false -Drtm.mem.releaseUploaded=false`，= master 行為） | 3297 MB | 3478 MB | 第一次（fixRTM 快取尚未建立）3335／3514 MB |
+| 只有 D | 2896 MB（−401） | 3076 MB（−402） | 32,815 個陣列共用，403 MB 不再重複；14,571 個唯一 |
+| 只有 A（`releaseDelay=5`） | 3305 MB | 3479 MB | rtmtest 世界中只有 5 個模型以 display list 畫出 → 釋放 5 MB（雜訊內） |
+| A＋D（預設，`releaseDelay=5`） | 2898 MB | 3071 MB（−407） | |
+| A＋D＋B（`-Drtm.mem.lazyConstruct=true`） | 675 MB | 946 MB（−2532） | 5754 組延後（含同名被覆蓋的組），世界中 construct 5 組；建構完成 23.5 s（全關 51–91 s） |
+- A 的效果與畫面上以 display list 畫過的模型量成正比：traintest＋ornamenttest＋modeltest 串接中釋放 21–23 個模型（8 MB 陣列，暫存檔 2 MB），
+  F3+T 後讀回 5 次以上。大量列車／設置物的世界、或開過模型選擇畫面（每個按鈕預覽都會編譯 list）後才明顯。
+- 雜訊：同設定兩次的 heap 差約 ±10 MB。
+
+### 驗證
+- `-Drtm.packcheck=true`（固定建構順序）：3147 模型／41,092 group／834 萬面，renderer 呼叫、裁切範圍、inflate 物件圖，加上**暫存檔格式的讀寫往返**：0 差異。
+- 固定建構順序的模型組 dump（4627 組，含全部幾何 hash）全關 vs A＋D：幾何 hash 全部相同；差異只有 (1) 部分轉向架在全關那次是剛解析的 MqoModel、
+  另一次是 fixRTM 快取讀出的 CachedModel（快取在前一次才寫入，hash 相同）、(2) ft1 轉向架 ObjModel（未打包、本分支不碰）的既有不定性（見「載入結果的不定性」）。
+- 去重只在 `Arrays.equals` 相同時共用，執行中寫入暫存檔的資料一律讀回逐元素比對後才釋放。
+- 截圖（`-PrtmTraintest -PrtmOrnamenttest -PrtmReloadtest -PrtmModeltest` 串接；A 以 `releaseDelay=1` 讓模型在測試中被釋放，F3+T 後讀回）：
+  這組測試本身每次執行就不相同（全關兩次也有 24 張不同：鐵軌兩端哪個是 core 由 `BlockMarker#searchAllMarker` 以 RailPosition 的 identity hash 排序決定
+  ——1.12 原有——進而改變列車位置；植物搖動、旗幟動畫、列車移動中的位置）。場景狀態相同的組合：全關 vs A（traintest_close 差 1 像素、ride 120）、
+  全關 vs A＋D＋B（ride 0、close 1）、D vs A＋D（traintest、close 0）、A＋D 兩次（close、ride 0）。ornamenttest 的 *_reload（F3+T 後由暫存檔讀回幾何重編）
+  與全關的差異只在搖動的植物上，包的電線桿等模型逐像素相同。
+- `runServer -PrtmCommandtest`（regress 的 world 複本）183 PASS / 0 FAIL；`-PrtmPackmgrtest` 預設（A 以 1 秒釋放，重新載入 ×N 間有釋放與讀回）59 / 0，
+  加上延遲建構也是 59 / 0；`-PrtmGuitest`（延遲建構＋A）72 / 1（K station，已知，同 master）；`:forge:compileJava` 通過。皆 Load errors 0。
+- 延遲建構時 Swing 載入視窗偶爾出現一次 `BasicProgressBarUI` NPE（AWT 執行緒，建構階段太快時不定進度條的競爭；JDK 的 Swing，無影響）。
+- 開發用：`-PrtmMemArgs="..."` 把 `-Drtm.mem.*` 傳給任何 runClient（A/B 對照）；LoadBench 進世界的記錄加上去重／釋放／延遲建構的統計。

@@ -34,6 +34,8 @@ public final class RTMConfig {
     public static boolean autoRestoreSameName = false;
     /** port addition (user decision 2026-11-14): decode + upload every model texture while the model packs load (client, live) */
     public static boolean preloadTextures = false;
+    /** port addition (memory, user decision 2026-11-22): construct model sets on first use instead of at load (client; next pack load) */
+    public static boolean lazyModelConstruct = false;
     /** port (pack manager): the first syncConfig (start-up) sets the pack load mode without a reload */
     private static boolean synced;
 
@@ -93,6 +95,9 @@ public final class RTMConfig {
             LegacyConfiguration.Property packPro1 = cfg.get("ModelPack", "packLoadMode", "mods");
             packPro1.setComment("Where RTM add-on packs are loaded from: mods = every pack in mods/ (1.12 behaviour), resourcepacks = the packs enabled in resourcepacks/rtm/ (config/rtm_modelpacks.json; packs in mods/ are ignored). Changing it reloads the packs at once. (default:mods)");
             packPro1.setValidValues(tw.com.c_trec.rtmr.compat.pack.PackLoadMode.CONFIG_VALUES);
+            // port addition (memory, user decision 2026-11-22): lazy model construction; read when the packs load (restart or pack reload)
+            LegacyConfiguration.Property packPro2 = cfg.get("ModelPack", "lazyModelConstruct", false);
+            packPro2.setComment("Save memory: the models of the add-on packs are built the first time they are needed (placed, shown, selected) instead of all while the packs load. Loading is faster and uses less memory; using a model for the first time makes the game pause for a moment. Takes effect the next time the packs load (restart or pack reload). Client side. (default:false)");
             LegacyConfiguration.Property modPro1 = cfg.get("Mod", "version check", true);
             modPro1.setComment("");
             LegacyConfiguration.Property blockPro1 = cfg.get("Block", "mirror texture size", 512);
@@ -142,6 +147,7 @@ public final class RTMConfig {
                 tw.com.c_trec.rtmr.compat.pack.PackTextures.preloadInBackground();
             }
             preloadTextures = preload;
+            lazyModelConstruct = packPro2.getBoolean();
             versionCheck = modPro1.getBoolean();
             mirrorTextureSize = blockPro1.getInt();
             mirrorRenderingFrequency = (byte) blockPro2.getInt();

@@ -50,6 +50,8 @@ public final class LegacyTranslucentPass {
     private static final List<Entry>[] QUEUES = new List[]{new ArrayList<>(), new ArrayList<>(), new ArrayList<>()};
     /** true between the start of level rendering and the pass-1 flush: pass-1 work is queued */
     private static boolean deferring;
+    /** LegacyGL#DRAW_CALLS at the start of the level pass (LegacyGL#LAST_FRAME_DRAWS) */
+    private static int frameDrawStart;
 
     private LegacyTranslucentPass() {
     }
@@ -57,11 +59,15 @@ public final class LegacyTranslucentPass {
     public static void init() {
         WorldRenderEvents.START.register(ctx -> {
             clear();
+            frameDrawStart = LegacyGL.DRAW_CALLS;
             deferring = true;
         });
         WorldRenderEvents.AFTER_TRANSLUCENT.register(ctx -> flush());
         // safety net: a frame that did not reach AFTER_TRANSLUCENT still draws its pass 1 (end of the level pass)
-        WorldRenderEvents.END.register(ctx -> flush());
+        WorldRenderEvents.END.register(ctx -> {
+            flush();
+            LegacyGL.LAST_FRAME_DRAWS = LegacyGL.DRAW_CALLS - frameDrawStart;
+        });
     }
 
     /**
