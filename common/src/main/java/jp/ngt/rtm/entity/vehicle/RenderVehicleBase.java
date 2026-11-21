@@ -283,8 +283,8 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
 
         this.preRenderBody(modelSet, state, useInteriorLighting, customLighting);
 
-        // per-car light gradient: AppleExtended only with RTMConfig.vehicleLightGradient (default off = KaizPatchX, user
-        // decision 2026-11-11: K has none)
+        // per-car light gradient: AppleExtended only with RTMConfig.vehicleLightGradient (default on since user decision
+        // 2026-11-12; off = KaizPatchX, which has none)
         boolean maxBright = (state > 0 && useInteriorLighting) || customLighting;
         boolean gradient = !maxBright && this.beginLightGradient(vehicle, modelSet, par4);
 
@@ -458,7 +458,7 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
      * along the car instead of the single entity brightness. AppleExtended sampled the two bogies only (a light beside
      * the middle of the car was missed); the port samples up to {@link LegacyGL#LIGHT_TABLE_MAX} points from end to
      * end, linear in between (lightmap table texgen). Only with the config option
-     * {@link RTMConfig#vehicleLightGradient} (default off: KaizPatchX, user decision 2026-11-11).
+     * {@link RTMConfig#vehicleLightGradient} (default on since user decision 2026-11-12; off = KaizPatchX).
      */
     private boolean beginLightGradient(EntityVehicleBase vehicle, ModelSetVehicleBase modelSet, float partialTick) {
         if (!RTMConfig.vehicleLightGradient) {

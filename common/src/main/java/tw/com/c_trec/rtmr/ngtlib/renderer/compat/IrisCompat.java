@@ -37,7 +37,7 @@ public final class IrisCompat {
         Object api = null;
         if (LOADED) {
             try {
-                Class<?> c = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+                Class<?> c = Class.forName("net.irisshaders.iris.api.v0.IrisApi", false, IrisCompat.class.getClassLoader());
                 api = c.getMethod("getInstance").invoke(null);
                 h = MethodHandles.publicLookup().findVirtual(c, "isRenderingShadowPass", MethodType.methodType(boolean.class));
                 p = MethodHandles.publicLookup().findVirtual(c, "isShaderPackInUse", MethodType.methodType(boolean.class));
@@ -79,11 +79,11 @@ public final class IrisCompat {
         MethodHandle last = null, bind = null;
         if (LOADED) {
             try {
-                Class<?> ext = Class.forName("net.irisshaders.iris.pipeline.programs.ExtendedShader");
+                Class<?> ext = Class.forName("net.irisshaders.iris.pipeline.programs.ExtendedShader", false, IrisCompat.class.getClassLoader());
                 java.lang.reflect.Field f = ext.getDeclaredField("lastApplied");
                 f.setAccessible(true);
                 last = MethodHandles.lookup().unreflectGetter(f);
-                Class<?> rs = Class.forName("net.irisshaders.iris.gl.IrisRenderSystem");
+                Class<?> rs = Class.forName("net.irisshaders.iris.gl.IrisRenderSystem", false, IrisCompat.class.getClassLoader());
                 bind = MethodHandles.publicLookup().findStatic(rs, "bindTextureToUnit",
                         MethodType.methodType(void.class, int.class, int.class, int.class));
             } catch (Throwable t) {
