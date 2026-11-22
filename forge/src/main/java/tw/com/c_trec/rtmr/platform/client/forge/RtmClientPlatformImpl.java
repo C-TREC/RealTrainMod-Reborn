@@ -83,6 +83,32 @@ public final class RtmClientPlatformImpl {
         return key.getKey();
     }
 
+    /**
+     * Screen#addRenderableWidget (protected). Not an @Invoker: the mixin annotation processor cannot resolve this generic
+     * method (intersection bound), wrote no refmap entry, and production Forge (SRG names) then failed at startup with
+     * InvalidAccessorException. Looked up by its SRG name, then by its Mojang name (dev runs).
+     */
+    private static java.lang.reflect.Method addRenderableWidget;
+
+    private static void addRenderableWidget(Screen screen, AbstractWidget widget) {
+        try {
+            java.lang.reflect.Method m = addRenderableWidget;
+            if (m == null) {
+                Class<?> listener = net.minecraft.client.gui.components.events.GuiEventListener.class;
+                try {
+                    m = Screen.class.getDeclaredMethod("m_142416_", listener);
+                } catch (NoSuchMethodException e) {
+                    m = Screen.class.getDeclaredMethod("addRenderableWidget", listener);
+                }
+                m.setAccessible(true);
+                addRenderableWidget = m;
+            }
+            m.invoke(screen, widget);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Screen#addRenderableWidget", e);
+        }
+    }
+
     /** Fabric Screens#getButtons: the screen's widgets; add / remove go to the renderables, children and narratables */
     public static List<AbstractWidget> getButtons(Screen screen) {
         return new AbstractList<>() {
@@ -106,7 +132,7 @@ public final class RtmClientPlatformImpl {
 
             @Override
             public void add(int index, AbstractWidget element) {
-                ((tw.com.c_trec.rtmr.forge.mixin.ScreenInvoker) screen).rtm$addRenderableWidget(element);
+                addRenderableWidget(screen, element);
             }
 
             @Override

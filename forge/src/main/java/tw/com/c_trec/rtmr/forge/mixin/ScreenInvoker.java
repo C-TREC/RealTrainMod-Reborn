@@ -5,12 +5,12 @@ import net.minecraft.client.gui.screens.Screen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
-/** Screens#getButtons on Forge (tw.com.c_trec.rtmr.platform.client.forge.RtmClientPlatformImpl) */
+/**
+ * Screens#getButtons on Forge (tw.com.c_trec.rtmr.platform.client.forge.RtmClientPlatformImpl). addRenderableWidget is
+ * not here: the annotation processor cannot map that generic method, see RtmClientPlatformImpl#addRenderableWidget.
+ */
 @Mixin(Screen.class)
 public interface ScreenInvoker {
-    @Invoker("addRenderableWidget")
-    <T extends GuiEventListener & net.minecraft.client.gui.components.Renderable & net.minecraft.client.gui.narration.NarratableEntry> T rtm$addRenderableWidget(T widget);
-
     @Invoker("removeWidget")
     void rtm$removeWidget(GuiEventListener widget);
 }
