@@ -1,6 +1,6 @@
 {
   "name": "エンジン・ワイヤ・モーター",
-  "icon": "rtm:material{Damage:3}",
+  "icon": "rtm:motor",
   "category": "rtm:parts",
   "sortnum": 2,
   "pages": [

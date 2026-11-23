@@ -1,6 +1,8 @@
 {
+  "message.rtm.maintenance.no_mount": "この車両は検修中です（台車が切り離されているか車体が持ち上げられています）：乗車できません",
   "message.rtm.paddle.status": "攪錬炉チェック — 煙突：%s、天井：%s、コークス：%s、熱源：%s",
   "message.rtm.paddle.low_temperature": "温度が足りません（現在 %s°、1500° 必要）",
+  "message.rtm.steelmaking_disabled": "RTM 本体の製鋼は無効です（鋼は %s で作ります）",
   "rtm.packload.incomplete": "§e[RTM] モデルパックの読み込みが不完全です：%1$s 個のパックの %2$s 個のモデルを読み込めず、スキップしました。一覧は logs/latest.log で「model packs loaded incompletely」を検索してください。",
   "rtm.packload.low_memory": "§e[RTM] モデルパックに対してメモリが不足しています：ゲームが使えるのは最大 %1$s MB（-Xmx）で、%2$s MB 以上を推奨します。読み込みが遅くなったりメモリ不足になったりすることがあります。ランチャーで最大メモリ（JVM 引数 -Xmx）を増やしてください。",
   "rtm.packload.throttled": "§e[RTM] メモリ不足のため、モデルパックの読み込みを遅くしました（最大 %1$s MB）。ランチャーで最大メモリ（JVM 引数 -Xmx）を増やすと速く読み込めます。",
@@ -67,4 +69,9 @@
   ,"item.rtm.guide": "RTM ガイド"
   ,"rtm.guide.landing": "$(item)RealTrainMod$() へようこそ！最初の鋼を作り、部品をそろえ、線路を敷いて、自分の列車で出発しましょう。信号や駅設備、追加パックの遊び方もここにあります。$(br2)どこから始めるか迷ったら「はじめに」から。"
   ,"rtm.guide.also_crafting_table": "通常の作業台でも可"
+  ,"tile.rtm:marker_diagonal.name": "マーカー (斜め)"
+  ,"tile.rtm:marker_merged.name": "マーカー (全方向)"
+  ,"tile.rtm:marker_switch_diagonal.name": "分岐用マーカー (斜め)"
+  ,"tile.rtm:marker_switch_merged.name": "分岐用マーカー (全方向)"
+  ,"tooltip.rtm.legacy_item": "旧アイテム (%s): インベントリ内で新しいアイテムに変わります"
 }

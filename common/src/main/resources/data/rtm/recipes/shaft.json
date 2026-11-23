@@ -1,0 +1,22 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "I  ",
+    "I  ",
+    "I  "
+  ],
+  "key": {
+    "I": [
+      {
+        "item": "rtm:ingot_steel"
+      },
+      {
+        "tag": "rtm:steel_ingots"
+      }
+    ]
+  },
+  "result": {
+    "item": "rtm:shaft",
+    "count": 3
+  }
+}

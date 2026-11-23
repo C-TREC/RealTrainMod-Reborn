@@ -1,6 +1,6 @@
 {
   "name": "信号と電気",
   "description": "架線、信号機、列車検知器、ATC、信号変換器。",
-  "icon": "rtm:installed_object{Damage:7}",
+  "icon": "rtm:istl_signal",
   "sortnum": 5
 }

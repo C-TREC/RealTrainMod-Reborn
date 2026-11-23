@@ -313,8 +313,11 @@ final class LegacyMappingsExtra {
             return null;
         }, "func_70296_d", "markDirty");
 
-        method(ItemStack.class, (s, a) -> s.getItem(), "func_77973_b");
-        // 1.12 getMetadata / getItemDamage (RTM items keep their 1.12 metadata, see ItemUtil)
+        // 1.12 / 1.7.10 getItem (port, item flattening, user decision Q11): a flattened kind is its family representative
+        // (the RTMItem / RTMBlock item object, meta 0 kind), so 1.12 checks such as getItem() == RTMItem.installedObject
+        // or ignore lists of RTMItem fields hold for every kind; getItemDamage below gives the kind's 1.12 meta
+        method(ItemStack.class, (s, a) -> tw.com.c_trec.rtmr.item.flattening.ItemFlattening.scriptItem(s.getItem()), "func_77973_b", "getItem");
+        // 1.12 getMetadata / getItemDamage (RTM items keep their 1.12 metadata, see ItemUtil; a flattened kind its meta)
         method(ItemStack.class, (s, a) -> ItemUtil.getMetadata(s), "func_77960_j", "func_77952_i", "getMetadata", "getItemDamage");
         method(ItemStack.class, (s, a) -> s.hasTag(), "func_77942_o", "hasTagCompound");
         method(ItemStack.class, (s, a) -> {

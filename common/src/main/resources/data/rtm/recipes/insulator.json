@@ -1,0 +1,42 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "   ",
+    " R ",
+    " I "
+  ],
+  "key": {
+    "R": [
+      {
+        "item": "minecraft:sandstone"
+      },
+      {
+        "item": "minecraft:chiseled_sandstone"
+      },
+      {
+        "item": "minecraft:cut_sandstone"
+      },
+      {
+        "item": "minecraft:red_sandstone"
+      },
+      {
+        "item": "minecraft:chiseled_red_sandstone"
+      },
+      {
+        "item": "minecraft:cut_red_sandstone"
+      }
+    ],
+    "I": [
+      {
+        "item": "rtm:ingot_steel"
+      },
+      {
+        "tag": "rtm:steel_ingots"
+      }
+    ]
+  },
+  "result": {
+    "item": "rtm:istl_insulator",
+    "count": 2
+  }
+}

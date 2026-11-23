@@ -113,6 +113,23 @@ public class RTMReiPlugin implements REIClientPlugin {
                 GuiRTMWorkBench.class, WORKBENCH, RAIL_WORKBENCH);
     }
 
+    /** dev self test: entries removed by registerEntries */
+    public static volatile int hiddenEntries = -1;
+
+    /** legacy safety-net items, placeholder, rifle_5_56mm kinds: not in the creative tabs, not in the entry list */
+    @Override
+    public void registerEntries(me.shedaniel.rei.api.client.registry.entry.EntryRegistry registry) {
+        int[] n = {0};
+        registry.removeEntryIf(entry -> {
+            if (entry.getValue() instanceof ItemStack stack && RTMRecipeViews.isHiddenItem(stack.getItem())) {
+                ++n[0];
+                return true;
+            }
+            return false;
+        });
+        hiddenEntries = n[0];
+    }
+
     @Override
     public void registerItemComparators(ItemComparatorRegistry registry) {
         RTMRecipeViews.forEachMetaItem(item -> registry.register((context, stack) -> stack.getDamageValue(), item));

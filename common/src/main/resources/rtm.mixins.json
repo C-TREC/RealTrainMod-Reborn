@@ -36,7 +36,8 @@
 		"LevelChunkSectionPerfMixin",
 		"LevelChunkPerfMixin",
 		"BlockEntityPositionAccessor",
-		"ChunkMapChunksInvoker"
+		"ChunkMapChunksInvoker",
+		"ItemStackFlatteningMixin"
 	],
 	"client": [
 		"client.ClientLanguageMixin",

@@ -40,6 +40,7 @@ public final class RecipeManager {
     public static final RecipeManager INSTANCE = new RecipeManager();
 
     private List<LegacyRecipe> recipes = new ArrayList<>();
+    private final Map<ResourceLocation, Integer> listOrder = new HashMap<>();
 
     private RecipeManager() {
     }
@@ -90,6 +91,7 @@ public final class RecipeManager {
      */
     public static ShapedRecipes55 addRecipe(ItemStack output, Object... objs) {
         String pattern = "";
+        List<String> rows = new ArrayList<>();
         int i = 0;
         int w = 0;
         int h = 0;
@@ -102,6 +104,7 @@ public final class RecipeManager {
                 ++h;
                 w = s1.length();
                 pattern = pattern + s1;
+                rows.add(s1);
             }
         } else {
             while (objs[i] instanceof String) {
@@ -109,10 +112,11 @@ public final class RecipeManager {
                 ++h;
                 w = s2.length();
                 pattern = pattern + s2;
+                rows.add(s2);
             }
         }
 
-        Map<Character, LegacyIngredient> map = new HashMap<>();
+        Map<Character, LegacyIngredient> map = new LinkedHashMap<>();
         for (; i < objs.length; i += 2) {
             Character character = (Character) objs[i];
             LegacyIngredient itemstack1 = null;
@@ -120,7 +124,10 @@ public final class RecipeManager {
             if (objs[i + 1] instanceof Item) {
                 itemstack1 = LegacyIngredient.of(new ItemStack((Item) objs[i + 1]));
             } else if (objs[i + 1] instanceof Block) {
-                itemstack1 = LegacyIngredient.of(ItemUtil.create((Block) objs[i + 1], 1, 32767));
+                // port (item flattening): any meta of a flattened block item = any of its kind items
+                tw.com.c_trec.rtmr.item.flattening.ItemFlattening.Family family = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.familyOf(((Block) objs[i + 1]).asItem());
+                itemstack1 = family != null ? LegacyIngredient.anyOf(family.items().toArray(new Item[0]))
+                        : LegacyIngredient.of(ItemUtil.create((Block) objs[i + 1], 1, 32767));
             } else if (objs[i + 1] instanceof ItemStack) {
                 itemstack1 = LegacyIngredient.of((ItemStack) objs[i + 1]);
             } else if (objs[i + 1] instanceof LegacyIngredient) {
@@ -142,7 +149,7 @@ public final class RecipeManager {
             }
         }
 
-        ShapedRecipes55 recipe = new ShapedRecipes55(w, h, stacks, output);
+        ShapedRecipes55 recipe = new ShapedRecipes55(w, h, stacks, output).setSource(rows.toArray(new String[0]), map);
         RecipeManager.INSTANCE.addRecipeToManager(recipe);
         return recipe;
     }
@@ -152,8 +159,37 @@ public final class RecipeManager {
         return recipe;
     }
 
+    /** the recipes added with {@link #addRecipe} / {@link #addRecipeToManager} (other mods; RTM's own are data pack JSON) */
     public List<LegacyRecipe> getRecipeList() {
         return this.recipes;
+    }
+
+    /** port: the order of the workbench recipe list for these ids (RTMRecipe: the 1.12 registration order) */
+    public void setListOrder(List<ResourceLocation> order) {
+        this.listOrder.clear();
+        for (ResourceLocation id : order) {
+            this.listOrder.putIfAbsent(id, this.listOrder.size());
+        }
+    }
+
+    /**
+     * port: every NGTLib recipe of the world (data pack JSON + the ones added with {@link #addRecipe}), as the 1.12
+     * workbench recipe page listed them: the ids of {@link #setListOrder} in that order, then the others by id.
+     * Without a world: {@link #getRecipeList()}.
+     */
+    public List<LegacyRecipe> getRecipeList(Level world) {
+        if (world == null) {
+            return this.recipes;
+        }
+        List<LegacyRecipe> list = new ArrayList<>();
+        for (Recipe<?> recipe : world.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+            if (recipe instanceof LegacyRecipe legacy && recipe.getId() != null) {
+                list.add(legacy);
+            }
+        }
+        list.sort(Comparator.<LegacyRecipe>comparingInt(r -> this.listOrder.getOrDefault(r.getId(), Integer.MAX_VALUE))
+                .thenComparing(r -> r.getId().toString()));
+        return list;
     }
 
     /**
@@ -174,7 +210,8 @@ public final class RecipeManager {
 
     /**
      * 1.12: the first recipe of the vanilla registry (vanilla recipes, then these) whose output is {@code par1}.
-     * port: the world's recipe manager (data pack recipes) first, then the registered recipes in registration order.
+     * port: the world's other crafting recipes first, then its NGTLib recipes in {@link #getRecipeList(Level)} order
+     * (without a world: the registered recipes in registration order).
      */
     public Recipe<?> getRecipe(Level world, ItemStack par1) {
         if (world != null) {
@@ -189,7 +226,7 @@ public final class RecipeManager {
                 }
             }
         }
-        for (LegacyRecipe recipe : this.getRegisteredRecipes().values()) {
+        for (LegacyRecipe recipe : world != null ? this.getRecipeList(world) : this.getRegisteredRecipes().values()) {
             ItemStack output = recipe.getRecipeOutput();
             if (output != null && ItemUtil.isItemEqual(output, par1)) {
                 return recipe;

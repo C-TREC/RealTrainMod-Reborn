@@ -1,0 +1,7 @@
+{
+  "type": "rtm:repair",
+  "tool": "rtm:magazine_smg",
+  "material": {
+    "item": "rtm:ammo_handgun_9mm"
+  }
+}

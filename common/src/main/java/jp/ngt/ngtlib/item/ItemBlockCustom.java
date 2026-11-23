@@ -26,9 +26,36 @@ import net.minecraft.world.level.block.Block;
  * ブロックをダメージ別名付けする
  */
 public class ItemBlockCustom extends BlockItem implements IItemBlockMeta {
+    private final boolean extraKind;
+
     public ItemBlockCustom(Block block) {
+        this(block, false);
+    }
+
+    /**
+     * @param extraKind port (item flattening, docs/ItemFlattening.md): another meta of the block's 1.12 item, registered
+     *                  as an item of its own that is not the block's item (no Item.BY_BLOCK entry)
+     */
+    public ItemBlockCustom(Block block, boolean extraKind) {
         super(block, new Item.Properties());
-        // 1.12 setHasSubtypes(true): the item damage is the placed metadata (ItemUtil.getPlacementMetadata)
+        // 1.12 setHasSubtypes(true): the item damage is the placed metadata (ItemUtil.getPlacementMetadata);
+        // port: the meta of a flattened kind is its ItemFlattening meta (ItemUtil.getMetadata)
+        this.extraKind = extraKind;
+    }
+
+    @Override
+    public void registerBlocks(java.util.Map<Block, Item> map, Item item) {
+        if (!this.extraKind) {
+            super.registerBlocks(map, item);
+        }
+    }
+
+    /** port (item flattening): a stack of the old id whose meta got past the load hook becomes its kind */
+    @Override
+    public void inventoryTick(ItemStack stack, net.minecraft.world.level.Level level, net.minecraft.world.entity.Entity entity, int slot, boolean selected) {
+        if (!this.extraKind && !level.isClientSide && stack.getDamageValue() != 0 && entity instanceof net.minecraft.world.entity.player.Player p) {
+            tw.com.c_trec.rtmr.item.flattening.ItemFlattening.convertInInventory(stack, p);
+        }
     }
 
     @Override

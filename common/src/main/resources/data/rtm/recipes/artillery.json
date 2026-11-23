@@ -1,0 +1,26 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "SSSSS",
+    "    S",
+    "SSSSS",
+    " III ",
+    " III "
+  ],
+  "key": {
+    "S": {
+      "item": "rtm:steel_sheet"
+    },
+    "I": [
+      {
+        "item": "rtm:ingot_steel"
+      },
+      {
+        "tag": "rtm:steel_ingots"
+      }
+    ]
+  },
+  "result": {
+    "item": "rtm:cargo_artillery"
+  }
+}

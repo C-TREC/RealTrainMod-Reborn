@@ -1,0 +1,29 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "   ",
+    "OBO",
+    "PPP"
+  ],
+  "key": {
+    "O": {
+      "item": "minecraft:orange_dye"
+    },
+    "B": [
+      {
+        "item": "minecraft:ink_sac"
+      },
+      {
+        "item": "minecraft:black_dye"
+      }
+    ],
+    "P": {
+      "item": "minecraft:paper"
+    }
+  },
+  "result": {
+    "item": "rtm:ticket",
+    "count": 9,
+    "nbt": "{Damage:1}"
+  }
+}

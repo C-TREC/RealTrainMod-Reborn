@@ -128,13 +128,19 @@ public final class RTMBlock {
 
         // KaizPatchX behavior (user decision 2026-11-11): K ItemBlockMarker (marker height setting) instead of ItemColored
         marker = NGTRegHandler.register(new BlockMarker(MarkerType.STANDARD), "marker", "rtm:marker", CreativeTabRTM.RAILWAY, jp.ngt.rtm.item.ItemBlockMarker::new, RTMCore.MODID);
+        // port (item flattening, docs/ItemFlattening.md): the other 1.12 metas of a block item are items of their own
+        tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerBlockKinds(marker, "marker", b -> new jp.ngt.rtm.item.ItemBlockMarker(b, true), "rtm:marker", true);
         markerSwitch = NGTRegHandler.register(new BlockMarker(MarkerType.SWITCH), "marker_switch", "rtm:marker_switch", CreativeTabRTM.RAILWAY, jp.ngt.rtm.item.ItemBlockMarker::new, RTMCore.MODID);
+        tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerBlockKinds(markerSwitch, "marker_switch", b -> new jp.ngt.rtm.item.ItemBlockMarker(b, true), "rtm:marker_switch", true);
         signalConverter = NGTRegHandler.register(new BlockSignalConverter(), "signal_converter", "rtm:signal_converter", CreativeTabRTM.RAILWAY, ItemBlockCustom::new, RTMCore.MODID);
+        tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerBlockKinds(signalConverter, "signal_converter", b -> new ItemBlockCustom(b, true), "rtm:signal_converter", false);
         trainWorkBench = NGTRegHandler.register(new BlockTrainWorkBench(), "train_workbench", "rtm:train_workbench", CreativeTabRTM.RAILWAY, ItemBlockCustom::new, RTMCore.MODID);
+        tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerBlockKinds(trainWorkBench, "train_workbench", b -> new ItemBlockCustom(b, true), "rtm:train_workbench", false);
         slot = NGTRegHandler.register(new BlockSlot(), "slot", "rtm:slot", CreativeTabRTM.INDUSTRY, RTMCore.MODID);
         fireBrick = NGTRegHandler.register(new BlockFireBrick(false), "fire_brick", "rtm:fire_brick", CreativeTabRTM.INDUSTRY, RTMCore.MODID);
         hotStoveBrick = NGTRegHandler.register(new BlockFireBrick(true), "hot_stove_brick", "rtm:hot_stove_brick", CreativeTabRTM.INDUSTRY, RTMCore.MODID);
         movingMachine = NGTRegHandler.register(new BlockMovingMachine(), "moving_machine", "rtm:moving_machine", CreativeTabRTM.RAILWAY, ItemBlockCustom::new, RTMCore.MODID);
+        tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerBlockKinds(movingMachine, "moving_machine", b -> new ItemBlockCustom(b, true), "rtm:moving_machine", false);
 
         RTMRail.init();
         RTMFluid.init();

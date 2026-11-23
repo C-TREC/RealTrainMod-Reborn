@@ -1,0 +1,24 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    " W W ",
+    "PPPPP",
+    " S S ",
+    "PPPPP",
+    " W W "
+  ],
+  "key": {
+    "W": {
+      "item": "rtm:wheel"
+    },
+    "P": {
+      "item": "rtm:steel_sheet"
+    },
+    "S": {
+      "item": "rtm:shaft"
+    }
+  },
+  "result": {
+    "item": "rtm:bogie"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "   ",
+    "PPP",
+    "IRI"
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "P": {
+      "item": "minecraft:stone_pressure_plate"
+    },
+    "I": [
+      {
+        "item": "rtm:ingot_steel"
+      },
+      {
+        "tag": "rtm:steel_ingots"
+      }
+    ]
+  },
+  "result": {
+    "item": "rtm:istl_train_detector",
+    "count": 3
+  }
+}

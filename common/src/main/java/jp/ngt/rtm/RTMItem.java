@@ -105,12 +105,14 @@ public final class RTMItem {
     public static Item paintTool;
 
     public static void init() {
-        installedObject = NGTRegHandler.register(new ItemInstalledObject(), "installed_object", "rtm:installed_object", CreativeTabRTM.RAILWAY, RTMCore.MODID);
-        itemtrain = NGTRegHandler.register(new ItemTrain(), "item_train", "rtm:item_train", CreativeTabRTM.RAILWAY, RTMCore.MODID);
-        itemMotorman = NGTRegHandler.register(new ItemNPC(), "item_motorman", "rtm:item_motorman", CreativeTabRTM.RAILWAY, RTMCore.MODID);
-        itemCargo = NGTRegHandler.register(new ItemCargo(), "item_cargo", "rtm:item_cargo", CreativeTabRTM.RAILWAY, RTMCore.MODID);
+        // port (item flattening, docs/ItemFlattening.md): one item per 1.12 meta, registered here in meta order; the field is the
+        // family representative (meta 0 / the smallest meta), ItemUtil.create(field, n, meta) gives the kind of a meta
+        installedObject = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerItems("installed_object", ItemInstalledObject::new, "rtm:installed_object", CreativeTabRTM.RAILWAY);
+        itemtrain = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerItems("item_train", ItemTrain::new, "rtm:item_train", CreativeTabRTM.RAILWAY);
+        itemMotorman = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerItems("item_motorman", ItemNPC::new, "rtm:item_motorman", CreativeTabRTM.RAILWAY);
+        itemCargo = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerItems("item_cargo", ItemCargo::new, "rtm:item_cargo", CreativeTabRTM.RAILWAY);
         itemLargeRail = NGTRegHandler.register(new ItemRail(), "item_large_rail", "rtm:item_large_rail", CreativeTabRTM.RAILWAY, RTMCore.MODID);
-        itemVehicle = NGTRegHandler.register(new ItemVehicle(), "item_vehicle", "rtm:item_vehicle", CreativeTabRTM.RAILWAY, RTMCore.MODID);
+        itemVehicle = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerItems("item_vehicle", ItemVehicle::new, "rtm:item_vehicle", CreativeTabRTM.RAILWAY);
         itemWire = NGTRegHandler.register(new ItemWire(), "item_wire", "rtm:item_wire", CreativeTabRTM.RAILWAY, RTMCore.MODID);
         crowbar = NGTRegHandler.register(new ItemCrowbar(), "crowbar", "rtm:crowbar", CreativeTabRTM.TOOLS, RTMCore.MODID);
         // port (user request 2026-11-18): a tool, not stackable (1.12: stacks to 64)
@@ -130,14 +132,14 @@ public final class RTMItem {
         razer_gun = NGTRegHandler.register(new ItemGun(GunType.razer_gun), "razer_gun", "rtm:razer_gun", CreativeTabRTM.TOOLS, RTMCore.MODID);
         camera = NGTRegHandler.register(new ItemCamera(), "camera", "camera", CreativeTabRTM.TOOLS, RTMCore.MODID);
         decoration_block = NGTRegHandler.register(new ItemDecoration(), "item_decoration", "decoration", CreativeTabRTM.RAILWAY, RTMCore.MODID);
-        mirror = NGTRegHandler.register(new ItemMirror(MirrorType.values()), "item_mirror", "rtm:item_mirror", null, RTMCore.MODID);
+        mirror = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerItems("item_mirror", () -> new ItemMirror(MirrorType.values()), "rtm:mirror", null); // 1.12 lang: item.rtm:mirror.*
 
         bogie = NGTRegHandler.register(new ItemBogie(), "bogie", "rtm:bogie", CreativeTabRTM.RAILWAY, RTMCore.MODID);
-        material = NGTRegHandler.register(new ItemMultiIcon(MaterialType.values()), "material", "rtm:material", CreativeTabRTM.RAILWAY, RTMCore.MODID);
+        material = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerItems("material", () -> new ItemMultiIcon(MaterialType.values()), "rtm:material", CreativeTabRTM.RAILWAY);
         ticket = NGTRegHandler.register(new ItemTicket(0), "ticket", "rtm:ticket", CreativeTabRTM.RAILWAY, RTMCore.MODID);
         ticketBook = NGTRegHandler.register(new ItemTicket(1), "ticketbook", "rtm:ticketbook", CreativeTabRTM.RAILWAY, RTMCore.MODID);
         icCard = NGTRegHandler.register(new ItemTicket(2), "ic_card", "rtm:ic_card", CreativeTabRTM.RAILWAY, RTMCore.MODID);
-        money = NGTRegHandler.register(new ItemMultiIcon(MoneyType.values()), "money", "rtm:money", CreativeTabRTM.TOOLS, RTMCore.MODID);
+        money = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerItems("money", () -> new ItemMultiIcon(MoneyType.values()), "rtm:money", CreativeTabRTM.TOOLS);
         steel_ingot = NGTRegHandler.register(new Item(new Item.Properties()), "ingot_steel", "rtm:ingot_steel", CreativeTabRTM.INDUSTRY, RTMCore.MODID);
         coke = NGTRegHandler.register(new ItemCoke(), "coke", "rtm:coke", CreativeTabRTM.INDUSTRY, RTMCore.MODID);
         dev.architectury.registry.fuel.FuelRegistry.register(ItemCoke.BURN_TIME, coke);
@@ -148,7 +150,9 @@ public final class RTMItem {
         magazine_sr = NGTRegHandler.register(new ItemMagazine(GunType.sniper_rifle), "magazine_sr", "rtm:magazine_sr", CreativeTabRTM.TOOLS, RTMCore.MODID);
         magazine_smg = NGTRegHandler.register(new ItemMagazine(GunType.smg), "magazine_smg", "rtm:magazine_smg", CreativeTabRTM.TOOLS, RTMCore.MODID);
         magazine_amr = NGTRegHandler.register(new ItemMagazine(GunType.amr), "magazine_amr", "rtm:magazine_amr", CreativeTabRTM.TOOLS, RTMCore.MODID);
-        bullet = NGTRegHandler.register(new ItemAmmunition(), "bullet", "rtm:bullet", CreativeTabRTM.TOOLS, RTMCore.MODID);
+        bullet = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerItems("bullet", ItemAmmunition::new, "rtm:bullet", CreativeTabRTM.TOOLS);
+        // the old ids of the non-block families: hidden safety net (user decision Q2)
+        tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerLegacyItems();
 
         // 1.12 OreDictionary "ingot_steel" / "fuel_coke" -> item tags #rtm:steel_ingots / #rtm:coke (data/rtm/tags/items; see STEEL_INGOTS / COKE, RTMRecipe)
     }
@@ -167,6 +171,14 @@ public final class RTMItem {
         }
     }
 
+    /** the marker block items: each kind of rtm:marker and rtm:marker_switch (item flattening) */
+    private static net.minecraft.world.level.ItemLike[] markerItems() {
+        java.util.List<Item> l = new java.util.ArrayList<>();
+        l.addAll(tw.com.c_trec.rtmr.item.flattening.ItemFlattening.familyOf("rtm:marker").items());
+        l.addAll(tw.com.c_trec.rtmr.item.flattening.ItemFlattening.familyOf("rtm:marker_switch").items());
+        return l.toArray(new net.minecraft.world.level.ItemLike[0]);
+    }
+
     /** 1.12 initClient2: item colors */
     @Environment(EnvType.CLIENT)
     public static void initClient2() {
@@ -174,7 +186,7 @@ public final class RTMItem {
         ColorHandlerRegistry.registerItemColors((stack, tintIndex) -> {
             BlockMarker block = (BlockMarker) ((BlockItem) stack.getItem()).getBlock();
             return block.markerType.color;
-        }, RTMBlock.marker, RTMBlock.markerSwitch);
+        }, markerItems());
         ColorHandlerRegistry.registerItemColors((stack, tintIndex) -> 0, RTMBlock.steelSlab);
     }
 

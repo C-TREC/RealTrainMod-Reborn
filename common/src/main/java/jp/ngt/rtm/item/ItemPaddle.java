@@ -75,6 +75,11 @@ public final class ItemPaddle extends ItemCustom {
                 fluid.setTemperture(temp);
             }
 
+            if (temp >= FluidType.STEEL.meltingPoint && !tw.com.c_trec.rtmr.api.RtmSteelmaking.isEnabled()) {
+                // port addition (RtmSteelmaking): an add-on replaced RTM's steelmaking
+                NGTLog.sendChatMessage(player, "message.rtm.steelmaking_disabled", tw.com.c_trec.rtmr.api.RtmSteelmaking.disabledBy());
+                return false;
+            }
             if (temp >= FluidType.STEEL.meltingPoint) {
                 if (player.level().random.nextInt(4) == 0) {
                     NGTLog.sendChatMessage(player, "message.paddle.get_steel");

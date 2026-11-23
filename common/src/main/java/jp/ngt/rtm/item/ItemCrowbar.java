@@ -58,7 +58,12 @@ public class ItemCrowbar extends SwordItem {
         } else {
             if (BlockUtil.getBlock(world, pos) == Blocks.COBBLESTONE) {
                 byte b0 = BlockConverter.shouldCreateConverter(world, bx, by, bz);
-                if (b0 >= 0) {
+                if (b0 >= 0 && !tw.com.c_trec.rtmr.api.RtmSteelmaking.isEnabled()) {
+                    // port addition (RtmSteelmaking): an add-on replaced RTM's steelmaking
+                    if (player != null) {
+                        jp.ngt.ngtlib.io.NGTLog.sendChatMessage(player, "message.rtm.steelmaking_disabled", tw.com.c_trec.rtmr.api.RtmSteelmaking.disabledBy());
+                    }
+                } else if (b0 >= 0) {
                     BlockConverter.createConverter(world, bx, by, bz, b0, false);
                 }
             } else {

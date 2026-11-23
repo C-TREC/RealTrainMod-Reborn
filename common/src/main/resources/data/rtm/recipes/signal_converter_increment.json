@@ -1,0 +1,24 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "SSSSS",
+    "SWIWS",
+    "SWIWS",
+    "SWIWS",
+    "SSSSS"
+  ],
+  "key": {
+    "S": {
+      "item": "rtm:steel_sheet"
+    },
+    "W": {
+      "item": "rtm:item_wire"
+    },
+    "I": {
+      "item": "rtm:shaft"
+    }
+  },
+  "result": {
+    "item": "rtm:signal_converter_increment"
+  }
+}

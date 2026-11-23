@@ -1,6 +1,6 @@
 {
   "name": "Station Facilities",
   "description": "Turnstiles, tickets, ticket books and IC cards.",
-  "icon": "rtm:installed_object{Damage:12}",
+  "icon": "rtm:istl_turnstile",
   "sortnum": 6
 }

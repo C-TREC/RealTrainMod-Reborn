@@ -32,6 +32,12 @@ public final class BogieController {
     private int tickCount;
 
     public EntityBogie getBogie(EntityTrainBase train, int bogieId) {
+        EntityBogie cached = this.bogies[bogieId];
+        if (cached != null && cached.isRemoved() && !train.level().isClientSide && train.isBogieDetached(bogieId)) {
+            // port addition (BogieMaintenance): a detached bogie left behind in a chunk that unloaded is spawned again
+            // at its last position once that chunk is loaded
+            this.bogies[bogieId] = null;
+        }
         if (this.bogies[bogieId] == null) {
             if (train.level().isClientSide) {
                 this.setupBogieOnClient(train, bogieId);
@@ -71,10 +77,23 @@ public final class BogieController {
         double x = train.getX() + NGTMath.sin(trainYaw) * bPos;
         double y = train.getY();
         double z = train.getZ() + NGTMath.cos(trainYaw) * bPos;
+        float bogiePitch = 0.0F;
+        // port addition (BogieMaintenance): a detached bogie is spawned where it was left
+        double[] detached = train.getDetachedBogiePos(bogieId);
+        if (detached != null) {
+            x = detached[0];
+            y = detached[1];
+            z = detached[2];
+            bogieYaw = (float) detached[3];
+            bogiePitch = (float) detached[4];
+        }
 
         if (train.level().hasChunkAt(BlockPos.containing(x, y, z))) {
             EntityBogie bogie = new EntityBogie(train.level(), (byte) bogieId, train);
-            bogie.absMoveTo(x, y, z, bogieYaw, 0.0F); // 1.12 setPositionAndRotation
+            bogie.absMoveTo(x, y, z, bogieYaw, bogiePitch); // 1.12 setPositionAndRotation
+            if (detached != null) {
+                bogie.setDetached(true);
+            }
             if (train.level().addFreshEntity(bogie)) {
                 boolean isFront = (train.getTrainDirection() == bogieId);
                 bogie.setFront(isFront);
@@ -102,11 +121,32 @@ public final class BogieController {
 
     private void updateBogie(EntityTrainBase train, int id) {
         if (train.level().isClientSide) {
-            if (this.getBogie(train, id).isRemoved() || (this.tickCount >= 100 && train.getVehicleState(TrainStateType.ChunkLoader) > 0)) {
+            EntityBogie bogie = this.getBogie(train, id);
+            if (bogie.isRemoved() || (this.tickCount >= 100 && train.getVehicleState(TrainStateType.ChunkLoader) > 0)
+                    || bogie.getId() != train.getBogieEntityId(id)) {
+                // port addition (last condition): the slot got another bogie entity (BogieMaintenance#attach)
                 this.setupBogieOnClient(train, id);
             }
         }
-        this.getBogie(train, id).onBogieUpdate();
+        EntityBogie bogie = this.getBogie(train, id);
+        bogie.onBogieUpdate();
+        if (!train.level().isClientSide && bogie.isDetached()) {
+            // port addition (BogieMaintenance): the last position of a detached bogie, saved with its car
+            train.noteDetachedBogiePos(id, bogie);
+        }
+    }
+
+    /**
+     * port addition (server, BogieMaintenance#attach): puts another bogie entity into the slot (the caller rebinds the
+     * entity and sets the synced entity id of the car)
+     */
+    public void setBogieRef(int bogieId, EntityBogie bogie) {
+        this.bogies[bogieId] = bogie;
+    }
+
+    /** port addition: the bogie entity of the slot if there is one now (never spawns one) */
+    public EntityBogie getBogieIfPresent(int bogieId) {
+        return this.bogies[bogieId];
     }
 
     public void setDead(EntityTrainBase train) {
@@ -236,7 +276,12 @@ public final class BogieController {
         Vec3 v31 = PooledVec3.create(pos[bogieIndex][0], pos[bogieIndex][1], pos[bogieIndex][2]);
         v31 = v31.rotateAroundX(train.getXRot());
         v31 = v31.rotateAroundY(train.getYRot());
-        this.getBogie(train, bogieIndex).moveBogie(train, train.getX() + v31.getX(), train.getY() + v31.getY(), train.getZ() + v31.getZ(), flag);
+        EntityBogie bogie = this.getBogie(train, bogieIndex);
+        if (bogie.isDetached()) {
+            // port addition (BogieMaintenance): a detached bogie stays where it is
+            return;
+        }
+        bogie.moveBogie(train, train.getX() + v31.getX(), train.getY() + v31.getY(), train.getZ() + v31.getZ(), flag);
     }
 
     /**

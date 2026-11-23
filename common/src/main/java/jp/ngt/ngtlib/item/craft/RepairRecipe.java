@@ -30,12 +30,14 @@ import net.minecraft.world.level.Level;
 /**
  * 1.12 "rtm:repair" (shapeless): a damaged tool (magazine) and the material (bullet) anywhere in the grid -> the tool
  * with damage - 1. Other items in the grid do not prevent the match (1.12).
+ * <p>Data pack format (port): {@code {"type": "rtm:repair", "tool": item id, "material": {"item": id, "damage": n (optional, default 0)}}};
+ * the material is compared by item + metadata (1.12; a flattened kind item has its meta in its id).
  */
 public class RepairRecipe extends LegacyRecipe {
     public static final RecipeSerializer<RepairRecipe> SERIALIZER = new RecipeSerializer<>() {
         @Override
         public RepairRecipe fromJson(net.minecraft.resources.ResourceLocation id, com.google.gson.JsonObject json) {
-            throw codeOnly("rtm:repair");
+            return (RepairRecipe) RepairRecipe.fromJson(json).setRegistryName(id);
         }
 
         @Override
@@ -54,6 +56,33 @@ public class RepairRecipe extends LegacyRecipe {
             buf.writeItem(recipe.materialItem);
         }
     };
+
+    public static RepairRecipe fromJson(com.google.gson.JsonObject json) {
+        Item tool = tw.com.c_trec.rtmr.ngtlib.item.craft.LegacyIngredient.itemFromJson(json, "tool");
+        com.google.gson.JsonObject material = net.minecraft.util.GsonHelper.getAsJsonObject(json, "material");
+        Item item = tw.com.c_trec.rtmr.ngtlib.item.craft.LegacyIngredient.itemFromJson(material, "item");
+        // not ItemUtil.create(kind item, 1, 0): that is the family's meta 0 kind
+        ItemStack stack = new ItemStack(item);
+        if (material.has("damage")) {
+            ItemUtil.setMetadata(stack, net.minecraft.util.GsonHelper.getAsInt(material, "damage"));
+        }
+        return new RepairRecipe(tool, stack);
+    }
+
+    /** port (data export) */
+    public com.google.gson.JsonObject toJson() {
+        com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+        o.addProperty("type", "rtm:repair");
+        o.addProperty("tool", BuiltInRegistries.ITEM.getKey(this.toolItem).toString());
+        com.google.gson.JsonObject material = new com.google.gson.JsonObject();
+        material.addProperty("item", BuiltInRegistries.ITEM.getKey(this.materialItem.getItem()).toString());
+        int meta = ItemUtil.getMetadata(this.materialItem);
+        if (meta != 0 && tw.com.c_trec.rtmr.item.flattening.ItemFlattening.kind(this.materialItem.getItem()) == null) {
+            material.addProperty("damage", meta);
+        }
+        o.add("material", material);
+        return o;
+    }
 
     private Item toolItem;
     private ItemStack materialItem;

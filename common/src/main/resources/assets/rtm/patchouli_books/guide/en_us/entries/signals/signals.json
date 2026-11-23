@@ -1,6 +1,6 @@
 {
   "name": "Signals",
-  "icon": "rtm:installed_object{Damage:7}",
+  "icon": "rtm:istl_signal",
   "category": "rtm:signals",
   "sortnum": 1,
   "pages": [

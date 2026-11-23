@@ -141,6 +141,13 @@ public class EntityFloor extends EntityVehiclePart {
             return true;
         } else {
             int seatType = this.getSeatType();
+            if (!this.level().isClientSide && seatType != 0 && this.isMaintenanceBlocked()) {
+                // port addition (BogieMaintenance): no seat of a car with a detached bogie or a lifted body
+                if (!player.isShiftKeyDown()) {
+                    EntityTrainBase.sendMountBlocked(player);
+                }
+                return true;
+            }
             if (!this.level().isClientSide && seatType != 0) {
                 if (NGTUtil.isEquippedItem(player, Items.LEAD)) {
                     double d0 = 7.0D;
@@ -161,6 +168,17 @@ public class EntityFloor extends EntityVehiclePart {
             }
             return true;
         }
+    }
+
+    /** port addition (BogieMaintenance): the parent car has a detached bogie or a lifted body (no add-on: never) */
+    public boolean isMaintenanceBlocked() {
+        return this.getParentVehicle() instanceof EntityTrainBase train && train.isMaintenanceImmobilized();
+    }
+
+    /** port addition (BogieMaintenance): nobody sits down on a seat of a car under maintenance (see EntityTrainBase) */
+    @Override
+    protected boolean canAddPassenger(Entity passenger) {
+        return !this.isMaintenanceBlocked() && super.canAddPassenger(passenger);
     }
 
     public void setSeatType(byte par1) {

@@ -1,0 +1,20 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "S S",
+    "S S",
+    "III"
+  ],
+  "key": {
+    "S": {
+      "item": "rtm:shaft"
+    },
+    "I": {
+      "item": "rtm:steel_sheet"
+    }
+  },
+  "result": {
+    "item": "rtm:scaffold",
+    "count": 6
+  }
+}
