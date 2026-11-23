@@ -136,6 +136,12 @@ final class LegacyNbt {
         }
         ResourceLocation rl = new ResourceLocation(RTMCore.MODID, target);
         if (!BuiltInRegistries.ITEM.containsKey(rl)) return null;
+        // item flattening (docs/ItemFlattening.md): a kind by meta -> its own id, no meta; a meta that did nothing in the
+        // port -> placeholder (null); counters (tickets, magazines, guns, bucket) keep their Damage
+        String flat = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.lookup(rl.toString(), meta);
+        if (flat != null) {
+            return flat.equals(tw.com.c_trec.rtmr.item.flattening.ItemFlattening.PLACEHOLDER_ID) ? null : new RtmItem(flat, 0, t);
+        }
         return new RtmItem(rl.toString(), meta, t);
     }
 

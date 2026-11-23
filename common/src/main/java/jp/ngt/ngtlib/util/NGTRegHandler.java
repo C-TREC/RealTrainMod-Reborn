@@ -97,6 +97,20 @@ public class NGTRegHandler {
         return block;
     }
 
+    /**
+     * port (item flattening, docs/ItemFlattening.md): a second block item of a block (another 1.12 meta of its item),
+     * registered under its own id but not as the block's item (the item must not register itself into Item.BY_BLOCK,
+     * see BlockItem#registerBlocks). Translates as {@code "tile." + unlocalizedName}; not in a creative tab (the block's
+     * own item lists it, as the 1.12 item listed its metas).
+     */
+    public static <T extends BlockItem> T registerExtraBlockItem(T item, String name, String unlocalizedName, String modID) {
+        checkName(name);
+        INSTANCE.items.add(item);
+        tw.com.c_trec.rtmr.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.ITEM, new ResourceLocation(modID, name), item);
+        UNLOCALIZED.put(item, "tile." + unlocalizedName);
+        return item;
+    }
+
     public static <T extends Item> T register(T item, String name, String unlocalizedName, CreativeModeTab tab, String modID) {
         checkName(name);
         INSTANCE.items.add(item);

@@ -1,6 +1,6 @@
 {
   "name": "零件",
   "description": "钢板、车轴、车轮、发动机、马达与转向架。",
-  "icon": "rtm:material{Damage:8}",
+  "icon": "rtm:steel_sheet",
   "sortnum": 2
 }

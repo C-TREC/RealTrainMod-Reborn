@@ -1,6 +1,6 @@
 {
   "name": "RTM 的进度路线",
-  "icon": "rtm:item_train{Damage:1}",
+  "icon": "rtm:train_electric",
   "category": "rtm:basics",
   "sortnum": 0,
   "pages": [

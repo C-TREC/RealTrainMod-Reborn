@@ -1,0 +1,19 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "SSSSS",
+    "S   S",
+    "S   S",
+    "S   S",
+    "SSSSS"
+  ],
+  "key": {
+    "S": {
+      "item": "rtm:steel_sheet"
+    }
+  },
+  "result": {
+    "item": "rtm:istl_pipe",
+    "count": 4
+  }
+}

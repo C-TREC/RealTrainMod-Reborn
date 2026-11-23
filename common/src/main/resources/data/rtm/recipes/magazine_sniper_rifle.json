@@ -1,0 +1,28 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    " S  S",
+    " S  S",
+    " SIIS",
+    "     ",
+    "     "
+  ],
+  "key": {
+    "S": {
+      "item": "rtm:steel_sheet"
+    },
+    "I": [
+      {
+        "item": "rtm:ingot_steel"
+      },
+      {
+        "tag": "rtm:steel_ingots"
+      }
+    ]
+  },
+  "result": {
+    "item": "rtm:magazine_sr",
+    "count": 3,
+    "nbt": "{Damage:10}"
+  }
+}

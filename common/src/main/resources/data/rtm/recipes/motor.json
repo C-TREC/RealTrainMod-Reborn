@@ -1,0 +1,36 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "SSSSS",
+    "SWWRS",
+    "SIIAA",
+    "SWWRS",
+    "SSSSS"
+  ],
+  "key": {
+    "I": [
+      {
+        "item": "rtm:ingot_steel"
+      },
+      {
+        "tag": "rtm:steel_ingots"
+      }
+    ],
+    "W": {
+      "item": "rtm:item_wire"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "A": {
+      "item": "rtm:shaft"
+    },
+    "S": {
+      "item": "rtm:steel_sheet"
+    }
+  },
+  "result": {
+    "item": "rtm:motor",
+    "count": 2
+  }
+}

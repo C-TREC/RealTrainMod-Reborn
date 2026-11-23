@@ -143,7 +143,8 @@ public class BlockMarker extends BlockContainerCustomWithMeta {
                 return true;
             }
 
-            if (item.getItem() == RTMBlock.marker.asItem() || item.getItem() == RTMBlock.markerSwitch.asItem()) {
+            if (tw.com.c_trec.rtmr.item.flattening.ItemFlattening.isFamily(item, RTMBlock.marker)
+                    || tw.com.c_trec.rtmr.item.flattening.ItemFlattening.isFamily(item, RTMBlock.markerSwitch)) {
                 if (world.isClientSide) {
                     tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdRailMarker, world, x, y, z);
                 }
@@ -307,7 +308,8 @@ public class BlockMarker extends BlockContainerCustomWithMeta {
         RailMaker railmaker = new RailMaker(world, list, RailMapBasic.fixRTMRailMapVersionCurrent);
         SwitchType switchtype = railmaker.getSwitch();
         if (switchtype == null) {
-            if (world != null && !world.isClientSide)
+            // port: no player when built from code (makeRailMap, createRail without a player)
+            if (world != null && !world.isClientSide && player != null)
                 player.sendSystemMessage(Component.translatable("message.rail.switch_type", list.get(0).blockX, list.get(0).blockY, list.get(0).blockZ));
             return false;
         } else {

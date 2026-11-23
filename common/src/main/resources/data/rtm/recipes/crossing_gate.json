@@ -1,0 +1,37 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    " YIY ",
+    " RIR ",
+    " BIB ",
+    "  I  ",
+    "  I  "
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "Y": {
+      "item": "minecraft:yellow_dye"
+    },
+    "B": [
+      {
+        "item": "minecraft:ink_sac"
+      },
+      {
+        "item": "minecraft:black_dye"
+      }
+    ],
+    "I": [
+      {
+        "item": "rtm:ingot_steel"
+      },
+      {
+        "tag": "rtm:steel_ingots"
+      }
+    ]
+  },
+  "result": {
+    "item": "rtm:istl_crossing"
+  }
+}

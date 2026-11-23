@@ -1,10 +1,10 @@
 {
-  "parent": "rtm:item/vehicle_0",
+  "parent": "rtm:item/vehicle_car",
   "overrides": [
-    { "predicate": { "rtm:meta": 0.0000000000 }, "model": "rtm:item/vehicle_0" },
-    { "predicate": { "rtm:meta": 0.0009765625 }, "model": "rtm:item/vehicle_1" },
-    { "predicate": { "rtm:meta": 0.0019531250 }, "model": "rtm:item/vehicle_2" },
-    { "predicate": { "rtm:meta": 0.0029296875 }, "model": "rtm:item/vehicle_3" },
-    { "predicate": { "rtm:meta": 0.0039062500 }, "model": "rtm:item/vehicle_4" }
+    { "predicate": { "rtm:meta": 0.0000000000 }, "model": "rtm:item/vehicle_car" },
+    { "predicate": { "rtm:meta": 0.0009765625 }, "model": "rtm:item/vehicle_ship" },
+    { "predicate": { "rtm:meta": 0.0019531250 }, "model": "rtm:item/vehicle_plane" },
+    { "predicate": { "rtm:meta": 0.0029296875 }, "model": "rtm:item/vehicle_trolley" },
+    { "predicate": { "rtm:meta": 0.0039062500 }, "model": "rtm:item/vehicle_lift" }
   ]
 }

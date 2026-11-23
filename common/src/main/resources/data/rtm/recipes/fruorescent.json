@@ -1,0 +1,23 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "GGG",
+    "ILI",
+    "GGG"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "L": {
+      "item": "minecraft:glowstone_dust"
+    },
+    "G": {
+      "item": "minecraft:glass_pane"
+    }
+  },
+  "result": {
+    "item": "rtm:istl_fluorescent",
+    "count": 6
+  }
+}

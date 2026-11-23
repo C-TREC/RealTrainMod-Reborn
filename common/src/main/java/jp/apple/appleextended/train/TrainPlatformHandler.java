@@ -38,7 +38,10 @@ public class TrainPlatformHandler {
 
     public static void updateStandingEntities(EntityTrainBase train) {
         double dx = train.getX() - train.xo;
-        double dy = train.getY() - train.yo;
+        // port addition (BogieMaintenance): the floor rises and falls with an add-on's lift of the body (0 = as before)
+        float lift = train.getLiftOffset();
+        double dy = train.getY() - train.yo + (lift - train.platformLift);
+        train.platformLift = lift;
         double dz = train.getZ() - train.zo;
         float dYaw = Mth.wrapDegrees(train.getYRot() - train.yRotO);
 
@@ -48,7 +51,7 @@ public class TrainPlatformHandler {
         double searchExtent = halfLength + halfWidth;
         AABB searchBox = new AABB(
                 train.getX() - searchExtent, train.getY() - 0.5D, train.getZ() - searchExtent,
-                train.getX() + searchExtent, train.getY() + EntityTrainBase.TRAIN_HEIGHT + 0.5D, train.getZ() + searchExtent
+                train.getX() + searchExtent, surfaceY(train) + 0.5D, train.getZ() + searchExtent
         );
 
         List<Entity> nearby = train.level().getEntities(train, searchBox);
@@ -94,7 +97,7 @@ public class TrainPlatformHandler {
             addZ = dz;
         }
 
-        double trainTopY = train.getY() + EntityTrainBase.TRAIN_HEIGHT;
+        double trainTopY = surfaceY(train);
         double yError = trainTopY - player.getY();
         double yCorrection = Mth.clamp(yError * Y_CORRECTION_FACTOR, -MAX_Y_CORRECTION, MAX_Y_CORRECTION);
 
@@ -104,6 +107,14 @@ public class TrainPlatformHandler {
         player.setDeltaMovement(m.x, 0.0D, m.z);
         player.fallDistance = 0.0F;
         player.setOnGround(true);
+    }
+
+    /**
+     * the height players stand at on the car (its floor): rail + TRAIN_HEIGHT; port addition: + the add-on lift offset
+     * of the body (BogieMaintenance; 0 = as before)
+     */
+    public static double surfaceY(EntityTrainBase train) {
+        return train.getY() + EntityTrainBase.TRAIN_HEIGHT + train.getLiftOffset();
     }
 
     private static double getHalfLength(EntityTrainBase train) {
@@ -134,7 +145,7 @@ public class TrainPlatformHandler {
         }
 
         double feetY = entity.getBoundingBox().minY;
-        double trainTopY = train.getY() + EntityTrainBase.TRAIN_HEIGHT;
+        double trainTopY = surfaceY(train);
 
         return feetY >= trainTopY - yMargin && feetY <= trainTopY + 0.5D;
     }
@@ -161,7 +172,7 @@ public class TrainPlatformHandler {
             addZ = dz;
         }
 
-        double trainTopY = train.getY() + EntityTrainBase.TRAIN_HEIGHT;
+        double trainTopY = surfaceY(train);
         double yError = trainTopY - entity.getY();
         double yCorrection = Mth.clamp(yError * Y_CORRECTION_FACTOR, -MAX_Y_CORRECTION, MAX_Y_CORRECTION);
 

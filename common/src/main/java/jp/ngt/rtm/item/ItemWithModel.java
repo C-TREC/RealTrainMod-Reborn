@@ -40,7 +40,7 @@ import java.util.List;
 /**
  * Items carrying a model-pack selection. The NBT format is unchanged from 1.12: the selected model is the
  * ResourceState compound in the stack tag under "State" (written with the default model on first access).
- * Subtypes are the 1.12 item damage (ItemUtil.getMetadata).
+ * Subtypes: one item per 1.12 meta (item flattening); ItemUtil.getMetadata gives the 1.12 meta of the kind.
  */
 @SuppressWarnings({"rawtypes", "unchecked"})
 public abstract class ItemWithModel<T extends ResourceSet> extends ItemCustom {
@@ -101,15 +101,14 @@ public abstract class ItemWithModel<T extends ResourceSet> extends ItemCustom {
         ResourceType type = this.getModelType(itemStack);
         if (type != null) {
             ResourceState<T> state = this.getNewState(itemStack, type);
-            // 1.12 hasTagCompound(): the 1.20 "Damage" tag holds the 1.12 metadata (no tag in 1.12), so a stack
-            // whose tag is only "Damage" (creative-tab items with meta != 0) gets the default state as in 1.12
-            // (previously read an empty State: colour 0 -> useCustomColor models drew black)
+            // 1.12 hasTagCompound() (port, item flattening: the kinds carry no "Damage" tag, so the former special case of
+            // a tag that held only the 1.12 metadata is gone)
             CompoundTag tag = itemStack.getTag();
-            if (tag != null && !(tag.size() == 1 && tag.contains("Damage"))) {
+            if (tag != null) {
                 state.readFromNBT(tag.getCompound("State"));
             } else {
                 state.setResourceName(type.defaultName);
-                // 1.12 setTagCompound({State}); the 1.20 "Damage" entry (= 1.12 metadata) is kept
+                // 1.12 setTagCompound({State})
                 itemStack.getOrCreateTag().put("State", state.writeToNBT());
             }
             return state;

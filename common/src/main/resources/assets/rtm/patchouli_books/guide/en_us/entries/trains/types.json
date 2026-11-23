@@ -1,6 +1,6 @@
 {
   "name": "Train Types",
-  "icon": "rtm:item_train{Damage:1}",
+  "icon": "rtm:train_electric",
   "category": "rtm:trains",
   "sortnum": 0,
   "pages": [

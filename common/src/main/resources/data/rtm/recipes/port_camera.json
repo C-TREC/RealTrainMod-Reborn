@@ -1,0 +1,22 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "SRS",
+    "SGS",
+    "SSS"
+  ],
+  "key": {
+    "S": {
+      "item": "rtm:steel_sheet"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "G": {
+      "item": "minecraft:glass"
+    }
+  },
+  "result": {
+    "item": "rtm:camera"
+  }
+}

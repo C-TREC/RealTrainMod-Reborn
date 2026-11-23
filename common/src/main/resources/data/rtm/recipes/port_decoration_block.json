@@ -1,0 +1,47 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "STS",
+    "TIT",
+    "STS"
+  ],
+  "key": {
+    "S": {
+      "item": "rtm:steel_sheet"
+    },
+    "T": [
+      {
+        "item": "minecraft:stone"
+      },
+      {
+        "item": "minecraft:granite"
+      },
+      {
+        "item": "minecraft:polished_granite"
+      },
+      {
+        "item": "minecraft:diorite"
+      },
+      {
+        "item": "minecraft:polished_diorite"
+      },
+      {
+        "item": "minecraft:andesite"
+      },
+      {
+        "item": "minecraft:polished_andesite"
+      }
+    ],
+    "I": [
+      {
+        "item": "rtm:ingot_steel"
+      },
+      {
+        "tag": "rtm:steel_ingots"
+      }
+    ]
+  },
+  "result": {
+    "item": "rtm:item_decoration"
+  }
+}

@@ -1,6 +1,6 @@
 {
   "name": "號誌與電力",
   "description": "架線、號誌燈、列車感應器、ATC 與信號變換器。",
-  "icon": "rtm:installed_object{Damage:7}",
+  "icon": "rtm:istl_signal",
   "sortnum": 5
 }

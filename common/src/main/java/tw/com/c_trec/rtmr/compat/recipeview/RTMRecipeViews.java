@@ -202,13 +202,39 @@ public final class RTMRecipeViews {
     }
 
     /**
-     * RTM items whose damage value is the 1.12 metadata (subtypes, e.g. the materials, bullets, the two workbenches):
-     * the viewers have to tell them apart by damage. Damageable items (magazines, guns) use damage as durability.
+     * port (item flattening): RTM items the viewers' item lists leave out, as the creative tabs do: the hidden legacy
+     * safety-net items (old ids, turned into their kind in the inventory), {@code rtm:legacy_placeholder} and the
+     * rifle_5_56mm bullet kinds (1.12 ItemAmmunition#getSubItems skipped them).
+     */
+    public static boolean isHiddenItem(Item item) {
+        if (tw.com.c_trec.rtmr.item.flattening.ItemFlattening.isLegacyItem(item)) {
+            return true;
+        }
+        ResourceLocation key = BuiltInRegistries.ITEM.getKey(item);
+        return RTMCore.MODID.equals(key.getNamespace()) && (key.toString().equals(tw.com.c_trec.rtmr.item.flattening.ItemFlattening.PLACEHOLDER_ID)
+                || key.getPath().matches("(ammo|bullet|case)_rifle_5_56mm"));
+    }
+
+    public static List<ItemStack> hiddenStacks() {
+        List<ItemStack> list = new ArrayList<>();
+        for (Item item : BuiltInRegistries.ITEM) {
+            if (isHiddenItem(item)) {
+                list.add(new ItemStack(item));
+            }
+        }
+        return list;
+    }
+
+    /**
+     * RTM items whose damage value still tells stacks apart (ticket / ticketbook uses, bucket_liquid amount): the viewers
+     * keep them apart by damage. Damageable items (magazines, guns) use damage as durability. port (item flattening):
+     * the kinds of the 1.12 meta items are items of their own (no damage); the hidden legacy items are left out too.
      */
     public static void forEachMetaItem(Consumer<Item> consumer) {
         for (Item item : BuiltInRegistries.ITEM) {
             ResourceLocation key = BuiltInRegistries.ITEM.getKey(item);
-            if (RTMCore.MODID.equals(key.getNamespace()) && !item.canBeDepleted()) {
+            if (RTMCore.MODID.equals(key.getNamespace()) && !item.canBeDepleted()
+                    && tw.com.c_trec.rtmr.item.flattening.ItemFlattening.familyOf(item) == null) {
                 consumer.accept(item);
             }
         }

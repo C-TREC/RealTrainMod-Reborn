@@ -64,6 +64,11 @@ public final class LegacyWorld {
         if (record.contains("Stats", Tag.TAG_COMPOUND)) this.stats.read(record.getCompound("Stats"));
     }
 
+    /** dev self tests (FlatteningConversionSelfTest): an in-memory world of this source, no file, no id tables */
+    static LegacyWorld forTest(Source source) {
+        return new LegacyWorld(null, source, new String[0], new String[0], new CompoundTag());
+    }
+
     public boolean isLegacy() {
         return this.source != null;
     }

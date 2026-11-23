@@ -67,6 +67,10 @@ public final class Usage {
     }
 
     private UsageEntry getEntry(Object par1, int par2) {
+        // port (item flattening): an entry of a flattened family is keyed by its representative, any kind finds it
+        if (par1 instanceof Item item) {
+            par1 = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.representative(item);
+        }
         UsageKey key = new UsageKey(par1, par2);
         return this.usages.get(key);
     }
@@ -77,7 +81,8 @@ public final class Usage {
             public boolean match(Player player) {
                 Item item = block.asItem(); // 1.12 Item.getItemFromBlock
                 ItemStack stack = player.getMainHandItem();
-                if (stack != null && stack.getItem() == item && (meta < 0 || meta == ItemUtil.getMetadata(stack))) {
+                // port (item flattening): any kind of a flattened block item (meta = its meta)
+                if (stack != null && tw.com.c_trec.rtmr.item.flattening.ItemFlattening.sameFamily(stack.getItem(), item) && (meta < 0 || meta == ItemUtil.getMetadata(stack))) {
                     return true;
                 }
                 return false;
@@ -87,12 +92,14 @@ public final class Usage {
         return entry;
     }
 
-    public UsageEntry add(Item item, int meta, String... par2) {
+    public UsageEntry add(Item par1, int meta, String... par2) {
+        // port (item flattening): keyed by the family representative; matches any kind of the family (meta = its meta)
+        Item item = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.representative(par1);
         UsageEntry entry = new UsageEntry(new UsagePattern() {
             @Override
             public boolean match(Player player) {
                 ItemStack stack = player.getMainHandItem();
-                if (stack != null && stack.getItem() == item && (meta < 0 || meta == ItemUtil.getMetadata(stack))) {
+                if (stack != null && tw.com.c_trec.rtmr.item.flattening.ItemFlattening.sameFamily(stack.getItem(), item) && (meta < 0 || meta == ItemUtil.getMetadata(stack))) {
                     return true;
                 }
                 return false;

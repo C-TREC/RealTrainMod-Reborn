@@ -1,0 +1,24 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    " B   ",
+    " T   ",
+    " C   ",
+    "     ",
+    "     "
+  ],
+  "key": {
+    "B": {
+      "item": "rtm:bullet_cannon_40cm"
+    },
+    "C": {
+      "item": "rtm:case_cannon_40cm"
+    },
+    "T": {
+      "item": "minecraft:tnt"
+    }
+  },
+  "result": {
+    "item": "rtm:ammo_cannon_40cm"
+  }
+}

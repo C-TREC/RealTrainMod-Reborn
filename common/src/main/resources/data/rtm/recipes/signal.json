@@ -1,0 +1,28 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "IGI",
+    "IYI",
+    "IRI",
+    "IYI",
+    "IGI"
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:red_dye"
+    },
+    "Y": {
+      "item": "minecraft:yellow_dye"
+    },
+    "G": {
+      "item": "minecraft:green_dye"
+    },
+    "I": {
+      "item": "rtm:steel_sheet"
+    }
+  },
+  "result": {
+    "item": "rtm:istl_signal",
+    "count": 2
+  }
+}

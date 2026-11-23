@@ -1,0 +1,19 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    " S   ",
+    "SSS  ",
+    "SSS  ",
+    "     ",
+    "     "
+  ],
+  "key": {
+    "S": {
+      "item": "rtm:steel_sheet"
+    }
+  },
+  "result": {
+    "item": "rtm:bullet_handgun_9mm",
+    "count": 64
+  }
+}

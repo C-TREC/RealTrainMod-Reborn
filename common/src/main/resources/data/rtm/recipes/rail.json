@@ -1,0 +1,26 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "WIWIW",
+    " I I ",
+    "WIWIW",
+    " I I ",
+    "WIWIW"
+  ],
+  "key": {
+    "I": [
+      {
+        "item": "rtm:ingot_steel"
+      },
+      {
+        "tag": "rtm:steel_ingots"
+      }
+    ],
+    "W": {
+      "tag": "minecraft:planks"
+    }
+  },
+  "result": {
+    "item": "rtm:item_large_rail"
+  }
+}

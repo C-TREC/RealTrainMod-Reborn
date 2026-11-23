@@ -3,16 +3,16 @@
 
 @cat basics|0|rtm:train_workbench|入门|从这里开始：RTM 的进度路线和两种工作台。
 @cat steel|1|rtm:ingot_steel|炼钢|焦炭、熔铁、搅炼炉：做出你的第一个钢锭。
-@cat parts|2|rtm:material{Damage:8}|零件|钢板、车轴、车轮、发动机、马达与转向架。
+@cat parts|2|rtm:steel_sheet|零件|钢板、车轴、车轮、发动机、马达与转向架。
 @cat rails|3|rtm:marker|轨道|标记、铺设铁轨、道岔与撬棍。
-@cat trains|4|rtm:item_train{Damage:1}|列车|列车种类、驾驶、控制面板与连挂、下车。
-@cat signals|5|rtm:installed_object{Damage:7}|信号与电力|架线、信号机、列车检测器、ATC 与信号转换器。
-@cat station|6|rtm:installed_object{Damage:12}|车站设施|自动检票机、车票、计次票与一卡通。
+@cat trains|4|rtm:train_electric|列车|列车种类、驾驶、控制面板与连挂、下车。
+@cat signals|5|rtm:istl_signal|信号与电力|架线、信号机、列车检测器、ATC 与信号转换器。
+@cat station|6|rtm:istl_turnstile|车站设施|自动检票机、车票、计次票与一卡通。
 @cat mass|7|rtm:steel_material|量产|高炉与转炉：一次炼出大量的钢。
 @cat packs|8|minecraft:chest|追加包|安装追加包、追加包管理界面与 /rtm packs 命令。
 
 # ---------------------------------------------------------------- 入门
-@entry basics/welcome|0|rtm:item_train{Damage:1}|RTM 的进度路线
+@entry basics/welcome|0|rtm:train_electric|RTM 的进度路线
 T|RealTrainMod 里几乎所有东西都要用$(item)钢锭$()做，而钢要自己炼。生存模式大致这样走：$(li)用熔炉把煤烧成$(l:steel/coke)焦炭$(/l)（比煤烧得更旺的燃料）\
 $(li)用烧红的焦炭把铁矿$(l:steel/iron)熔成生铁$(/l)$(li)建一座$(l:steel/puddling_furnace)搅炼炉$(/l)，把生铁搅成钢，做出第一批钢锭
 T|$(li)把钢锭做成$(l:parts/steel_sheet)零件$(/l)$(li)铺好$(l:rails/laying)铁轨$(/l)、放上$(l:trains/types)列车$(/l)，开出去！\
@@ -25,7 +25,7 @@ C|rtm:guide_book|把书扔在轨道上弄丢了？没事，用一本书和一个
 T|RTM 的配方大多是 $(item)5×5$() 的，要用专门的工作台：$(li)$(item)RTM专用工作台$()：5×5 合成格，铁轨以外的 RTM 配方都在这里做\
 $(li)$(item)铁轨工作台$()：专门做$(l:rails/laying)铁轨$(/l)，可以选铁轨模型和道砟$(br2)图案不超过 3×3 的 RTM 配方，普通工作台也能做（配方页下方会注明）。
 R|rtm:rtm_work_bench
-T|RTM专用工作台只要把一个工作台放在合成格中央就能做，不需要钢。不过里面的配方几乎都要钢锭，所以下一步是$(l:steel/overview)炼钢$(/l)。\
+T|RTM专用工作台要用 8 个钢锭围住一个工作台来做，所以要先$(l:steel/overview)炼钢$(/l)。炼钢用的工具和方块都是 3×3 以内的配方，普通工作台就能做。\
 $(br2)铁轨工作台要用钢锭和$(l:parts/steel_sheet)钢板$(/l)做，等有了钢再来。
 R|rtm:rail_work_bench
 
@@ -87,19 +87,19 @@ T|$(thing)冷却$()$(li)泡在水里：每 tick −20°$(li)放在空气中：�
 $(br2)流体会流动、互相推挤，作业区四周记得围起来。
 
 # ---------------------------------------------------------------- 零件
-@entry parts/steel_sheet|0|rtm:material{Damage:8}|钢板与钢材
+@entry parts/steel_sheet|0|rtm:steel_sheet|钢板与钢材
 T|$(item)钢板$()是大部分零件的基本材料：5×5 合成格最下面一排放 5 个钢锭 → 5 块钢板（要用 RTM专用工作台）。\
 $(br2)$(item)钢材$()：2×2 钢板 → 2 个，之后建$(l:mass/converter)转炉$(/l)（量产用的大型炼钢炉）会用到。
 R|rtm:steel_slab
 R|rtm:steel_material
 
-@entry parts/shaft_wheel|1|rtm:material|车轴与车轮
+@entry parts/shaft_wheel|1|rtm:shaft|车轴与车轮
 T|$(item)车轴$()：3 个钢锭竖排 → 3 根（普通工作台也能做）。$(br2)$(item)车轮$()：20 个钢锭排成圆形 → 4 个。\
 $(br2)一个转向架要 4 个车轮，一辆列车有 2 个转向架，光车轮就要 40 个钢锭。
 R|rtm:shaft
 R|rtm:sheel
 
-@entry parts/engine_motor|2|rtm:material{Damage:3}|发动机、电线与马达
+@entry parts/engine_motor|2|rtm:motor|发动机、电线与马达
 T|$(li)$(item)柴油发动机$()：钢板、活塞、红石、车轴、熔炉 → 2 个，用于内燃车，也用于汽车、船和飞机\
 $(li)$(item)电线$()：红石 10、钢锭 5 → 5 根，也用来$(l:signals/wiring)接线$(/l)$(li)$(item)马达$()：钢板、电线、红石、钢锭、车轴 → 2 个，用于电车
 R|rtm:engine
@@ -143,7 +143,7 @@ T|撬棍不会拆掉铁轨。顺便一提，拿它打架也和铁剑差不多好
 R|rtm:crowbar
 
 # ---------------------------------------------------------------- 列车
-@entry trains/types|0|rtm:item_train{Damage:1}|列车种类
+@entry trains/types|0|rtm:train_electric|列车种类
 T|$(li)$(item)内燃车$()：用$(l:parts/engine_motor)柴油发动机$(/l)$(li)$(item)电车$()：用$(l:parts/engine_motor)马达$(/l)$(li)$(item)货车$()：用$(l:parts/shaft_wheel)车轴$(/l)\
 $(br2)拿列车物品$(thing)右键空中$() → 选择车型（列出已安装的追加包）。拿着它右键铁轨 → 放上列车；同一条铁轨附近有别的列车时会放不上去。\
 $(br2)电车不需要架线供电也能行驶。
@@ -159,7 +159,7 @@ $(br2)可以在「控制 → 按键绑定」的 RealTrainMod 分类里修改。
 T|$(thing)信号与 ATS$()：列车会读取脚下铁轨的信号值。信号是 1（停止）而列车还在跑时，约 5 秒（100 tick）内没按 ATS 确认就会自动停车。\
 $(br2)信号值从哪来，请看$(l:signals/signals)信号机$(/l)。
 
-@entry trains/control_panel|2|rtm:item_motorman|控制面板与连挂
+@entry trains/control_panel|2|rtm:motorman|控制面板与连挂
 T|乘车时按$(item)物品栏键$()（E）打开$(item)控制面板$()，有玩家物品栏、设置、功能、编组四个标签页。\
 $(br2)$(thing)区块加载$()：在面板把「区块加载器」设成 1～8，列车会让周围的区块保持加载，走远了也会继续跑；存档重开后也一样。
 T|$(thing)连挂车厢$()：拿撬棍点车厢一端的转向架 → 连挂模式；再点一次 → 列车以控制器 1 级自动往那头前进去连挂。点已经连挂的一端 → 解挂。\
@@ -181,12 +181,12 @@ R|rtm:connector_in
 R|rtm:conector_out
 R|rtm:wire_pillor
 
-@entry signals/signals|1|rtm:installed_object{Damage:7}|信号机
+@entry signals/signals|1|rtm:istl_signal|信号机
 T|$(item)信号机$()通过$(l:signals/wiring)输入连接器$(/l)接收信号值并显示：$(li)1 停止$(li)2 警戒$(li)3 注意$(li)4 减速$(li)5 进行$(li)6 高速进行\
 $(br2)信号值通常来自$(l:signals/detectors)列车检测器$(/l)或$(l:signals/converters)信号转换器$(/l)。
 R|rtm:signal
 
-@entry signals/detectors|2|rtm:installed_object{Damage:11}|列车检测器与 ATC
+@entry signals/detectors|2|rtm:istl_train_detector|列车检测器与 ATC
 T|$(item)列车检测器$()：放在铁轨上，有列车在上面时输出 1（停止），否则输出 5（进行）。用电线接到信号机的输入连接器，就是最简单的闭塞。\
 $(br2)$(item)ATC$()：放在铁轨上并接线，把收到的信号值写进下方（最多 8 格）的铁轨，经过的列车就会读到。不需要另外设置。
 R|rtm:train_detector
@@ -200,7 +200,7 @@ R|rtm:signal_converter_rs
 R|rtm:signal_converter_increment
 R|rtm:signal_converter_decrement
 
-@entry signals/crossing|4|rtm:installed_object{Damage:5}|断路闸、轨道终点牌与标记
+@entry signals/crossing|4|rtm:istl_crossing|断路闸、轨道终点牌与标记
 T|$(item)断路闸$()：用红石信号控制；配合$(l:signals/detectors)列车检测器$(/l)和信号转红石转换器，列车来时就会自动放下。\
 $(br2)$(item)轨道终点牌$()：放在铁轨上，让列车停下。$(br2)$(item)标记$()：右键选图案，用撬棍调整位置。
 R|rtm:crossing_gate
@@ -208,7 +208,7 @@ R|rtm:bumping_post
 R|rtm:rail_road_sign
 
 # ---------------------------------------------------------------- 车站设施
-@entry station/turnstile|0|rtm:installed_object{Damage:12}|自动检票机与车票
+@entry station/turnstile|0|rtm:istl_turnstile|自动检票机与车票
 T|拿票右键$(item)自动检票机$() → 闸门打开约 1.5 秒。$(li)$(item)车票$()：进站时变成「已经进站」，从闸门上方掉出来；出站时收走\
 $(li)$(item)计次票$()：每次进站扣 1 次，提示框会显示剩余次数$(li)$(item)一卡通$()：用不完，也不扣钱（没有配方，创造模式获取）
 R|rtm:turnstile

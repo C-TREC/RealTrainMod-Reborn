@@ -1,0 +1,28 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "   ",
+    "PPP",
+    "IRI"
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:redstone_torch"
+    },
+    "P": {
+      "item": "minecraft:stone_pressure_plate"
+    },
+    "I": [
+      {
+        "item": "rtm:ingot_steel"
+      },
+      {
+        "tag": "rtm:steel_ingots"
+      }
+    ]
+  },
+  "result": {
+    "item": "rtm:istl_atc",
+    "count": 3
+  }
+}

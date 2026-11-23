@@ -1,6 +1,6 @@
 {
   "name": "零件",
   "description": "鋼板、軸、車輪、引擎、馬達與轉向架。",
-  "icon": "rtm:material{Damage:8}",
+  "icon": "rtm:steel_sheet",
   "sortnum": 2
 }

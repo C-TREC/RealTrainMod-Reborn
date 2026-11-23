@@ -1,0 +1,22 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "GGGGG",
+    "G  DG",
+    "G D G",
+    "GD  G",
+    "GGGGG"
+  ],
+  "key": {
+    "D": {
+      "item": "minecraft:red_dye"
+    },
+    "G": {
+      "item": "minecraft:glass"
+    }
+  },
+  "result": {
+    "item": "rtm:marker_diagonal",
+    "count": 16
+  }
+}

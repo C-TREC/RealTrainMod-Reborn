@@ -1,6 +1,6 @@
 {
   "name": "RTM の進め方",
-  "icon": "rtm:item_train{Damage:1}",
+  "icon": "rtm:train_electric",
   "category": "rtm:basics",
   "sortnum": 0,
   "pages": [

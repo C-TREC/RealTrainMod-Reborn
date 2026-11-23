@@ -78,7 +78,7 @@ public class ProtectionManager {
 
     public boolean rightClickObject(Player player, Object target) {
         CompoundTag nbt = this.getKeyNBT(player);
-        if (MainConfig.allowPlacingVehiclesOnProtectedRail && target instanceof TileEntityLargeRailBase && player.getInventory().getSelected().getItem() == RTMItem.itemtrain)
+        if (MainConfig.allowPlacingVehiclesOnProtectedRail && target instanceof TileEntityLargeRailBase && tw.com.c_trec.rtmr.item.flattening.ItemFlattening.isFamily(player.getInventory().getSelected(), RTMItem.itemtrain))
             return false;
         if (nbt != null) {
             return this.useKey(player, nbt, target);

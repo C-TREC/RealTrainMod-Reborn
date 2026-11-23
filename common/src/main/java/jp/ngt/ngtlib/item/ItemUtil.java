@@ -36,8 +36,15 @@ public final class ItemUtil {
     // exactly what ItemStack#getDamageValue / setDamageValue read and write for any item (only damageable
     // items get a durability bar). Stacks with meta 0 carry no tag, like a fresh 1.12 stack.
 
-    /** 1.12 {@code new ItemStack(item, count, meta)} */
+    /**
+     * 1.12 {@code new ItemStack(item, count, meta)}. port (item flattening, docs/ItemFlattening.md): for an item of a
+     * flattened family (the RTMItem / RTMBlock field or any kind of it) the item of that meta, without Damage.
+     */
     public static ItemStack create(ItemLike item, int count, int meta) {
+        ItemStack kind = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.create(item.asItem(), count, meta);
+        if (kind != null) {
+            return kind;
+        }
         ItemStack stack = new ItemStack(item, count);
         if (meta != 0) {
             stack.setDamageValue(meta);
@@ -45,13 +52,28 @@ public final class ItemUtil {
         return stack;
     }
 
-    /** 1.12 {@code ItemStack#getItemDamage} / {@code getMetadata} */
+    /**
+     * 1.12 {@code ItemStack#getItemDamage} / {@code getMetadata}. port (item flattening): a flattened kind reports its
+     * 1.12 meta (the 1.12 code that switches on the meta works unchanged)
+     */
     public static int getMetadata(ItemStack stack) {
+        tw.com.c_trec.rtmr.item.flattening.ItemFlattening.Kind kind = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.kind(stack.getItem());
+        if (kind != null) {
+            return kind.meta();
+        }
         return stack.getDamageValue();
     }
 
     /** 1.12 {@code ItemStack#setItemDamage} */
     public static void setMetadata(ItemStack stack, int meta) {
+        // port (item flattening): the meta of a kind is its item; it is never written into the tag
+        tw.com.c_trec.rtmr.item.flattening.ItemFlattening.Kind kind = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.kind(stack.getItem());
+        if (kind != null) {
+            if (kind.meta() != meta) {
+                jp.ngt.ngtlib.io.NGTLog.debug("setMetadata(" + meta + ") on " + stack + " ignored (flattened item)");
+            }
+            return;
+        }
         if (meta == 0 && stack.hasTag() && stack.getTag().size() == 1 && stack.getTag().contains("Damage")) {
             stack.setTag(null);
             return;
@@ -92,7 +114,8 @@ public final class ItemUtil {
     public static CompoundTag writeToNBT(CompoundTag par1, ItemStack par2) {
         par1.putString("id", BuiltInRegistries.ITEM.getKey(par2.getItem()).toString());
         par1.putInt("Count", par2.getCount());
-        par1.putShort("Damage", (short) getMetadata(par2));
+        // the stack's Damage (a flattened kind has none; its meta is its id)
+        par1.putShort("Damage", (short) par2.getDamageValue());
         if (par2.getTag() != null) {
             par1.put("tag", par2.getTag());
         }
@@ -114,10 +137,11 @@ public final class ItemUtil {
             CompoundTag nbt = par1.getCompound("tag");
             itemstack.setTag(nbt);
         }
-        if (damage != 0) {
+        if (damage != 0 && tw.com.c_trec.rtmr.item.flattening.ItemFlattening.kind(item) == null) {
             itemstack.setDamageValue(damage);
         }
-        return item == Items.AIR ? ItemStack.EMPTY : itemstack;
+        // port (item flattening): RTM's own stack format does not go through ItemStack.of; old id + Damage -> new item
+        return item == Items.AIR ? ItemStack.EMPTY : tw.com.c_trec.rtmr.item.flattening.ItemFlattening.convertStack(itemstack);
     }
 
     /**

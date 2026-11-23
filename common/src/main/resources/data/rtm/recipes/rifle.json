@@ -1,0 +1,26 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "SSSM ",
+    "   WW",
+    "     ",
+    "     ",
+    "     "
+  ],
+  "key": {
+    "S": {
+      "item": "rtm:steel_sheet"
+    },
+    "W": {
+      "tag": "minecraft:planks"
+    },
+    "M": {
+      "item": "rtm:magazine_rifle",
+      "damage": 0
+    }
+  },
+  "result": {
+    "item": "rtm:rifle",
+    "nbt": "{Damage:0}"
+  }
+}

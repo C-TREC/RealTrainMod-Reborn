@@ -1,0 +1,27 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "SSSSS",
+    "SWWWS",
+    "SRIRS",
+    "SWWWS",
+    "SSSSS"
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "S": {
+      "item": "rtm:steel_sheet"
+    },
+    "W": {
+      "item": "rtm:item_wire"
+    },
+    "I": {
+      "item": "rtm:shaft"
+    }
+  },
+  "result": {
+    "item": "rtm:signal_converter"
+  }
+}

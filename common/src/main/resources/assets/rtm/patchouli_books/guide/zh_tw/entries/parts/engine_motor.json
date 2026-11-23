@@ -1,6 +1,6 @@
 {
   "name": "引擎、線與馬達",
-  "icon": "rtm:material{Damage:3}",
+  "icon": "rtm:motor",
   "category": "rtm:parts",
   "sortnum": 2,
   "pages": [

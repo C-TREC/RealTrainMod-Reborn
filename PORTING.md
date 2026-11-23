@@ -1715,6 +1715,7 @@ RTM 列車與 MTR 模擬列車互相穿過（MTR 列車不是實體）；MTR 速
   RTM 工作台（5x5）也能合成原版配方。移植：`RecipeManagerMixin` 在每次資料包載入後把 RTM 配方接在 CRAFTING 的資料包配方之後
   （同 id 的資料包配方優先，可用資料包覆寫）；序列化器 `rtm:shaped55`／`rtm:repair`（沿用 1.12 RecipeSorter 名稱）同步到客戶端。
   `ShapedRecipes55`（5x5，鏡像、位移比對同 1.12）、`RepairRecipe`（彈匣＋子彈補 1 發）、`LegacyIngredient`（每格：1.12 物品＋meta／多個 1.20 物品／物品標籤）。
+  → 2026-11-23 起 RTM 自己的配方改為資料包 JSON，`RecipeManagerMixin` 只接附加模組用 `addRecipe` 註冊的配方（見「物品扁平化與配方資料包」）。
 - **RTMRecipe** 移植（1.12 → 1.20 材料對照寫在類別開頭）：Blocks.STONE／DIRT 任意 meta → 扁平化後的各變種（花崗岩、粗泥土…）；
   砂岩（礦物辭典 sandstone）→ 砂岩＋紅砂岩全部；Blocks.PLANKS（plankWood）→ `#minecraft:planks`；鏡子配方的 GLASS／GLASS_PANE meta 0
   （blockGlass／paneGlass）→ 含 16 色；染料依 1.12 精確 meta（0 墨囊、4 青金石…）。煤→焦炭熔爐配方 = `data/rtm/recipes/coke.json`。
@@ -1733,7 +1734,7 @@ RTM 列車與 MTR 模擬列車互相穿過（MTR 列車不是實體）；MTR 速
   客戶端註冊集中在 `gui/RTMGuiClientInit`（RTMClient 一行）。
 - 與 1.12 的差異／決定（port:）：
   - 保留 1.12 行為：同名配方後者覆蓋前者（Forge registry override）→ 補彈配方與 rtm:magazine_handgun／_rifle／_smg／_amr 同名，這 4 種彈匣在 1.12 只能補彈、不能合成（工作台清單仍列出）；alr／sr 可合成。→ 2026-11-13 使用者決定修正（補彈配方改名，見「配方調整、新配方、JEI／REI」）。
-  - 保留 1.12 怪癖：RTM 工作台配方 "III/ICI/III" 的 I 未定義 → 只需正中央一個工作台（玩家 2x2 也可合成）。
+  - 保留 1.12 怪癖：RTM 工作台配方 "III/ICI/III" 的 I 未定義 → 只需正中央一個工作台（玩家 2x2 也可合成）。→ 2026-11-23 使用者決定修正（I = 鋼錠）。
   - 染料嚴格同 1.12：1.20 的藍色／黑色染料不能代替青金石／墨囊。→ 2026-11-13 使用者決定放寬（見「配方調整、新配方、JEI／REI」）。木板用 `#minecraft:planks`（含 1.20 新木材）。其他模組的礦物辭典成員不模擬。
   - 彈匣（有耐久）配方產出 3 個在 1.20 無法堆疊（平台限制，同既有耐久物品）。
   - 1.12 崩潰改為不崩潰：配方頁顯示補彈配方（1.12 null 格 NPE）、ShapelessRecipe 顯示（1.12 ClassCastException）、無 NBT 的保護鑰匙提示框（NPE）、
@@ -3292,3 +3293,13 @@ before = 同一 jar `-Drtm.texture.async=false`（＝原本的同步載入）。
   加上延遲建構也是 59 / 0；`-PrtmGuitest`（延遲建構＋A）72 / 1（K station，已知，同 master）；`:forge:compileJava` 通過。皆 Load errors 0。
 - 延遲建構時 Swing 載入視窗偶爾出現一次 `BasicProgressBarUI` NPE（AWT 執行緒，建構階段太快時不定進度條的競爭；JDK 的 Swing，無影響）。
 - 開發用：`-PrtmMemArgs="..."` 把 `-Drtm.mem.*` 傳給任何 runClient（A/B 對照）；LoadBench 進世界的記錄加上去重／釋放／延遲建構的統計。
+
+## 物品扁平化與配方資料包（使用者決定 2026-11-23，wip/flatten）
+計畫、決定與實作細節在 `docs/ItemFlattening.md`（第 10–12 節）；玩家與附加模組作者的說明在 `docs/RELEASE_0.1.8-beta.md`。
+- 以 Damage 分種類的 14 個物品改為每種一個 id（`tw.com.c_trec.rtmr.item.flattening.ItemFlattening` 的表）；舊 id＋Damage 在 `ItemStack#of`、
+  `ItemUtil.readFromNBT`、舊世界轉換器換成新 id，9 個舊的非方塊 id 保留為隱藏的安全網物品。`ItemUtil.create／getMetadata` 依家族換算，1.12 依 meta 分支的程式不變；
+  身分比對改用 `ItemFlattening.isFamily／sameFamily`；腳本的 `getItem()` 回傳家族代表、`getItemDamage()` 回傳舊 meta。
+- **配方**：上面「NGTLib 配方系統」「RTMRecipe 移植」寫的程式配方已移除。RTM 的 103 個配方是 `common/src/main/resources/data/rtm/recipes/*.json`
+  （`rtm:shaped55`／`rtm:repair` 的 `fromJson`，1.12 → 1.20 材料對照直接寫在 JSON 的 `key`），資料包可依 id 覆寫。`RTMRecipe.init()` 只剩序列化器與工作台配方頁的 1.12 順序；
+  `RecipeManager.addRecipe`／`RecipeManagerMixin` 保留給附加模組。工作台配方 `I` = 鋼錠、新增 `ammo_handgun_9mm`、`magazine_rifle` 拿掉沒用的鍵、`rail` 輸出不帶 Damage。
+- 測試：`-PrtmFlattentest`（伺服器：表、轉換、配方 JSON；用戶端：物品模型與名稱）。

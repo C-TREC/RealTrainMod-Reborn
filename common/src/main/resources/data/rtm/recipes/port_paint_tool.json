@@ -1,0 +1,38 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    " I ",
+    "RSY",
+    " B "
+  ],
+  "key": {
+    "I": [
+      {
+        "item": "rtm:ingot_steel"
+      },
+      {
+        "tag": "rtm:steel_ingots"
+      }
+    ],
+    "S": {
+      "item": "rtm:steel_sheet"
+    },
+    "R": {
+      "item": "minecraft:red_dye"
+    },
+    "Y": {
+      "item": "minecraft:yellow_dye"
+    },
+    "B": [
+      {
+        "item": "minecraft:lapis_lazuli"
+      },
+      {
+        "item": "minecraft:blue_dye"
+      }
+    ]
+  },
+  "result": {
+    "item": "rtm:paint_tool"
+  }
+}

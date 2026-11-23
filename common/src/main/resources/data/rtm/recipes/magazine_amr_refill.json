@@ -1,0 +1,7 @@
+{
+  "type": "rtm:repair",
+  "tool": "rtm:magazine_amr",
+  "material": {
+    "item": "rtm:ammo_rifle_12_7mm"
+  }
+}

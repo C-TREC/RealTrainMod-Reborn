@@ -1,0 +1,27 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    " SGS ",
+    "SSESS",
+    "WS SW",
+    "     ",
+    "     "
+  ],
+  "key": {
+    "S": {
+      "item": "rtm:steel_sheet"
+    },
+    "G": {
+      "item": "minecraft:glass_pane"
+    },
+    "E": {
+      "item": "rtm:diesel_engine"
+    },
+    "W": {
+      "item": "rtm:wheel"
+    }
+  },
+  "result": {
+    "item": "rtm:vehicle_car"
+  }
+}

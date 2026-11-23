@@ -1,0 +1,32 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "I   I",
+    "SSSSS",
+    "W A W",
+    "     ",
+    "     "
+  ],
+  "key": {
+    "I": [
+      {
+        "item": "rtm:ingot_steel"
+      },
+      {
+        "tag": "rtm:steel_ingots"
+      }
+    ],
+    "S": {
+      "item": "rtm:steel_sheet"
+    },
+    "A": {
+      "item": "rtm:shaft"
+    },
+    "W": {
+      "item": "rtm:wheel"
+    }
+  },
+  "result": {
+    "item": "rtm:vehicle_trolley"
+  }
+}

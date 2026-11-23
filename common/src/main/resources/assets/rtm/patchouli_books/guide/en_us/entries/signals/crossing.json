@@ -1,6 +1,6 @@
 {
   "name": "Crossing Gates, Bumping Posts, Signs",
-  "icon": "rtm:installed_object{Damage:5}",
+  "icon": "rtm:istl_crossing",
   "category": "rtm:signals",
   "sortnum": 4,
   "pages": [

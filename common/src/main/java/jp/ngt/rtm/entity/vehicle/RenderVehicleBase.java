@@ -161,7 +161,8 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
         // posY already includes yOffset = TRAIN_HEIGHT (K EntityBogie: py = railHeight + yOffset), while the 1.12 port
         // keeps posY at rail height and adds getVehicleYOffset() (= TRAIN_HEIGHT) here. Removing it would sink every
         // train by 1.1875 blocks, so this line is what reproduces K's on-screen position and is kept.
-        GL11.glTranslated(par2, par4 + vehicle.getVehicleYOffset(), par6);
+        // port addition: getRenderYOffset = getVehicleYOffset + the interpolated add-on lift offset of trains (0 = as before)
+        GL11.glTranslated(par2, par4 + vehicle.getRenderYOffset(par9), par6);
 
         float f = vehicle.yRotO + NGTMath.wrapAngle(vehicle.getYRot() - vehicle.yRotO) * par9;
         GL11.glRotatef(f, 0.0F, 1.0F, 0.0F);

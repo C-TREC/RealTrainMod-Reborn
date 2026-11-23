@@ -3,16 +3,16 @@
 
 @cat basics|0|rtm:train_workbench|はじめに|ここから：RTM の進め方と 2 つの作業台。
 @cat steel|1|rtm:ingot_steel|製鋼|コークス、鉄を溶かす、パドル炉：最初の鋼を作ろう。
-@cat parts|2|rtm:material{Damage:8}|部品|鋼板、シャフト、車輪、エンジン、モーター、台車。
+@cat parts|2|rtm:steel_sheet|部品|鋼板、シャフト、車輪、エンジン、モーター、台車。
 @cat rails|3|rtm:marker|線路|マーカー、レールの敷設、分岐、バール。
-@cat trains|4|rtm:item_train{Damage:1}|列車|列車の種類、運転、コントロールパネルと連結、降車。
-@cat signals|5|rtm:installed_object{Damage:7}|信号と電気|架線、信号機、列車検知器、ATC、信号変換器。
-@cat station|6|rtm:installed_object{Damage:12}|駅設備|改札機、切符、回数券、IC カード。
+@cat trains|4|rtm:train_electric|列車|列車の種類、運転、コントロールパネルと連結、降車。
+@cat signals|5|rtm:istl_signal|信号と電気|架線、信号機、列車検知器、ATC、信号変換器。
+@cat station|6|rtm:istl_turnstile|駅設備|改札機、切符、回数券、IC カード。
 @cat mass|7|rtm:steel_material|量産|高炉と転炉：鋼をまとめて作る。
 @cat packs|8|minecraft:chest|追加パック|パックの導入、パック管理画面、/rtm packs。
 
 # ---------------------------------------------------------------- はじめに
-@entry basics/welcome|0|rtm:item_train{Damage:1}|RTM の進め方
+@entry basics/welcome|0|rtm:train_electric|RTM の進め方
 T|RealTrainMod のほぼすべては$(item)スチールインゴット$()から作り、その鋼は自分で作ります。サバイバルの流れ：$(li)かまどで石炭を$(l:steel/coke)コークス$(/l)（石炭より高温で燃える燃料）に\
 $(li)熱いコークスで$(l:steel/iron)鉄鉱石を溶かして銑鉄に$(/l)$(li)$(l:steel/puddling_furnace)パドル炉$(/l)を建て、銑鉄をかき混ぜて最初の鋼を作る
 T|$(li)鋼で$(l:parts/steel_sheet)部品$(/l)を作る$(li)$(l:rails/laying)レール$(/l)を敷いて$(l:trains/types)列車$(/l)を置き、出発！\
@@ -25,7 +25,7 @@ C|rtm:guide_book|本を線路に置き忘れてなくした？大丈夫、本 1 
 T|RTM のレシピの多くは $(item)5×5$() で、専用の作業台を使います：$(li)$(item)RTM専用作業台$()：5×5 のマス。レール以外の RTM レシピはここで\
 $(li)$(item)レール用作業台$()：$(l:rails/laying)レール$(/l)専用。モデルとバラストを選べる$(br2)3×3 に収まる RTM レシピは普通の作業台でも作れます（レシピの下に表示）。
 R|rtm:rtm_work_bench
-T|RTM専用作業台は作業台をマスの中央に置くだけで作れ、鋼は要りません。ただし中のレシピはほとんど鋼が必要なので、次は$(l:steel/overview)製鋼$(/l)へ。\
+T|RTM専用作業台は作業台のまわりを鋼インゴット 8 個で囲んで作るので、先に$(l:steel/overview)製鋼$(/l)で鋼を作りましょう。製鋼に使う道具やブロックは 3×3 以内のレシピなので、普通の作業台で作れます。\
 $(br2)レール用作業台はインゴットと$(l:parts/steel_sheet)鋼板$(/l)で作ります。鋼ができてからにしましょう。
 R|rtm:rail_work_bench
 
@@ -87,19 +87,19 @@ T|$(thing)冷却$()$(li)水中：毎 tick −20°$(li)空気中：約 10 tick �
 $(br2)流体は流れて押し合うので、作業場は壁で囲みましょう。
 
 # ---------------------------------------------------------------- 部品
-@entry parts/steel_sheet|0|rtm:material{Damage:8}|鋼板と鋼材
+@entry parts/steel_sheet|0|rtm:steel_sheet|鋼板と鋼材
 T|$(item)鋼板$()はほとんどの部品の基本材料です：5×5 の一番下の段にインゴット 5 本 → 5 枚（RTM専用作業台）。\
 $(br2)$(item)鋼材$()：鋼板 2×2 → 2 個。あとで$(l:mass/converter)転炉$(/l)（量産用の大きな製鋼炉）に使います。
 R|rtm:steel_slab
 R|rtm:steel_material
 
-@entry parts/shaft_wheel|1|rtm:material|シャフトと車輪
+@entry parts/shaft_wheel|1|rtm:shaft|シャフトと車輪
 T|$(item)シャフト$()：インゴット 3 本を縦に → 3 本（普通の作業台でも可）。$(br2)$(item)車輪$()：インゴット 20 本を円形に → 4 個。\
 $(br2)台車 1 つに車輪 4 個、列車 1 両に台車 2 つ。車輪だけでインゴット 40 本です。
 R|rtm:shaft
 R|rtm:sheel
 
-@entry parts/engine_motor|2|rtm:material{Damage:3}|エンジン・ワイヤ・モーター
+@entry parts/engine_motor|2|rtm:motor|エンジン・ワイヤ・モーター
 T|$(li)$(item)ディーゼルエンジン$()：鋼板、ピストン、レッドストーン、シャフト、かまど → 2 個。気動車のほか車・船・飛行機にも\
 $(li)$(item)ワイヤ$()：レッドストーン 10、インゴット 5 → 5 本。$(l:signals/wiring)配線$(/l)にも使う$(li)$(item)モーター$()：鋼板、ワイヤ、レッドストーン、インゴット、シャフト → 2 個。電車用
 R|rtm:engine
@@ -143,7 +143,7 @@ T|バールではレールは撤去できません。ちなみに武器として
 R|rtm:crowbar
 
 # ---------------------------------------------------------------- 列車
-@entry trains/types|0|rtm:item_train{Damage:1}|列車の種類
+@entry trains/types|0|rtm:train_electric|列車の種類
 T|$(li)$(item)アイテム気動車$()：$(l:parts/engine_motor)エンジン$(/l)$(li)$(item)アイテム電車$()：$(l:parts/engine_motor)モーター$(/l)$(li)$(item)アイテム貨物列車$()：$(l:parts/shaft_wheel)シャフト$(/l)\
 $(br2)列車アイテムで$(thing)空中を右クリック$() → モデルを選択（導入済みのパックから）。レールを右クリック → 列車を設置。同じレールの近くに別の列車があると置けません。\
 $(br2)電車は給電なしでも走ります。
@@ -159,7 +159,7 @@ $(br2)「操作設定 → キー割り当て」の RealTrainMod 欄で変更で�
 T|$(thing)信号と ATS$()：列車は足元のレールの信号値を読みます。1（停止）なのに走っていると、約 5 秒（100 tick）以内に ATS 確認しなければ自動で止まります。\
 $(br2)信号値の出どころは$(l:signals/signals)信号機$(/l)へ。
 
-@entry trains/control_panel|2|rtm:item_motorman|コントロールパネルと連結
+@entry trains/control_panel|2|rtm:motorman|コントロールパネルと連結
 T|乗車中に$(item)インベントリキー$()（E）で$(item)コントロールパネル$()。プレイヤーインベントリ・設定・機能・編成の 4 タブがあります。\
 $(br2)$(thing)チャンクロード$()：パネルで「チャンクローダー」を 1～8 にすると、列車が周りのチャンクを読み込み続け、遠く離れても走り続けます。再起動後も同じです。
 T|$(thing)連結$()：バールで車両の端の台車をクリック → 連結モード、もう一度 → ノッチ 1 でそちらへ進み自動で連結。連結済みの端をクリック → 解放。\
@@ -181,12 +181,12 @@ R|rtm:connector_in
 R|rtm:conector_out
 R|rtm:wire_pillor
 
-@entry signals/signals|1|rtm:installed_object{Damage:7}|信号機
+@entry signals/signals|1|rtm:istl_signal|信号機
 T|$(item)信号機$()は$(l:signals/wiring)入力コネクター$(/l)から信号値を受けて表示します：$(li)1 停止$(li)2 警戒$(li)3 注意$(li)4 減速$(li)5 進行$(li)6 高速進行\
 $(br2)信号値はふつう$(l:signals/detectors)列車検知器$(/l)や$(l:signals/converters)信号変換器$(/l)から来ます。
 R|rtm:signal
 
-@entry signals/detectors|2|rtm:installed_object{Damage:11}|列車検知器と ATC
+@entry signals/detectors|2|rtm:istl_train_detector|列車検知器と ATC
 T|$(item)列車検知器$()：レールに置くと、列車がいる間は 1（停止）、いなければ 5（進行）を出力。信号機の入力コネクターにつなげば、いちばん簡単な閉塞になります。\
 $(br2)$(item)ATC$()：レールに置いて配線すると、受けた値を下のレール（最大 8 マス下）に書き込み、通過する列車が読みます。設定は要りません。
 R|rtm:train_detector
@@ -200,7 +200,7 @@ R|rtm:signal_converter_rs
 R|rtm:signal_converter_increment
 R|rtm:signal_converter_decrement
 
-@entry signals/crossing|4|rtm:installed_object{Damage:5}|遮断機・車止め・標識
+@entry signals/crossing|4|rtm:istl_crossing|遮断機・車止め・標識
 T|$(item)遮断機$()：レッドストーンで動作。$(l:signals/detectors)列車検知器$(/l)と Signal to RS 変換器を組み合わせれば、列車が来ると自動で下ります。\
 $(br2)$(item)車止め$()：レールに置くと列車が止まります。$(br2)$(item)標識$()：右クリックで絵柄を選び、バールで位置を調整。
 R|rtm:crossing_gate
@@ -208,7 +208,7 @@ R|rtm:bumping_post
 R|rtm:rail_road_sign
 
 # ---------------------------------------------------------------- 駅設備
-@entry station/turnstile|0|rtm:installed_object{Damage:12}|改札機と切符
+@entry station/turnstile|0|rtm:istl_turnstile|改札機と切符
 T|切符を持って$(item)改札機$()を右クリック → 約 1.5 秒ゲートが開きます。$(li)$(item)切符$()：入場で「入場済」になってゲートの上から出てきます。出場で回収\
 $(li)$(item)回数券$()：入場ごとに 1 回減り、残りはツールチップに表示$(li)IC カード（$(item)きらめくSuica$()）：減らず、お金もかからない（レシピなし、クリエイティブで入手）
 R|rtm:turnstile

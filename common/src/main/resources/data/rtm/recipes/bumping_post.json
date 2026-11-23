@@ -1,0 +1,19 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "ISI",
+    "I I",
+    "I I"
+  ],
+  "key": {
+    "S": {
+      "item": "rtm:steel_sheet"
+    },
+    "I": {
+      "item": "rtm:shaft"
+    }
+  },
+  "result": {
+    "item": "rtm:istl_bumping_post"
+  }
+}

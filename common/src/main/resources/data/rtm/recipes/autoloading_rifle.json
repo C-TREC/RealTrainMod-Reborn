@@ -1,0 +1,31 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "SSSS ",
+    " M II",
+    "     ",
+    "     ",
+    "     "
+  ],
+  "key": {
+    "S": {
+      "item": "rtm:steel_sheet"
+    },
+    "I": [
+      {
+        "item": "rtm:ingot_steel"
+      },
+      {
+        "tag": "rtm:steel_ingots"
+      }
+    ],
+    "M": {
+      "item": "rtm:magazine_alr",
+      "damage": 0
+    }
+  },
+  "result": {
+    "item": "rtm:autoloading_rifle",
+    "nbt": "{Damage:0}"
+  }
+}

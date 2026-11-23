@@ -1,6 +1,6 @@
 {
   "name": "駅設備",
   "description": "改札機、切符、回数券、IC カード。",
-  "icon": "rtm:installed_object{Damage:12}",
+  "icon": "rtm:istl_turnstile",
   "sortnum": 6
 }

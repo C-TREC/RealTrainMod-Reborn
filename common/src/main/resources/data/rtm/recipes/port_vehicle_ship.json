@@ -1,0 +1,24 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "  G  ",
+    "S E S",
+    "SSSSS",
+    " SSS ",
+    "     "
+  ],
+  "key": {
+    "S": {
+      "item": "rtm:steel_sheet"
+    },
+    "G": {
+      "item": "minecraft:glass_pane"
+    },
+    "E": {
+      "item": "rtm:diesel_engine"
+    }
+  },
+  "result": {
+    "item": "rtm:vehicle_ship"
+  }
+}

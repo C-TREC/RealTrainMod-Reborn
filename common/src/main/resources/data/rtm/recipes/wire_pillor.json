@@ -1,0 +1,45 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "ISI",
+    "ISI",
+    " S "
+  ],
+  "key": {
+    "S": [
+      {
+        "item": "minecraft:stone"
+      },
+      {
+        "item": "minecraft:granite"
+      },
+      {
+        "item": "minecraft:polished_granite"
+      },
+      {
+        "item": "minecraft:diorite"
+      },
+      {
+        "item": "minecraft:polished_diorite"
+      },
+      {
+        "item": "minecraft:andesite"
+      },
+      {
+        "item": "minecraft:polished_andesite"
+      }
+    ],
+    "I": [
+      {
+        "item": "rtm:ingot_steel"
+      },
+      {
+        "tag": "rtm:steel_ingots"
+      }
+    ]
+  },
+  "result": {
+    "item": "rtm:istl_linepole",
+    "count": 6
+  }
+}
