@@ -1,6 +1,6 @@
 {
   "name": "断路闸、轨道终点牌与标记",
-  "icon": "rtm:installed_object{Damage:5}",
+  "icon": "rtm:istl_crossing",
   "category": "rtm:signals",
   "sortnum": 4,
   "pages": [

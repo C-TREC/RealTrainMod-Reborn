@@ -1,6 +1,8 @@
 {
+  "message.rtm.maintenance.no_mount": "这节车正在检修（转向架已分离或车体已顶起），不能上车",
   "message.rtm.paddle.status": "搅炼炉检查 — 烟囱：%s、天花板：%s、焦炭：%s、热源：%s",
   "message.rtm.paddle.low_temperature": "温度不够，还不能搅拌（当前 %s°，需要 1500°）",
+  "message.rtm.steelmaking_disabled": "RTM 本身的炼钢已停用（钢改由 %s 生产）",
   "rtm.packload.incomplete": "§e[RTM] 模型包加载不完整：%1$s 个追加包中有 %2$s 个模型无法加载，已跳过。完整列表请在 logs/latest.log 中搜索“model packs loaded incompletely”。",
   "rtm.packload.low_memory": "§e[RTM] 内存不足以加载当前的模型包：游戏最多只能使用 %1$s MB（-Xmx），建议 %2$s MB 以上。加载可能变慢或内存不足，请在启动器中调高最大内存（JVM 参数 -Xmx）。",
   "rtm.packload.throttled": "§e[RTM] 加载模型包时内存不足，已放慢加载（上限 %1$s MB）。请在启动器中调高最大内存（JVM 参数 -Xmx）以加快加载。",
@@ -81,4 +83,9 @@
   ,"item.rtm.guide": "RTM 指南"
   ,"rtm.guide.landing": "欢迎来到 $(item)RealTrainMod$()！从第一个钢锭开始，炼钢、做零件、铺轨道，最后开着自己的列车出发吧。信号、车站和追加包的玩法也都在这里。$(br2)不知道从哪开始？先翻开「入门」。"
   ,"rtm.guide.also_crafting_table": "普通工作台也能做"
+  ,"tile.rtm:marker_diagonal.name": "铁轨标记 (斜向)"
+  ,"tile.rtm:marker_merged.name": "铁轨标记 (全方向)"
+  ,"tile.rtm:marker_switch_diagonal.name": "分岔标记 (斜向)"
+  ,"tile.rtm:marker_switch_merged.name": "分岔标记 (全方向)"
+  ,"tooltip.rtm.legacy_item": "旧物品 (%s)：放进物品栏后会变成新的物品"
 }

@@ -1,0 +1,17 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    " II",
+    " II",
+    "I  "
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    }
+  },
+  "result": {
+    "item": "rtm:paddle",
+    "nbt": "{Damage:0}"
+  }
+}

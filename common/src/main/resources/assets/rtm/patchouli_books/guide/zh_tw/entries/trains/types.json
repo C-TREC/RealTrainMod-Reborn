@@ -1,6 +1,6 @@
 {
   "name": "列車種類",
-  "icon": "rtm:item_train{Damage:1}",
+  "icon": "rtm:train_electric",
   "category": "rtm:trains",
   "sortnum": 0,
   "pages": [

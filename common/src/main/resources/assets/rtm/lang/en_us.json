@@ -1,6 +1,8 @@
 {
+  "message.rtm.maintenance.no_mount": "This car is under maintenance (a bogie is detached or the body is lifted): nobody can get on",
   "message.rtm.paddle.status": "Puddling furnace — chimney: %s, ceiling: %s, coke: %s, heat source: %s",
   "message.rtm.paddle.low_temperature": "Not hot enough to stir (%s°, needs 1500°)",
+  "message.rtm.steelmaking_disabled": "RTM's own steelmaking is turned off (steel comes from %s)",
   "rtm.packload.incomplete": "§e[RTM] Model packs loaded incompletely: %2$s model(s) in %1$s pack(s) failed to load and were skipped. See logs/latest.log (search \"model packs loaded incompletely\") for the full list.",
   "rtm.packload.low_memory": "§e[RTM] Low memory for the model packs: the game may use at most %1$s MB (-Xmx), about %2$s MB or more is recommended. Loading may be slow or run out of memory; raise the maximum memory in your launcher (JVM argument -Xmx).",
   "rtm.packload.throttled": "§e[RTM] Model packs loaded slowly because memory ran low (max %1$s MB). Raise the maximum memory in your launcher (JVM argument -Xmx) for a faster load.",
@@ -174,4 +176,9 @@
   ,"item.rtm.guide": "RTM Guide"
   ,"rtm.guide.landing": "Welcome to $(item)RealTrainMod$()! Start with your first steel ingot, make parts, lay rails and set off in a train of your own. Signals, stations and add-on packs are covered here too.$(br2)Not sure where to begin? Open Getting Started."
   ,"rtm.guide.also_crafting_table": "also in a crafting table"
+  ,"tile.rtm:marker_diagonal.name": "Marker (Diagonal)"
+  ,"tile.rtm:marker_merged.name": "Marker (Any Direction)"
+  ,"tile.rtm:marker_switch_diagonal.name": "Marker Switch (Diagonal)"
+  ,"tile.rtm:marker_switch_merged.name": "Marker Switch (Any Direction)"
+  ,"tooltip.rtm.legacy_item": "Old item (%s): becomes the new item in your inventory"
 }

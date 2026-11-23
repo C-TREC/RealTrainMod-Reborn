@@ -253,7 +253,7 @@ public class EntityArtillery extends EntityCargoWithModel<ModelSetFirearm> {
     public void onFireKeyDown(Player player) {
         for (int i = 0; i < player.getInventory().items.size(); ++i) {
             ItemStack stack = player.getInventory().getItem(i);
-            if (stack != null && stack.getItem() == RTMItem.bullet) {
+            if (stack != null && tw.com.c_trec.rtmr.item.flattening.ItemFlattening.isFamily(stack, RTMItem.bullet)) {
                 int type = this.getAmmoType(ItemUtil.getMetadata(stack));
                 if (type >= 0) {
                     if (!player.getAbilities().instabuild) {

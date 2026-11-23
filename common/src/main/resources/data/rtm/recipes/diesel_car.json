@@ -1,0 +1,25 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "FGFGF",
+    "BE EB",
+    "FGFGF"
+  ],
+  "key": {
+    "F": {
+      "item": "minecraft:iron_block"
+    },
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "B": {
+      "item": "rtm:bogie"
+    },
+    "E": {
+      "item": "rtm:diesel_engine"
+    }
+  },
+  "result": {
+    "item": "rtm:train_diesel"
+  }
+}

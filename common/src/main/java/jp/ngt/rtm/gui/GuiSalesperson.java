@@ -466,7 +466,7 @@ public final class GuiSalesperson extends GuiNPC {
     }
 
     private boolean isMoney(ItemStack item) {
-        return (item.getItem() == RTMItem.money);
+        return tw.com.c_trec.rtmr.item.flattening.ItemFlattening.isFamily(item, RTMItem.money);
     }
 
     private void changeSlot(ItemStack item, int id) {

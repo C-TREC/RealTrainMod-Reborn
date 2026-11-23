@@ -53,6 +53,8 @@ public class RTMClient {
 		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("recipeviewtest", !System.getProperty("rtm.recipeviewtest", "").isEmpty(), RecipeViewSelfTest.class, RecipeViewSelfTest::register);
 		// dev-only: -PrtmGuidetest (optional Patchouli guide book, or RTM without Patchouli)
 		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("guidetest", Boolean.getBoolean("rtm.guidetest"), GuideSelfTest.class, GuideSelfTest::register);
+		// dev-only: -PrtmFlattentest on runClient: item models / names of the flattened items (next to any other client test)
+		if (Boolean.getBoolean("rtm.flattentest")) FlatteningClientSelfTest.register();
 		// dev-only: -PrtmAEScripttest (AppleExtended Groovy scripts, GIF script API, pack reload button)
 		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("aescripttest", Boolean.getBoolean("rtm.aescripttest"), AEScriptRenderSelfTest.class, AEScriptRenderSelfTest::register);
 		// dev-only: -PrtmMptest=lan|join (multiplayer with real second clients, see MpSelfTestClient)

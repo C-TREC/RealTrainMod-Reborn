@@ -1,0 +1,24 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    " B   ",
+    " P   ",
+    " C   ",
+    "     ",
+    "     "
+  ],
+  "key": {
+    "B": {
+      "item": "rtm:bullet_handgun_9mm"
+    },
+    "C": {
+      "item": "rtm:case_handgun_9mm"
+    },
+    "P": {
+      "item": "rtm:small_gunpowder"
+    }
+  },
+  "result": {
+    "item": "rtm:ammo_handgun_9mm"
+  }
+}

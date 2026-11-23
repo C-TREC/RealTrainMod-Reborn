@@ -6,7 +6,7 @@
   "pages": [
     {"type": "patchouli:text", "text": "RTM のレシピの多くは $(item)5×5$() で、専用の作業台を使います：$(li)$(item)RTM専用作業台$()：5×5 のマス。レール以外の RTM レシピはここで$(li)$(item)レール用作業台$()：$(l:rails/laying)レール$(/l)専用。モデルとバラストを選べる$(br2)3×3 に収まる RTM レシピは普通の作業台でも作れます（レシピの下に表示）。"},
     {"type": "rtm:recipe55", "recipe": "rtm:rtm_work_bench"},
-    {"type": "patchouli:text", "text": "RTM専用作業台は作業台をマスの中央に置くだけで作れ、鋼は要りません。ただし中のレシピはほとんど鋼が必要なので、次は$(l:steel/overview)製鋼$(/l)へ。$(br2)レール用作業台はインゴットと$(l:parts/steel_sheet)鋼板$(/l)で作ります。鋼ができてからにしましょう。"},
+    {"type": "patchouli:text", "text": "RTM専用作業台は作業台のまわりを鋼インゴット 8 個で囲んで作るので、先に$(l:steel/overview)製鋼$(/l)で鋼を作りましょう。製鋼に使う道具やブロックは 3×3 以内のレシピなので、普通の作業台で作れます。$(br2)レール用作業台はインゴットと$(l:parts/steel_sheet)鋼板$(/l)で作ります。鋼ができてからにしましょう。"},
     {"type": "rtm:recipe55", "recipe": "rtm:rail_work_bench"}
   ]
 }

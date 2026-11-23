@@ -1,0 +1,22 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "SL ",
+    " LG",
+    "SL "
+  ],
+  "key": {
+    "S": {
+      "item": "minecraft:stick"
+    },
+    "L": {
+      "item": "minecraft:leather"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    }
+  },
+  "result": {
+    "item": "rtm:bellows"
+  }
+}

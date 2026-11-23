@@ -1,6 +1,6 @@
 {
   "name": "Steel Sheets and Steel Material",
-  "icon": "rtm:material{Damage:8}",
+  "icon": "rtm:steel_sheet",
   "category": "rtm:parts",
   "sortnum": 0,
   "pages": [

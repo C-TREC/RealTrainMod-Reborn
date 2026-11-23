@@ -1,14 +1,3 @@
 {
-  "parent": "rtm:item/marker0",
-  "overrides": [
-    { "predicate": { "rtm:meta": 0.0000000000 }, "model": "rtm:item/marker0" },
-    { "predicate": { "rtm:meta": 0.0009765625 }, "model": "rtm:item/marker1" },
-    { "predicate": { "rtm:meta": 0.0019531250 }, "model": "rtm:item/marker2" },
-    { "predicate": { "rtm:meta": 0.0029296875 }, "model": "rtm:item/marker3" },
-    { "predicate": { "rtm:meta": 0.0039062500 }, "model": "rtm:item/marker20" },
-    { "predicate": { "rtm:meta": 0.0048828125 }, "model": "rtm:item/marker21" },
-    { "predicate": { "rtm:meta": 0.0058593750 }, "model": "rtm:item/marker22" },
-    { "predicate": { "rtm:meta": 0.0068359375 }, "model": "rtm:item/marker23" },
-    { "predicate": { "rtm:meta": 0.0078125000 }, "model": "rtm:item/marker_fixrtm_merged" }
-  ]
+  "parent": "rtm:item/marker0"
 }

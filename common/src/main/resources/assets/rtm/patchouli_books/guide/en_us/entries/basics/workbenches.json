@@ -6,7 +6,7 @@
   "pages": [
     {"type": "patchouli:text", "text": "Most RTM recipes are $(item)5x5$() and need their own workbench:$(li)$(item)RTM Workbench$(): a 5x5 grid for every RTM recipe except rails$(li)$(item)Rail Workbench$(): makes $(l:rails/laying)rails$(/l), with a rail model and ballast of your choice$(br2)RTM recipes whose pattern fits 3x3 also work in a normal crafting table (noted under the recipe)."},
     {"type": "rtm:recipe55", "recipe": "rtm:rtm_work_bench"},
-    {"type": "patchouli:text", "text": "The RTM Workbench is just a crafting table in the middle of the grid, no steel needed. Nearly every recipe in it needs steel ingots though, so the next step is $(l:steel/overview)Steelmaking$(/l).$(br2)The Rail Workbench needs steel ingots and $(l:parts/steel_sheet)steel sheets$(/l): come back once you have steel."},
+    {"type": "patchouli:text", "text": "The RTM Workbench is 8 steel ingots around a crafting table, so make your first steel before it: see $(l:steel/overview)Steelmaking$(/l). The tools and blocks for steelmaking are 3x3 recipes that a normal crafting table makes.$(br2)The Rail Workbench needs steel ingots and $(l:parts/steel_sheet)steel sheets$(/l): come back once you have steel."},
     {"type": "rtm:recipe55", "recipe": "rtm:rail_work_bench"}
   ]
 }

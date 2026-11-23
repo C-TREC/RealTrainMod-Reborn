@@ -1,0 +1,24 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "     ",
+    "  M  ",
+    "IISI ",
+    "  S  ",
+    "IISI "
+  ],
+  "key": {
+    "S": {
+      "item": "rtm:steel_sheet"
+    },
+    "I": {
+      "item": "rtm:shaft"
+    },
+    "M": {
+      "item": "minecraft:lever"
+    }
+  },
+  "result": {
+    "item": "rtm:istl_point"
+  }
+}

@@ -1,6 +1,6 @@
 {
   "name": "钢板与钢材",
-  "icon": "rtm:material{Damage:8}",
+  "icon": "rtm:steel_sheet",
   "category": "rtm:parts",
   "sortnum": 0,
   "pages": [

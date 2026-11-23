@@ -1,10 +1,10 @@
 {
-  "parent": "rtm:item/item_train_0",
+  "parent": "rtm:item/train_diesel",
   "overrides": [
-    { "predicate": { "rtm:meta": 0.0000000000 }, "model": "rtm:item/item_train_0" },
-    { "predicate": { "rtm:meta": 0.0009765625 }, "model": "rtm:item/item_train_1" },
-    { "predicate": { "rtm:meta": 0.0019531250 }, "model": "rtm:item/item_train_2" },
-    { "predicate": { "rtm:meta": 0.0029296875 }, "model": "rtm:item/item_train_3" },
-    { "predicate": { "rtm:meta": 0.1240234375 }, "model": "rtm:item/item_train_fixrtm_test" }
+    { "predicate": { "rtm:meta": 0.0000000000 }, "model": "rtm:item/train_diesel" },
+    { "predicate": { "rtm:meta": 0.0009765625 }, "model": "rtm:item/train_electric" },
+    { "predicate": { "rtm:meta": 0.0019531250 }, "model": "rtm:item/train_freight" },
+    { "predicate": { "rtm:meta": 0.0029296875 }, "model": "rtm:item/train_tanker" },
+    { "predicate": { "rtm:meta": 0.1240234375 }, "model": "rtm:item/train_test" }
   ]
 }

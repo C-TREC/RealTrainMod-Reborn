@@ -15,7 +15,7 @@ use utf8;
 use File::Path qw(make_path remove_tree);
 binmode STDOUT, ':encoding(UTF-8)';
 
-my $out = 'src/main/resources/assets/rtm/patchouli_books/guide';
+my $out = 'common/src/main/resources/assets/rtm/patchouli_books/guide';
 my %ids;
 for my $lang (qw(en_us zh_tw ja_jp zh_cn)) {
     my $src = "tools/guidebook/$lang.txt";

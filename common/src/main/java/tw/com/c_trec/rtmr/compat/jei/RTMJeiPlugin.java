@@ -151,7 +151,16 @@ public class RTMJeiPlugin implements IModPlugin {
     @Override
     public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
         runtime = jeiRuntime;
+        // legacy safety-net items, placeholder, rifle_5_56mm kinds: not in the creative tabs, not in the list
+        List<net.minecraft.world.item.ItemStack> hidden = RTMRecipeViews.hiddenStacks();
+        if (!hidden.isEmpty()) {
+            jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, hidden);
+        }
+        hiddenItems = hidden.size();
     }
+
+    /** dev self test: how many items onRuntimeAvailable removed from the ingredient list */
+    public static volatile int hiddenItems = -1;
 
     @Override
     public void onRuntimeUnavailable() {

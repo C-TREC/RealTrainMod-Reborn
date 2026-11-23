@@ -1,0 +1,23 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "SSS  ",
+    "  M  ",
+    "     ",
+    "     ",
+    "     "
+  ],
+  "key": {
+    "S": {
+      "item": "rtm:steel_sheet"
+    },
+    "M": {
+      "item": "rtm:magazine_handgun",
+      "damage": 0
+    }
+  },
+  "result": {
+    "item": "rtm:handgun",
+    "nbt": "{Damage:0}"
+  }
+}

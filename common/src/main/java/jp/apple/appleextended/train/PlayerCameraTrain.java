@@ -85,7 +85,7 @@ public class PlayerCameraTrain {
         }
 
         double feetY = player.getBoundingBox().minY;
-        double trainTopY = train.getY() + EntityTrainBase.TRAIN_HEIGHT;
+        double trainTopY = TrainPlatformHandler.surfaceY(train); // port: + the add-on lift (BogieMaintenance)
         return feetY >= trainTopY - 1.0D && feetY <= trainTopY + 0.5D;
     }
 

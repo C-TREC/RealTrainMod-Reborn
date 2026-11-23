@@ -1,0 +1,23 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "NDN",
+    "DCD",
+    "NDN"
+  ],
+  "key": {
+    "N": {
+      "item": "minecraft:nether_brick"
+    },
+    "D": {
+      "item": "minecraft:soul_sand"
+    },
+    "C": {
+      "item": "minecraft:clay_ball"
+    }
+  },
+  "result": {
+    "item": "rtm:hot_stove_brick",
+    "count": 6
+  }
+}

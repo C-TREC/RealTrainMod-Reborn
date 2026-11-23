@@ -1,6 +1,6 @@
 {
   "name": "信号机",
-  "icon": "rtm:installed_object{Damage:7}",
+  "icon": "rtm:istl_signal",
   "category": "rtm:signals",
   "sortnum": 1,
   "pages": [

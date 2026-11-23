@@ -1,0 +1,27 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "     ",
+    "RRRRR",
+    "IIIII",
+    "RRRRR",
+    "     "
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "I": [
+      {
+        "item": "rtm:ingot_steel"
+      },
+      {
+        "tag": "rtm:steel_ingots"
+      }
+    ]
+  },
+  "result": {
+    "item": "rtm:item_wire",
+    "count": 5
+  }
+}

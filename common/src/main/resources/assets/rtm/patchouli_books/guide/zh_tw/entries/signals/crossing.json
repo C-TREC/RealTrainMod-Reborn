@@ -1,6 +1,6 @@
 {
   "name": "遮斷器、止衝擋與標誌",
-  "icon": "rtm:installed_object{Damage:5}",
+  "icon": "rtm:istl_crossing",
   "category": "rtm:signals",
   "sortnum": 4,
   "pages": [

@@ -265,8 +265,8 @@ public class GuiRTMWorkBench extends GuiContainerCustom implements IResourceSele
             }
 
 
-            if (this.currentScroll > ContainerRecipe.getMaxScroll()) {
-                this.currentScroll = ContainerRecipe.getMaxScroll();
+            if (this.currentScroll > ContainerRecipe.getMaxScroll(this.workBench.getLevel())) {
+                this.currentScroll = ContainerRecipe.getMaxScroll(this.workBench.getLevel());
             }
 
             if (this.pageIndex == 1)//アイテム一覧

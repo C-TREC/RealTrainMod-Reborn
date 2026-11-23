@@ -213,7 +213,8 @@ public abstract class EntityVehiclePart extends EntityCustom {
         v3 = v3.rotateAroundZ(-vehicle.rotationRoll);
         v3 = v3.rotateAroundX(vehicle.getXRot());
         v3 = v3.rotateAroundY(vehicle.getYRot());
-        this.setPos(vehicle.getX() + v3.getX(), vehicle.getY() + v3.getY(), vehicle.getZ() + v3.getZ());
+        // port addition: + the add-on lift offset of a train (BogieMaintenance; 0 = as before)
+        this.setPos(vehicle.getX() + v3.getX(), vehicle.getY() + v3.getY() + vehicle.getLiftOffset(), vehicle.getZ() + v3.getZ());
         this.setRotation(vehicle.getYRot(), vehicle.getXRot());
         this.needsUpdatePos = false;
     }

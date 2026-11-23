@@ -1,0 +1,27 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "ISI",
+    "SCS",
+    "ISI"
+  ],
+  "key": {
+    "I": [
+      {
+        "item": "rtm:ingot_steel"
+      },
+      {
+        "tag": "rtm:steel_ingots"
+      }
+    ],
+    "S": {
+      "item": "rtm:steel_sheet"
+    },
+    "C": {
+      "item": "minecraft:crafting_table"
+    }
+  },
+  "result": {
+    "item": "rtm:rail_workbench"
+  }
+}

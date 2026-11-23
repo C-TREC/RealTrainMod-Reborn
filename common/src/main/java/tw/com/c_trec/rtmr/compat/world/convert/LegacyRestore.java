@@ -511,8 +511,8 @@ public final class LegacyRestore {
         LegacyWorld w = world(level);
         if (w == null) return;
         String[][] cases = w.is1710()
-                ? new String[][]{{"RTM:handgun", "0", "rtm:handgun"}, {"RTM:itemVehicle", "1", "rtm:item_vehicle"}, {"RTM:installedObject", "24", null}}
-                : new String[][]{{"rtm:handgun", "0", "rtm:handgun"}, {"rtm:item_vehicle", "1", "rtm:item_vehicle"}, {"rtm:no_such_item", "0", null}};
+                ? new String[][]{{"RTM:handgun", "0", "rtm:handgun"}, {"RTM:itemVehicle", "1", "rtm:vehicle_ship"}, {"RTM:installedObject", "24", null}}
+                : new String[][]{{"rtm:handgun", "0", "rtm:handgun"}, {"rtm:item_vehicle", "1", "rtm:vehicle_ship"}, {"rtm:no_such_item", "0", null}};
         for (String[] c : cases) {
             CompoundTag legacy = new CompoundTag();
             legacy.putString(LegacyConverter.PLACEHOLDER_KEY_NAME, c[0]);

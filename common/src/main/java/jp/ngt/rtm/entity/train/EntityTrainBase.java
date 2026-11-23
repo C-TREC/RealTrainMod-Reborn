@@ -88,6 +88,24 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
      * namespace, saved with the car ("AddonData") and synced to the clients. Empty unless an add-on writes to it.
      */
     private static final EntityDataAccessor<CompoundTag> ADDON_DATA = SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.COMPOUND_TAG);
+    /**
+     * port addition (add-on extension point, {@link tw.com.c_trec.rtmr.api.train.BogieMaintenance#setLift}): the body
+     * held this far above its normal position by an add-on's supports (render, collision, riders); 0 = normal
+     */
+    private static final EntityDataAccessor<Float> RTMR_LIFT = SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.FLOAT);
+    /**
+     * port addition (add-on extension point, {@link tw.com.c_trec.rtmr.api.train.TrainPowerHooks}): true = an add-on cut
+     * the control power of this car (lights, doors, on-board signalling do not work); false (default) = powered
+     */
+    private static final EntityDataAccessor<Boolean> RTMR_NO_CONTROL_POWER = SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.BOOLEAN);
+    /**
+     * port addition (add-on extension point, {@link tw.com.c_trec.rtmr.api.train.BogieMaintenance#setBogieData}):
+     * add-on data per bogie slot ("0" / "1" -> namespace -> compound), moved along with the bogie entity when it is
+     * attached to another car
+     */
+    private static final EntityDataAccessor<CompoundTag> RTMR_BOGIE_DATA = SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.COMPOUND_TAG);
+    /** port addition: highest lift offset an add-on can set (blocks) */
+    public static final float MAX_LIFT = 8.0F;
 
     public static final short MAX_AIR_COUNT = 2880;
     public static final short MIN_AIR_COUNT = 2480;
@@ -116,6 +134,14 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
     /** 1.12 Entity#setSize (width, height); null = the type size */
     private EntityDimensions legacySize;
 
+    /** port addition (BogieMaintenance): the value of RTMR_LIFT (both sides) and its value of the previous tick (client) */
+    private float liftOffset;
+    private float prevLiftOffset;
+    /** port addition (BogieMaintenance): the lift the AppleExtended floor (TrainPlatformHandler) last carried its riders by */
+    public float platformLift;
+    /** port addition (BogieMaintenance, server): null until an add-on detaches a bogie of this car */
+    private tw.com.c_trec.rtmr.entity.train.ext.CarMaintenanceState maintenance;
+
     public EntityTrainBase(EntityType<?> type, Level world) {
         super(type, world);
         this.setSize(TRAIN_WIDTH, TRAIN_HEIGHT);
@@ -140,6 +166,8 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
     public void spawnTrain(Level world) {
         world.addFreshEntity(this);
         this.formation = FormationManager.getInstance().createNewFormation(this);
+        // port addition: add-on callbacks (TrainEvents#onSpawned)
+        tw.com.c_trec.rtmr.api.train.TrainEvents.fireSpawned(this);
     }
 
     @Override
@@ -152,6 +180,141 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
 
         jp.apple.appleextended.compat.ReplaySyncManager.registerData(this);
         this.entityData.define(ADDON_DATA, new CompoundTag());
+        this.entityData.define(RTMR_LIFT, 0.0F);
+        this.entityData.define(RTMR_NO_CONTROL_POWER, Boolean.FALSE);
+        this.entityData.define(RTMR_BOGIE_DATA, new CompoundTag());
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (RTMR_LIFT.equals(key)) {
+            // port addition (BogieMaintenance): the lifted body box
+            this.liftOffset = this.getEntityData().get(RTMR_LIFT);
+            this.setBoundingBox(this.makeBoundingBox());
+        }
+    }
+
+    @Override
+    protected net.minecraft.world.phys.AABB makeBoundingBox() {
+        net.minecraft.world.phys.AABB box = super.makeBoundingBox();
+        // port addition (BogieMaintenance): a lifted body (0 = the box as before)
+        return this.liftOffset != 0.0F ? box.move(0.0D, this.liftOffset, 0.0D) : box;
+    }
+
+    /**
+     * port addition (add-on extension point, see {@link tw.com.c_trec.rtmr.api.train.BogieMaintenance#getLift}): how far
+     * an add-on's supports hold the body above its normal position (blocks, 0 = normal)
+     */
+    @Override
+    public float getLiftOffset() {
+        return this.liftOffset;
+    }
+
+    /** port addition (server, see {@link tw.com.c_trec.rtmr.api.train.BogieMaintenance#setLift}) */
+    public void setLiftOffset(float lift) {
+        float value = Float.isNaN(lift) ? 0.0F : Math.max(0.0F, Math.min(MAX_LIFT, lift));
+        if (value != 0.0F) {
+            tw.com.c_trec.rtmr.entity.train.ext.CarMaintenanceState.used = true;
+        }
+        this.getEntityData().set(RTMR_LIFT, value);
+        this.liftOffset = value;
+        this.setBoundingBox(this.makeBoundingBox());
+    }
+
+    /** port addition (client render): the lift offset interpolated between the last two ticks */
+    public float getRenderLiftOffset(float partialTicks) {
+        return this.prevLiftOffset + (this.liftOffset - this.prevLiftOffset) * partialTicks;
+    }
+
+    @Override
+    public float getRenderYOffset(float partialTicks) {
+        // port addition (BogieMaintenance): TRAIN_HEIGHT + the interpolated lift (0: getVehicleYOffset as before)
+        return TRAIN_HEIGHT + this.getRenderLiftOffset(partialTicks);
+    }
+
+    /** port addition (see {@link tw.com.c_trec.rtmr.api.train.TrainPowerHooks#hasControlPower}) */
+    public boolean isControlPowerCut() {
+        return this.getEntityData().get(RTMR_NO_CONTROL_POWER);
+    }
+
+    /** port addition (server, see {@link tw.com.c_trec.rtmr.api.train.TrainPowerHooks#setControlPower}) */
+    public void setControlPowerCut(boolean cut) {
+        this.getEntityData().set(RTMR_NO_CONTROL_POWER, cut);
+    }
+
+    @Override
+    protected boolean isLightPowerCut() {
+        return this.isControlPowerCut();
+    }
+
+    /** port addition (see {@link tw.com.c_trec.rtmr.api.train.BogieMaintenance#getBogieData}) */
+    public CompoundTag getBogieAddonData(int slot) {
+        CompoundTag all = this.getEntityData().get(RTMR_BOGIE_DATA);
+        String key = Integer.toString(slot);
+        return all.contains(key, 10) ? all.getCompound(key).copy() : new CompoundTag();
+    }
+
+    /** port addition (server, see {@link tw.com.c_trec.rtmr.api.train.BogieMaintenance#setBogieData}): all namespaces of a slot */
+    public void setBogieAddonData(int slot, CompoundTag tag) {
+        CompoundTag current = this.getEntityData().get(RTMR_BOGIE_DATA);
+        String key = Integer.toString(slot);
+        if (tag == null || tag.isEmpty()) {
+            if (!current.contains(key)) {
+                return;
+            }
+            CompoundTag all = current.copy();
+            all.remove(key);
+            this.getEntityData().set(RTMR_BOGIE_DATA, all);
+        } else if (!tag.equals(current.get(key))) {
+            CompoundTag all = current.copy();
+            all.put(key, tag.copy());
+            this.getEntityData().set(RTMR_BOGIE_DATA, all);
+        }
+    }
+
+    /**
+     * port addition (see {@link tw.com.c_trec.rtmr.api.train.BogieMaintenance#isDetached}): server = the saved state,
+     * client = the synced flag of the bogie entity
+     */
+    public boolean isBogieDetached(int slot) {
+        if (!this.level().isClientSide) {
+            return this.maintenance != null && this.maintenance.isDetached(slot);
+        }
+        EntityBogie bogie = this.bogieController.getBogie(this, slot);
+        return bogie != null && bogie.isDetached();
+    }
+
+    /** port addition (server): x, y, z, yaw, pitch of the detached bogie of the slot, null when attached */
+    public double[] getDetachedBogiePos(int slot) {
+        return this.maintenance == null ? null : this.maintenance.getPos(slot);
+    }
+
+    /** port addition (server, BogieController): the last position of the detached bogie of the slot */
+    public void noteDetachedBogiePos(int slot, EntityBogie bogie) {
+        if (this.maintenance != null && this.maintenance.isDetached(slot)) {
+            this.maintenance.setPos(slot, bogie.getX(), bogie.getY(), bogie.getZ(), bogie.getYRot(), bogie.getXRot());
+        }
+    }
+
+    /** port addition (server, BogieMaintenance): marks the slot detached at the bogie's position, or attached */
+    public void setBogieDetachedState(int slot, EntityBogie bogie, boolean detached) {
+        if (detached) {
+            if (this.maintenance == null) {
+                this.maintenance = new tw.com.c_trec.rtmr.entity.train.ext.CarMaintenanceState();
+            }
+            this.maintenance.setDetached(slot, bogie.getX(), bogie.getY(), bogie.getZ(), bogie.getYRot(), bogie.getXRot());
+        } else if (this.maintenance != null) {
+            this.maintenance.setAttached(slot);
+        }
+    }
+
+    /**
+     * port addition (see {@link tw.com.c_trec.rtmr.api.train.BogieMaintenance#isImmobilized}): this car has a detached
+     * bogie or a lifted body (server; the client knows the lift and the bogie flags)
+     */
+    public boolean isMaintenanceImmobilized() {
+        return this.liftOffset != 0.0F || this.isBogieDetached(0) || this.isBogieDetached(1);
     }
 
     /**
@@ -201,6 +364,26 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
         if (!addonData.isEmpty()) {
             nbt.put("AddonData", addonData.copy());
         }
+        // port additions (add-on extension points): written only when an add-on used them
+        if (this.maintenance != null && this.maintenance.anyDetached()) {
+            for (int i = 0; i < 2; ++i) {
+                EntityBogie bogie = this.bogieController.getBogieIfPresent(i);
+                if (bogie != null && !bogie.isRemoved() && bogie.isDetached()) {
+                    this.noteDetachedBogiePos(i, bogie);
+                }
+            }
+            nbt.put("RTMR_Maintenance", this.maintenance.save());
+        }
+        if (this.liftOffset != 0.0F) {
+            nbt.putFloat("RTMR_Lift", this.liftOffset);
+        }
+        if (this.isControlPowerCut()) {
+            nbt.putBoolean("RTMR_NoControlPower", true);
+        }
+        CompoundTag bogieData = this.getEntityData().get(RTMR_BOGIE_DATA);
+        if (!bogieData.isEmpty()) {
+            nbt.put("RTMR_BogieData", bogieData.copy());
+        }
     }
 
     private void writeFormationData(CompoundTag nbt) {
@@ -222,6 +405,10 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
     @Override
     protected void readEntityFromNBT(CompoundTag nbt) {
         jp.apple.appleextended.compat.ReplaySyncManager.patchMetadata(this, nbt);
+        // port addition (BogieMaintenance): read before the resource state, whose update can already spawn the bogies
+        if (nbt.contains("RTMR_Maintenance", 10)) {
+            this.maintenance = tw.com.c_trec.rtmr.entity.train.ext.CarMaintenanceState.load(nbt.getCompound("RTMR_Maintenance"));
+        }
         super.readEntityFromNBT(nbt);
 
         if (nbt.contains("FormationEntry", 10)) {
@@ -234,6 +421,16 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
         this.getEntityData().set(CAB_DIRECTION, nbt.getBoolean("cabDir"));
         if (nbt.contains("AddonData", 10)) {
             this.getEntityData().set(ADDON_DATA, nbt.getCompound("AddonData").copy());
+        }
+        // port additions (add-on extension points; RTMR_Maintenance: above)
+        if (nbt.contains("RTMR_Lift")) {
+            this.setLiftOffset(nbt.getFloat("RTMR_Lift"));
+        }
+        if (nbt.contains("RTMR_NoControlPower")) {
+            this.setControlPowerCut(nbt.getBoolean("RTMR_NoControlPower"));
+        }
+        if (nbt.contains("RTMR_BogieData", 10)) {
+            this.getEntityData().set(RTMR_BOGIE_DATA, nbt.getCompound("RTMR_BogieData").copy());
         }
     }
 
@@ -303,12 +500,15 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
             } catch (IndexOutOfBoundsException e) {
                 e.printStackTrace();
             }
+            // port addition: add-on callbacks (TrainEvents#onRemoved)
+            tw.com.c_trec.rtmr.api.train.TrainEvents.fireRemoved(this);
         }
     }
 
     @Override
     public void onVehicleUpdate() {
         jp.apple.appleextended.compat.ReplaySyncManager.syncModel(this, false);
+        this.prevLiftOffset = this.liftOffset; // port addition (BogieMaintenance): render interpolation of the lift
 
         this.updateSpeed();
 
@@ -324,8 +524,11 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
             this.spawnSmoke();
         } else {
             this.updateChunks();
-            this.updateATS();
-            new AtsAeTickHandler().onAtsTick(this);
+            // port addition (TrainPowerHooks): no on-board signalling without control power (default: powered)
+            if (!this.isControlPowerCut()) {
+                this.updateATS();
+                new AtsAeTickHandler().onAtsTick(this);
+            }
         }
     }
 
@@ -602,6 +805,15 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
             return;
         }
 
+        // port addition (BogieMaintenance): a formation with a detached bogie or a lifted body does not move
+        if (tw.com.c_trec.rtmr.entity.train.ext.CarMaintenanceState.used && this.isControlCar() && !this.level().isClientSide
+                && this.formation != null && tw.com.c_trec.rtmr.api.train.BogieMaintenance.isImmobilized(this.formation)) {
+            if (this.getSpeed() != 0.0F) {
+                this.setSpeed(0.0F);
+            }
+            return;
+        }
+
         if (this.atsBraking) {
             if (this.isControlCar() && this.formation != null && !this.level().isClientSide) {
                 float current = this.getSpeed();
@@ -662,6 +874,9 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
         if (this.isControlCar() && flag && !this.level().isClientSide) {
             ModelSetTrain modelsettrain = this.getResourceState().getResourceSet();
             float f1 = EnumNotch.getAcceleration(i, Math.abs(f), modelsettrain.getConfig(), this);
+            // port addition (TrainPowerHooks): add-on traction / brake factors (none: f1 untouched). The call above stays
+            // as it is: RealityCatenary's TractionMixin redirects it
+            f1 = tw.com.c_trec.rtmr.api.train.TrainPowerHooks.applyForceFactor(this, i, Math.abs(f), f1);
             byte dir = this.getVehicleState(TrainState.TrainStateType.Role);
             if ((dir == TrainState.Role_Back.data && f > 0) || (dir == TrainState.Role_Front.data && f < 0)) {
                 f1 = Math.abs(f1);
@@ -733,7 +948,8 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
 
     @Override
     public Vec3 getRiderPos(Entity passenger) {
-        return super.getRiderPos(passenger).add(0.0D, this.getMountedYOffset(), 0.0D);
+        // port addition: + the lift offset of BogieMaintenance (0 = as before)
+        return super.getRiderPos(passenger).add(0.0D, this.getMountedYOffset() + this.liftOffset, 0.0D);
     }
 
     @Override
@@ -762,7 +978,8 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
         } else {
             if (!par1.is(DamageTypeTags.IS_EXPLOSION) && par1.getEntity() instanceof Player) {
                 Player player = (Player) par1.getEntity();
-                if (!this.level().isClientSide && PermissionManager.INSTANCE.hasPermission(player, RTMCore.EDIT_VEHICLE)) {
+                if (!this.level().isClientSide && PermissionManager.INSTANCE.hasPermission(player, RTMCore.EDIT_VEHICLE)
+                        && !tw.com.c_trec.rtmr.api.train.TrainEvents.fireBreak(player, this)) { // port addition: add-on break handlers
                     if (!player.getAbilities().instabuild) {
                         int damage = 0;
                         ModelSetTrain model = this.getResourceState().getResourceSet();
@@ -790,19 +1007,41 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
             if (!itemstack.isEmpty()) {
                 if (itemstack.getItem() == RTMItem.crowbar) {
                     this.concatenation(bogie, player);
-                } else if (itemstack.getItem() == RTMItem.itemMotorman) {
-                    this.mountMotorman(bogie, player, itemstack);
+                } else if (tw.com.c_trec.rtmr.item.flattening.ItemFlattening.isFamily(itemstack, RTMItem.itemMotorman)) {
+                    if (this.isMaintenanceImmobilized()) {
+                        sendMountBlocked(player); // port addition (BogieMaintenance), see canAddPassenger
+                    } else {
+                        this.mountMotorman(bogie, player, itemstack);
+                    }
                 } else if (itemstack.getItem() == RTMItem.paddle) {
                     NGTLog.sendChatMessage(player, "UUID:" + this.getUUID().toString() + "(bogie, found train)");
                 }
             } else {
                 int id1 = bogie.getBogieId();
                 if (id1 >= 0) {
-                    this.mountEntityToTrain(player, id1);
+                    if (this.isMaintenanceImmobilized()) {
+                        sendMountBlocked(player); // port addition (BogieMaintenance), see canAddPassenger
+                    } else {
+                        this.mountEntityToTrain(player, id1);
+                    }
                 }
             }
         }
         return true;
+    }
+
+    /**
+     * port addition (BogieMaintenance): nobody gets on a car with a detached bogie or a lifted body (riders already on
+     * board stay; forced mounts such as loading a saved rider are not affected). Without an add-on: as before.
+     */
+    @Override
+    protected boolean canAddPassenger(Entity passenger) {
+        return !this.isMaintenanceImmobilized() && super.canAddPassenger(passenger);
+    }
+
+    /** port addition (BogieMaintenance): the action bar hint when a mount is refused for maintenance */
+    public static void sendMountBlocked(Player player) {
+        player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.rtm.maintenance.no_mount"), true);
     }
 
     protected void concatenation(EntityBogie bogie, Player player) {
@@ -865,6 +1104,11 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
+        // port addition: add-on interaction handlers first (none registered: unchanged)
+        InteractionResult hooked = tw.com.c_trec.rtmr.api.train.TrainEvents.fireInteract(player, hand, this, null);
+        if (hooked != InteractionResult.PASS) {
+            return hooked;
+        }
         // 1.12 processInitialInteract true: handled (no arm swing) -> CONSUME
         return this.processInitialInteract(player, hand) ? InteractionResult.CONSUME : InteractionResult.PASS;
     }
@@ -1106,7 +1350,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
         if (par1 > 0 && signal != -1) {
             this.setSignal2(par1);
 
-            if (par1 == 1 && this.getSpeed() > 0.0F) {
+            if (par1 == 1 && this.getSpeed() > 0.0F && !this.isControlPowerCut()) { // port addition: control power
                 ++this.atsCount;
             }
         }
@@ -1123,6 +1367,10 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
     @Override
     public void setVehicleState(TrainStateType type, byte data) {
         byte b = data < type.min ? type.max : (data > type.max ? type.min : data);
+        if (type == TrainStateType.Door && this.isControlPowerCut()) {
+            // port addition (TrainPowerHooks): the doors cannot be opened / closed without control power
+            return;
+        }
         if (this.formation != null) {
             this.formation.setTrainStateData(type, b, this);
         }
@@ -1168,7 +1416,8 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
 
     @Override
     public float getVehicleYOffset() {
-        return TRAIN_HEIGHT;
+        // port addition: + the lift offset of BogieMaintenance (render, collision objects, pantographs; 0 = as before)
+        return TRAIN_HEIGHT + this.liftOffset;
     }
 
     @Override

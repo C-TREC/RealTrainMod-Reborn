@@ -1,0 +1,22 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "RG   ",
+    "GG   ",
+    "     ",
+    "     ",
+    "     "
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "G": {
+      "item": "minecraft:gunpowder"
+    }
+  },
+  "result": {
+    "item": "rtm:small_gunpowder",
+    "count": 64
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "SSSSS",
+    "SPPRS",
+    "SFFAA",
+    "SPPRS",
+    "SSSSS"
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "P": {
+      "item": "minecraft:piston"
+    },
+    "A": {
+      "item": "rtm:shaft"
+    },
+    "S": {
+      "item": "rtm:steel_sheet"
+    },
+    "F": {
+      "item": "minecraft:furnace"
+    }
+  },
+  "result": {
+    "item": "rtm:diesel_engine",
+    "count": 2
+  }
+}

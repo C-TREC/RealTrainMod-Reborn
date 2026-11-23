@@ -3,16 +3,16 @@
 
 @cat basics|0|rtm:train_workbench|Getting Started|Start here: how RTM progresses and the two workbenches.
 @cat steel|1|rtm:ingot_steel|Steelmaking|Coke, melting iron and the puddling furnace: your first steel ingot.
-@cat parts|2|rtm:material{Damage:8}|Parts|Steel sheets, shafts, wheels, engines, motors and bogies.
+@cat parts|2|rtm:steel_sheet|Parts|Steel sheets, shafts, wheels, engines, motors and bogies.
 @cat rails|3|rtm:marker|Rails|Markers, laying rails, switches and the crowbar.
-@cat trains|4|rtm:item_train{Damage:1}|Trains|Train types, driving, the control panel and coupling, getting off.
-@cat signals|5|rtm:installed_object{Damage:7}|Signals and Power|Wires, signals, train detectors, ATC and signal converters.
-@cat station|6|rtm:installed_object{Damage:12}|Station Facilities|Turnstiles, tickets, ticket books and IC cards.
+@cat trains|4|rtm:train_electric|Trains|Train types, driving, the control panel and coupling, getting off.
+@cat signals|5|rtm:istl_signal|Signals and Power|Wires, signals, train detectors, ATC and signal converters.
+@cat station|6|rtm:istl_turnstile|Station Facilities|Turnstiles, tickets, ticket books and IC cards.
 @cat mass|7|rtm:steel_material|Mass Production|Blast furnace and converter: lots of steel at once.
 @cat packs|8|minecraft:chest|Add-on Packs|Installing packs, the pack manager screen and /rtm packs.
 
 # ---------------------------------------------------------------- basics
-@entry basics/welcome|0|rtm:item_train{Damage:1}|How RTM Progresses
+@entry basics/welcome|0|rtm:train_electric|How RTM Progresses
 T|Almost everything in RealTrainMod is made from $(item)steel ingots$(), and you make the steel yourself. The survival path:$(li)burn coal into $(l:steel/coke)coke$(/l) (a fuel that burns hotter than coal) in a furnace\
 $(li)use the hot coke to $(l:steel/iron)melt iron ore into pig iron$(/l)$(li)build a $(l:steel/puddling_furnace)puddling furnace$(/l) and stir the pig iron into your first steel
 T|$(li)turn it into $(l:parts/steel_sheet)parts$(/l)$(li)lay $(l:rails/laying)rails$(/l), put a $(l:trains/types)train$(/l) on them and off you go!\
@@ -25,7 +25,7 @@ C|rtm:guide_book|Dropped the book on the tracks and lost it? No problem: one boo
 T|Most RTM recipes are $(item)5x5$() and need their own workbench:$(li)$(item)RTM Workbench$(): a 5x5 grid for every RTM recipe except rails\
 $(li)$(item)Rail Workbench$(): makes $(l:rails/laying)rails$(/l), with a rail model and ballast of your choice$(br2)RTM recipes whose pattern fits 3x3 also work in a normal crafting table (noted under the recipe).
 R|rtm:rtm_work_bench
-T|The RTM Workbench is just a crafting table in the middle of the grid, no steel needed. Nearly every recipe in it needs steel ingots though, so the next step is $(l:steel/overview)Steelmaking$(/l).\
+T|The RTM Workbench is 8 steel ingots around a crafting table, so make your first steel before it: see $(l:steel/overview)Steelmaking$(/l). The tools and blocks for steelmaking are 3x3 recipes that a normal crafting table makes.\
 $(br2)The Rail Workbench needs steel ingots and $(l:parts/steel_sheet)steel sheets$(/l): come back once you have steel.
 R|rtm:rail_work_bench
 
@@ -87,19 +87,19 @@ T|$(thing)Cooling$()$(li)in water: -20 per tick$(li)in air: about -1 per 10 tick
 $(br2)Fluids flow and push each other: wall in your work area.
 
 # ---------------------------------------------------------------- parts
-@entry parts/steel_sheet|0|rtm:material{Damage:8}|Steel Sheets and Steel Material
+@entry parts/steel_sheet|0|rtm:steel_sheet|Steel Sheets and Steel Material
 T|$(item)Steel Sheets$() are the base of most parts: 5 steel ingots in the bottom row of a 5x5 grid -> 5 sheets (RTM Workbench only).\
 $(br2)$(item)Steel Material$(): 2x2 steel sheets -> 2, needed later for the $(l:mass/converter)converter$(/l) (the big furnace for mass production).
 R|rtm:steel_slab
 R|rtm:steel_material
 
-@entry parts/shaft_wheel|1|rtm:material|Shafts and Wheels
+@entry parts/shaft_wheel|1|rtm:shaft|Shafts and Wheels
 T|$(item)Shaft$(): 3 steel ingots in a column -> 3 (a crafting table works too).$(br2)$(item)Wheel$(): 20 steel ingots in a circle -> 4.\
 $(br2)A bogie takes 4 wheels and a train has 2 bogies: 40 steel ingots in wheels alone.
 R|rtm:shaft
 R|rtm:sheel
 
-@entry parts/engine_motor|2|rtm:material{Damage:3}|Engines, Wire and Motors
+@entry parts/engine_motor|2|rtm:motor|Engines, Wire and Motors
 T|$(li)$(item)Diesel Engine$(): steel sheets, pistons, redstone, shafts, a furnace -> 2; for diesel trains, and for cars, ships and planes\
 $(li)$(item)Wire$(): 10 redstone, 5 steel ingots -> 5; also used for $(l:signals/wiring)wiring$(/l)$(li)$(item)Motor$(): steel sheets, wire, redstone, steel ingots, shafts -> 2; for electric trains
 R|rtm:engine
@@ -143,7 +143,7 @@ T|The crowbar does not remove rails. By the way, in a fight it is about as good 
 R|rtm:crowbar
 
 # ---------------------------------------------------------------- trains
-@entry trains/types|0|rtm:item_train{Damage:1}|Train Types
+@entry trains/types|0|rtm:train_electric|Train Types
 T|$(li)$(item)Diesel Train$(): uses an $(l:parts/engine_motor)engine$(/l)$(li)$(item)Electric Train$(): uses a $(l:parts/engine_motor)motor$(/l)$(li)$(item)Freight Car$(): uses a $(l:parts/shaft_wheel)shaft$(/l)\
 $(br2)$(thing)Right-click the air$() with a train item -> choose the model (from your installed packs). Right-click a rail with it -> places the train; it does not fit when another train is close on the same rail.\
 $(br2)Electric trains run without any power supply.
@@ -159,7 +159,7 @@ $(br2)Change them under Controls -> Key Binds, category RealTrainMod.
 T|$(thing)Signals and ATS$(): trains read the signal value of the rail below them. When it is 1 (stop) and the train is still moving, it stops by itself unless you confirm ATS within about 5 seconds (100 ticks).\
 $(br2)Where signal values come from: $(l:signals/signals)Signals$(/l).
 
-@entry trains/control_panel|2|rtm:item_motorman|Control Panel and Coupling
+@entry trains/control_panel|2|rtm:motorman|Control Panel and Coupling
 T|While riding, press the $(item)inventory key$() (E) for the $(item)control panel$(): Player Inventory, Setting, Function and Formation tabs.\
 $(br2)$(thing)Chunk loading$(): set "ChunkLoader" to 1-8 on the panel and the train keeps the chunks around it loaded, so it keeps running when you are far away, and after a restart too.
 T|$(thing)Coupling$(): click the bogie at one end with the crowbar -> coupling mode; click again -> the train moves that way at notch 1 and couples by itself. Click a coupled end -> uncouples.\
@@ -181,12 +181,12 @@ R|rtm:connector_in
 R|rtm:conector_out
 R|rtm:wire_pillor
 
-@entry signals/signals|1|rtm:installed_object{Damage:7}|Signals
+@entry signals/signals|1|rtm:istl_signal|Signals
 T|A $(item)Signal$() gets a signal value through a $(l:signals/wiring)Connector(Input)$(/l) and shows it:$(li)1 stop$(li)2 restricted$(li)3 caution$(li)4 reduced speed$(li)5 proceed$(li)6 high-speed proceed\
 $(br2)Values usually come from a $(l:signals/detectors)train detector$(/l) or a $(l:signals/converters)signal converter$(/l).
 R|rtm:signal
 
-@entry signals/detectors|2|rtm:installed_object{Damage:11}|Train Detector and ATC
+@entry signals/detectors|2|rtm:istl_train_detector|Train Detector and ATC
 T|$(item)Train Detector$(): on a rail it outputs 1 (stop) while a train is on it, otherwise 5 (proceed). Wire it to a signal's input connector: the simplest block signal.\
 $(br2)$(item)ATC$(): placed on a rail and wired, it writes the value it receives into the rail below (up to 8 blocks down), where passing trains read it. Nothing to set up.
 R|rtm:train_detector
@@ -200,7 +200,7 @@ R|rtm:signal_converter_rs
 R|rtm:signal_converter_increment
 R|rtm:signal_converter_decrement
 
-@entry signals/crossing|4|rtm:installed_object{Damage:5}|Crossing Gates, Bumping Posts, Signs
+@entry signals/crossing|4|rtm:istl_crossing|Crossing Gates, Bumping Posts, Signs
 T|$(item)Crossing Gate$(): controlled by redstone; with a $(l:signals/detectors)train detector$(/l) and a Signal to RS converter it closes by itself when a train comes.\
 $(br2)$(item)BumpingPost$(): placed on a rail, it stops trains.$(br2)$(item)Rail Load Sign$(): right-click to pick the picture, crowbar to move it.
 R|rtm:crossing_gate
@@ -208,7 +208,7 @@ R|rtm:bumping_post
 R|rtm:rail_road_sign
 
 # ---------------------------------------------------------------- station
-@entry station/turnstile|0|rtm:installed_object{Damage:12}|Turnstiles and Tickets
+@entry station/turnstile|0|rtm:istl_turnstile|Turnstiles and Tickets
 T|Right-click a $(item)Turnstile$() with a ticket -> the gate opens for about 1.5 seconds.$(li)$(item)Ticket$(): marked "Entered" when you go in and dropped above the gate; taken when you go out\
 $(li)$(item)Ticket Book$(): one use per entry, the tooltip shows what is left$(li)$(item)IC Card$(): never runs out and costs nothing (no recipe: creative only)
 R|rtm:turnstile

@@ -4,16 +4,16 @@
 
 @cat basics|0|rtm:train_workbench|入門|從這裡開始：RTM 的進度路線和兩種工作台。
 @cat steel|1|rtm:ingot_steel|煉鋼|焦炭、熔鐵、攪煉爐：做出你的第一個鋼錠。
-@cat parts|2|rtm:material{Damage:8}|零件|鋼板、軸、車輪、引擎、馬達與轉向架。
+@cat parts|2|rtm:steel_sheet|零件|鋼板、軸、車輪、引擎、馬達與轉向架。
 @cat rails|3|rtm:marker|軌道|標記、鋪設軌道、道岔與工作鐵撬。
-@cat trains|4|rtm:item_train{Damage:1}|列車|列車種類、駕駛、控制面板與連結、下車。
-@cat signals|5|rtm:installed_object{Damage:7}|號誌與電力|架線、號誌燈、列車感應器、ATC 與信號變換器。
-@cat station|6|rtm:installed_object{Damage:12}|車站設施|自動驗票機、車票、回數票與電子票卡。
+@cat trains|4|rtm:train_electric|列車|列車種類、駕駛、控制面板與連結、下車。
+@cat signals|5|rtm:istl_signal|號誌與電力|架線、號誌燈、列車感應器、ATC 與信號變換器。
+@cat station|6|rtm:istl_turnstile|車站設施|自動驗票機、車票、回數票與電子票卡。
 @cat mass|7|rtm:steel_material|量產|高爐與轉爐：一次煉出大量的鋼。
 @cat packs|8|minecraft:chest|追加包|安裝追加包、追加包管理畫面與 /rtm packs 指令。
 
 # ---------------------------------------------------------------- 入門
-@entry basics/welcome|0|rtm:item_train{Damage:1}|RTM 的進度路線
+@entry basics/welcome|0|rtm:train_electric|RTM 的進度路線
 T|RealTrainMod 裡幾乎所有東西都要用$(item)鋼錠$()做，而鋼要自己煉。生存模式大致這樣走：$(li)用熔爐把煤燒成$(l:steel/coke)焦炭$(/l)（燒得比煤更燙的燃料）\
 $(li)用燒燙的焦炭把鐵礦$(l:steel/iron)熔成生鐵$(/l)$(li)蓋一座$(l:steel/puddling_furnace)攪煉爐$(/l)，把生鐵攪成鋼，做出第一批鋼錠
 T|$(li)把鋼錠做成$(l:parts/steel_sheet)零件$(/l)$(li)鋪好$(l:rails/laying)軌道$(/l)、放上$(l:trains/types)列車$(/l)，開出去！\
@@ -26,7 +26,7 @@ C|rtm:guide_book|把書扔在軌道上搞丟了？沒事，用一本書和一個
 T|RTM 的配方大多是 $(item)5×5$() 的，要用專門的工作台：$(li)$(item)RTM專用工作台$()：5×5 合成格，軌道以外的 RTM 配方都在這裡做\
 $(li)$(item)鐵道工作台$()：專門做$(l:rails/laying)軌道$(/l)，可以選軌道模型和道碴$(br2)圖案不超過 3×3 的 RTM 配方，一般工作台也能做（配方頁下方會註明）。
 R|rtm:rtm_work_bench
-T|RTM專用工作台只要把一個工作台放在合成格中央就能做，不需要鋼。不過裡面的配方幾乎都要鋼錠，所以下一步是$(l:steel/overview)煉鋼$(/l)。\
+T|RTM專用工作台要用 8 個鋼錠圍住一個工作台來做，所以要先$(l:steel/overview)煉鋼$(/l)。煉鋼用的工具和方塊都是 3×3 以內的配方，一般工作台就能做。\
 $(br2)鐵道工作台要用鋼錠和$(l:parts/steel_sheet)鋼板$(/l)做，等有鋼以後再來。
 R|rtm:rail_work_bench
 
@@ -88,19 +88,19 @@ T|$(thing)冷卻$()$(li)泡在水裡：每 tick −20°$(li)放在空氣中：�
 $(br2)流體會流動、互相推擠，作業區四周記得圍起來。
 
 # ---------------------------------------------------------------- 零件
-@entry parts/steel_sheet|0|rtm:material{Damage:8}|鋼板與鋼磚
+@entry parts/steel_sheet|0|rtm:steel_sheet|鋼板與鋼磚
 T|$(item)鋼板$()是大部分零件的基本材料：5×5 合成格最下面一排放 5 個鋼錠 → 5 片鋼板（要用 RTM專用工作台）。\
 $(br2)$(item)鋼磚$()：2×2 鋼板 → 2 個，之後蓋$(l:mass/converter)轉爐$(/l)（量產用的大型煉鋼爐）會用到。
 R|rtm:steel_slab
 R|rtm:steel_material
 
-@entry parts/shaft_wheel|1|rtm:material|軸與車輪
+@entry parts/shaft_wheel|1|rtm:shaft|軸與車輪
 T|$(item)軸$()：3 個鋼錠直排 → 3 根（一般工作台也能做）。$(br2)$(item)車輪$()：20 個鋼錠排成圓形 → 4 個。\
 $(br2)一個轉向架要 4 個車輪，一台列車有 2 個轉向架，光車輪就要 40 個鋼錠。
 R|rtm:shaft
 R|rtm:sheel
 
-@entry parts/engine_motor|2|rtm:material{Damage:3}|引擎、線與馬達
+@entry parts/engine_motor|2|rtm:motor|引擎、線與馬達
 T|$(li)$(item)引擎$()：鋼板、活塞、紅石、軸、熔爐 → 2 個，用在柴油車，也用在車子、船和飛機\
 $(li)$(item)線$()：紅石 10、鋼錠 5 → 5 條，也用來$(l:signals/wiring)接線$(/l)$(li)$(item)馬達$()：鋼板、線、紅石、鋼錠、軸 → 2 個，用在電車
 R|rtm:engine
@@ -144,7 +144,7 @@ T|工作鐵撬不會拆掉軌道。順帶一提，它拿來打架也和鐵劍差
 R|rtm:crowbar
 
 # ---------------------------------------------------------------- 列車
-@entry trains/types|0|rtm:item_train{Damage:1}|列車種類
+@entry trains/types|0|rtm:train_electric|列車種類
 T|$(li)$(item)柴油車$()：用$(l:parts/engine_motor)引擎$(/l)$(li)$(item)電車$()：用$(l:parts/engine_motor)馬達$(/l)$(li)$(item)貨物車$()：用$(l:parts/shaft_wheel)軸$(/l)\
 $(br2)拿列車物品$(thing)右鍵空中$() → 選擇車款（列出已安裝的追加包）。拿著它右鍵軌道 → 放上列車；同一條軌道附近有別的列車時會放不上去。\
 $(br2)電車不需要架線供電也能行駛。
@@ -160,7 +160,7 @@ $(br2)可以在「控制 → 按鍵設定」的 RealTrainMod 分類裡修改。
 T|$(thing)號誌與 ATS$()：列車會讀取腳下軌道的號誌值。號誌是 1（停止）而列車還在跑時，約 5 秒（100 tick）內沒按 ATS 確認就會自動停車。\
 $(br2)號誌值怎麼來，請看$(l:signals/signals)號誌燈$(/l)。
 
-@entry trains/control_panel|2|rtm:item_motorman|控制面板與連結
+@entry trains/control_panel|2|rtm:motorman|控制面板與連結
 T|乘車時按$(item)物品欄鍵$()（E）打開$(item)控制面板$()，有玩家物品欄、設定、功能、編成四個分頁。\
 $(br2)$(thing)區塊讀取$()：在面板把「區塊讀取」設成 1～8，列車會讓周圍的區塊保持載入，離開很遠也會繼續跑；存檔重開後也一樣。
 T|$(thing)連結車廂$()：拿工作鐵撬點車廂一端的轉向架 → 連結模式；再點一次 → 列車以控制器 1 段自動往那頭前進去連結。點已經連結的一端 → 解聯。\
@@ -182,12 +182,12 @@ R|rtm:connector_in
 R|rtm:conector_out
 R|rtm:wire_pillor
 
-@entry signals/signals|1|rtm:installed_object{Damage:7}|號誌燈
+@entry signals/signals|1|rtm:istl_signal|號誌燈
 T|$(item)號誌燈$()透過$(l:signals/wiring)輸入端子$(/l)接收號誌值並顯示：$(li)1 停止$(li)2 警戒$(li)3 注意$(li)4 減速$(li)5 進行$(li)6 高速進行\
 $(br2)號誌值通常來自$(l:signals/detectors)列車感應器$(/l)或$(l:signals/converters)信號變換器$(/l)。
 R|rtm:signal
 
-@entry signals/detectors|2|rtm:installed_object{Damage:11}|列車感應器與 ATC
+@entry signals/detectors|2|rtm:istl_train_detector|列車感應器與 ATC
 T|$(item)列車感應器$()：放在軌道上，有列車在上面時輸出 1（停止），否則輸出 5（進行）。用線接到號誌燈的輸入端子，就是最簡單的閉塞。\
 $(br2)$(item)ATC$()：放在軌道上並接線，把收到的號誌值寫進下方（最多 8 格）的軌道，經過的列車就會讀到。不需要另外設定。
 R|rtm:train_detector
@@ -201,7 +201,7 @@ R|rtm:signal_converter_rs
 R|rtm:signal_converter_increment
 R|rtm:signal_converter_decrement
 
-@entry signals/crossing|4|rtm:installed_object{Damage:5}|遮斷器、止衝擋與標誌
+@entry signals/crossing|4|rtm:istl_crossing|遮斷器、止衝擋與標誌
 T|$(item)遮斷器$()：用紅石訊號控制；配合$(l:signals/detectors)列車感應器$(/l)和 Signal to RS 變換器，列車來時就會自動放下。\
 $(br2)$(item)止衝擋$()：放在軌道上，讓列車停下。$(br2)$(item)標誌$()：右鍵選圖案，用工作鐵撬調整位置。
 R|rtm:crossing_gate
@@ -209,7 +209,7 @@ R|rtm:bumping_post
 R|rtm:rail_road_sign
 
 # ---------------------------------------------------------------- 車站設施
-@entry station/turnstile|0|rtm:installed_object{Damage:12}|自動驗票機與車票
+@entry station/turnstile|0|rtm:istl_turnstile|自動驗票機與車票
 T|拿票右鍵$(item)自動驗票機$() → 閘門開啟約 1.5 秒。$(li)$(item)車票$()：進站時變成「已進站」，從閘門上方掉出來；出站時收走\
 $(li)$(item)回數票$()：每次進站扣 1 次，提示欄會顯示剩餘次數$(li)$(item)電子票卡$()：用不完，也不扣錢（沒有配方，創造模式取得）
 R|rtm:turnstile

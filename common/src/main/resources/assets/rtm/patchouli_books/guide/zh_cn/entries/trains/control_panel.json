@@ -1,6 +1,6 @@
 {
   "name": "控制面板与连挂",
-  "icon": "rtm:item_motorman",
+  "icon": "rtm:motorman",
   "category": "rtm:trains",
   "sortnum": 2,
   "pages": [

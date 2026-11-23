@@ -1,0 +1,24 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    " B   ",
+    " P   ",
+    " C   ",
+    "     ",
+    "     "
+  ],
+  "key": {
+    "B": {
+      "item": "rtm:bullet_rocket"
+    },
+    "C": {
+      "item": "rtm:case_rocket"
+    },
+    "P": {
+      "item": "rtm:small_gunpowder"
+    }
+  },
+  "result": {
+    "item": "rtm:ammo_rocket"
+  }
+}

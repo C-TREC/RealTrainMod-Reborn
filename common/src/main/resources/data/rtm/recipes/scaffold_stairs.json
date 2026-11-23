@@ -1,0 +1,17 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "  I",
+    " I ",
+    "I  "
+  ],
+  "key": {
+    "I": {
+      "item": "rtm:steel_sheet"
+    }
+  },
+  "result": {
+    "item": "rtm:scaffold_stairs",
+    "count": 6
+  }
+}

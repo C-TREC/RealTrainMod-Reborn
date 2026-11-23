@@ -1,0 +1,28 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "SFS",
+    "SRS",
+    "SRS"
+  ],
+  "key": {
+    "S": {
+      "item": "rtm:steel_sheet"
+    },
+    "F": [
+      {
+        "item": "rtm:ingot_steel"
+      },
+      {
+        "tag": "rtm:steel_ingots"
+      }
+    ],
+    "R": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "result": {
+    "item": "rtm:istl_turnstile",
+    "count": 2
+  }
+}

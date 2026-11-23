@@ -1,6 +1,6 @@
 {
   "name": "自動驗票機與車票",
-  "icon": "rtm:installed_object{Damage:12}",
+  "icon": "rtm:istl_turnstile",
   "category": "rtm:station",
   "sortnum": 0,
   "pages": [

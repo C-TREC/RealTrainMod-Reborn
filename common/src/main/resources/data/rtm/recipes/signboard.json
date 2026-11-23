@@ -1,0 +1,22 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "     ",
+    "SSSSS",
+    "SFFFS",
+    "SFFFS",
+    "SSSSS"
+  ],
+  "key": {
+    "F": {
+      "item": "rtm:istl_fluorescent"
+    },
+    "S": {
+      "item": "rtm:steel_sheet"
+    }
+  },
+  "result": {
+    "item": "rtm:istl_signboard",
+    "count": 2
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    " II  ",
+    "  I  ",
+    "  I  ",
+    "  I  ",
+    "  I  "
+  ],
+  "key": {
+    "I": [
+      {
+        "item": "rtm:ingot_steel"
+      },
+      {
+        "tag": "rtm:steel_ingots"
+      }
+    ]
+  },
+  "result": {
+    "item": "rtm:crowbar",
+    "nbt": "{Damage:0}"
+  }
+}

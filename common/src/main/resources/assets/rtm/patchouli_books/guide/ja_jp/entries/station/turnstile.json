@@ -1,6 +1,6 @@
 {
   "name": "改札機と切符",
-  "icon": "rtm:installed_object{Damage:12}",
+  "icon": "rtm:istl_turnstile",
   "category": "rtm:station",
   "sortnum": 0,
   "pages": [

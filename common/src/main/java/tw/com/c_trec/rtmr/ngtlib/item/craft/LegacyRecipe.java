@@ -13,9 +13,10 @@ import net.minecraft.world.item.crafting.CraftingRecipe;
 /**
  * port: the 1.12 {@code IRecipe} parts NGTLib recipes use (registry name, {@code getRecipeOutput}) on a 1.20 crafting
  * recipe. 1.12 registered {@link RecipeManager}'s recipes into the vanilla recipe registry (RegistryEvent.Register),
- * so they were found by the vanilla crafting table / player grid as well as the RTM workbench; the port adds them to
- * the vanilla {@link net.minecraft.world.item.crafting.RecipeManager} after each data pack (re)load
- * ({@code RecipeManagerMixin}) and syncs them to clients with their serializer like data pack recipes.
+ * so they were found by the vanilla crafting table / player grid as well as the RTM workbench. port: RTM's own recipes
+ * are data pack JSON ({@code data/rtm/recipes}, types rtm:shaped55 / rtm:repair); recipes other mods still add with
+ * {@link RecipeManager#addRecipe} are added to the vanilla {@link net.minecraft.world.item.crafting.RecipeManager}
+ * after each data pack (re)load ({@code RecipeManagerMixin}); both sync to clients with their serializer.
  */
 public abstract class LegacyRecipe implements CraftingRecipe {
     private ResourceLocation registryName;
@@ -46,13 +47,5 @@ public abstract class LegacyRecipe implements CraftingRecipe {
     @Override
     public CraftingBookCategory category() {
         return CraftingBookCategory.MISC;
-    }
-
-    /**
-     * Recipes of these types are created by code (RTMRecipe), not by data packs: a data pack recipe of this type is
-     * rejected with an error like any invalid recipe file (1.20.1 RecipeManager logs JsonParseExceptions and skips).
-     */
-    protected static com.google.gson.JsonParseException codeOnly(String type) {
-        return new com.google.gson.JsonParseException(type + " recipes are built into RTM and cannot be loaded from data packs");
     }
 }

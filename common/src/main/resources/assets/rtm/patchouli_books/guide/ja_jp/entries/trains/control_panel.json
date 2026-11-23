@@ -1,6 +1,6 @@
 {
   "name": "コントロールパネルと連結",
-  "icon": "rtm:item_motorman",
+  "icon": "rtm:motorman",
   "category": "rtm:trains",
   "sortnum": 2,
   "pages": [

@@ -117,14 +117,14 @@ public class ContainerRecipe extends LegacyContainer {
         }
     }
 
-    public static int getMaxScroll() {
-        List<LegacyRecipe> list = RecipeManager.INSTANCE.getRecipeList();
+    public static int getMaxScroll(Level world) {
+        List<LegacyRecipe> list = RecipeManager.INSTANCE.getRecipeList(world);
         int i0 = (int) Math.ceil((double) list.size() / 9.0D);//切り上げ
         return i0 - itemListHeight;
     }
 
     public void setItemList(int par1) {
-        List<LegacyRecipe> list = RecipeManager.INSTANCE.getRecipeList();
+        List<LegacyRecipe> list = RecipeManager.INSTANCE.getRecipeList(this.worldObj);
 
         for (int i = 0; i < itemListHeight; ++i) {
             for (int j = 0; j < 9; ++j) {

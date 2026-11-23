@@ -1,6 +1,8 @@
 {
+  "message.rtm.maintenance.no_mount": "這節車正在檢修（轉向架已分離或車體已頂起），不能上車",
   "message.rtm.paddle.status": "攪煉爐檢查 — 煙囪：%s、天花板：%s、焦炭：%s、熱源：%s",
   "message.rtm.paddle.low_temperature": "溫度不夠，還不能攪拌（目前 %s°，需要 1500°）",
+  "message.rtm.steelmaking_disabled": "RTM 本身的煉鋼已停用（鋼改由 %s 生產）",
   "rtm.packload.incomplete": "§e[RTM] 列車包載入不完全：%1$s 個追加包中有 %2$s 個模型無法載入，已略過。完整清單請到 logs/latest.log 搜尋「列車包載入不完全」。",
   "rtm.packload.low_memory": "§e[RTM] 記憶體不足以載入目前的列車包：遊戲最多只能使用 %1$s MB（-Xmx），建議 %2$s MB 以上。載入可能變慢或記憶體不足，請在啟動器調高最大記憶體（JVM 參數 -Xmx）。",
   "rtm.packload.throttled": "§e[RTM] 載入列車包時記憶體不足，已放慢載入（上限 %1$s MB）。請在啟動器調高最大記憶體（JVM 參數 -Xmx）以加快載入。",
@@ -71,4 +73,9 @@
   ,"item.rtm.guide": "RTM 指南"
   ,"rtm.guide.landing": "歡迎來到 $(item)RealTrainMod$()！從第一個鋼錠開始，煉鋼、做零件、鋪軌道，最後開著自己的列車出發吧。號誌、車站和追加包的玩法也都在這裡。$(br2)不知道從哪開始？先翻開「入門」。"
   ,"rtm.guide.also_crafting_table": "一般工作台也能做"
+  ,"tile.rtm:marker_diagonal.name": "鐵道標記 (斜向)"
+  ,"tile.rtm:marker_merged.name": "鐵道標記 (全方向)"
+  ,"tile.rtm:marker_switch_diagonal.name": "分叉標記 (斜向)"
+  ,"tile.rtm:marker_switch_merged.name": "分叉標記 (全方向)"
+  ,"tooltip.rtm.legacy_item": "舊物品 (%s)：放進物品欄後會變成新的物品"
 }

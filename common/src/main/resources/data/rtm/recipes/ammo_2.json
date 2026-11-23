@@ -1,0 +1,24 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    " B   ",
+    " PP  ",
+    " C   ",
+    "     ",
+    "     "
+  ],
+  "key": {
+    "B": {
+      "item": "rtm:bullet_rifle_7_62mm"
+    },
+    "C": {
+      "item": "rtm:case_rifle_7_62mm"
+    },
+    "P": {
+      "item": "rtm:small_gunpowder"
+    }
+  },
+  "result": {
+    "item": "rtm:ammo_rifle_7_62mm"
+  }
+}

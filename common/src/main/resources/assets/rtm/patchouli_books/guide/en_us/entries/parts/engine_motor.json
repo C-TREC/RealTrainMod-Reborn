@@ -1,6 +1,6 @@
 {
   "name": "Engines, Wire and Motors",
-  "icon": "rtm:material{Damage:3}",
+  "icon": "rtm:motor",
   "category": "rtm:parts",
   "sortnum": 2,
   "pages": [

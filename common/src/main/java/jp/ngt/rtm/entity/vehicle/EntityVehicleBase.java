@@ -744,7 +744,8 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
         this.floorLoaded = true;
         for (int i = 0; i < set.getConfig().getSlotPos().length; ++i) {
             float[] fa = set.getConfig().getSlotPos()[i];
-            EntityFloor floor = new EntityFloor(this.level(), this, new float[]{fa[0], fa[1] + this.getVehicleYOffset(), fa[2]}, (byte) fa[3]);
+            // port addition: without the add-on lift offset (EntityVehiclePart#updatePartPos adds it; 0 = as before)
+            EntityFloor floor = new EntityFloor(this.level(), this, new float[]{fa[0], fa[1] + (this.getVehicleYOffset() - this.getLiftOffset()), fa[2]}, (byte) fa[3]);
             if (this.level().addFreshEntity(floor)) {
                 this.vehicleFloors.add(floor);
             } else {
@@ -831,7 +832,31 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
     }
 
     public byte getVehicleState(TrainStateType type) {
-        return type.clap((byte) this.getResourceState().getDataMap().getInt(type.toString()), this);
+        byte state = type.clap((byte) this.getResourceState().getDataMap().getInt(type.toString()), this);
+        if (state != 0 && (type == TrainStateType.Light || type == TrainStateType.InteriorLight) && this.isLightPowerCut()) {
+            // port addition (TrainPowerHooks): without control power the lights read as off (renderers and pack
+            // scripts); the switch position itself is kept and comes back with the power
+            return 0;
+        }
+        return state;
+    }
+
+    /** port addition (TrainPowerHooks): true = an add-on cut the control power (lights off); trains override it */
+    protected boolean isLightPowerCut() {
+        return false;
+    }
+
+    /** port addition (BogieMaintenance): the add-on lift offset of the body, included in getVehicleYOffset; trains override it */
+    public float getLiftOffset() {
+        return 0.0F;
+    }
+
+    /**
+     * port addition: the render Y offset of the body for a frame (EntityTrainBase interpolates the add-on lift offset);
+     * the default is {@link #getVehicleYOffset}
+     */
+    public float getRenderYOffset(float partialTicks) {
+        return this.getVehicleYOffset();
     }
 
     public void setVehicleState(TrainStateType type, byte data) {

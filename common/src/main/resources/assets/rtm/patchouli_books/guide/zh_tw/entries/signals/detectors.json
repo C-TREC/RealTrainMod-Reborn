@@ -1,6 +1,6 @@
 {
   "name": "列車感應器與 ATC",
-  "icon": "rtm:installed_object{Damage:11}",
+  "icon": "rtm:istl_train_detector",
   "category": "rtm:signals",
   "sortnum": 2,
   "pages": [

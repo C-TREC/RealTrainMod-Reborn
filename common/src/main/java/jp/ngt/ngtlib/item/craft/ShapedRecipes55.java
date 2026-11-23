@@ -28,10 +28,23 @@ import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.TagParser;
+import net.minecraft.util.GsonHelper;
+
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
 
 /**
- * 1.12 5x5 shaped recipe. It also matches in smaller grids (the vanilla crafting table, the player's 2x2 grid) when
+ * 1.12 5x5 shaped recipe ({@code "type": "rtm:shaped55"}; RTM's own are data pack JSON, see {@link #fromJson}). It also matches in smaller grids (the vanilla crafting table, the player's 2x2 grid) when
  * its pattern fits, as in 1.12 where it was in the vanilla recipe registry.
  * port: the cells are {@link LegacyIngredient}s (1.12: ItemStack + Forge ore dictionary, see there).
  */
@@ -39,7 +52,7 @@ public class ShapedRecipes55 extends LegacyRecipe {
     public static final RecipeSerializer<ShapedRecipes55> SERIALIZER = new RecipeSerializer<>() {
         @Override
         public ShapedRecipes55 fromJson(net.minecraft.resources.ResourceLocation id, com.google.gson.JsonObject json) {
-            throw codeOnly("rtm:shaped55");
+            return (ShapedRecipes55) ShapedRecipes55.fromJson(json).setRegistryName(id);
         }
 
         @Override
@@ -72,6 +85,9 @@ public class ShapedRecipes55 extends LegacyRecipe {
     private final int recipeHeight;
     private final LegacyIngredient[] recipeItems;
     private final ItemStack recipeOutput;
+    /** port: the pattern rows and key of {@link RecipeManager#addRecipe} / the JSON (data export), null if unknown */
+    private String[] sourcePattern;
+    private Map<Character, LegacyIngredient> sourceKey;
 
     public ShapedRecipes55(int width, int height, ItemStack[] items, ItemStack output) {
         this(width, height, Arrays.stream(items).map(LegacyIngredient::of).toArray(LegacyIngredient[]::new), output);
@@ -82,6 +98,141 @@ public class ShapedRecipes55 extends LegacyRecipe {
         this.recipeHeight = height;
         this.recipeItems = items;
         this.recipeOutput = output;
+    }
+
+    /** port: remembers the pattern and key it was made from (written back by {@link #toJson}) */
+    public ShapedRecipes55 setSource(String[] pattern, Map<Character, LegacyIngredient> key) {
+        this.sourcePattern = pattern.clone();
+        this.sourceKey = new LinkedHashMap<>(key);
+        return this;
+    }
+
+    /**
+     * Data pack format (port):
+     * <pre>{"type": "rtm:shaped55", "pattern": ["SSS", "S S"], "key": {"S": {"item": "rtm:steel_sheet"}},
+     *  "result": {"item": id, "count": n, "nbt": "{SNBT}" or object}}</pre>
+     * The pattern is 1-5 rows of 1-5 characters, all rows of one width; it is <b>not</b> trimmed: blank rows / columns
+     * are part of the size and so limit where the pattern fits in the 5x5 grid (1.12 placement, plain or mirrored).
+     * {@code ' '} is an empty cell; every other character must be in {@code key} and every key must be used (unlike
+     * 1.12 code recipes, where an undefined character silently meant empty). Key values: {@link LegacyIngredient#fromJson}.
+     */
+    public static ShapedRecipes55 fromJson(JsonObject json) {
+        JsonArray rows = GsonHelper.getAsJsonArray(json, "pattern");
+        if (rows.isEmpty() || rows.size() > 5) {
+            throw new JsonParseException("Invalid pattern: 1 to 5 rows");
+        }
+        String[] pattern = new String[rows.size()];
+        for (int i = 0; i < pattern.length; ++i) {
+            pattern[i] = GsonHelper.convertToString(rows.get(i), "pattern[" + i + "]");
+            if (pattern[i].isEmpty() || pattern[i].length() > 5) {
+                throw new JsonParseException("Invalid pattern: 1 to 5 columns");
+            }
+            if (pattern[i].length() != pattern[0].length()) {
+                throw new JsonParseException("Invalid pattern: each row must be the same width");
+            }
+        }
+        Map<Character, LegacyIngredient> key = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonElement> e : GsonHelper.getAsJsonObject(json, "key").entrySet()) {
+            if (e.getKey().length() != 1) {
+                throw new JsonParseException("Invalid key entry: '" + e.getKey() + "' is an invalid symbol (must be 1 character only).");
+            }
+            if (" ".equals(e.getKey())) {
+                throw new JsonParseException("Invalid key entry: ' ' is a reserved symbol.");
+            }
+            key.put(e.getKey().charAt(0), LegacyIngredient.fromJson(e.getValue()));
+        }
+        int w = pattern[0].length();
+        int h = pattern.length;
+        LegacyIngredient[] cells = new LegacyIngredient[w * h];
+        Set<Character> unused = new HashSet<>(key.keySet());
+        for (int i = 0; i < cells.length; ++i) {
+            char c = pattern[i / w].charAt(i % w);
+            if (c == ' ') {
+                cells[i] = LegacyIngredient.EMPTY;
+                continue;
+            }
+            LegacyIngredient ingredient = key.get(c);
+            if (ingredient == null) {
+                throw new JsonParseException("Pattern references symbol '" + c + "' but it's not defined in the key");
+            }
+            unused.remove(c);
+            cells[i] = ingredient;
+        }
+        if (!unused.isEmpty()) {
+            throw new JsonParseException("Key defines symbols that aren't used in pattern: " + unused);
+        }
+        return new ShapedRecipes55(w, h, cells, resultFromJson(GsonHelper.getAsJsonObject(json, "result"))).setSource(pattern, key);
+    }
+
+    /** {"item", "count" (default 1), "nbt" (optional: SNBT string or JSON object)} */
+    public static ItemStack resultFromJson(JsonObject json) {
+        ItemStack stack = new ItemStack(LegacyIngredient.itemFromJson(json, "item"), GsonHelper.getAsInt(json, "count", 1));
+        if (json.has("nbt")) {
+            JsonElement nbt = json.get("nbt");
+            try {
+                stack.setTag(TagParser.parseTag(nbt.isJsonObject() ? nbt.toString() : GsonHelper.convertToString(nbt, "nbt")));
+            } catch (CommandSyntaxException e) {
+                throw new JsonParseException("Invalid nbt tag: " + e.getMessage());
+            }
+        }
+        return stack;
+    }
+
+    public static JsonObject resultToJson(ItemStack stack) {
+        JsonObject o = new JsonObject();
+        o.addProperty("item", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+        if (stack.getCount() != 1) {
+            o.addProperty("count", stack.getCount());
+        }
+        if (stack.getTag() != null && !stack.getTag().isEmpty()) {
+            o.addProperty("nbt", stack.getTag().toString());
+        }
+        return o;
+    }
+
+    /**
+     * port (data export): this recipe as rtm:shaped55 JSON with the pattern / key it was made from as they are (an
+     * undefined character or an unused key of a code recipe is written as it is and makes the JSON invalid on purpose)
+     */
+    public JsonObject toJson() {
+        JsonObject o = new JsonObject();
+        o.addProperty("type", "rtm:shaped55");
+        JsonArray rows = new JsonArray();
+        JsonObject key = new JsonObject();
+        if (this.sourcePattern != null) {
+            for (String row : this.sourcePattern) {
+                rows.add(row);
+            }
+            for (Map.Entry<Character, LegacyIngredient> e : this.sourceKey.entrySet()) {
+                key.add(String.valueOf(e.getKey()), e.getValue() == null ? com.google.gson.JsonNull.INSTANCE : e.getValue().toJson());
+            }
+        } else {
+            // no source: one symbol per distinct cell
+            Map<String, Character> symbols = new LinkedHashMap<>();
+            for (int y = 0; y < this.recipeHeight; ++y) {
+                StringBuilder row = new StringBuilder();
+                for (int x = 0; x < this.recipeWidth; ++x) {
+                    LegacyIngredient cell = this.recipeItems[x + y * this.recipeWidth];
+                    if (cell.isEmpty()) {
+                        row.append(' ');
+                        continue;
+                    }
+                    String json = cell.toJson().toString();
+                    Character c = symbols.get(json);
+                    if (c == null) {
+                        c = (char) ('A' + symbols.size());
+                        symbols.put(json, c);
+                        key.add(String.valueOf(c), cell.toJson());
+                    }
+                    row.append(c);
+                }
+                rows.add(row.toString());
+            }
+        }
+        o.add("pattern", rows);
+        o.add("key", key);
+        o.add("result", resultToJson(this.recipeOutput));
+        return o;
     }
 
     @Override

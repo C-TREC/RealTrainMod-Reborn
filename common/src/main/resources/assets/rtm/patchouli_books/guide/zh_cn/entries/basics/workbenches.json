@@ -6,7 +6,7 @@
   "pages": [
     {"type": "patchouli:text", "text": "RTM 的配方大多是 $(item)5×5$() 的，要用专门的工作台：$(li)$(item)RTM专用工作台$()：5×5 合成格，铁轨以外的 RTM 配方都在这里做$(li)$(item)铁轨工作台$()：专门做$(l:rails/laying)铁轨$(/l)，可以选铁轨模型和道砟$(br2)图案不超过 3×3 的 RTM 配方，普通工作台也能做（配方页下方会注明）。"},
     {"type": "rtm:recipe55", "recipe": "rtm:rtm_work_bench"},
-    {"type": "patchouli:text", "text": "RTM专用工作台只要把一个工作台放在合成格中央就能做，不需要钢。不过里面的配方几乎都要钢锭，所以下一步是$(l:steel/overview)炼钢$(/l)。$(br2)铁轨工作台要用钢锭和$(l:parts/steel_sheet)钢板$(/l)做，等有了钢再来。"},
+    {"type": "patchouli:text", "text": "RTM专用工作台要用 8 个钢锭围住一个工作台来做，所以要先$(l:steel/overview)炼钢$(/l)。炼钢用的工具和方块都是 3×3 以内的配方，普通工作台就能做。$(br2)铁轨工作台要用钢锭和$(l:parts/steel_sheet)钢板$(/l)做，等有了钢再来。"},
     {"type": "rtm:recipe55", "recipe": "rtm:rail_work_bench"}
   ]
 }

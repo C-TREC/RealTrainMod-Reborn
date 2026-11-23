@@ -45,6 +45,12 @@ public final class RTMEventHandler {
         tw.com.c_trec.rtmr.devtest.SelfTestChain.add("minitest", Boolean.getBoolean("rtm.minitest"), tw.com.c_trec.rtmr.MiniTagsServerSelfTest.class, tw.com.c_trec.rtmr.MiniTagsServerSelfTest::register);
         // dev-only: -PrtmSurvivaltest
         tw.com.c_trec.rtmr.devtest.SelfTestChain.add("survivaltest", Boolean.getBoolean("rtm.survivaltest"), tw.com.c_trec.rtmr.SurvivalServerSelfTest.class, tw.com.c_trec.rtmr.SurvivalServerSelfTest::register);
+        // dev-only: -PrtmFlattentest (item flattening)
+        tw.com.c_trec.rtmr.devtest.SelfTestChain.add("flattentest", Boolean.getBoolean("rtm.flattentest"), tw.com.c_trec.rtmr.item.flattening.FlatteningServerSelfTest.class, tw.com.c_trec.rtmr.item.flattening.FlatteningServerSelfTest::register);
+        // dev-only: -PrtmTmhookstest (add-on extension points for TrainMaintenance)
+        tw.com.c_trec.rtmr.devtest.SelfTestChain.add("tmhookstest", Boolean.getBoolean("rtm.tmhookstest"), tw.com.c_trec.rtmr.TmHooksServerSelfTest.class, tw.com.c_trec.rtmr.TmHooksServerSelfTest::register);
+        // dev-only: -PrtmRaillayertest (add-on rail layer for TrainMaintenance)
+        tw.com.c_trec.rtmr.devtest.SelfTestChain.add("raillayertest", Boolean.getBoolean("rtm.raillayertest"), tw.com.c_trec.rtmr.RailLayerServerSelfTest.class, tw.com.c_trec.rtmr.RailLayerServerSelfTest::register);
         // dev-only: -PrtmSectest
         tw.com.c_trec.rtmr.devtest.SelfTestChain.add("sectest", Boolean.getBoolean("rtm.sectest"), tw.com.c_trec.rtmr.SecurityServerSelfTest.class, tw.com.c_trec.rtmr.SecurityServerSelfTest::register);
     }

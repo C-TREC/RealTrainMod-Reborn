@@ -1,0 +1,31 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    " SS  ",
+    "SSSS ",
+    " M II",
+    "     ",
+    "     "
+  ],
+  "key": {
+    "S": {
+      "item": "rtm:steel_sheet"
+    },
+    "I": [
+      {
+        "item": "rtm:ingot_steel"
+      },
+      {
+        "tag": "rtm:steel_ingots"
+      }
+    ],
+    "M": {
+      "item": "rtm:magazine_sr",
+      "damage": 0
+    }
+  },
+  "result": {
+    "item": "rtm:sniper_rifle",
+    "nbt": "{Damage:0}"
+  }
+}

@@ -45,7 +45,9 @@ public class BlockMechanism extends BlockContainerCustom {
     @Override
     public boolean onBlockActivated(BlockArgHolder holder, float hitX, float hitY, float hitZ) {
         Item item = holder.getPlayer().getMainHandItem().getItem();
-        if (item != RTMItem.installedObject && item != RTMItem.itemVehicle) {
+        // port (item flattening): any installed object / vehicle kind (1.12: the item, any meta)
+        if (!tw.com.c_trec.rtmr.item.flattening.ItemFlattening.sameFamily(item, RTMItem.installedObject)
+                && !tw.com.c_trec.rtmr.item.flattening.ItemFlattening.sameFamily(item, RTMItem.itemVehicle)) {
             BlockEntity tileEntity = holder.getWorld().getBlockEntity(holder.getBlockPos());
             if (tileEntity instanceof TileEntityMechanism) {
                 ((TileEntityMechanism) tileEntity).onRightClick(holder.getPlayer());

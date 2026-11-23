@@ -1,0 +1,19 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "SSS",
+    "SMS",
+    "SSS"
+  ],
+  "key": {
+    "S": {
+      "item": "rtm:steel_material"
+    },
+    "M": {
+      "item": "rtm:motor"
+    }
+  },
+  "result": {
+    "item": "rtm:moving_machine"
+  }
+}

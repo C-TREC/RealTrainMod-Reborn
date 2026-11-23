@@ -32,6 +32,11 @@ public class ItemBlockMarker extends ItemColoredBlock {
         super(block);
     }
 
+    /** port (item flattening): the diagonal / merged marker items, see ItemColoredBlock#ItemColoredBlock(Block, boolean) */
+    public ItemBlockMarker(Block block, boolean extraKind) {
+        super(block, extraKind);
+    }
+
     @Override
     public InteractionResultHolder<ItemStack> use(Level world, Player player, InteractionHand hand) {
         ItemStack itemStack = player.getItemInHand(hand);

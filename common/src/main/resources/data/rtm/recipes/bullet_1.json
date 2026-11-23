@@ -1,0 +1,22 @@
+{
+  "type": "rtm:shaped55",
+  "pattern": [
+    "  S  ",
+    " STS ",
+    "SSTSS",
+    "SSTSS",
+    "SSSSS"
+  ],
+  "key": {
+    "S": {
+      "item": "rtm:steel_sheet"
+    },
+    "T": {
+      "item": "minecraft:tnt"
+    }
+  },
+  "result": {
+    "item": "rtm:bullet_cannon_40cm",
+    "count": 3
+  }
+}

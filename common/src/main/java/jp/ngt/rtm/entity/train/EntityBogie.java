@@ -73,6 +73,14 @@ public final class EntityBogie extends Entity implements Lockable, IChunkLoader 
     private int prevChunkCoordZ = Integer.MIN_VALUE;
     public static final EntityDataAccessor<Integer> TRAIN_ID = SynchedEntityData.<Integer>defineId(EntityBogie.class, EntityDataSerializers.INT);
     public static final EntityDataAccessor<Byte> BOGIE_STATE = SynchedEntityData.<Byte>defineId(EntityBogie.class, EntityDataSerializers.BYTE);
+    /**
+     * port addition (add-on extension point, see {@link tw.com.c_trec.rtmr.api.train.BogieMaintenance}): true while the
+     * bogie is detached from its car's body (the car no longer moves it; it stays where it is). Always false unless an
+     * add-on detaches it.
+     */
+    public static final EntityDataAccessor<Boolean> DETACHED = SynchedEntityData.<Boolean>defineId(EntityBogie.class, EntityDataSerializers.BOOLEAN);
+    /** port addition (detached bogie, server): fastest push by entities per tick along the rail (blocks) */
+    private static final double MAX_PUSH_PER_TICK = 0.04D;
 
     private EntityTrainBase parentTrain;
     public boolean isActivated = false;
@@ -98,6 +106,11 @@ public final class EntityBogie extends Entity implements Lockable, IChunkLoader 
     private int carPosRotationInc;
     @Environment(EnvType.CLIENT)
     private float carYaw, carPitch, carRoll;
+    /** port addition (detached bogie, client): the position target of {@link #lerpTo} and its remaining steps */
+    private double detachedX, detachedY, detachedZ;
+    private int detachedPosInc;
+    /** port addition (detached bogie, server): the pushes of entities this tick (see {@link #push(double, double, double)}) */
+    private double pushX, pushZ;
 
     /** 1.12 Entity#setSize (width, height) */
     private EntityDimensions legacySize;
@@ -136,6 +149,95 @@ public final class EntityBogie extends Entity implements Lockable, IChunkLoader 
     protected void defineSynchedData() {
         this.entityData.define(TRAIN_ID, Integer.valueOf(0));
         this.entityData.define(BOGIE_STATE, Byte.valueOf((byte) 0));
+        this.entityData.define(DETACHED, Boolean.FALSE);
+    }
+
+    /**
+     * port addition (add-on extension point, see {@link tw.com.c_trec.rtmr.api.train.BogieMaintenance}): the bogie is
+     * detached from its car's body
+     */
+    public boolean isDetached() {
+        return this.getEntityData().get(DETACHED);
+    }
+
+    /** port addition (server, used by BogieMaintenance / BogieController): see {@link #isDetached} */
+    public void setDetached(boolean detached) {
+        this.getEntityData().set(DETACHED, detached);
+        this.pushX = this.pushZ = 0.0D;
+        this.prevPosIndex = -1;
+    }
+
+    /**
+     * port addition (server, used by BogieMaintenance when a bogie is attached to another car's slot): this bogie now
+     * belongs to that car and slot
+     */
+    public void rebind(EntityTrainBase train, int bogieId) {
+        this.parentTrain = train;
+        this.setTrain(train);
+        this.setBogieId(bogieId);
+        this.prevPosIndex = -1;
+    }
+
+    /**
+     * port addition (server, detached bogie): moves the bogie along the rail under it by {@code distance} blocks
+     * (positive = the rail's own direction at the bogie, {@link RailMap#getRailRotation}), onto the next rail past the
+     * end of this one. The bogie keeps its orientation along the rail.
+     *
+     * @return false when there is no rail under the bogie or at the target (the bogie does not move)
+     */
+    public boolean moveAlongRail(double distance) {
+        float railYaw = this.getRailYawHere();
+        if (Float.isNaN(railYaw)) {
+            return false;
+        }
+        double tx = this.getX() + (double) NGTMath.sin(railYaw) * distance;
+        double tz = this.getZ() + (double) NGTMath.cos(railYaw) * distance;
+        if (!this.resetRailObj(tx, this.getY(), tz)) {
+            return false;
+        }
+        RailMap rm = this.currentRailMap;
+        int index = rm.getNearlestPoint(this.split, tx, tz);
+        double[] posZX = rm.getRailPos(this.split, index);
+        double py = rm.getRailHeight(this.split, index) + this.getYOffset();
+        float yawHere = NGTMath.wrapAngle(rm.getRailRotation(this.split, index));
+        float yaw = fixBogieYaw(this.getYRot(), yawHere);
+        float pitch = fixBogiePitch(rm.getRailPitch(this.split, index), yawHere, yaw);
+        float cant = rm.getCant(this.split, index);
+        if (Math.abs(NGTMath.wrapAngle(yawHere - yaw)) > 90.0F) {
+            cant *= -1.0F;
+        }
+        this.placeAt(posZX[1], py, posZX[0], yaw, pitch);
+        this.rotationRoll = cant;
+        return true;
+    }
+
+    /**
+     * port addition (server): the direction of the rail under the bogie (degrees, the RTM yaw of
+     * {@link RailMap#getRailRotation}), NaN without a rail
+     */
+    public float getRailYawHere() {
+        if (!this.resetRailObj(this.getX(), this.getY(), this.getZ())) {
+            return Float.NaN;
+        }
+        int index = this.currentRailMap.getNearlestPoint(this.split, this.getX(), this.getZ());
+        return NGTMath.wrapAngle(this.currentRailMap.getRailRotation(this.split, index));
+    }
+
+    /**
+     * port addition (server, used by BogieMaintenance): places the bogie at a position / rotation (a detached bogie, or
+     * a bogie being attached to its slot); the next movement searches the rail again
+     */
+    public void placeAt(double x, double y, double z, float yaw, float pitch) {
+        this.setPos(x, y, z);
+        this.setRotation(yaw, pitch);
+        this.movingYaw = NGTMath.wrapAngle(yaw + (this.isFront() ? 0.0F : 180.0F));
+        this.prevPosIndex = -1;
+    }
+
+    @Override
+    public boolean isPushable() {
+        // port addition: a detached bogie can be pushed along the rail by players (1.12 / attached: not pushable)
+        return !this.isRemoved() && this.isDetached();
     }
 
     @Override
@@ -413,6 +515,9 @@ public final class EntityBogie extends Entity implements Lockable, IChunkLoader 
             } else {
                 this.resetRailObj(this.getX(), this.getY(), this.getZ());
             }
+            if (this.pushX != 0.0D || this.pushZ != 0.0D) {
+                this.applyPush();
+            }
         }
 
         ++this.existCount;
@@ -420,6 +525,24 @@ public final class EntityBogie extends Entity implements Lockable, IChunkLoader 
             if (!this.level().isClientSide) {
                 this.setDead();
             }
+        }
+    }
+
+    /** port addition (server, detached bogie): the pushes of this tick, along the rail, at most MAX_PUSH_PER_TICK */
+    private void applyPush() {
+        double px = this.pushX, pz = this.pushZ;
+        this.pushX = this.pushZ = 0.0D;
+        if (!this.isDetached()) {
+            return;
+        }
+        float railYaw = this.getRailYawHere();
+        if (Float.isNaN(railYaw)) {
+            return;
+        }
+        double along = px * NGTMath.sin(railYaw) + pz * NGTMath.cos(railYaw);
+        along = Math.max(-MAX_PUSH_PER_TICK, Math.min(MAX_PUSH_PER_TICK, along));
+        if (Math.abs(along) > 1.0E-4D) {
+            this.moveAlongRail(along);
         }
     }
 
@@ -473,7 +596,15 @@ public final class EntityBogie extends Entity implements Lockable, IChunkLoader 
         }
 
         EntityTrainBase train = this.getTrain();
-        if (train != null) {
+        if (this.isDetached()) {
+            // port addition: a detached bogie does not follow its car; its own position from the server (lerpTo)
+            if (this.detachedPosInc > 0) {
+                double d = 1.0D / (double) this.detachedPosInc;
+                this.setPos(this.getX() + (this.detachedX - this.getX()) * d, this.getY() + (this.detachedY - this.getY()) * d,
+                        this.getZ() + (this.detachedZ - this.getZ()) * d);
+                --this.detachedPosInc;
+            }
+        } else if (train != null) {
             float[][] pos = train.getResourceState().getResourceSet().getConfig().getBogiePos();
             int bogieIndex = this.getBogieId();
             Vec3 v31 = PooledVec3.create(pos[bogieIndex][0], pos[bogieIndex][1], pos[bogieIndex][2]);
@@ -552,6 +683,10 @@ public final class EntityBogie extends Entity implements Lockable, IChunkLoader 
         EntityTrainBase train = this.getTrain();
         EntityTrainBase train2 = bogie.getTrain();
 
+        if (this.isDetached() || bogie.isDetached()) {
+            // port addition: a detached bogie neither couples nor bumps (it is not part of a running car)
+            return false;
+        }
         if (train2 != null && !train.equals(train2)) {
             if (train.getFormation() != null && train.getFormation().containBogie(bogie)) {
                 return false;
@@ -634,6 +769,11 @@ public final class EntityBogie extends Entity implements Lockable, IChunkLoader 
             this.carPosRotationInc = par9;
             this.carYaw = par7;
             this.carPitch = par8;
+            // port addition: the position, used by a detached bogie (which does not follow its car)
+            this.detachedX = par1;
+            this.detachedY = par3;
+            this.detachedZ = par5;
+            this.detachedPosInc = par9;
         }
     }
 
@@ -653,11 +793,21 @@ public final class EntityBogie extends Entity implements Lockable, IChunkLoader 
 
     @Override
     public void push(double par1, double par3, double par5) {
-        // 1.12 addVelocity: empty
+        // 1.12 addVelocity: empty. port addition: a detached bogie collects the pushes of this tick (server), moved
+        // along the rail in onUpdate
+        if (!this.level().isClientSide && this.isDetached()) {
+            this.pushX += par1;
+            this.pushZ += par5;
+        }
     }
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
+        // port addition: add-on interaction handlers first (none registered: unchanged)
+        InteractionResult hooked = tw.com.c_trec.rtmr.api.train.TrainEvents.fireInteract(player, hand, this.getTrain(), this);
+        if (hooked != InteractionResult.PASS) {
+            return hooked;
+        }
         // 1.12 processInitialInteract true: handled (no arm swing) -> CONSUME
         return this.processInitialInteract(player, hand) ? InteractionResult.CONSUME : InteractionResult.PASS;
     }
@@ -666,6 +816,12 @@ public final class EntityBogie extends Entity implements Lockable, IChunkLoader 
      * 1.12 Entity#processInitialInteract
      */
     public boolean processInitialInteract(Player player, InteractionHand hand) {
+        if (this.isDetached()) {
+            // port addition (BogieMaintenance): a detached bogie is no longer part of its car's body - a click is not
+            // forwarded to the car (no driver seat, coupling, model GUI); add-ons handle it in TrainEvents#onInteract.
+            // Without an add-on no bogie is ever detached: unchanged.
+            return true;
+        }
         if (this.getTrain() != null) {
             if (player.isShiftKeyDown()) {
                 if (player.level().isClientSide) {
@@ -690,6 +846,10 @@ public final class EntityBogie extends Entity implements Lockable, IChunkLoader 
     }
 
     public EntityTrainBase getTrain() {
+        if (this.parentTrain != null && this.level().isClientSide && this.parentTrain.getId() != this.getEntityData().get(TRAIN_ID)) {
+            // port addition: on the client, a bogie that BogieMaintenance attached to another car
+            this.parentTrain = null;
+        }
         if (this.parentTrain == null || this.parentTrain.isRemoved()) {
             int id = this.getEntityData().get(TRAIN_ID);
             Entity entity = this.level().getEntity(id);

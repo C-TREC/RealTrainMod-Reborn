@@ -1,6 +1,6 @@
 {
   "name": "Parts",
   "description": "Steel sheets, shafts, wheels, engines, motors and bogies.",
-  "icon": "rtm:material{Damage:8}",
+  "icon": "rtm:steel_sheet",
   "sortnum": 2
 }

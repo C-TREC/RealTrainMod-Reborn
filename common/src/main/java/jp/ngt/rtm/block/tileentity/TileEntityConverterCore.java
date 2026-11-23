@@ -81,7 +81,8 @@ public class TileEntityConverterCore extends TileEntityConverter {
         this.powered = false;
         this.prevMode = this.mode;
 
-        if (!this.prevPowered && this.pitch == 0.0F) {
+        // port addition (RtmSteelmaking): with RTM's steelmaking disabled by an add-on, no pig iron is taken in, no reaction
+        if (!this.prevPowered && this.pitch == 0.0F && tw.com.c_trec.rtmr.api.RtmSteelmaking.isEnabled()) {
             int x = this.getX();
             int y = this.getY();
             int z = this.getZ();
