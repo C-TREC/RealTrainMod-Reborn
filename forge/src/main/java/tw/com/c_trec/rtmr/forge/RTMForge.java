@@ -67,7 +67,10 @@ public final class RTMForge {
                 fr.unfreeze();
                 close.add(fr::freeze);
             }
-            if (r instanceof net.minecraft.core.MappedRegistry<?> m) {
+            // only a registry that is frozen now is unfrozen and frozen again: during mod construction Forge has the
+            // vanilla registries open already, and other mods (AE2, ...) hold intrusive holders of blocks they register
+            // later in RegisterEvent, so freezing such a registry here fails ("Some intrusive holders were not registered")
+            if (r instanceof net.minecraft.core.MappedRegistry<?> m && isFrozen(m)) {
                 m.unfreeze();
                 close.add(() -> {
                     try {
@@ -80,6 +83,31 @@ public final class RTMForge {
             }
         }
         return () -> close.forEach(Runnable::run);
+    }
+
+    private static java.lang.reflect.Field frozenField;
+
+    /** MappedRegistry#frozen (the only boolean instance field; no getter, SRG name in production); unreadable: true = as before */
+    private static boolean isFrozen(net.minecraft.core.MappedRegistry<?> m) {
+        try {
+            java.lang.reflect.Field f = frozenField;
+            if (f == null) {
+                for (java.lang.reflect.Field c : net.minecraft.core.MappedRegistry.class.getDeclaredFields()) {
+                    if (c.getType() == boolean.class && !java.lang.reflect.Modifier.isStatic(c.getModifiers())) {
+                        c.setAccessible(true);
+                        f = c;
+                        break;
+                    }
+                }
+                if (f == null) {
+                    return true;
+                }
+                frozenField = f;
+            }
+            return f.getBoolean(m);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return true;
+        }
     }
 
     private static String unregisteredHolders(net.minecraft.core.MappedRegistry<?> m) {
