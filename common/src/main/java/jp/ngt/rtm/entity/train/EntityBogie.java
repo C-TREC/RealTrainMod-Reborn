@@ -850,18 +850,28 @@ public final class EntityBogie extends Entity implements Lockable, IChunkLoader 
             // port addition: on the client, a bogie that BogieMaintenance attached to another car
             this.parentTrain = null;
         }
-        if (this.parentTrain == null || this.parentTrain.isRemoved()) {
+        if (this.parentTrain == null || isDead(this.parentTrain)) {
             int id = this.getEntityData().get(TRAIN_ID);
             Entity entity = this.level().getEntity(id);
             if (entity instanceof EntityTrainBase) {
                 this.parentTrain = (EntityTrainBase) entity;
             }
 
-            if (this.parentTrain == null || this.parentTrain.isRemoved()) {
+            if (this.parentTrain == null || isDead(this.parentTrain)) {
                 return null;
             }
         }
         return this.parentTrain;
+    }
+
+    /**
+     * 1.12 Entity#isDead: a car that left the level with its chunk (UNLOADED_*) was not dead in 1.12 and stays the
+     * train of its bogies (its formation keeps moving it, as in 1.12; with isRemoved() the bogies of an unloaded car of
+     * a running formation had no train: "Ticking entity" NPE in collideWithBogie)
+     */
+    private static boolean isDead(Entity entity) {
+        Entity.RemovalReason reason = entity.getRemovalReason();
+        return reason != null && reason != Entity.RemovalReason.UNLOADED_TO_CHUNK && reason != Entity.RemovalReason.UNLOADED_WITH_PLAYER;
     }
 
     private byte getBogieState() {
