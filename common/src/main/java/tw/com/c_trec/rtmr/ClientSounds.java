@@ -3,10 +3,8 @@ package tw.com.c_trec.rtmr;
 import jp.ngt.rtm.ClientProxy;
 
 import jp.apple.appleextended.config.AppleConfig;
-import jp.apple.appleextended.train.render.TrainBodySway;
 import jp.ngt.ngtlib.sound.MovingSoundCustom;
 import jp.ngt.ngtlib.util.NGTUtilClient;
-import jp.ngt.rtm.entity.train.EntityBogie;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import jp.ngt.rtm.entity.vehicle.IUpdateVehicle;
@@ -36,9 +34,6 @@ public final class ClientSounds {
     }
 
     public static void playSound(Entity entity, String sound, float vol, float pitch) {
-        if (entity instanceof EntityBogie && isJointSound(sound)) {
-            TrainBodySway.onJoint((EntityBogie) entity);
-        }
         MovingSoundCustom ms = MovingSoundMaker.create(entity, sound, false);
         if (ms != null) {
             ms.setSoundRange(AppleConfig.hornSoundRange);
@@ -53,8 +48,4 @@ public final class ClientSounds {
         }
     }
 
-    private static boolean isJointSound(String sound) {
-        return "rtm:sounds/train/joint.ogg".equals(sound)
-                || "rtm:sounds/train/joint_reverb.ogg".equals(sound);
-    }
 }

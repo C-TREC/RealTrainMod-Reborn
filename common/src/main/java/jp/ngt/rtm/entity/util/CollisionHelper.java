@@ -23,7 +23,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 
-import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.world.level.entity.EntityTypeTest;
 
@@ -58,18 +57,12 @@ public final class CollisionHelper {
 
         double range = 10.5D;//通常0.25
         AABB area = box.inflate(range);
-        if (EntityPerfIndex.legacy) {
-            this.applyAll(eventEntity, box, area, aabbList, null);
-        } else if (EntityPerfIndex.CHECK) {
-            this.check(eventEntity, box, area, aabbList);
-        } else {
-            // port (perf): skip the scan when no IResourceSelector entity of the level near enough has a collision object
-            // (the scan would not change anything); else the same scan over the instances of the class those entities
-            // share: the same entities that matter, in the same order
-            Class<? extends Entity> cls = EntityPerfIndex.collisionCandidateClass(eventEntity.level(), area);
-            if (cls != null) {
-                this.applyAll(eventEntity, box, area, aabbList, cls);
-            }
+        // port (perf): skip the scan when no IResourceSelector entity of the level near enough has a collision object
+        // (the scan would not change anything); else the same scan over the instances of the class those entities
+        // share: the same entities that matter, in the same order
+        Class<? extends Entity> cls = EntityPerfIndex.collisionCandidateClass(eventEntity.level(), area);
+        if (cls != null) {
+            this.applyAll(eventEntity, box, area, aabbList, cls);
         }
 
         boolean debug = false;
@@ -84,15 +77,11 @@ public final class CollisionHelper {
     }
 
     /**
-     * the entities the 1.12 loop goes through. cls = null: the original Level#getEntities(except, area) (every entity);
-     * else Level#getEntities(EntityTypeTest.forClass(cls), area, ...) - the same entity sections in the same order, in
-     * each only the instances of cls (ClassInstanceMultiMap#find: in the order of all instances), with the
+     * the entities the 1.12 loop goes through: Level#getEntities(EntityTypeTest.forClass(cls), area, ...) - the same
+     * entity sections in the same order as the 1.12 Level#getEntities(except, area), in each only the instances of cls (ClassInstanceMultiMap#find: in the order of all instances), with the
      * except / NO_SPECTATORS / instanceof tests of the original as predicate
      */
     private static List<? extends Entity> entities(Entity eventEntity, AABB area, Class<? extends Entity> cls) {
-        if (cls == null) {
-            return eventEntity.level().getEntities(eventEntity, area);
-        }
         return eventEntity.level().getEntities(EntityTypeTest.forClass(cls), area,
                 e -> e != eventEntity && !e.isSpectator() && e instanceof IResourceSelector);
     }
@@ -105,49 +94,6 @@ public final class CollisionHelper {
             }
 
             ((IResourceSelector) entity).getResourceState().applyCollison(eventEntity, entity, box, aabbList);
-        }
-    }
-
-    private static List<Entity> effective(List<? extends Entity> list) {
-        List<Entity> out = new ArrayList<>();
-        for (Entity entity : list) {
-            if (!entity.isRemoved() && entity instanceof IResourceSelector && EntityPerfIndex.mayApplyCollision(entity)) {
-                out.add(entity);
-            }
-        }
-        return out;
-    }
-
-    /**
-     * -Drtm.perfcheck: the entities whose applyCollison does anything must be the same in the same order (identity) in
-     * the original and the indexed scan, and both must give the same boxes in the same order
-     */
-    private void check(Entity eventEntity, AABB box, AABB area, List<AABB> aabbList) {
-        List<Entity> refEffective = effective(entities(eventEntity, area, null));
-        List<AABB> reference = new ArrayList<>();
-        this.applyAll(eventEntity, box, area, reference, null);
-
-        Class<? extends Entity> cls = EntityPerfIndex.collisionCandidateClass(eventEntity.level(), area);
-        List<Entity> fastEffective = cls == null ? List.of() : effective(entities(eventEntity, area, cls));
-        int before = aabbList.size();
-        if (cls != null) {
-            this.applyAll(eventEntity, box, area, aabbList, cls);
-        } else {
-            EntityPerfIndex.CHECK_COLLISION_SKIPPED.incrementAndGet();
-        }
-        List<AABB> fast = aabbList.subList(before, aabbList.size());
-        EntityPerfIndex.CHECK_COLLISION.incrementAndGet();
-        if (!reference.isEmpty()) {
-            EntityPerfIndex.CHECK_COLLISION_BOXES.incrementAndGet();
-        }
-        boolean sameEntities = refEffective.size() == fastEffective.size();
-        for (int i = 0; sameEntities && i < refEffective.size(); ++i) {
-            sameEntities = refEffective.get(i) == fastEffective.get(i);
-        }
-        if (!reference.equals(fast) || !sameEntities) {
-            EntityPerfIndex.CHECK_MISMATCH.incrementAndGet();
-            jp.ngt.rtm.RTMCore.LOGGER.error("[perfcheck] FAIL collisionParts mismatch for {}: reference {} {}, indexed ({}) {} {}",
-                    eventEntity, refEffective, reference, cls, fastEffective, new ArrayList<>(fast));
         }
     }
 }

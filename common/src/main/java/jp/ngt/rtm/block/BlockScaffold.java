@@ -44,8 +44,6 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
-import java.util.ArrayList;
-import java.util.List;
 import tw.com.c_trec.rtmr.util.EntityPerfIndex;
 
 /** 1.12: Material.IRON, multi-box collision (floor + rails), conveyor via model config. */
@@ -181,38 +179,18 @@ public class BlockScaffold extends BlockContainerCustomWithMeta {
      * @return whether a conveyor counted as water
      */
     public static boolean handleConveyors(Entity entity) {
-        if (EntityPerfIndex.legacy) {
-            return (scanConveyors(entity, false, null, true) & CONVEYOR_PUSHED) != 0;
-        }
-        if (EntityPerfIndex.CHECK) {
-            return checkConveyors(entity);
-        }
-        return (scanConveyors(entity, true, null, true) & CONVEYOR_PUSHED) != 0;
-    }
-
-    private static final int CONVEYOR_PUSHED = 1;
-    /** added per scaffold block found (a count in bits 3 and up) */
-    private static final int CONVEYOR_SCAFFOLD_SEEN = 8;
-    private static final int CONVEYOR_GATED = 4;
-
-    /**
-     * the 1.12 scan. indexed = false: the original code. indexed = true (port perf, same results and side effects):
-     * returns false before reading any block when EntityPerfIndex says that no cell of the box can hold a scaffold state
-     * (the original loop would find no scaffold block: no block entity lookup, nothing pushed, false); on a scaffold
-     * block the block entity is fetched once (the original fetched the same one twice: getSpeed, modifyAcceleration)
-     * and no immutable BlockPos is made. Debug worlds (block states not stored in the chunk sections) take the original
-     * path. record: the pushes (tests), apply: really push.
-     *
-     * @return CONVEYOR_* bits
-     */
-    private static int scanConveyors(Entity entity, boolean indexed, @Nullable List<Vec3> record, boolean apply) {
         if (entity.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat) {
-            return 0;
+            return false;
         }
+        // port (perf, same results and side effects as the 1.12 scan): returns false before reading any block when
+        // EntityPerfIndex says that no cell of the box can hold a scaffold state (the original loop would find no
+        // scaffold block: no block entity lookup, nothing pushed, false); on a scaffold block the block entity is
+        // fetched once (the original fetched the same one twice: getSpeed, modifyAcceleration) and no immutable BlockPos
+        // is made. Debug worlds (block states not stored in the chunk sections) skip the index.
         Level world = entity.level();
-        boolean gates = indexed && !world.isDebug();
+        boolean gates = !world.isDebug();
         if (gates && !EntityPerfIndex.levelMayHaveScaffold(world)) {
-            return CONVEYOR_GATED;
+            return false;
         }
         net.minecraft.world.phys.AABB bb = entity.getBoundingBox().inflate(0.0D, -0.4000000059604645D, 0.0D).deflate(0.001D);
         int j2 = net.minecraft.util.Mth.floor(bb.minX);
@@ -222,12 +200,12 @@ public class BlockScaffold extends BlockContainerCustomWithMeta {
         int j3 = net.minecraft.util.Mth.floor(bb.minZ);
         int k3 = net.minecraft.util.Mth.ceil(bb.maxZ);
         if (!world.hasChunksAt(j2, l2, j3, k2, i3, k3)) {
-            return 0;
+            return false;
         }
         if (gates && !EntityPerfIndex.sectionsMayHaveScaffold(world, j2, l2, j3, k2, i3, k3)) {
-            return CONVEYOR_GATED;
+            return false;
         }
-        int result = 0;
+        boolean pushed = false;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int minY = world.getMinBuildHeight(), maxY = world.getMaxBuildHeight();
         int scx = Integer.MIN_VALUE, scz = Integer.MIN_VALUE;
@@ -257,67 +235,16 @@ public class BlockScaffold extends BlockContainerCustomWithMeta {
                     if (!(block instanceof BlockScaffold || block instanceof BlockScaffoldStairs)) {
                         continue;
                     }
-                    result += CONVEYOR_SCAFFOLD_SEEN;
-                    if (indexed) {
-                        // = isEntityInsideMaterial + modifyAcceleration on the one block entity both looked up
-                        BlockEntity tile = world.getBlockEntity(pos);
-                        if (tile instanceof TileEntityScaffold && ((TileEntityScaffold) tile).getResourceState().getResourceSet().getConfig().conveyorSpeed != 0.0F) {
-                            push(entity, ((TileEntityScaffold) tile).getMotionVec(), record, apply);
-                            result |= CONVEYOR_PUSHED;
-                        }
-                    } else if (isEntityInsideMaterial(world, pos)) {
-                        if (apply) {
-                            modifyAcceleration(world, pos.immutable(), entity);
-                        }
-                        if (record != null) {
-                            BlockEntity tile = world.getBlockEntity(pos.immutable());
-                            if (tile instanceof TileEntityScaffold) {
-                                push(entity, ((TileEntityScaffold) tile).getMotionVec(), record, false);
-                            }
-                        }
-                        result |= CONVEYOR_PUSHED;
+                    // = isEntityInsideMaterial + modifyAcceleration on the one block entity both looked up
+                    BlockEntity tile = world.getBlockEntity(pos);
+                    if (tile instanceof TileEntityScaffold && ((TileEntityScaffold) tile).getResourceState().getResourceSet().getConfig().conveyorSpeed != 0.0F) {
+                        addVecToEntity(entity, ((TileEntityScaffold) tile).getMotionVec());
+                        pushed = true;
                     }
                 }
             }
         }
-        return result;
-    }
-
-    /** addVecToEntity, optionally recording the push instead of / besides applying it */
-    private static void push(Entity entity, Vec3 vec, @Nullable List<Vec3> record, boolean apply) {
-        if (record != null && vec.length() > 0.0D && entity.isPushedByFluid()) {
-            record.add(vec);
-        }
-        if (apply) {
-            addVecToEntity(entity, vec);
-        }
-    }
-
-    /** -Drtm.perfcheck: the original scan (recording only) and the indexed one (applied) must push the same way */
-    private static boolean checkConveyors(Entity entity) {
-        List<Vec3> reference = new ArrayList<>();
-        int ref = scanConveyors(entity, false, reference, false);
-        List<Vec3> fast = new ArrayList<>();
-        int res = scanConveyors(entity, true, fast, true);
-        EntityPerfIndex.CHECK_CONVEYOR.incrementAndGet();
-        if ((res & CONVEYOR_GATED) != 0) {
-            EntityPerfIndex.CHECK_CONVEYOR_GATED.incrementAndGet();
-        }
-        if ((ref & CONVEYOR_PUSHED) != 0) {
-            EntityPerfIndex.CHECK_CONVEYOR_HITS.incrementAndGet();
-        }
-        boolean same = (ref & CONVEYOR_PUSHED) == (res & CONVEYOR_PUSHED) && reference.size() == fast.size()
-                && (ref >> 3) == (res >> 3); // the same number of scaffold blocks looked at (none when the index skipped)
-        for (int i = 0; same && i < reference.size(); ++i) {
-            Vec3 a = reference.get(i), b = fast.get(i);
-            same = Double.compare(a.getX(), b.getX()) == 0 && Double.compare(a.getY(), b.getY()) == 0 && Double.compare(a.getZ(), b.getZ()) == 0;
-        }
-        if (!same) {
-            EntityPerfIndex.CHECK_MISMATCH.incrementAndGet();
-            jp.ngt.rtm.RTMCore.LOGGER.error("[perfcheck] FAIL conveyor mismatch for {} at {}: reference bits {} {}, indexed bits {} {}",
-                    entity, entity.blockPosition(), ref, reference, res, fast);
-        }
-        return (res & CONVEYOR_PUSHED) != 0;
+        return pushed;
     }
 
     public static void addVecToEntity(Entity entity, Vec3 vec) {

@@ -7,6 +7,8 @@ import jp.ngt.ngtlib.renderer.model.TextureCoordinate;
 import jp.ngt.ngtlib.renderer.model.Vertex;
 
 import jp.ngt.ngtlib.renderer.IRenderer;
+import it.unimi.dsi.fastutil.objects.Reference2IntMap;
+import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
@@ -17,7 +19,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.ListIterator;
@@ -42,8 +43,8 @@ import java.util.function.UnaryOperator;
  * objects: models are packed right after parsing, before any set sees them.
  * <p>
  * Only models whose every group is well-formed are packed (plain Face objects with normals, one Vertex /
- * TextureCoordinate class each); others keep their objects. -Drtm.packcheck=true compares the render calls, bounds
- * and the inflated object graph with the originals for every packed model.
+ * TextureCoordinate class each); others keep their objects. The render calls, bounds and the
+ * inflated object graph were checked against the originals for every model of the test packs (2026-11).
  * <p>
  * port (memory, 2026-11-22): the arrays ({@link Data}) are immutable once built. Models with equal arrays share them
  * ({@link GeometryInterner}, "D"), and the arrays of a model whose display lists are compiled can leave the heap and
@@ -72,12 +73,6 @@ public final class PackedGeometry {
         this.vCount = vCount;
         this.tCount = tCount;
         this.data = data;
-    }
-
-    public static final boolean CHECK = Boolean.getBoolean("rtm.packcheck");
-
-    public static String checkSummary() {
-        return PackCheck.summary();
     }
 
     /** the vertex / texture coordinate values and the face arrays of every group; immutable */
@@ -204,8 +199,12 @@ public final class PackedGeometry {
     /** Packs every group of the model, or leaves it unchanged when one group cannot be packed exactly. */
     public static void pack(PolygonModel model) {
         List<GroupObject> groups = model.groupObjects;
-        IdentityHashMap<Vertex, Integer> vIndex = new IdentityHashMap<>();
-        IdentityHashMap<TextureCoordinate, Integer> tIndex = new IdentityHashMap<>();
+        // port (perf): identity maps to int without boxing (was IdentityHashMap<_, Integer>); the same numbering (first
+        // appearance in traversal order)
+        Reference2IntOpenHashMap<Vertex> vIndex = new Reference2IntOpenHashMap<>();
+        Reference2IntOpenHashMap<TextureCoordinate> tIndex = new Reference2IntOpenHashMap<>();
+        vIndex.defaultReturnValue(-1);
+        tIndex.defaultReturnValue(-1);
         int vKind = -2, tKind = -2;
         // pass 1: check and number the objects (in traversal order)
         for (GroupObject g : groups) {
@@ -244,18 +243,22 @@ public final class PackedGeometry {
         short[] vS = vKind == 1 ? new short[vCount * 3] : null;
         int[] tF = tk == 0 ? new int[tCount * 2] : null;
         short[] tS = tk == 1 ? new short[tCount * 2] : null;
-        vIndex.forEach((v, i) -> {
+        for (Reference2IntMap.Entry<Vertex> e : vIndex.reference2IntEntrySet()) {
+            Vertex v = e.getKey();
+            int i = e.getIntValue();
             for (int c = 0; c < 3; ++c) {
                 if (vF != null) vF[i * 3 + c] = v.packRaw(c);
                 else vS[i * 3 + c] = (short) v.packRaw(c);
             }
-        });
-        tIndex.forEach((t, i) -> {
+        }
+        for (Reference2IntMap.Entry<TextureCoordinate> e : tIndex.reference2IntEntrySet()) {
+            TextureCoordinate t = e.getKey();
+            int i = e.getIntValue();
             for (int c = 0; c < 2; ++c) {
                 if (tF != null) tF[i * 2 + c] = t.packRaw(c);
                 else tS[i * 2 + c] = (short) t.packRaw(c);
             }
-        });
+        }
         // pass 2: the per-face arrays
         Packed[] packed = new Packed[groups.size()];
         for (int gi = 0; gi < groups.size(); ++gi) {
@@ -267,13 +270,13 @@ public final class PackedGeometry {
             for (int j = 0; j < fc; ++j) {
                 Face f = faces.get(j);
                 p.mat[j] = f.materialId;
-                p.faceNormal[j] = vIndex.get(f.faceNormal);
+                p.faceNormal[j] = vIndex.getInt(f.faceNormal);
                 p.start[j] = c;
                 for (int i = 0; i < f.vertices.length; ++i, ++c) {
-                    p.vertex[c] = vIndex.get(f.vertices[i]);
-                    p.normal[c] = vIndex.get(f.vertexNormals[i]);
+                    p.vertex[c] = vIndex.getInt(f.vertices[i]);
+                    p.normal[c] = vIndex.getInt(f.vertexNormals[i]);
                     TextureCoordinate t = f.textureCoordinates[i];
-                    p.tex[c] = t == null ? -1 : tIndex.get(t);
+                    p.tex[c] = t == null ? -1 : tIndex.getInt(t);
                 }
             }
             p.start[fc] = c;
@@ -284,9 +287,6 @@ public final class PackedGeometry {
         List<FaceList> lists = new ArrayList<>(groups.size());
         for (int gi = 0; gi < groups.size(); ++gi) {
             lists.add(new FaceList(geo, gi, packed[gi].count));
-        }
-        if (CHECK) {
-            PackCheck.check(model, geo, lists);
         }
         if (GeometryInterner.ENABLED) {
             geo.data = data.interned();
@@ -436,11 +436,6 @@ public final class PackedGeometry {
             this.geo = geo;
             this.group = group;
             this.packedCount = packedCount;
-        }
-
-        /** the arrays while the list is not inflated, else null (PackCheck) */
-        Packed packed() {
-            return this.inflated ? null : this.geo.data().groups[this.group];
         }
 
         PackedGeometry geometry() {

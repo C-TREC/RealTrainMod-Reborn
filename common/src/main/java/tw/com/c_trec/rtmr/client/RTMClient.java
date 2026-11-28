@@ -22,45 +22,10 @@ public class RTMClient {
 		// port (perf): chunks that may hold conveyor scaffolds (tw.com.c_trec.rtmr.util.EntityPerfIndex)
 		tw.com.c_trec.rtmr.platform.client.ClientChunkEvents.CHUNK_LOAD.register(tw.com.c_trec.rtmr.util.EntityPerfIndex::onChunkLoad);
 		tw.com.c_trec.rtmr.platform.client.ClientChunkEvents.CHUNK_UNLOAD.register(tw.com.c_trec.rtmr.util.EntityPerfIndex::onChunkUnload);
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("clienttest", Boolean.getBoolean("rtm.clienttest"), ClientRenderSelfTest.class, ClientRenderSelfTest::register);
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("railtest", Boolean.getBoolean("rtm.railtest"), RailRenderSelfTest.class, RailRenderSelfTest::register);
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("traintest", Boolean.getBoolean("rtm.traintest"), TrainRenderSelfTest.class, TrainRenderSelfTest::register);
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("macswingtest", Boolean.getBoolean("rtm.macswingtest"), MacSwingSelfTest.class, MacSwingSelfTest::register);
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("gapstest", Boolean.getBoolean("rtm.gapstest"), GapsClientSelfTest.class, GapsClientSelfTest::register);
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("rendergapstest", Boolean.getBoolean("rtm.rendergapstest"), RenderGapsSelfTest.class, RenderGapsSelfTest::register);
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("signaltest", Boolean.getBoolean("rtm.signaltest"), SignalRenderSelfTest.class, SignalRenderSelfTest::register);
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("guitest", Boolean.getBoolean("rtm.guitest"), GuiRenderSelfTest.class, GuiRenderSelfTest::register);
-		if (tw.com.c_trec.rtmr.devtest.SelfTestChain.enabled() && Boolean.getBoolean("rtm.guitest")) {
-			GuiRenderSelfTest.startWindowPoller(); // its startup check watches from client init, as a single run
-		}
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("entitytest", Boolean.getBoolean("rtm.entitytest"), tw.com.c_trec.rtmr.client.entitytest.EntityRenderSelfTest.class, tw.com.c_trec.rtmr.client.entitytest.EntityRenderSelfTest::register);
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("modeltest", Boolean.getBoolean("rtm.modeltest"), ModelRenderSelfTest.class, ModelRenderSelfTest::register);
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("culltest", Boolean.getBoolean("rtm.culltest"), CullRenderSelfTest.class, CullRenderSelfTest::register);
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("wirerendertest", Boolean.getBoolean("rtm.wirerendertest"), WireRenderSelfTest.class, WireRenderSelfTest::register);
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("texhitchtest", Boolean.getBoolean("rtm.texhitchtest"), TexHitchSelfTest.class, TexHitchSelfTest::register);
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("ornamenttest", Boolean.getBoolean("rtm.ornamenttest"), OrnamentRenderSelfTest.class, OrnamentRenderSelfTest::register);
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("mediatest", Boolean.getBoolean("rtm.mediatest"), MediaRenderSelfTest.class, MediaRenderSelfTest::register);
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("worldcontenttest", Boolean.getBoolean("rtm.worldcontenttest"), WorldContentSelfTest.class, WorldContentSelfTest::register);
-		// dev-only: -PrtmUsmptest (useServerModelPack on the integrated server)
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("usmptest", Boolean.getBoolean("rtm.usmptest"), UsmpSelfTest.class, UsmpSelfTest::register);
-		// dev-only: -PrtmDismounttest (player dismount position, RTMConfig#dismountInPlace)
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("dismounttest", Boolean.getBoolean("rtm.dismounttest"), DismountSelfTest.class, DismountSelfTest::register);
-		// dev-only: -PrtmRetracktest (trains leaving / re-entering the tracking range: model flicker, ghost trains)
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("retracktest", Boolean.getBoolean("rtm.retracktest"), RetrackSelfTest.class, RetrackSelfTest::register);
-		// dev-only: -PrtmPackmgrtest (pack manager: mode switch, enable / disable / delete packs, repeated reload)
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("packmgrtest", Boolean.getBoolean("rtm.packmgrtest"), PackManagerSelfTest.class, PackManagerSelfTest::register);
-		// dev-only: -PrtmJeitest / -PrtmReitest / -PrtmRecipeviewtest (optional JEI / REI recipe lookup plugins, or neither)
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("recipeviewtest", !System.getProperty("rtm.recipeviewtest", "").isEmpty(), RecipeViewSelfTest.class, RecipeViewSelfTest::register);
-		// dev-only: -PrtmGuidetest (optional Patchouli guide book, or RTM without Patchouli)
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("guidetest", Boolean.getBoolean("rtm.guidetest"), GuideSelfTest.class, GuideSelfTest::register);
-		// dev-only: -PrtmFlattentest on runClient: item models / names of the flattened items (next to any other client test)
-		if (Boolean.getBoolean("rtm.flattentest")) FlatteningClientSelfTest.register();
-		// dev-only: -PrtmAEScripttest (AppleExtended Groovy scripts, GIF script API, pack reload button)
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("aescripttest", Boolean.getBoolean("rtm.aescripttest"), AEScriptRenderSelfTest.class, AEScriptRenderSelfTest::register);
-		// dev-only: -PrtmMptest=lan|join (multiplayer with real second clients, see MpSelfTestClient)
-		tw.com.c_trec.rtmr.devtest.SelfTestChain.add("mptest", tw.com.c_trec.rtmr.mptest.MpSelfTestServer.enabled(), MpSelfTestClient.class, MpSelfTestClient::register);
-		// dev-only: -PrtmAll / several test flags -> the drivers above one after another in this client (SelfTestChain)
-		tw.com.c_trec.rtmr.devtest.SelfTestChainClient.init();
+		// port addition: the server settings (PacketServerSettings) end with the connection
+		tw.com.c_trec.rtmr.platform.client.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> jp.ngt.rtm.RTMConfig.clearServerSettings());
+		// dev-only: the -Prtm...test client self tests (common/src/dev, tw.com.c_trec.rtmr.devtest.DevSites)
+		tw.com.c_trec.rtmr.devtest.DevHooks.site("client");
 		// NGTEventHandler#onTick(ClientTickEvent): phase END, when a client world exists
 		dev.architectury.event.events.client.ClientTickEvent.CLIENT_POST.register(mc -> {
 			if (mc.level != null) {

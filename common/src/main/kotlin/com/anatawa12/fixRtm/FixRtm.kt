@@ -4,7 +4,6 @@
 
 package com.anatawa12.fixRtm
 
-import tw.com.c_trec.rtmr.fixrtm.FixRtmSelfTest
 
 import com.anatawa12.fixRtm.asm.config.MainConfig
 import com.anatawa12.fixRtm.crash.RTMAllModelPackInfoCrashCallable
@@ -83,8 +82,7 @@ object FixRtm {
         TestBlock.register()
         // onPlayerLoggedIn (PlayerEvent.PlayerLoggedInEvent)
         ServerPlayConnectionEvents.JOIN.register { handler, _, _ -> onPlayerLoggedIn(handler.player) }
-        if (java.lang.Boolean.getBoolean("rtm.selftest")) // port (dev)
-            dev.architectury.event.events.common.LifecycleEvent.SERVER_STARTED.register { FixRtmSelfTest.run() }
+        tw.com.c_trec.rtmr.devtest.DevHooks.site("fixrtm") // port (dev): -Drtm.selftest
     }
 
     /** 1.12 preInit (client part), `init` (client: registerGenerators) and `registerModel` (ModelRegistryEvent) */

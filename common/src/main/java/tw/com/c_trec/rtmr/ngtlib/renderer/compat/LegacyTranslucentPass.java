@@ -87,20 +87,6 @@ public final class LegacyTranslucentPass {
         }
     }
 
-    /**
-     * Mirror views (tw.com.c_trec.rtmr.block.tileentity.MirrorWorldRenderer, drawn at the start of a client tick, outside level
-     * rendering): pass 1 of the mirror's entities / block entities is queued like in the level pass and drawn by
-     * {@link #endNested} after the mirror's translucent terrain.
-     */
-    public static void beginNested() {
-        clear();
-        deferring = true;
-    }
-
-    public static void endNested() {
-        flush();
-    }
-
     private static void flush() {
         if (!deferring) {
             return;

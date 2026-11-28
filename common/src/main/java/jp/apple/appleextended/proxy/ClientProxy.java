@@ -20,7 +20,6 @@ import jp.apple.appleextended.highlight.HighlightEntry;
 import jp.apple.appleextended.highlight.HighlightItemChecker;
 import jp.apple.appleextended.highlight.HighlightRegistry;
 import jp.apple.appleextended.render.item.ClientIconSetup;
-import jp.apple.appleextended.train.PlayerCameraTrain;
 import jp.apple.appleextended.train.render.TrainFrontLightRenderer;
 import jp.ngt.mcte.block.BlockMiniature;
 import jp.ngt.rtm.block.BlockCrossingGate;
@@ -47,13 +46,14 @@ public class ClientProxy {
 
     public void preInit() {
         BlockHighlightHandler.register();
-        PlayerCameraTrain.register();
         TrainFrontLightRenderer.register(); // also LIGHT_KEY / BEAM_KEY
+        // port (2026-11-28): the standing floor (replaces PlayerCameraTrain / the AppleExtended floor)
+        tw.com.c_trec.rtmr.train.standing.client.StandingClient.init();
         AppleConfigButtonHandler.register();
         // 1.12: in the ItemWithModel constructor
         ClientIconSetup.applyAll();
         // dev-only: -PrtmAetest
-        tw.com.c_trec.rtmr.devtest.SelfTestChain.add("aetest", Boolean.getBoolean("rtm.aetest"), tw.com.c_trec.rtmr.client.AppleExtendedSelfTest.class, tw.com.c_trec.rtmr.client.AppleExtendedSelfTest::register);
+        tw.com.c_trec.rtmr.devtest.DevHooks.site("ae.client");
 
         HighlightRegistry.register( //試しにやってみたけど別に需要ないなと後から気づいたコネクター
                 HighlightEntry.builder()

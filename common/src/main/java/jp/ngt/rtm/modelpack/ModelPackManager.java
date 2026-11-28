@@ -18,7 +18,6 @@ import com.anatawa12.fixRtm.DummyModelPackManager;
 import com.anatawa12.fixRtm.UtilsKt;
 import com.anatawa12.fixRtm.asm.config.MainConfig;
 import com.anatawa12.fixRtm.rtm.modelpack.init.UnconstructSetsQueue;
-import jp.apple.appleextended.script.ScriptLoader;
 import jp.ngt.ngtlib.io.*;
 import tw.com.c_trec.rtmr.ngtlib.io.*;
 import jp.ngt.ngtlib.renderer.model.*;
@@ -709,7 +708,6 @@ public final class ModelPackManager {
         this.resourceCache.clear();
         this.scriptCache.clear();
         this.fileCache.clear();
-        ScriptLoader.clearGroovyCache();
         jp.apple.appleextended.script.api.gif.ScriptGifRenderer.clearCache();
     }
 }

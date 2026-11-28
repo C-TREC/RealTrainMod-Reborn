@@ -71,7 +71,7 @@ public final class RailLayer {
             if (this.ballastHeight > 0.0F) {
                 state.setHeight(this.ballastHeight);
             }
-            state.autoSplit = this.autoSplit;
+            state.setAutoSplit(this.autoSplit);
             return state;
         }
     }

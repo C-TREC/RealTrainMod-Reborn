@@ -34,7 +34,7 @@ public final class RTMForge {
     }
 
     private static void init() {
-        tw.com.c_trec.rtmr.devtest.DevExitGuard.start();
+        tw.com.c_trec.rtmr.devtest.DevHooks.site("init.begin"); // dev-only (DevExitGuard)
         ForgePlatformEvents.register();
         // RTM creates and registers its blocks / items / entity types / ... during its init and uses them right away
         // (recipes, Block#asItem, pack script fields), as in 1.12 (GameRegistry in preInit) and on Fabric: the registries
@@ -53,7 +53,7 @@ public final class RTMForge {
         }
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> RTMForgeClient::init);
         // dev-only: runServer -PrtmAll -> the first step of the self-test chain (the later ones: DevExitGuard)
-        tw.com.c_trec.rtmr.devtest.DevServerChain.begin();
+        tw.com.c_trec.rtmr.devtest.DevHooks.site("init.end");
     }
 
     /** unfreezes the vanilla registries (Forge registry + vanilla wrapper); the result freezes them again */
@@ -87,8 +87,45 @@ public final class RTMForge {
 
     private static java.lang.reflect.Field frozenField;
 
-    /** MappedRegistry#frozen (the only boolean instance field; no getter, SRG name in production); unreadable: true = as before */
+    private static java.lang.reflect.Method wrapperIsFrozen;
+
+    /**
+     * MappedRegistry#frozen (the only boolean instance field; no getter, SRG name in production), or for Forge's
+     * NamespacedWrapper (the vanilla registries under Forge) its own frozen flag as well: the wrapper checks only its own
+     * flag when a holder is made. In the dev run (Architectury transformer) the wrappers are frozen while the vanilla flag
+     * is not during mod construction ("Registry is already frozen" in NGTCore.preInit); a production Forge game has both
+     * open at that point, so nothing changes there. Unreadable: true = as before.
+     */
     private static boolean isFrozen(net.minecraft.core.MappedRegistry<?> m) {
+        return vanillaFrozen(m) || wrapperFrozen(m);
+    }
+
+    /**
+     * NamespacedWrapper#isFrozen (package private, Forge's own name in production too) for NamespacedWrapper and its
+     * subclass NamespacedDefaultedWrapper (block, item, entity type, ...); false for other registries
+     */
+    private static boolean wrapperFrozen(net.minecraft.core.MappedRegistry<?> m) {
+        Class<?> w = m.getClass();
+        while (w != null && !w.getName().equals("net.minecraftforge.registries.NamespacedWrapper")) {
+            w = w.getSuperclass();
+        }
+        if (w == null) {
+            return false;
+        }
+        try {
+            java.lang.reflect.Method im = wrapperIsFrozen;
+            if (im == null) {
+                im = w.getDeclaredMethod("isFrozen");
+                im.setAccessible(true);
+                wrapperIsFrozen = im;
+            }
+            return (Boolean) im.invoke(m);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return true;
+        }
+    }
+
+    private static boolean vanillaFrozen(net.minecraft.core.MappedRegistry<?> m) {
         try {
             java.lang.reflect.Field f = frozenField;
             if (f == null) {
