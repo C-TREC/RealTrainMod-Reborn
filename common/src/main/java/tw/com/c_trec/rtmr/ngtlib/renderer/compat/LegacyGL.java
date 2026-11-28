@@ -680,7 +680,7 @@ public final class LegacyGL {
         List<Rec> rec = new ArrayList<>();
         /** vertices of recorded draws waiting for the end of the list (merging), null if none */
         ListCompiler.Store store;
-        /** the list without / with merged draws (both only with {@link RenderPerf#DUAL}); null = empty */
+        /** the list without / with merged draws (one of the two: merged when the list had draws left pending); null = empty */
         Variant plain, merged;
         final List<GpuMesh> buffers = new ArrayList<>();
 
@@ -794,47 +794,21 @@ public final class LegacyGL {
         ListCompiler.lists++;
         ListCompiler.recordedOps += ops.size();
         ListCompiler.recordedDraws += countDraws(ops);
-        boolean dual = RenderPerf.DUAL;
-        List<Rec> reduced = RenderPerf.compactlists || dual ? ListCompiler.reduce(ops) : ops;
-        List<Rec> kept;
-        if (dual) {
-            // benchmark: every form, so that merge / compactlists can be switched at run time (merged meshes in the
-            // arena only, no merge that needs a fallback)
-            Variant plain = new Variant();
-            plain.lambdas = lambdas(ListCompiler.merge(ops, store, list.buffers, false, false).ops);
-            plain.compact = ListCompiler.Program.of(kept = ListCompiler.merge(reduced, store, list.buffers, false, false).ops);
-            list.plain = plain;
-            if (store != null) {
-                ListCompiler.Merged m = ListCompiler.merge(reduced, store, list.buffers, true, false);
-                Variant v = new Variant();
-                v.lambdas = lambdas(m.ops);
-                v.compact = ListCompiler.Program.of(kept = m.ops);
-                list.merged = v;
-            }
+        List<Rec> reduced = RenderPerf.compactlists ? ListCompiler.reduce(ops) : ops;
+        boolean merge = store != null; // draws are only left pending with RenderPerf.merge (see Mesh#end)
+        ListCompiler.Merged m = ListCompiler.merge(reduced, store, list.buffers, merge, true);
+        List<Rec> kept = m.ops;
+        Variant v = new Variant();
+        if (RenderPerf.compactlists) {
+            v.compact = ListCompiler.Program.of(m.ops);
         } else {
-            boolean merge = store != null; // draws are only left pending with RenderPerf.merge (see Mesh#end)
-            ListCompiler.Merged m = ListCompiler.merge(reduced, store, list.buffers, merge, true);
-            kept = m.ops;
-            Variant v = new Variant();
-            if (RenderPerf.compactlists) {
-                v.compact = ListCompiler.Program.of(m.ops);
-            } else {
-                v.lambdas = lambdas(m.ops);
-            }
-            if (m.fallback != null) v.fallback = ListCompiler.Program.of(m.fallback);
-            if (ListVerifier.ON) {
-                try {
-                    ListVerifier.verify(id, ops, store, m.ops, m.fallback);
-                } catch (RuntimeException e) {
-                    ListVerifier.mismatches++;
-                    org.slf4j.LoggerFactory.getLogger("RTM").warn("[verifylists] list " + id + " failed", e);
-                }
-            }
-            if (merge) {
-                list.merged = v;
-            } else {
-                list.plain = v;
-            }
+            v.lambdas = lambdas(m.ops);
+        }
+        if (m.fallback != null) v.fallback = ListCompiler.Program.of(m.fallback);
+        if (merge) {
+            list.merged = v;
+        } else {
+            list.plain = v;
         }
         ListCompiler.keptOps += kept.size();
         ListCompiler.keptDraws += countDraws(kept);
@@ -859,12 +833,12 @@ public final class LegacyGL {
             if (!compileAndExecute) return;
         }
         if (recording != null && recordingId == id) return; // self call while compiling
-        Variant v = list.merged != null && (RenderPerf.merge || list.plain == null) ? list.merged : list.plain;
+        Variant v = list.merged != null ? list.merged : list.plain; // a list has one of the two
         if (v == null) return;
         if (v.fallback != null && matrixMode != GL11.GL_MODELVIEW) {
             // merged across matrix ops that go to another stack in this call
             run(v.fallback);
-        } else if (v.compact != null && (RenderPerf.compactlists || v.lambdas == null)) {
+        } else if (v.compact != null) { // a variant has one of compact / lambdas
             run(v.compact);
         } else {
             for (Op op : v.lambdas) {
@@ -1098,10 +1072,8 @@ public final class LegacyGL {
 
     /** display-list geometry: a range of the shared arena (RenderPerf.arena), else its own VertexBuffer */
     private static GpuMesh uploadStatic(BufferBuilder.RenderedBuffer rendered) {
-        GpuMesh arena = RenderPerf.arena || RenderPerf.DUAL ? LegacyMeshArena.upload(rendered, !RenderPerf.DUAL) : null;
-        if (arena == null) return uploadVb(rendered);
-        // benchmark only (-Drtm.perf.dual=true): keep both forms, the draw picks one by RenderPerf.arena at run time
-        return RenderPerf.DUAL ? new GpuMesh.Dual(arena, uploadVb(rendered)) : arena;
+        GpuMesh arena = RenderPerf.arena ? LegacyMeshArena.upload(rendered, true) : null;
+        return arena != null ? arena : uploadVb(rendered);
     }
 
     private static GpuMesh uploadVb(BufferBuilder.RenderedBuffer rendered) {
@@ -1213,8 +1185,12 @@ public final class LegacyGL {
                 }
                 return this;
             }
-            BUILDER.vertex(x, y, z).color(this.cr, this.cg, this.cb, this.ca).uv(this.u, this.v)
-                    .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(this.light).normal(this.nx, this.ny, this.nz).endVertex();
+            // port (perf): the same bytes as the element chain below, in one call (LegacyVertexSink)
+            if (!((LegacyVertexSink) BUILDER).rtm$vertexNewEntity((float) x, (float) y, (float) z, this.cr, this.cg, this.cb, this.ca,
+                    this.u, this.v, OverlayTexture.NO_OVERLAY, this.light, this.nx, this.ny, this.nz)) {
+                BUILDER.vertex(x, y, z).color(this.cr, this.cg, this.cb, this.ca).uv(this.u, this.v)
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(this.light).normal(this.nx, this.ny, this.nz).endVertex();
+            }
             return this;
         }
 
@@ -1244,9 +1220,13 @@ public final class LegacyGL {
         private static void put(float[] p) {
             float nl = (float) Math.sqrt(p[9] * p[9] + p[10] * p[10] + p[11] * p[11]);
             if (nl < 1.0E-6F) nl = 1.0F;
-            BUILDER.vertex(p[0], p[1], p[2]).color(Math.round(p[5]), Math.round(p[6]), Math.round(p[7]), Math.round(p[8])).uv(p[3], p[4])
-                    .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(Math.round(p[12]) | Math.round(p[13]) << 16)
-                    .normal(p[9] / nl, p[10] / nl, p[11] / nl).endVertex();
+            int r = Math.round(p[5]), g = Math.round(p[6]), b = Math.round(p[7]), a = Math.round(p[8]);
+            int light = Math.round(p[12]) | Math.round(p[13]) << 16;
+            if (!((LegacyVertexSink) BUILDER).rtm$vertexNewEntity(p[0], p[1], p[2], r, g, b, a, p[3], p[4], OverlayTexture.NO_OVERLAY, light,
+                    p[9] / nl, p[10] / nl, p[11] / nl)) {
+                BUILDER.vertex(p[0], p[1], p[2]).color(r, g, b, a).uv(p[3], p[4])
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(p[9] / nl, p[10] / nl, p[11] / nl).endVertex();
+            }
         }
 
         /** bilinear point (s along 0-1 / 3-2, t along 0-3 / 1-2) of the pending quad */
@@ -1328,19 +1308,14 @@ public final class LegacyGL {
             if (recording != null) {
                 float[] normal = setsNormal ? new float[]{lx, ly, lz} : null;
                 BufferBuilder.DrawState ds = rendered.drawState();
-                if (!compileAndExecute && (RenderPerf.DUAL || (RenderPerf.merge && RenderPerf.arena))
+                if (!compileAndExecute && RenderPerf.merge && RenderPerf.arena
                         && ds.format() == DefaultVertexFormat.NEW_ENTITY && !ds.indexOnly() && ds.sequentialIndex()
                         && ListCompiler.mergeable(ds.mode(), ds.vertexCount())
                         && rendered.vertexBuffer().remaining() == ds.vertexCount() * ListCompiler.STRIDE) {
                     // uploaded when the list ends, merged with neighbouring draws where possible (ListCompiler)
                     if (recording.store == null) recording.store = new ListCompiler.Store();
                     ListCompiler.Pending p = recording.store.add(rendered.vertexBuffer(), ds.vertexCount(), ds.mode());
-                    if (RenderPerf.DUAL) {
-                        p.single = uploadStatic(rendered); // the unmerged form as before
-                        recording.buffers.add(p.single);
-                    } else {
-                        rendered.release();
-                    }
+                    rendered.release();
                     recording.rec.add(Rec.draw(p, flags, normal));
                     return;
                 }
@@ -1741,8 +1716,6 @@ public final class LegacyGL {
         }
         return whiteTexture.getId();
     }
-    /** -Drtm.iris.noFastPath=true: full apply() / clear() per draw (comparison) */
-    private static final boolean IRIS_FAST = !Boolean.getBoolean("rtm.iris.noFastPath");
     /** the Iris program applied by the last {@link #drawIris} and not cleared yet ({@link #clearIris}) */
     private static ShaderInstance irisApplied;
     private static float irisAppliedRef;
@@ -1786,7 +1759,7 @@ public final class LegacyGL {
         else if (s.alphaFunc == 0) ref = s.alphaRef;
         else if (s.alphaFunc == 1 || s.alphaFunc == 2) ref = s.alphaRef - 0.5F / 255.0F; // GEQUAL / EQUAL (1.0 = opaque only)
         else ref = Float.NaN;
-        if (IRIS_FAST && irisApplied == sh && irisInSection && Float.compare(ref, irisAppliedRef) == 0
+        if (irisApplied == sh && irisInSection && Float.compare(ref, irisAppliedRef) == 0
                 && IrisCompat.lastApplied() == sh) {
             // program, framebuffer, Iris uniforms / samplers / images still set by the last full apply() of this section:
             // only the per-draw values (ExtendedShader#apply derives ModelViewMatInverse / NormalMat from ModelViewMat)
@@ -1830,10 +1803,6 @@ public final class LegacyGL {
         }
         vb.draw();
         if (prevTex0 >= 0) RenderSystem.setShaderTexture(0, prevTex0);
-        if (!IRIS_FAST) {
-            sh.clear();
-            irisApplied = null;
-        }
         if (constLight) {
             vb.bind();
             org.lwjgl.opengl.GL20.glEnableVertexAttribArray(4);
@@ -1869,8 +1838,13 @@ public final class LegacyGL {
      */
     /** false until the shader was applied in full in the current begin() section (see begin) */
     private static boolean appliedInSection;
+    /** the shader whose uniform values UP_U / UP_LAST hold (set by a full apply with RenderPerf.uniforms) */
+    private static ShaderInstance upArraysShader;
+    /** section starts with a full ShaderInstance#apply / with the light rebind of RenderPerf.applyonce (statistics) */
+    public static long FULL_APPLIES, LIGHT_APPLIES;
 
     private static void drawBound(GpuMesh vb, Matrix4f mv, Matrix4f proj, ShaderInstance sh) {
+        long profA = RenderProfiler.ON ? System.nanoTime() : 0L;
         // the uniforms VertexBuffer#_drawWithShader sets
         if (sh.MODEL_VIEW_MATRIX != null) sh.MODEL_VIEW_MATRIX.set(mv);
         if (sh.PROJECTION_MATRIX != null) sh.PROJECTION_MATRIX.set(proj);
@@ -1887,9 +1861,36 @@ public final class LegacyGL {
             com.mojang.blaze3d.platform.Window window = Minecraft.getInstance().getWindow();
             sh.SCREEN_SIZE.set((float) window.getWidth(), (float) window.getHeight());
         }
+        long profB = RenderProfiler.ON ? System.nanoTime() : 0L;
         RenderSystem.setupShaderLights(sh);
 
         tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor acc = (tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor) sh;
+        if (!appliedInSection && RenderPerf.applyonce && RenderPerf.drawpath && RenderPerf.uniforms && sh == appliedShader
+                && upArraysShader == sh && tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor.rtm$getLastProgramId() == sh.getId()
+                && tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor.rtm$getLastAppliedShader() == sh
+                && acc.rtm$getBlend().equals(tw.com.c_trec.rtmr.mixin.client.BlendModeAccessor.rtm$getLastApplied())) {
+            // port (perf, RenderPerf.applyonce): a section start with no other shader applied since this one's last full
+            // apply. Its uniform values (program object state, uploaded only here: UP_LAST holds them) and sampler units
+            // are still the ones apply() would set, and BlendMode#apply would do nothing (it compares with equals:
+            // this blend mode equals the last applied); the program is bound for real and the sampler textures are rebound as apply() does, the
+            // uniforms that changed are uploaded by the comparison below
+            appliedInSection = true;
+            com.mojang.blaze3d.shaders.ProgramManager.glUseProgram(sh.getId());
+            int[] units = samplerUnits(sh, acc);
+            int active = GlStateManager._getActiveTexture();
+            for (int j = 0; j < units.length; ++j) {
+                if (units[j] >= 0) {
+                    int tex = RenderSystem.getShaderTexture(units[j]);
+                    RenderSystem.activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0 + j);
+                    RenderSystem.bindTexture(tex);
+                    LAST_SAMPLER_TEX[j] = tex;
+                }
+            }
+            GlStateManager._activeTexture(active);
+            lastSamplerShader = sh;
+            lastSamplerEpoch = texEpoch;
+            LIGHT_APPLIES++;
+        }
         if (!appliedInSection || sh != appliedShader || tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor.rtm$getLastProgramId() != sh.getId()) {
             appliedInSection = true;
             // ShaderInstance#apply skips glUseProgram when lastProgramId already equals this program, but Sodium unbinds
@@ -1899,8 +1900,10 @@ public final class LegacyGL {
                 sh.setSampler("Sampler" + i, RenderSystem.getShaderTexture(i));
             }
             sh.apply(); // program, samplers, every uniform
+            FULL_APPLIES++;
             lastSamplerShader = null;
             appliedShader = sh;
+            upArraysShader = RenderPerf.uniforms ? sh : null;
             UPLOADED.clear();
             List<com.mojang.blaze3d.shaders.Uniform> all = acc.rtm$getUniforms();
             if (UP_U.length != all.size()) {
@@ -1939,6 +1942,7 @@ public final class LegacyGL {
                 lastSamplerShader = sh;
                 lastSamplerEpoch = texEpoch;
             }
+            long profC = RenderProfiler.ON ? System.nanoTime() : 0L;
             if (RenderPerf.uniforms) {
                 // the uniforms of the applied shader by index (no identity-map lookups); one that is not dirty was not set since
                 // its last upload, so the program already holds its value
@@ -1952,6 +1956,12 @@ public final class LegacyGL {
                         u.upload();
                         lasts[i] = copyInto(u, last);
                     }
+                }
+                if (RenderProfiler.ON) {
+                    long t = System.nanoTime();
+                    RenderProfiler.SUB[8] += profB - profA;
+                    RenderProfiler.SUB[9] += profC - profB;
+                    RenderProfiler.SUB[10] += t - profC;
                 }
             } else {
                 // (RenderPerf switches change only between frames; every legacy section starts with a full apply above,
@@ -2107,6 +2117,11 @@ public final class LegacyGL {
      * values and in drawing order. Point size and line width do not matter (as in GL selection).
      */
     private static boolean selectMode;
+
+    /** GL_SELECT render mode (picking) */
+    public static boolean isSelectMode() {
+        return selectMode;
+    }
     private static float selRx, selRy;
     private static final Deque<Integer> NAME_STACK = new ArrayDeque<>();
     private static boolean selHit;

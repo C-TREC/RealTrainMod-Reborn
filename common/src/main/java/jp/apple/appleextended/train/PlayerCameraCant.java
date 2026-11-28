@@ -15,7 +15,6 @@
 package jp.apple.appleextended.train;
 
 import jp.apple.appleextended.config.AppleConfig;
-import jp.apple.appleextended.train.render.TrainBodySway;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
 import jp.ngt.rtm.entity.train.parts.EntityVehiclePart;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
@@ -29,7 +28,8 @@ import net.minecraft.world.entity.player.Player;
 
 /**
  * 車両のカントにプレイヤー視点を追従させる。
- * 運転席・座席・立ち乗りに対応。
+ * 運転席・座席に対応。port (2026-11-28): 立ち乗り is the standing floor's own view
+ * (tw.com.c_trec.rtmr.train.standing.client.StandingCamera: the car's whole rotation, the view turned with the car).
  * 1.12: EntityViewRenderEvent.CameraSetup (roll and pitch added before the camera rotation; GL order Z, X, Y).
  * port: mixin tw.com.c_trec.rtmr.appleextended.mixin.GameRendererCameraMixin calls {@link #computeCameraAngles} where
  * GameRenderer#renderLevel rotates the view and applies Z(roll), then X(pitch delta), before the vanilla X / Y
@@ -48,6 +48,9 @@ public class PlayerCameraCant {
         }
 
         Player player = Minecraft.getInstance().player;
+        if (player != null && !player.isPassenger() && camera.getEntity() == player) {
+            return tw.com.c_trec.rtmr.train.standing.client.StandingCamera.cameraAngles();
+        }
         // CameraSetup was posted for the render view entity
         if (player == null || camera.getEntity() != player) return null;
 
@@ -66,12 +69,6 @@ public class PlayerCameraCant {
 
         float amount = ROLL_SIGN * roll;
         float[] result = {amount * (float) Math.cos(delta), amount * (float) Math.sin(delta)};
-        if (AppleConfig.enableBodySway) {
-            // 1.12 updated the sway state here and did not use the result. Kept; no visible effect since the port
-            // draws no body sway (KaizPatchX behavior, user decision 2026-11-11 item 3)
-            TrainBodySway.update(train);
-            TrainBodySway.getTotalRoll(train, partialTicks);
-        }
         return result;
     }
 
@@ -87,6 +84,6 @@ public class PlayerCameraCant {
             }
             return null;
         }
-        return PlayerCameraTrain.getStandingTrain();        // 立ち乗り
+        return null;
     }
 }

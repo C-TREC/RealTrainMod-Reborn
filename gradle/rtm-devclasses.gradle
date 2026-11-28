@@ -1,0 +1,59 @@
+// Dev self tests / measurement tools (common/src/dev): compiled together with the common classes, so the dev runs see
+// them as before, but left out of the release jars (fabric/forge shadowJar). The game code only reaches them by name
+// (tw.com.c_trec.rtmr.devtest.DevHooks); after the jar is built every class in it is checked to name none of them, so a
+// direct reference that would fail without the dev classes fails the build instead.
+
+def devRoot = rootProject.file('common/src/dev')
+
+/** internal names (a/b/Name) of the top-level classes in common/src/dev */
+def devClassNames = { ->
+	Set<String> names = new HashSet<>()
+	if (!devRoot.isDirectory()) return names
+	devRoot.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+		if (f.name.endsWith('.java')) {
+			// <language dir>/<package path>/Name.java
+			String rel = devRoot.toPath().relativize(f.toPath()).toString().replace('\\', '/')
+			names << rel.substring(rel.indexOf('/') + 1, rel.length() - 5)
+		} else if (f.name.endsWith('.kt')) {
+			String line = f.readLines('UTF-8').find { it.startsWith('package ') }
+			String pkg = line == null ? '' : line.substring(8).trim().replace('.', '/') + '/'
+			String base = f.name.substring(0, f.name.length() - 3)
+			names << pkg + base
+			names << pkg + base + 'Kt' // top-level functions
+		}
+	}
+	return names
+}
+
+ext.rtmExcludeDevClasses = { task ->
+	Set<String> names = devClassNames()
+	task.inputs.dir(devRoot).withPropertyName('rtmDevSources').optional()
+	task.exclude { el ->
+		String p = el.path
+		if (el.directory || !p.endsWith('.class')) return false
+		String n = p.substring(0, p.length() - 6)
+		int d = n.indexOf('$')
+		return names.contains(d < 0 ? n : n.substring(0, d))
+	}
+	task.doLast {
+		def jarFile = task.archiveFile.get().asFile
+		List<String> bad = []
+		int classes = 0
+		new java.util.zip.ZipFile(jarFile).withCloseable { zip ->
+			zip.entries().each { e ->
+				if (e.directory || !e.name.endsWith('.class')) return
+				++classes
+				String s = new String(zip.getInputStream(e).bytes, java.nio.charset.StandardCharsets.ISO_8859_1)
+				for (String n : names) {
+					if (s.contains(n)) {
+						bad << "${e.name} -> ${n}"
+					}
+				}
+			}
+		}
+		if (!bad.isEmpty()) {
+			throw new GradleException("release jar classes name dev classes (common/src/dev), use DevHooks instead:\n  " + bad.join('\n  '))
+		}
+		logger.lifecycle("${jarFile.name}: ${classes} classes, ${names.size()} dev class names left out, no references to them")
+	}
+}

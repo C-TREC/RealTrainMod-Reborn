@@ -1,19 +1,16 @@
 package jp.apple.appleextended.script;
 
 import tw.com.c_trec.rtmr.fixrtm.scripting.FIXScriptUtil;
-import jp.ngt.ngtlib.io.NGTFileLoader;
-import jp.ngt.rtm.modelpack.ModelPackManager;
-import net.minecraft.resources.ResourceLocation;
 
 import javax.script.ScriptEngine;
-import javax.script.ScriptException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 
+/**
+ * The script loader of the model sets (render / server / GUI / sound scripts).
+ * port (user decision 2026-11-28): AppleExtended's Groovy scripts (".groovy", compiled by the bundled Groovy 4 runtime)
+ * are not supported any more; no RTM 1.7.10 / 1.12.2 or KaizPatchX pack uses them. A ".groovy" script path fails to
+ * load like a broken script: the model set is skipped and listed in the load report, the game goes on.
+ */
 public final class ScriptLoader {
-
-    private static final Object GROOVY_COMPILE_LOCK = new Object();
 
     private ScriptLoader() {
     }
@@ -24,37 +21,8 @@ public final class ScriptLoader {
         }
 
         if (scriptPath.endsWith(".groovy")) {
-            return loadGroovy(scriptPath);
-        } else {
-            return FIXScriptUtil.getScriptAndDoScript(scriptPath);
+            throw new RuntimeException("Groovy scripts are not supported: " + scriptPath);
         }
-    }
-
-    public static void clearGroovyCache() {
-        GroovyScriptEngine.clearCache();
-    }
-
-    private static ScriptEngine loadGroovy(String scriptPath) {
-        try {
-            ScriptEngine engine = GroovyScriptEngine.getEngineForScript(scriptPath);
-
-            ResourceLocation rl =
-                    ModelPackManager.INSTANCE.getResource(scriptPath);
-
-            synchronized (GROOVY_COMPILE_LOCK) {
-                try (InputStream is = NGTFileLoader.getInputStream(rl);
-                     InputStreamReader reader = new InputStreamReader(is, StandardCharsets.UTF_8)) {
-                    engine.eval(reader);
-                }
-            }
-
-            engine.put(FIXScriptUtil.SCRIPT_NAME_PROPERTY, scriptPath);
-            return engine;
-
-        } catch (ScriptException e) {
-            throw new RuntimeException("Groovy script eval error: " + scriptPath, e);
-        } catch (Exception e) {
-            throw new RuntimeException("Groovy script load failed: " + scriptPath, e);
-        }
+        return FIXScriptUtil.getScriptAndDoScript(scriptPath);
     }
 }

@@ -23,6 +23,7 @@ configurations {
 
 // dev runs (run directory, -Prtm... self tests, chain): gradle/rtm-devruns.gradle, shared with forge/
 apply from: rootProject.file('gradle/rtm-devruns.gradle')
+apply from: rootProject.file('gradle/rtm-devclasses.gradle')
 
 loom {
 	runs {
@@ -49,10 +50,6 @@ dependencies {
 	include project(path: ":rtm-nashorn", configuration: "shadowRuntimeElements")
 	implementation "com.anatawa12.sai:sai:0.0.2"
 	include "com.anatawa12.sai:sai:0.0.2"
-	implementation "org.apache.groovy:groovy:4.0.27"
-	include "org.apache.groovy:groovy:4.0.27"
-	implementation "org.apache.groovy:groovy-jsr223:4.0.27"
-	include "org.apache.groovy:groovy-jsr223:4.0.27"
 
 	// KaizPatchX config screen in Mod Menu (compile-only, the "modmenu" entrypoint is only loaded with Mod Menu).
 	// transitive = false: Mod Menu's own fabric-api module deps made Loom drop Fabric API's transitive access wideners
@@ -71,6 +68,7 @@ processResources {
 }
 
 shadowJar {
+	rtmExcludeDevClasses(delegate) // common/src/dev stays out of the release jar
 	exclude 'architectury.common.json'
 	configurations = [project.configurations.shadowCommon]
 	archiveClassifier = 'dev-shadow'

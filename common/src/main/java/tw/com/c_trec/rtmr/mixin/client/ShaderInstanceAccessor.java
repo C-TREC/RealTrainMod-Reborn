@@ -20,4 +20,13 @@ public interface ShaderInstanceAccessor {
 
     @Accessor("samplerNames")
     List<String> rtm$getSamplerNames();
+
+    /** the shader whose apply() ran last (any shader) */
+    @Accessor("lastAppliedShader")
+    static ShaderInstance rtm$getLastAppliedShader() {
+        throw new AssertionError();
+    }
+
+    @Accessor("blend")
+    com.mojang.blaze3d.shaders.BlendMode rtm$getBlend();
 }

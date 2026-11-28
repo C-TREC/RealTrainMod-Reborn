@@ -20,7 +20,6 @@ import net.minecraft.world.level.entity.EntityInLevelCallback;
 import net.minecraft.world.phys.AABB;
 
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.LongAdder;
 
 /**
@@ -38,14 +37,10 @@ import java.util.concurrent.atomic.LongAdder;
  * section in the entity box, or a clear cell bit, the original scan would not find a scaffold block there, so it is
  * skipped (the original then returns false without side effects).</li>
  * </ul>
- * -Drtm.entperf.legacy=true runs the original code (timing comparisons), -Drtm.perfcheck=true runs both and compares
- * them on every call (tests: "[perfcheck]" lines), -Drtm.perftime=true sums the time spent in both hooks.
+ * Both were checked against the original scans (every call compared, 2026-11). -Drtm.perftime=true sums the time spent in
+ * both hooks.
  */
 public final class EntityPerfIndex {
-    /** the original (unindexed) code paths; switchable at run time by the perf test */
-    public static volatile boolean legacy = Boolean.getBoolean("rtm.entperf.legacy");
-    /** every fast path result is compared with the original full scan */
-    public static final boolean CHECK = Boolean.getBoolean("rtm.perfcheck");
     /** time sums of the two hooks */
     public static final boolean TIME = Boolean.getBoolean("rtm.perftime");
 
@@ -54,15 +49,6 @@ public final class EntityPerfIndex {
     public static final LongAdder[] COLLISION_CALLS = {new LongAdder(), new LongAdder()};
     public static final LongAdder[] CONVEYOR_NS = {new LongAdder(), new LongAdder()};
     public static final LongAdder[] CONVEYOR_CALLS = {new LongAdder(), new LongAdder()};
-
-    // perfcheck counters
-    public static final AtomicLong CHECK_COLLISION = new AtomicLong();
-    public static final AtomicLong CHECK_COLLISION_SKIPPED = new AtomicLong();
-    public static final AtomicLong CHECK_COLLISION_BOXES = new AtomicLong();
-    public static final AtomicLong CHECK_CONVEYOR = new AtomicLong();
-    public static final AtomicLong CHECK_CONVEYOR_GATED = new AtomicLong();
-    public static final AtomicLong CHECK_CONVEYOR_HITS = new AtomicLong();
-    public static final AtomicLong CHECK_MISMATCH = new AtomicLong();
 
     /**
      * set when a scaffold state was written into a chunk section by another path than LevelChunk#setBlockState (proto
@@ -255,9 +241,4 @@ public final class EntityPerfIndex {
         return false;
     }
 
-    public static String checkSummary() {
-        return String.format("collision checks %d (skipped by index %d, calls with boxes %d), conveyor checks %d (gated %d, pushing %d), mismatches %d",
-                CHECK_COLLISION.get(), CHECK_COLLISION_SKIPPED.get(), CHECK_COLLISION_BOXES.get(),
-                CHECK_CONVEYOR.get(), CHECK_CONVEYOR_GATED.get(), CHECK_CONVEYOR_HITS.get(), CHECK_MISMATCH.get());
-    }
 }

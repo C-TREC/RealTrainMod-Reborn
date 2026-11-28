@@ -20,7 +20,7 @@ import java.util.function.IntSupplier;
 
 /**
  * KaizPatchX behavior (user decision 2026-11-11): K {@code jp.kaiz.kaizpatch.gui.GuiScrollingListBox} (Kotlin) in Java.
- * Differences from the AppleExtended GuiAppleListSelector it replaces in the control panel (all K):
+ * Differences from the AppleExtended GuiAppleListSelector it replaced in the control panel (removed 2026-11-28; all K):
  * selecting an entry does not close the list (only a click outside does), a click inside the list area is not passed
  * to the screen, and a resize returns to the parent only when both width and height changed.
  */

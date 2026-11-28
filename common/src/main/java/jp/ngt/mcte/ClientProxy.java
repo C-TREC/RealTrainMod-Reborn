@@ -47,8 +47,7 @@ public class ClientProxy extends CommonProxy {
         MCTEKeyHandlerClient.register();
         RenderItemMiniature.INSTANCE.register();
         FilterManager.INSTANCE.loadFilters();//preInitではdevPathが設定できてないため
-        tw.com.c_trec.rtmr.devtest.SelfTestChain.add("mctetest", Boolean.getBoolean("rtm.mctetest"), tw.com.c_trec.rtmr.mcte.client.MCTESelfTest.class, tw.com.c_trec.rtmr.mcte.client.MCTESelfTest::register);
-        tw.com.c_trec.rtmr.devtest.SelfTestChain.add("mcteworldgui", !System.getProperty("mcte.worldguitest", "").isEmpty(), tw.com.c_trec.rtmr.mcte.client.MCTEWorldGuiSelfTest.class, tw.com.c_trec.rtmr.mcte.client.MCTEWorldGuiSelfTest::register);
+        tw.com.c_trec.rtmr.devtest.DevHooks.site("mcte.client"); // dev-only: -PrtmMctetest, -Dmcte.worldguitest
     }
 
     @Override

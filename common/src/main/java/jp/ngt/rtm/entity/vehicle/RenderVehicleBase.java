@@ -170,7 +170,7 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
         GL11.glRotatef(-f1, 1.0F, 0.0F, 0.0F);
         float f2 = vehicle.prevRotationRoll + (vehicle.rotationRoll - vehicle.prevRotationRoll) * par9;
         GL11.glRotatef(f2, 0.0F, 0.0F, 1.0F);
-        // KaizPatchX behavior (user decision 2026-11-11): no car body sway (AppleExtended TrainBodySway removed here;
+        // KaizPatchX behavior (user decision 2026-11-11): no car body sway (AppleExtended TrainBodySway, removed 2026-11-28;
         // K RenderVehicleBase.renderVehicleBase only applies yaw, pitch, roll and the config offset)
         if (Minecraft.getInstance().getEntityRenderDispatcher().shouldRenderHitBoxes()) {
             this.debugCollision(vehicle);

@@ -288,6 +288,23 @@ public final class CollisionObj {
         return new boolean[]{Math.abs(difN.getX()) > limit, Math.abs(difN.getY()) > limit, Math.abs(difN.getZ()) > limit};
     }
 
+    /**
+     * port addition (standing floor, tw.com.c_trec.rtmr.train.standing.CarShape): the parts in model space. The list
+     * can grow while the faces arrive from a client (server); read it by index.
+     */
+    public List<ColParts> getParts() {
+        return this.partsList;
+    }
+
+    /** port addition: the number of faces of every part (changes while faces arrive) */
+    public int faceCount() {
+        int n = 0;
+        for (int i = 0; i < this.partsList.size(); ++i) {
+            n += this.partsList.get(i).faces.size();
+        }
+        return n;
+    }
+
     public AABB getSizeBox() {
         return this.box;
     }

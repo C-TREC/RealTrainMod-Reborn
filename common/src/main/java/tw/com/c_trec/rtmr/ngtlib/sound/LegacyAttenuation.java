@@ -58,9 +58,6 @@ public final class LegacyAttenuation {
         java.util.Map<SoundInstance, net.minecraft.client.sounds.ChannelAccess.ChannelHandle> rtm$instanceToChannel();
     }
 
-    /** A/B switch for listening tests: -Drtm.sound.noLegacyAttenuation=true restores the plain 1.20 behaviour */
-    public static final boolean ENABLED = !Boolean.getBoolean("rtm.sound.noLegacyAttenuation");
-
     private static final Set<ChannelExt> ACTIVE = new LinkedHashSet<>();
     private static Vec3 listener = Vec3.ZERO;
 

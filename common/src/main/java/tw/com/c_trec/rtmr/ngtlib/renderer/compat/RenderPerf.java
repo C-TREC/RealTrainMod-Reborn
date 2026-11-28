@@ -5,9 +5,10 @@ import net.fabricmc.api.Environment;
 
 /**
  * Switches of the render-path optimizations for high-poly models. None of them changes the picture; all default on,
- * each can be turned off with {@code -Drtm.perf.<name>=false} for comparison, and the high-poly benchmark
- * (tw.com.c_trec.rtmr.client.bench.HighPolyBench) flips them at run time ({@link #applyMode}) to measure / screenshot both paths
- * in one session.
+ * each can be turned off with {@code -Drtm.perf.<name>=false} for comparison (ListMergeSelfTest compares the lists
+ * compiled with and without merge / compactlists), and the high-poly benchmark
+ * (tw.com.c_trec.rtmr.client.bench.HighPolyBench) flips them at run time ({@link #applyMode}); arena, merge and compactlists
+ * are decided when a list is compiled, so they only apply to lists compiled after the switch.
  */
 @Environment(EnvType.CLIENT)
 public final class RenderPerf {
@@ -20,12 +21,6 @@ public final class RenderPerf {
 
     /** display-list geometry in shared arena buffers ({@link LegacyMeshArena}); decided when a list is compiled */
     public static boolean arena = prop("arena");
-    /**
-     * benchmark only: compile display lists into both forms so {@link #arena}, {@link #merge} and {@link #compactlists}
-     * can be switched at run time (merged meshes are arena meshes only)
-     */
-    static final boolean DUAL = Boolean.getBoolean("rtm.perf.dual");
-
     /** cheaper per-draw bookkeeping in LegacyGL (list table, cached uniforms, sampler binds only when changed) */
     public static boolean drawpath = prop("drawpath");
 
@@ -65,7 +60,19 @@ public final class RenderPerf {
      */
     public static boolean compactlists = prop("compactlists");
 
-    private static final String[] NAMES = {"arena", "drawpath", "cull", "stream", "uniforms", "merge", "compactlists"};
+    /**
+     * LegacyGL: a legacy section (one per block entity) starts without a full ShaderInstance#apply when no other shader was
+     * applied since the last one (the program is rebound and the sampler textures rebound; uniforms only where changed)
+     */
+    public static boolean applyonce = prop("applyonce");
+
+    /**
+     * PolygonModel#renderAll outside a display list (wire sections, ...) recorded into a display list once per model and
+     * replayed ({@link ModelListCache}); decided per draw
+     */
+    public static boolean modelcache = prop("modelcache");
+
+    private static final String[] NAMES = {"arena", "drawpath", "cull", "stream", "uniforms", "merge", "compactlists", "applyonce", "modelcache"};
 
     /**
      * benchmark mode: "base" = every optimization off (the code path before them), "opt" = all on (defaults),
@@ -87,6 +94,8 @@ public final class RenderPerf {
             case "uniforms" -> uniforms = on;
             case "merge" -> merge = on;
             case "compactlists" -> compactlists = on;
+            case "applyonce" -> applyonce = on;
+            case "modelcache" -> modelcache = on;
             default -> throw new IllegalArgumentException("unknown optimization " + name);
         }
     }

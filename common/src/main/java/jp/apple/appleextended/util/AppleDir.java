@@ -22,8 +22,6 @@ public class AppleDir {
 
     public static void init(File mcRoot) {
         appleLibDir = new File(mcRoot, "AppleLib");
-        if (!appleLibDir.exists()) {
-            appleLibDir.mkdirs();
-        }
+        // port: the folder is created by the block change logger when it starts (1.12: always)
     }
 }

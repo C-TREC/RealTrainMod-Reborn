@@ -206,7 +206,34 @@ public final class NGTUtil {
     // port: getField / setValueToField translate MCP / SRG names of Minecraft fields first (LegacyMembers legacy table,
     //  then the Mojang-name index). port (limitation): getMethod looks up the given name only, so MCP / SRG names of
     //  Minecraft methods are not found at runtime (intermediary names); RTM itself does not call it.
+    // port (perf): the found Field / Method per class and name(s) is kept (the lookup copies the declared members of the
+    //  class each time; add-ons and pack scripts call these every tick); a failed lookup is not kept and throws again.
+    private static final ClassValue<java.util.concurrent.ConcurrentHashMap<String, Field>> FIELDS = new ClassValue<>() {
+        @Override
+        protected java.util.concurrent.ConcurrentHashMap<String, Field> computeValue(Class<?> type) {
+            return new java.util.concurrent.ConcurrentHashMap<>();
+        }
+    };
+    private static final ClassValue<java.util.concurrent.ConcurrentHashMap<String, Method>> METHODS = new ClassValue<>() {
+        @Override
+        protected java.util.concurrent.ConcurrentHashMap<String, Method> computeValue(Class<?> type) {
+            return new java.util.concurrent.ConcurrentHashMap<>();
+        }
+    };
+
     private static Field findField(Class<?> clazz, String... fieldNames) {
+        String key = fieldNames.length == 1 ? fieldNames[0] : String.join("\n", fieldNames);
+        java.util.concurrent.ConcurrentHashMap<String, Field> cache = FIELDS.get(clazz);
+        Field cached = cache.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        Field found = findField0(clazz, fieldNames);
+        cache.put(key, found);
+        return found;
+    }
+
+    private static Field findField0(Class<?> clazz, String... fieldNames) {
         Exception failed = null;
         for (String fieldName : fieldNames) {
             try {
@@ -222,6 +249,22 @@ public final class NGTUtil {
 
     private static Method findMethod(Class<?> clazz, String methodName, String methodObfName, Class<?>... parameterTypes) {
         String nameToFind = (methodObfName == null || Platform.isDevelopmentEnvironment()) ? methodName : methodObfName;
+        StringBuilder key = new StringBuilder(nameToFind);
+        if (parameterTypes != null) {
+            for (Class<?> p : parameterTypes) key.append('\n').append(p == null ? "null" : p.getName());
+        }
+        java.util.concurrent.ConcurrentHashMap<String, Method> cache = METHODS.get(clazz);
+        String k = key.toString();
+        Method cached = cache.get(k);
+        if (cached != null) {
+            return cached;
+        }
+        Method found = findMethod0(clazz, nameToFind, parameterTypes);
+        cache.put(k, found);
+        return found;
+    }
+
+    private static Method findMethod0(Class<?> clazz, String nameToFind, Class<?>... parameterTypes) {
         try {
             Method m = clazz.getDeclaredMethod(nameToFind, parameterTypes);
             m.setAccessible(true);

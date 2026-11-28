@@ -8,6 +8,15 @@ base {
 	archivesName = "${rootProject.archives_base_name}-common"
 }
 
+// dev self tests / measurement tools: compiled with the game classes (the dev runs need nothing else), left out of the
+// release jars (gradle/rtm-devclasses.gradle); the game code reaches them only through tw.com.c_trec.rtmr.devtest.DevHooks
+sourceSets {
+	main {
+		java.srcDir 'src/dev/java'
+		kotlin.srcDir 'src/dev/kotlin'
+	}
+}
+
 loom {
 	mixin {
 		// the common mixin configs name this refmap (see rtm*.mixins.json)
@@ -26,9 +35,6 @@ dependencies {
 	api project(path: ":rtm-nashorn", configuration: "shadowRuntimeElements")
 	// fixRTM scripting mode "cache-with-sai" (Rhino fork, MPL 2.0)
 	api "com.anatawa12.sai:sai:0.0.2"
-	// AppleExtended Groovy pack scripts (Apache-2.0)
-	api "org.apache.groovy:groovy:4.0.27"
-	api "org.apache.groovy:groovy-jsr223:4.0.27"
 	// Kotlin (fixRTM); provided at run time by fabric-language-kotlin (Fabric) / Kotlin for Forge
 	compileOnly "org.jetbrains.kotlin:kotlin-stdlib:1.9.22"
 

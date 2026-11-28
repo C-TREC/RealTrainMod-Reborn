@@ -24,7 +24,6 @@ import jp.ngt.rtm.RTMBlock;
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.RTMResource;
 import jp.ngt.rtm.block.tileentity.*;
-import tw.com.c_trec.rtmr.block.tileentity.*;
 import jp.ngt.rtm.electric.Connection.ConnectionType;
 import jp.ngt.rtm.electric.IBlockConnective;
 import jp.ngt.rtm.entity.EntityATC;

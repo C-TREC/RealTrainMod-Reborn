@@ -106,39 +106,4 @@ interface GpuMesh {
             return this.bounds;
         }
     }
-
-    /** benchmark only (-Drtm.perf.dual=true): arena range and own buffer of the same mesh, chosen per draw */
-    final class Dual implements GpuMesh {
-        final GpuMesh arena, own;
-
-        Dual(GpuMesh arena, GpuMesh own) {
-            this.arena = arena;
-            this.own = own;
-        }
-
-        private GpuMesh pick() {
-            return RenderPerf.arena ? this.arena : this.own;
-        }
-
-        @Override
-        public void bind() {
-            this.pick().bind();
-        }
-
-        @Override
-        public void draw() {
-            this.pick().draw();
-        }
-
-        @Override
-        public void close() {
-            this.arena.close();
-            this.own.close();
-        }
-
-        @Override
-        public float[] bounds() {
-            return this.arena.bounds();
-        }
-    }
 }

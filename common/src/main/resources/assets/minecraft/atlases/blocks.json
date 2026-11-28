@@ -72,8 +72,6 @@
     { "type": "single", "resource": "rtm:items/item_fc" },
     { "type": "single", "resource": "rtm:items/item_lift" },
     { "type": "single", "resource": "rtm:items/item_linepole_0" },
-    { "type": "single", "resource": "rtm:items/item_mirror" },
-    { "type": "single", "resource": "rtm:items/item_mirror_block" },
     { "type": "single", "resource": "rtm:items/item_motorman" },
     { "type": "single", "resource": "rtm:items/item_npc" },
     { "type": "single", "resource": "rtm:items/item_pipe" },
