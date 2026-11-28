@@ -38,6 +38,7 @@ public abstract class TileEntitySpecialRenderer<T extends BlockEntity> implement
         // in that slot of the frame by LegacyTranslucentPass
         if (shouldRenderInPass(te, 0)) {
             RenderProfiler.sectionBegin(); // measurement only (-Drtm.renderprofile=true)
+            long profT0 = RenderProfiler.ON ? System.nanoTime() : 0L, profIn = 0L;
             LegacyGL.begin(base);
             try {
                 MinecraftForgeClient.setRenderPass(0);
@@ -52,12 +53,15 @@ public abstract class TileEntitySpecialRenderer<T extends BlockEntity> implement
                 LegacyGL.setLightmapEnabled(true); // 1.12 EntityRenderer#enableLightmap before block entity rendering
                 GLHelper.setBrightness(packedLight);
                 GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+                long profT1 = RenderProfiler.ON ? System.nanoTime() : 0L;
                 this.render(te, x, y, z, partialTicks, -1, 1.0F);
+                if (RenderProfiler.ON) profIn = System.nanoTime() - profT1;
             } finally {
                 MinecraftForgeClient.setRenderPass(-1);
                 LegacyGL.end();
                 LegacyGL.restoreVanillaState();
                 RenderProfiler.sectionEnd();
+                if (RenderProfiler.ON) RenderProfiler.byClass(te.getClass(), System.nanoTime() - profT0, profIn);
             }
         }
         if (shouldRenderInPass(te, 1)) {
@@ -68,9 +72,6 @@ public abstract class TileEntitySpecialRenderer<T extends BlockEntity> implement
 
     /** 1.12 TileEntity#shouldRenderInPass (TileEntityCustom keeps the 1.12 overrides; others: pass 0) */
     public static boolean shouldRenderInPass(BlockEntity te, int pass) {
-        if (te instanceof jp.ngt.rtm.block.tileentity.TileEntityMirror mirror) {
-            return mirror.shouldRenderInPass(pass); // 1.7.10 / 1.12 TileEntityMirror override (mirror cube: pass 1)
-        }
         return te instanceof TileEntityCustom ? ((TileEntityCustom) te).shouldRenderInPass(pass) : pass == 0;
     }
 

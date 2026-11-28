@@ -170,6 +170,13 @@ public final class ColFace {
      *
      */
     public AABB toBox(Entity myself) {
+        AABB aabb = this.toLocalBox();
+        double offsetY = (myself instanceof jp.ngt.rtm.entity.vehicle.EntityVehicleBase) ? ((jp.ngt.rtm.entity.vehicle.EntityVehicleBase) myself).getVehicleYOffset() : 0.0D;
+        return aabb.move(myself.getX(), myself.getY() + offsetY, myself.getZ());
+    }
+
+    /** port addition (standing floor CarShape): the box of {@link #toBox} in the face's own space (not moved to the entity) */
+    public AABB toLocalBox() {
         double minX = this.vertices[0].getX();
         double maxX = this.vertices[0].getX();
         double minY = this.vertices[0].getY();
@@ -214,9 +221,7 @@ public final class ColFace {
             }
         }
 
-        AABB aabb = new AABB(minX, minY, minZ, maxX, maxY, maxZ);
-        double offsetY = (myself instanceof jp.ngt.rtm.entity.vehicle.EntityVehicleBase) ? ((jp.ngt.rtm.entity.vehicle.EntityVehicleBase) myself).getVehicleYOffset() : 0.0D;
-        return aabb.move(myself.getX(), myself.getY() + offsetY, myself.getZ());
+        return new AABB(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
     //render////////////////////////////////////////////////////////////////////////////////////////////////////////

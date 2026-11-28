@@ -30,7 +30,7 @@ public abstract class SoundEngineLegacyAttenuationMixin implements LegacyAttenua
             target = "Lnet/minecraft/client/sounds/ChannelAccess$ChannelHandle;execute(Ljava/util/function/Consumer;)V",
             ordinal = 0, shift = At.Shift.AFTER))
     private void rtm$afterChannelSetup(SoundInstance sound, CallbackInfo ci) {
-        if (!LegacyAttenuation.ENABLED || sound.getAttenuation() != SoundInstance.Attenuation.LINEAR || sound.isRelative()
+        if (sound.getAttenuation() != SoundInstance.Attenuation.LINEAR || sound.isRelative()
                 || !LegacyAttenuation.isRtmSound(sound)) {
             return;
         }

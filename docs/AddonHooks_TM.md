@@ -213,7 +213,7 @@ void setCarControlPower(EntityTrainBase car, boolean powered)   // 伺服器端�
 
 - **照明**：`getVehicleState(Light / InteriorLight)` 回傳 0（熄燈）。RTM 的繪製和車包腳本讀到的都是 0。原本的開關位置會保留，電源恢復後就回來。注意：控制面板顯示的燈也會是「關」。
 - **門**：經由這節車改變門的狀態都會被忽略（按鍵、GUI、指令、腳本），門維持原狀。
-- **車上號誌**：RTM 的 ATS（號誌 1 計數、100 tick 後停車）和 AppleExtended 的 ATS（AtsAeTickHandler）都不運作。
+- **車上號誌**：RTM 的 ATS（號誌 1 計數、100 tick 後停車）不運作。
 
 連結或解連結後，RTM **不會**合併這個旗標。編組改變時由 TM 自己重新設定。
 

@@ -13,10 +13,7 @@ public final class RTMFabricClient implements ClientModInitializer {
     public void onInitializeClient() {
         FabricClientPlatformEvents.register();
         new tw.com.c_trec.rtmr.client.RTMClient().onInitializeClient();
-        new jp.ngt.rtm.client.bench.RenderBench().onInitializeClient();
-        new tw.com.c_trec.rtmr.client.bench.LoadBench().onInitializeClient();
-        new tw.com.c_trec.rtmr.client.bench.HighPolyBench().onInitializeClient();
-        new tw.com.c_trec.rtmr.client.bench.SoundProbe().onInitializeClient();
+        tw.com.c_trec.rtmr.devtest.DevHooks.site("client.tools"); // dev-only: RenderBench, LoadBench, HighPolyBench, SoundProbe
         new jp.apple.appleextended.proxy.ClientProxy().onInitializeClient();
     }
 }

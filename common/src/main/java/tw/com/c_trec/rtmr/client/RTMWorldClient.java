@@ -14,7 +14,7 @@ import net.minecraft.resources.ResourceLocation;
 
 /**
  * Client registrations of the RTM "world content" (fluids, particles, block entity renderers of the decoration /
- * effect / converter / mirror blocks). Called from RTMBlock.initClient (1.12 RTMBlock.initClient / ClientProxy.init).
+ * effect / converter blocks). Called from RTMBlock.initClient (1.12 RTMBlock.initClient / ClientProxy.init).
  */
 @Environment(EnvType.CLIENT)
 public final class RTMWorldClient {
@@ -30,17 +30,6 @@ public final class RTMWorldClient {
         // port: created on the first renderer reload (they load models from the RTM resources), once, as 1.12 (one instance)
         dev.architectury.registry.client.rendering.BlockEntityRendererRegistry.register(NGTRegHandler.getTileEntityType(jp.ngt.rtm.block.tileentity.TileEntityEffect.class), ctx -> renderEffect());
         dev.architectury.registry.client.rendering.BlockEntityRendererRegistry.register(NGTRegHandler.getTileEntityType(jp.ngt.rtm.block.tileentity.TileEntityConverterCore.class), ctx -> renderConverter());
-        // port (user decision 2026-11-13: mirror reflections drawn, KaizPatchX 1.7.10): ClientProxy bindTileEntitySpecialRenderer(
-        // TileEntityMirror, RenderMirror.INSTANCE); RTMTickHandlerClient: the mirror textures at the start of a client tick
-        // (not paused, world loaded), at most once per frame (reset at the end of the frame)
-        dev.architectury.registry.client.rendering.BlockEntityRendererRegistry.register(NGTRegHandler.getTileEntityType(jp.ngt.rtm.block.tileentity.TileEntityMirror.class), ctx -> jp.ngt.rtm.block.tileentity.RenderMirror.INSTANCE);
-        dev.architectury.event.events.client.ClientTickEvent.CLIENT_PRE.register(mc -> {
-            if (!mc.isPaused() && mc.level != null && !jp.ngt.rtm.block.tileentity.RenderMirror.INSTANCE.finishRender) {
-                jp.ngt.rtm.block.tileentity.RenderMirror.INSTANCE.update();
-            }
-        });
-        tw.com.c_trec.rtmr.platform.client.WorldRenderEvents.END.register(ctx -> jp.ngt.rtm.block.tileentity.RenderMirror.INSTANCE.onRenderTickEnd());
-        tw.com.c_trec.rtmr.platform.client.ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> mc.execute(jp.ngt.rtm.block.tileentity.MirrorObject::clearAll));
     }
 
     private static jp.ngt.rtm.block.tileentity.RenderEffect renderEffect;

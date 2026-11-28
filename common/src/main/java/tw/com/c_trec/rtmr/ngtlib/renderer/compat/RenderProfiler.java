@@ -74,8 +74,30 @@ public final class RenderProfiler {
         }
     }
 
+    /** block entity render calls per class while ON: [0] total ns, [1] ns inside the renderer's render(), [2] calls */
+    private static final java.util.Map<Class<?>, long[]> BY_CLASS = new java.util.HashMap<>();
+
+    /** outermost PartsRenderer#callScript calls while ON: nesting depth, [0] ns, [1] ns of the GL state snapshot, [2] calls */
+    public static int scriptDepth;
+    private static final long[] SCRIPT = new long[3];
+
+    public static void script(long total, long snapshot) {
+        if (!inFrame) return;
+        SCRIPT[0] += total;
+        SCRIPT[1] += snapshot;
+        SCRIPT[2]++;
+    }
+
+    public static void byClass(Class<?> c, long total, long inner) {
+        if (!inFrame) return;
+        long[] a = BY_CLASS.computeIfAbsent(c, k -> new long[3]);
+        a[0] += total;
+        a[1] += inner;
+        a[2]++;
+    }
+
     /** sub-section CPU times (ns) and counts accumulated by callers while ON (rail: 0 ballast, 1 static list, 2 dynamic script, 3 cores); logged every 2000 frames */
-    public static final long[] SUB = new long[8];
+    public static final long[] SUB = new long[12];
     private static int subFrames;
 
     /** WorldRenderEvents.START */
@@ -109,11 +131,23 @@ public final class RenderProfiler {
                 sb.append(' ').append(i).append('=').append(String.format(java.util.Locale.ROOT, "%.3f", SUB[i] / 1e6 / subFrames));
                 SUB[i] = 0L;
             }
-            sb.append(" draws=").append(LegacyMeshArena.rangeDraws / subFrames).append(" callLists=").append(LegacyGL.CALL_LISTS / subFrames);
+            sb.append(" draws=").append(LegacyMeshArena.rangeDraws / subFrames).append(" callLists=").append(LegacyGL.CALL_LISTS / subFrames)
+                    .append(" fullApplies=").append(LegacyGL.FULL_APPLIES / subFrames).append(" lightApplies=").append(LegacyGL.LIGHT_APPLIES / subFrames)
+                    .append(" modelLists=").append(ModelListCache.REPLAYED / subFrames).append(" compiled ").append(ModelListCache.COMPILED);
+            ModelListCache.REPLAYED = 0;
+            LegacyGL.FULL_APPLIES = 0;
+            LegacyGL.LIGHT_APPLIES = 0;
             LegacyMeshArena.rangeDraws = 0;
             LegacyGL.CALL_LISTS = 0;
             subFrames = 0;
             jp.ngt.ngtlib.io.NGTLog.debug(sb.toString());
+            StringBuilder bc = new StringBuilder("[renderprofile] block entities per frame (ms total / ms in render() / count):");
+            BY_CLASS.entrySet().stream().sorted((p, q) -> Long.compare(q.getValue()[0], p.getValue()[0])).limit(12).forEach(e -> bc.append(String.format(java.util.Locale.ROOT, " %s=%.3f/%.3f/%d",
+                    e.getKey().getSimpleName(), e.getValue()[0] / 1e6 / 2000, e.getValue()[1] / 1e6 / 2000, e.getValue()[2] / 2000)));
+            BY_CLASS.clear();
+            bc.append(String.format(java.util.Locale.ROOT, " | scripts %.3f ms (snapshot %.3f ms) / %d calls", SCRIPT[0] / 1e6 / 2000, SCRIPT[1] / 1e6 / 2000, SCRIPT[2] / 2000));
+            SCRIPT[0] = SCRIPT[1] = SCRIPT[2] = 0L;
+            jp.ngt.ngtlib.io.NGTLog.debug(bc.toString());
         }
     }
 

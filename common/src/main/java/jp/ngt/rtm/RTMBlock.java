@@ -22,9 +22,7 @@ import jp.ngt.ngtlib.item.ItemColoredBlock;
 import jp.ngt.ngtlib.util.NGTRegHandler;
 import jp.ngt.rtm.block.*;
 import tw.com.c_trec.rtmr.block.*;
-import jp.ngt.rtm.block.BlockMirror.MirrorType;
 import jp.ngt.rtm.block.tileentity.*;
-import tw.com.c_trec.rtmr.block.tileentity.*;
 import jp.ngt.rtm.electric.*;
 import jp.ngt.rtm.electric.TileEntitySignalConverter.*;
 import jp.ngt.rtm.rail.*;
@@ -63,8 +61,6 @@ public final class RTMBlock {
     public static Block signboard;
     public static Block trainWorkBench;
     public static Block ticketVendor;
-    public static Block mirror;
-    public static Block mirrorCube;
     public static Block stationCore;
     public static Block movingMachine;
     public static Block light;
@@ -114,9 +110,9 @@ public final class RTMBlock {
         converterCore = NGTRegHandler.register(new BlockConverter(true), "converter_core", "rtm:converter_core", null, RTMCore.MODID);
         converterBase = NGTRegHandler.register(new BlockConverter(false), "converter_base", "rtm:converter_base", null, RTMCore.MODID);
         paint = NGTRegHandler.register(new BlockPaint(), "paint", "rtm:paint", null, RTMCore.MODID);
-        effect = NGTRegHandler.register(new BlockEffect(), "effect", "rtm:effect", CreativeTabRTM.TOOLS, RTMCore.MODID);
-        mirror = NGTRegHandler.register(new BlockMirror(MirrorType.Mono_Panel), "mirror", "rtm:mirror", null, RTMCore.MODID);
-        mirrorCube = NGTRegHandler.register(new BlockMirror(MirrorType.Hexa_Cube), "mirror_cube", "rtm:mirror", null, RTMCore.MODID);
+        // port (user decision 2026-11-28): the barrier (meta 0) is not offered any more (no creative tab entry); the block
+        // stays registered for the atomic bomb (EntityBullet places meta RTMCore.ATOMIC_BOM_META)
+        effect = NGTRegHandler.register(new BlockEffect(), "effect", "rtm:effect", null, RTMCore.MODID);
         decoration = NGTRegHandler.register(new BlockDecoration(), "decoration", "decoration", null, RTMCore.MODID);
 
         ironPillar = NGTRegHandler.register(new BlockIronPillar(), "iron_pillar", "rtm:iron_pillar", CreativeTabRTM.RAILWAY, RTMCore.MODID);
@@ -165,7 +161,6 @@ public final class RTMBlock {
         te(TileEntitySignBoard.class, TileEntitySignBoard::new, "TESignBoard", signboard);
         te(TileEntityTrainWorkBench.class, TileEntityTrainWorkBench::new, "TETrainWorkBench", trainWorkBench);
         te(TileEntityTicketVendor.class, TileEntityTicketVendor::new, "TETicketVendor", ticketVendor);
-        te(TileEntityMirror.class, TileEntityMirror::new, "TEMirror", mirror, mirrorCube);
         te(TileEntityStation.class, TileEntityStation::new, "TEStation", stationCore);
         te(TileEntityMovingMachine.class, TileEntityMovingMachine::new, "TEMovingMachine", movingMachine);
         te(TileEntityLight.class, TileEntityLight::new, "TELight", light);

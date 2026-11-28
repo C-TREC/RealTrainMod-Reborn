@@ -23,6 +23,12 @@ public abstract class GameRendererCameraMixin {
     @Final
     private Camera mainCamera;
 
+    /** port (standing floor, 2026-11-28): the standing player's view direction turned with its car, before Camera#setup */
+    @Inject(method = "renderLevel", at = @At("HEAD"))
+    private void rtmr$standingView(float partialTicks, long finishTimeNano, PoseStack poseStack, CallbackInfo ci) {
+        tw.com.c_trec.rtmr.train.standing.client.StandingCamera.onFrame(partialTicks);
+    }
+
     @Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;getXRot()F", ordinal = 0))
     private void rtm$aeCantCamera(float partialTicks, long finishTimeNano, PoseStack poseStack, CallbackInfo ci) {
         float[] angles = PlayerCameraCant.computeCameraAngles(this.mainCamera, partialTicks);

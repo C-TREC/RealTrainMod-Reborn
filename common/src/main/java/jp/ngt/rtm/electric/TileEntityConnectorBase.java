@@ -155,9 +155,6 @@ public abstract class TileEntityConnectorBase extends TileEntityElectricalWiring
     @Override
     @Environment(EnvType.CLIENT)
     public AABB getRenderBoundingBox() {
-        if ("false".equals(System.getProperty("rtm.wire.allLoaded"))) { // comparison only: the AppleExtended box
-            return new AABB(this.getX() - 32, this.getY() - 16, this.getZ() - 32, this.getX() + 32, this.getY() + 16, this.getZ() + 32);
-        }
         return INFINITE_EXTENT_AABB;
     }
 

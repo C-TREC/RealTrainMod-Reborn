@@ -16,7 +16,6 @@ package jp.apple.appleextended;
 
 import jp.apple.appleextended.compat.ReplaySyncManager;
 import jp.apple.appleextended.config.AppleConfig;
-import jp.apple.appleextended.log.AppleLogger;
 import jp.apple.appleextended.log.BlockLogHandler;
 import jp.apple.appleextended.train.TrainTickHandler;
 import jp.apple.appleextended.util.AppleDir;
@@ -46,15 +45,16 @@ public class AppleLib {
         // 1.12 preInit
         File mcRoot = Platform.getGameFolder().toFile();
         AppleDir.init(mcRoot);
-        // 1.12 order: the logger starts before the config is read (so with enableBlockChangeLog at its default true)
-        AppleLogger.init();
         AppleConfig.init(Platform.getConfigFolder().resolve(MODID + ".cfg").toFile());
+        // port: the block change logger is started by AppleConfig#sync once enableBlockChangeLog is on (1.12 started it
+        // before reading the config, with the option at its default true)
         BlockLogHandler.register();
         ReplaySyncManager.init();
-        AppleSound.registerSounds();
 
         // 1.12 init
         TrainTickHandler.register();
+        // port (user decision 2026-11-28): the standing floor replaces AppleExtended's TrainPlatformHandler
+        tw.com.c_trec.rtmr.train.standing.StandingServer.init();
     }
 
 }

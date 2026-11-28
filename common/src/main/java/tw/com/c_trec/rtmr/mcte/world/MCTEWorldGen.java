@@ -47,7 +47,7 @@ public final class MCTEWorldGen {
         tw.com.c_trec.rtmr.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.CHUNK_GENERATOR, new ResourceLocation(MCTE.MODID, "mega_city"), ChunkProviderMegaCity.CODEC);
         tw.com.c_trec.rtmr.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.BIOME_SOURCE, new ResourceLocation(MCTE.MODID, "pictorial"), ChunkManagerPictorialCustom.CODEC);
 
-        MCTEWorldSelfTest.register();
+        tw.com.c_trec.rtmr.devtest.DevHooks.site("mcte.world"); // dev-only: -Dmcte.worldtest
         LifecycleEvent.SERVER_STARTING.register(server -> {
             synchronized (WORLD_DATA) {
                 WORLD_DATA.clear();

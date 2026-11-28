@@ -96,16 +96,8 @@ public final class LegacyWorldConversion {
         // conversions outside a running server (world optimisation) or a crash: write what is still in memory
         Runtime.getRuntime().addShutdownHook(new Thread(LegacyPlaceholderStore::closeAll, "RTM legacy placeholder store"));
 
-        if (Boolean.getBoolean("rtm.worldtest")) {
-            if (Boolean.getBoolean("rtm.worldtest.all")) WorldConversionFullTest.register();
-            else WorldConversionSelfTest.register();
-        }
-        if (Boolean.getBoolean("rtm.legacyrestoretest")) {
-            LegacyRestoreSelfTest.register();
-        }
-        if (Boolean.getBoolean("rtm.modcontenttest")) {
-            LegacyModContentSelfTest.register();
-        }
+        // dev-only: -Drtm.worldtest(.all), -Drtm.legacyrestoretest, -Drtm.modcontenttest
+        tw.com.c_trec.rtmr.devtest.DevHooks.site("world.conversion");
     }
 
     static Path root(MinecraftServer server) {

@@ -28,7 +28,7 @@ import java.util.List;
  * <ul>
  *   <li>Plain items map 1:1; a 1.12 Block ingredient (any meta) = its item; a flattened RTM item = its kind item.</li>
  *   <li>Steel ingot: {@code [rtm:ingot_steel, #rtm:steel_ingots]} (user decision 2026-11-14: other mods' steel too).</li>
- *   <li>Stone / dirt / sandstone (any meta) and the ore names blockGlass / paneGlass (mirror recipes): explicit item
+ *   <li>Stone / dirt / sandstone (any meta) and the ore names blockGlass / paneGlass: explicit item
  *       lists of the 1.12 set (the vanilla tags have more members); planks (plankWood) = #minecraft:planks.</li>
  *   <li>Dyes: ink sac or black dye, lapis lazuli or blue dye; red / green / yellow / orange dye items (user decision 2026-11-13).</li>
  *   <li>Full magazines (gun recipes): {@code "damage": 0}; magazine / ticket results carry their Damage as result NBT.</li>
@@ -46,8 +46,8 @@ public final class RTMRecipe {
             + "signal_converter_rs,signal_converter_increment,signal_converter_decrement,bogie,fruorescent,insulator,connector_in,"
             + "conector_out,wire_pillor,crossing_gate,atc,train_detector,turnstile,bumping_post,point,signal,shaft,sheel,engine,motor,"
             + "wire,rail,steel_slab,crowbar,wrench,diesel_car,electric_car,freight_car,motorman,container,artillery,rail_road_sign,"
-            + "ticket,iron_hacksaw,paddle,bellows,pipe,signboard,mirror,mirror_1,mirror_3,mirror_5,mirror_7,mirror_9,mirror_11,"
-            + "mirror_13,mirror_15,moving_machine,bullet_1,bullet_2,bullet_3,bullet_4,case_1,case_2,case_3,case_4,ammo_1,"
+            + "ticket,iron_hacksaw,paddle,bellows,pipe,signboard,"
+            + "moving_machine,bullet_1,bullet_2,bullet_3,bullet_4,case_1,case_2,case_3,case_4,ammo_1,"
             + "ammo_handgun_9mm,ammo_2,ammo_3,ammo_4,magazine_handgun,magazine_rifle,magazine_autoloading_rifle,magazine_sniper_rifle,"
             + "magazine_smg,magazine_amr,handgun,rifle,autoloading_rifle,sniper_rifle,smg,amr,magazine_handgun_refill,"
             + "magazine_rifle_refill,magazine_alr,magazine_sr,magazine_smg_refill,magazine_amr_refill,gun_powder,port_vehicle_car,"

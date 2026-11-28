@@ -20,8 +20,6 @@ public final class RTMConfig {
     public static boolean deleteBat = false;
     public static boolean smoothing = true;
     public static boolean versionCheck = true;
-    public static int mirrorTextureSize = 512;
-    public static byte mirrorRenderingFrequency = 1;
     /** port addition: AppleExtended per-car light gradient (K/A item 3; false = KaizPatchX, single entity brightness) */
     public static boolean vehicleLightGradient = true; // user decision 2026-11-12: AppleExtended per-car light gradient on by default
     /**
@@ -30,6 +28,10 @@ public final class RTMConfig {
      * always get the 1.12 placement.
      */
     public static boolean dismountInPlace = true; // user decision 2026-11-13: in-place dismount for players by default
+    /** port addition (user decision 2026-11-28): "Disable Auto Split" checked on rail items whose player never chose it */
+    public static boolean disableAutoSplitByDefault = false;
+    /** the server's disableAutoSplitByDefault on a client (PacketServerSettings), null = none received */
+    public static volatile Boolean serverDisableAutoSplit;
     /** port addition (user decision 2026-11-14): restore placeholders whose old id is a registered id of the same name (no meta / tile entity); takes effect at once */
     public static boolean autoRestoreSameName = false;
     /** port addition (user decision 2026-11-14): decode + upload every model texture while the model packs load (client, live) */
@@ -75,6 +77,9 @@ public final class RTMConfig {
             railPro2.setComment("Height for generating a rail. (default:8, recomended max value:256)");
             LegacyConfiguration.Property railPro3 = cfg.get("Rail", "MarkerDisplayDistance", 100);
             railPro3.setComment("(default length:100)");
+            // port addition (user decision 2026-11-28): server side (sent to the clients when they join), takes effect at once
+            LegacyConfiguration.Property railPro4 = cfg.get("Rail", "disableAutoSplitByDefault", false);
+            railPro4.setComment("Rail items whose player never set \"Disable Auto Split\" (rail model screen) lay rails without splitting them into one part per chunk. false = they split (KaizPatchX 1.10 / AppleExtended default). A player's own choice on an item always wins. Server side. (default:false)");
 
             LegacyConfiguration.Property itemPro1 = cfg.get("Item", "Gun Break Block", true);
             LegacyConfiguration.Property entityPro1 = cfg.get("Entity", "delete bat", false);
@@ -100,10 +105,6 @@ public final class RTMConfig {
             packPro2.setComment("Save memory: the models of the add-on packs are built the first time they are needed (placed, shown, selected) instead of all while the packs load. Loading is faster and uses less memory; using a model for the first time makes the game pause for a moment. Takes effect the next time the packs load (restart or pack reload). Client side. (default:false)");
             LegacyConfiguration.Property modPro1 = cfg.get("Mod", "version check", true);
             modPro1.setComment("");
-            LegacyConfiguration.Property blockPro1 = cfg.get("Block", "mirror texture size", 512);
-            blockPro1.setComment("FrameBuffer size for mirror. (Recomended size : 256~2048)");
-            LegacyConfiguration.Property blockPro2 = cfg.get("Block", "mirror render frequency", 1);
-            blockPro2.setComment("Frequency of rendering mirror. (1 : Full tick)");
             LegacyConfiguration.Property blockPro3 = cfg.get("Block", "connector search range", 32);
             blockPro3.setComment("Range of searching connector on right click.");
 
@@ -121,8 +122,6 @@ public final class RTMConfig {
             modelPro1.setRequiresMcRestart(true);
             modelPro2.setRequiresMcRestart(true);
             modPro1.setRequiresMcRestart(true);
-            blockPro1.setRequiresMcRestart(true);
-            blockPro2.setRequiresMcRestart(true);
 
             RTMCore.trainSoundVol = (float) soundPro1.getInt() / 100.0F;
             gunSoundVol = (float) soundPro3.getInt() / 100.0F;
@@ -132,6 +131,12 @@ public final class RTMConfig {
             gunBreakBlock = itemPro1.getBoolean();
             deleteBat = entityPro1.getBoolean();
             dismountInPlace = entityPro2.getBoolean();
+            boolean noSplit = railPro4.getBoolean();
+            if (synced && noSplit != disableAutoSplitByDefault && jp.ngt.ngtlib.util.NGTUtil.getServer() != null) {
+                disableAutoSplitByDefault = noSplit;
+                RTMCore.NETWORK_WRAPPER.sendToAll(tw.com.c_trec.rtmr.network.PacketServerSettings.fromConfig());
+            }
+            disableAutoSplitByDefault = noSplit;
             boolean sameName = legacyPro1.getBoolean();
             if (synced && sameName != autoRestoreSameName) {
                 autoRestoreSameName = sameName;
@@ -149,8 +154,6 @@ public final class RTMConfig {
             preloadTextures = preload;
             lazyModelConstruct = packPro2.getBoolean();
             versionCheck = modPro1.getBoolean();
-            mirrorTextureSize = blockPro1.getInt();
-            mirrorRenderingFrequency = (byte) blockPro2.getInt();
             RTMCore.connectorSearchRange = blockPro3.getInt();
             tw.com.c_trec.rtmr.ngtlib.renderer.media.MediaLimits.maxBytes = Math.max(1, mediaPro1.getInt()) * 1024L;
             tw.com.c_trec.rtmr.ngtlib.renderer.media.MediaLimits.maxImageSize = Math.max(1, mediaPro2.getInt());
@@ -167,5 +170,19 @@ public final class RTMConfig {
         } finally {
             cfg.save();
         }
+    }
+
+    /**
+     * port addition: whether a rail item whose player never chose "Disable Auto Split" splits its rails: the server's
+     * setting on a client that received it, else this game's own config (server, single player before the join packet)
+     */
+    public static boolean defaultAutoSplit() {
+        Boolean server = serverDisableAutoSplit;
+        return !(server != null ? server : disableAutoSplitByDefault);
+    }
+
+    /** port addition: the client left the server; its settings no longer apply */
+    public static void clearServerSettings() {
+        serverDisableAutoSplit = null;
     }
 }

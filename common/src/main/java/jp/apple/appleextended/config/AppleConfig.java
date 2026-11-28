@@ -36,7 +36,8 @@ public class AppleConfig {
     public static float hornSoundRange = 16.0F;
 
     public static int notchRepeatInterval = 1;
-    public static boolean enableBlockChangeLog = true;
+    /** port (user decision 2026-11-28): off by default (1.12: on); a config file that already has the key keeps its value */
+    public static boolean enableBlockChangeLog = false;
 
     public static boolean enableJointSound = true;
     public static boolean enableNotchSound = true;
@@ -44,8 +45,6 @@ public class AppleConfig {
     public static boolean enableCantCamera = true;
     /** read, but KaizPatchX behavior (user decision 2026-11-11, item 3): the port has no per-car light gradient */
     public static boolean enableSmoothLight = true;
-    /** read, but KaizPatchX behavior (user decision 2026-11-11, item 3): the port has no car body sway */
-    public static boolean enableBodySway = true;
 
     private static LegacyConfiguration config;
 
@@ -71,7 +70,7 @@ public class AppleConfig {
             enableBlockChangeLog = getBoolean(cfg,
                     "enableBlockChangeLog",
                     CATEGORY_SECURITY,
-                    true,
+                    false,
                     "Enable or disable the block change logger (AppleLib/log)"
             );
             enableJointSound = getBoolean(cfg, "enableJointSound", CATEGORY_SOUND, true, "Whether to enable RTM standard joint sounds");
@@ -87,8 +86,10 @@ public class AppleConfig {
                     "Tilt the player's view along with the train's cant");
             enableSmoothLight = getBoolean(cfg, "enableSmoothLight", CATEGORY_RENDER, true,
                     "Smooth the per-car brightness gradient between blocks");
-            enableBodySway = getBoolean(cfg, "enableBodySway", CATEGORY_RENDER, true,
-                    "Sway the car body on its bogies");
+            // port (user decision 2026-11-28): the car body sway was removed; its option is dropped from old files
+            cfg.getCategory(CATEGORY_RENDER).remove("enableBodySway");
+            // port: the block change logger starts once the option is on (game start or the config screen)
+            jp.apple.appleextended.log.AppleLogger.init();
 
         } catch (Exception e) {
             e.printStackTrace();

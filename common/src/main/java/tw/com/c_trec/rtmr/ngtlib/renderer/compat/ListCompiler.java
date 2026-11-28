@@ -147,8 +147,7 @@ final class ListCompiler {
 
     static String stats() {
         return lists + " lists compiled, ops " + recordedOps + " -> " + keptOps + ", draws " + recordedDraws + " -> " + keptDraws
-                + " (" + mergedMeshes + " merged meshes, " + fallbacks + " lists with a fallback)"
-                + (ListVerifier.ON ? "; verified " + ListVerifier.verified + ", mismatches " + ListVerifier.mismatches : "");
+                + " (" + mergedMeshes + " merged meshes, " + fallbacks + " lists with a fallback)";
     }
 
     // ---------------------------------------------------------------- redundant state sets
@@ -590,10 +589,6 @@ final class ListCompiler {
             for (int m = 0; m < g.parts.length; ++m) {
                 Member mem = g.members.get(m);
                 g.parts[m] = g.mesh.sub(mem.first, mem.pending.count);
-                if (ListVerifier.ON && g.parts[m] != null) {
-                    byte[] all = ListVerifier.DATA.get(g.mesh);
-                    ListVerifier.DATA.put(g.parts[m], java.util.Arrays.copyOfRange(all, mem.first * STRIDE, (mem.first + mem.pending.count) * STRIDE));
-                }
                 if (g.parts[m] == null) {
                     g.mesh.close();
                     g.mesh = null;
@@ -630,11 +625,6 @@ final class ListCompiler {
             }
             buf.limit(vertices * STRIDE);
             GpuMesh mesh = LegacyMeshArena.uploadRaw(buf, vertices, mode);
-            if (ListVerifier.ON) {
-                byte[] copy = new byte[vertices * STRIDE];
-                buf.get(0, copy);
-                ListVerifier.DATA.put(mesh, copy);
-            }
             return mesh;
         } finally {
             MemoryUtil.memFree(buf);

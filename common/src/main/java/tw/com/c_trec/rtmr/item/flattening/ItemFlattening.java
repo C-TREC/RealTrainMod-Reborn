@@ -156,9 +156,6 @@ public final class ItemFlattening {
         family("money", false, m -> -1,
                 0, "money_1", 1, "money_5", 2, "money_10", 3, "money_50", 4, "money_100", 5, "money_500", 6, "money_1000",
                 7, "money_5000", 8, "money_10000");
-        family("item_mirror", false, m -> -1,
-                0, "mirror_pane", 21, "mirror_cube_a6", 23, "mirror_cube_a20", 25, "mirror_cube_a33", 27, "mirror_cube_a46",
-                29, "mirror_cube_a60", 31, "mirror_cube_a73", 33, "mirror_cube_a86", 35, "mirror_cube_a100");
         // ItemAmmunition: type * 4 + {0 ammo, 1 bullet, 2 case}; +3 was never used; BulletType#getBulletType(unknown) = 9mm
         String[] bullets = {"cannon_40cm", "handgun_9mm", "rifle_5_56mm", "rifle_7_62mm", "rifle_12_7mm", "cannon_atomic", "rocket"};
         String[] parts = {"ammo_", "bullet_", "case_"};

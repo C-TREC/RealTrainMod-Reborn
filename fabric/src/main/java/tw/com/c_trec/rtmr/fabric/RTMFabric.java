@@ -10,14 +10,14 @@ import net.fabricmc.api.ModInitializer;
 public final class RTMFabric implements ModInitializer {
     @Override
     public void onInitialize() {
-        tw.com.c_trec.rtmr.devtest.DevExitGuard.start();
-        tw.com.c_trec.rtmr.devtest.DevServerChain.launchArguments = () -> java.util.Arrays.asList(net.fabricmc.loader.api.FabricLoader.getInstance().getLaunchArguments(false));
+        tw.com.c_trec.rtmr.devtest.DevHooks.site("init.begin"); // dev-only (DevExitGuard)
+        tw.com.c_trec.rtmr.devtest.DevHooks.launchArguments = () -> java.util.Arrays.asList(net.fabricmc.loader.api.FabricLoader.getInstance().getLaunchArguments(false));
         FabricPlatformEvents.register();
         new jp.ngt.rtm.RTMCore().onInitialize();
         new jp.ngt.rtm.RTMConfig().onInitialize();
         new jp.ngt.mcte.MCTE().onInitialize();
         new jp.apple.appleextended.AppleLib().onInitialize();
         // dev-only: runServer -PrtmAll -> the first step of the self-test chain (the later ones: DevExitGuard)
-        tw.com.c_trec.rtmr.devtest.DevServerChain.begin();
+        tw.com.c_trec.rtmr.devtest.DevHooks.site("init.end");
     }
 }

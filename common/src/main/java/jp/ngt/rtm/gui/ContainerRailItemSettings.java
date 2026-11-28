@@ -136,8 +136,9 @@ public class ContainerRailItemSettings extends LegacyContainer {
 
     /**
      * K createAppliedProperty: the current model with the ballast block (air for "No Ballast", unchanged without a
-     * ballast) and the height. K builds a new RailProperty with the 4-argument constructor, so AutoSplit is reset to
-     * true (kept).
+     * ballast) and the height. K builds a new RailProperty with the 4-argument constructor, so AutoSplit is reset (K:
+     * true; port, user decision 2026-11-28: back to no choice, i.e. the Rail/disableAutoSplitByDefault setting, true by
+     * default).
      */
     public ResourceStateRail createAppliedProperty(float height, boolean noBallast) {
         ResourceStateRail current = this.getCurrentProperty();
@@ -155,7 +156,7 @@ public class ContainerRailItemSettings extends LegacyContainer {
         }
 
         applied.setHeight(height);
-        applied.autoSplit = true;
+        applied.resetAutoSplit();
         return applied;
     }
 

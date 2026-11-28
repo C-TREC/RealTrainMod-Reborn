@@ -22,8 +22,8 @@ RealTrainMod（RTM，以 KaizPatchX／AppleExtended 1.12.2 為基礎）移植到
 
 版本設定都在 [`gradle.properties`](gradle.properties)。
 
-所有相依套件都從 Maven 自動下載（Architectury、Fabric、Nashorn、Rhino 分支 sai、Groovy 4、Mod Menu／JEI／REI／Patchouli 的 API），不需要手動放 jar。
-Nashorn、sai、Groovy 會被打包進成品 jar（jar-in-jar）；Mod Menu、JEI、REI、Patchouli 只在編譯時使用，執行時不需要安裝。
+所有相依套件都從 Maven 自動下載（Architectury、Fabric、Nashorn、Rhino 分支 sai、Mod Menu／JEI／REI／Patchouli 的 API），不需要手動放 jar。
+Nashorn、sai 會被打包進成品 jar（jar-in-jar）；Mod Menu、JEI、REI、Patchouli 只在編譯時使用，執行時不需要安裝。
 
 ---
 
@@ -90,7 +90,7 @@ sh tools/package_release.sh
 - [Architectury API](https://modrinth.com/mod/architectury-api) 9.2.14 以上（Forge 版）
 - [Kotlin for Forge](https://modrinth.com/mod/kotlin-for-forge) 4.10 以上（4.x 系列）
 
-Nashorn、Groovy、MixinExtras 已包含在 jar 內。設定畫面在模組清單的「設定」按鈕；選用：JEI 或 REI、Patchouli。
+Nashorn、MixinExtras 已包含在 jar 內。設定畫面在模組清單的「設定」按鈕；選用：JEI 或 REI、Patchouli。
 
 ---
 

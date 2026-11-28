@@ -39,7 +39,6 @@ import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Vector3f;
 
 import javax.script.ScriptEngine;
-import java.net.URLClassLoader;
 import java.util.*;
 
 
@@ -88,7 +87,10 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
         // the drawing state only on the render thread: init() runs on fixRTM's model construct threads, which have no GL
         // context, and touching LegacyGL there loads Iris' GL classes off-thread (a native crash in glGetInteger)
         boolean render = com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread();
+        boolean prof = render && tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.ON && tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.scriptDepth++ == 0;
+        long profT0 = prof ? System.nanoTime() : 0L;
         int[] gl = render ? tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.snapshot() : null;
+        long profT1 = prof ? System.nanoTime() : 0L;
         try {
             Object r = ScriptUtil.doScriptFunction(this.script, func, args);
             return r != null ? r : fallback;
@@ -96,18 +98,12 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
             if (e instanceof VirtualMachineError vme && !(e instanceof StackOverflowError)) throw vme;
             if (gl != null) tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.restore(gl);
             ScriptUtil.reportError(this.modelSet != null ? this.modelSet.getConfig().getName() : String.valueOf(this.script), func, e);
-            if (this.script instanceof org.codehaus.groovy.jsr223.GroovyScriptEngineImpl) {
-                try {
-                    ClassLoader cl = ((org.codehaus.groovy.jsr223.GroovyScriptEngineImpl) this.script).getClassLoader();
-                    NGTLog.debug("[PartsRenderer] exec classloader identityHash=" + System.identityHashCode(cl) + " class=" + cl.getClass().getName());
-                    if (cl instanceof URLClassLoader) {
-                        NGTLog.debug("[PartsRenderer] urls=" + Arrays.toString(((URLClassLoader) cl).getURLs()));
-                    }
-                } catch (Throwable t2) {
-                    NGTLog.debug("[PartsRenderer] failed to inspect classloader: " + t2);
-                }
-            }
             return fallback;
+        } finally {
+            if (render && tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.ON) {
+                if (prof) tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.script(System.nanoTime() - profT0, profT1 - profT0);
+                if (render && tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.scriptDepth > 0) tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.scriptDepth--;
+            }
         }
     }
 

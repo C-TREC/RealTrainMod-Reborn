@@ -253,12 +253,9 @@ public class RenderElectricalWiring extends TileEntitySpecialRenderer<TileEntity
      * in such a section (behind the camera when the world loaded, or placed while looking elsewhere) was not drawn even
      * with its span in front of the camera. After the vanilla block entity pass every loaded connector that was not
      * tested this frame goes through the dispatcher (distance check of shouldRender, drawn once per frame through the
-     * BlockEntityCulling frame mark). -Drtm.wire.allLoaded=false: off.
+     * BlockEntityCulling frame mark).
      */
-    public static final boolean RENDER_ALL_LOADED = !"false".equals(System.getProperty("rtm.wire.allLoaded"));
-
     public static void init() {
-        if (!RENDER_ALL_LOADED) return;
         tw.com.c_trec.rtmr.platform.client.WorldRenderEvents.AFTER_ENTITIES.register(ctx -> renderUncompiled(ctx.matrixStack(), ctx.tickDelta()));
     }
 

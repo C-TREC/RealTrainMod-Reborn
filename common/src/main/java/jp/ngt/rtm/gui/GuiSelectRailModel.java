@@ -18,6 +18,9 @@ import net.minecraft.world.level.Level;
 public class GuiSelectRailModel extends GuiSelectModel {
     private static final int AUTO_SPLIT_BUTTON_ID = 10002;
     private GuiCheckBox disableAutoSplitButton;
+    /** port (user decision 2026-11-28): the check box as the screen opened, and whether the player clicked it */
+    private boolean initialChecked;
+    private boolean autoSplitClicked;
 
     public GuiSelectRailModel(Level world, IResourceSelector selector) {
         super(world, selector);
@@ -26,22 +29,30 @@ public class GuiSelectRailModel extends GuiSelectModel {
     @Override
     public void initGui() {
         super.initGui();
+        this.initialChecked = !this.isSelectedItemAutoSplitEnabled();
         this.disableAutoSplitButton = new GuiCheckBox(AUTO_SPLIT_BUTTON_ID, this.width - 205, 55, "Disable Auto Split",
-                !this.isSelectedItemAutoSplitEnabled());
+                this.initialChecked);
         this.buttonList.add(this.disableAutoSplitButton);
     }
 
     @Override
     protected void actionPerformed(GuiButton button) {
-        if (button.id == AUTO_SPLIT_BUTTON_ID) return;
+        if (button.id == AUTO_SPLIT_BUTTON_ID) {
+            this.autoSplitClicked = true;
+            return;
+        }
         super.actionPerformed(button);
     }
 
     @Override
     protected boolean saveData(ResourceState state) {
-        // K applyRailOptions (also run before a model button's action): the item's AutoSplit from the check box
-        if (state instanceof ResourceStateRail) {
-            ((ResourceStateRail) state).autoSplit = !this.disableAutoSplitButton.isChecked();
+        // K applyRailOptions (also run before a model button's action): the item's AutoSplit from the check box.
+        // port (user decision 2026-11-28): stored as the player's choice only when they used the check box; otherwise
+        // the item keeps what it had (its choice, or none: the Rail/disableAutoSplitByDefault setting). The same
+        // value as K when the box was not touched (it showed the item's value).
+        if (state instanceof ResourceStateRail rail
+                && (this.autoSplitClicked || this.disableAutoSplitButton.isChecked() != this.initialChecked)) {
+            rail.setAutoSplit(!this.disableAutoSplitButton.isChecked());
         }
         return super.saveData(state);
     }

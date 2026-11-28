@@ -211,13 +211,6 @@ public final class GeometryRelease {
         }
     }
 
-    /** dev self-check (PackCheck): the spill format gives back the same arrays */
-    static PackedGeometry.Data roundTrip(PackedGeometry.Data data, int vKind, int tKind) throws IOException {
-        try (DataInputStream in = new DataInputStream(new InflaterInputStream(new ByteArrayInputStream(deflate(data))))) {
-            return PackedGeometry.Data.read(in, vKind, tKind);
-        }
-    }
-
     private static byte[] deflate(PackedGeometry.Data data) throws IOException {
         ByteArrayOutputStream raw = new ByteArrayOutputStream(1 << 16);
         Deflater def = new Deflater(Deflater.BEST_SPEED);

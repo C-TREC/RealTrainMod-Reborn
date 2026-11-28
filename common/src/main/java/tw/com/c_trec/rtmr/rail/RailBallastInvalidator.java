@@ -24,6 +24,8 @@ import net.minecraft.world.level.chunk.LevelChunk;
 @Environment(EnvType.CLIENT)
 public final class RailBallastInvalidator {
     private static final LongOpenHashSet DIRTY = new LongOpenHashSet();
+    /** the rail bases of one section, reused (render thread only) */
+    private static final java.util.ArrayList<TileEntityLargeRailBase> BASES = new java.util.ArrayList<>();
 
     private RailBallastInvalidator() {
     }
@@ -48,14 +50,20 @@ public final class RailBallastInvalidator {
                 if (chunk == null) {
                     continue;
                 }
+                // the bases are collected first: getRailCore (Level#getBlockEntity) can add a block entity to or remove
+                // a removed one from this chunk's map, which must not happen while the map is iterated
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
                     if (be instanceof TileEntityLargeRailBase base && SectionPos.blockToSectionCoord(be.getBlockPos().getY()) == sy) {
-                        TileEntityLargeRailCore core = base.getRailCore();
-                        if (core != null) {
-                            core.shouldRerenderBlock = true;
-                        }
+                        BASES.add(base);
                     }
                 }
+                for (TileEntityLargeRailBase base : BASES) {
+                    TileEntityLargeRailCore core = base.getRailCore();
+                    if (core != null) {
+                        core.shouldRerenderBlock = true;
+                    }
+                }
+                BASES.clear();
             }
         }
         DIRTY.clear();

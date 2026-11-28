@@ -40,7 +40,7 @@ public class AppleLogger {
     private static volatile boolean running = false;
 
     public static void init() {
-        if (!AppleConfig.enableBlockChangeLog) return;
+        if (running || !AppleConfig.enableBlockChangeLog) return;
         if (AppleDir.appleLibDir == null) return;
 
         // AppleLib/log フォルダを作成

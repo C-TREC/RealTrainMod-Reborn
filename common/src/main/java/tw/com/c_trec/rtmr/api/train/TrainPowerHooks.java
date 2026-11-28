@@ -18,8 +18,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * the stored switch position is kept and shows again when the power comes back,</li>
  * <li>its doors cannot be opened or closed (a Door state change through the car is ignored: keys, GUI, commands,
  * scripts; doors stay as they are),</li>
- * <li>its on-board signalling does not run: RTM's ATS (signal 1 count, stop after 100 ticks) and AppleExtended's ATS
- * (AtsAeTickHandler).</li>
+ * <li>its on-board signalling does not run: RTM's ATS (signal 1 count, stop after 100 ticks).</li>
  * </ul>
  * Set it for the whole formation with {@link #setControlPower(EntityTrainBase, boolean)}; when cars are coupled /
  * uncoupled the add-on sets it again (RTM does not merge it).

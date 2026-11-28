@@ -30,6 +30,7 @@ configurations {
 
 // dev runs (run directory, -Prtm... self tests, chain): gradle/rtm-devruns.gradle, shared with fabric/
 apply from: rootProject.file('gradle/rtm-devruns.gradle')
+apply from: rootProject.file('gradle/rtm-devclasses.gradle')
 
 loom {
 	runs {
@@ -45,7 +46,7 @@ loom {
 // The script runtimes with "FMLModType: GAMELIBRARY" added to their manifests (else Forge loads a jar-in-jar library
 // below the game layer: not transformed by mixins, game classes not visible), served from a local repository as
 // <group>:<name>-gamelib:<version> (jar-in-jar needs maven coordinates)
-def rtmGameLibs = ["com.anatawa12.sai:sai:0.0.2", "org.apache.groovy:groovy:4.0.27", "org.apache.groovy:groovy-jsr223:4.0.27"]
+def rtmGameLibs = ["com.anatawa12.sai:sai:0.0.2"]
 def rtmGameLibRepo = layout.buildDirectory.dir("gamelib-repo").get().asFile
 
 repositories {
@@ -143,6 +144,7 @@ processResources {
 }
 
 shadowJar {
+	rtmExcludeDevClasses(delegate) // common/src/dev stays out of the release jar
 	exclude 'fabric.mod.json'
 	exclude 'META-INF/MANIFEST.MF'
 	manifest { attributes('MixinConfigs': rtmMixinConfigs) }

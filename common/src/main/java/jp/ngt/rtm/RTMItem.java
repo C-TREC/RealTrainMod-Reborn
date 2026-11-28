@@ -51,7 +51,6 @@ public final class RTMItem {
     public static Item money;
     @Deprecated
     public static Item wrench;
-    public static Item mirror;
     public static Item itemVehicle;
     public static Item itemWire;
     public static Item camera;
@@ -132,7 +131,6 @@ public final class RTMItem {
         razer_gun = NGTRegHandler.register(new ItemGun(GunType.razer_gun), "razer_gun", "rtm:razer_gun", CreativeTabRTM.TOOLS, RTMCore.MODID);
         camera = NGTRegHandler.register(new ItemCamera(), "camera", "camera", CreativeTabRTM.TOOLS, RTMCore.MODID);
         decoration_block = NGTRegHandler.register(new ItemDecoration(), "item_decoration", "decoration", CreativeTabRTM.RAILWAY, RTMCore.MODID);
-        mirror = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerItems("item_mirror", () -> new ItemMirror(MirrorType.values()), "rtm:mirror", null); // 1.12 lang: item.rtm:mirror.*
 
         bogie = NGTRegHandler.register(new ItemBogie(), "bogie", "rtm:bogie", CreativeTabRTM.RAILWAY, RTMCore.MODID);
         material = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerItems("material", () -> new ItemMultiIcon(MaterialType.values()), "rtm:material", CreativeTabRTM.RAILWAY);
@@ -241,29 +239,6 @@ public final class RTMItem {
                 }
             }
             return 0;
-        }
-    }
-
-    public enum MirrorType implements SerializableItemType {
-        PANE(0),
-        CUBE_A6(21),
-        CUBE_A20(23),
-        CUBE_A33(25),
-        CUBE_A46(27),
-        CUBE_A60(29),
-        CUBE_A73(31),
-        CUBE_A86(33),
-        CUBE_A100(35);
-
-        private final byte id;
-
-        private MirrorType(int par1) {
-            this.id = (byte) par1;
-        }
-
-        @Override
-        public int getId() {
-            return this.id;
         }
     }
 }
