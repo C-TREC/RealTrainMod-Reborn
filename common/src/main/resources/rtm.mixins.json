@@ -52,6 +52,7 @@
 		"client.ShaderInstanceAccessor",
 		"client.UniformAccessor",
 		"client.BufferBuilderLegacyVertexMixin",
+		"client.RenderTargetDepthMixin",
 		"client.LightTextureBenchMixin",
 		"client.GlStateManagerVaoMixin",
 		"client.GameRendererTexturePumpMixin",
