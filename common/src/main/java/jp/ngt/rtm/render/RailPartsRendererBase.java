@@ -343,6 +343,18 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
     }
 
     private RailRenderGeometry createRailGeometry(TileEntityLargeRailCore tileEntity) {
+        // port (perf): kept on the core while its inputs are unchanged (RailGeometryCache); only for the renderer
+        // classes whose createRailPos is this one
+        Class<?> c = this.getClass();
+        if (c == RailPartsRenderer.class || c == BasicRailPartsRenderer.class || c == RailPartsRendererBase.class) {
+            return tw.com.c_trec.rtmr.render.RailGeometryCache.get(tileEntity, tileEntity.railGeometryCache,
+                    h -> tileEntity.railGeometryCache = h, this::buildRailGeometry);
+        }
+        return this.buildRailGeometry(tileEntity);
+    }
+
+    private RailRenderGeometry buildRailGeometry(TileEntityLargeRailCore tileEntity) {
+        if (tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.ON) tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.SUB[11]++;
         float[][] positions = this.createRailPos(tileEntity);
         if (positions == null) {
             return null;

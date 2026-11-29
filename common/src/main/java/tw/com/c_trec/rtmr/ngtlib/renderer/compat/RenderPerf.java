@@ -72,7 +72,19 @@ public final class RenderPerf {
      */
     public static boolean modelcache = prop("modelcache");
 
-    private static final String[] NAMES = {"arena", "drawpath", "cull", "stream", "uniforms", "merge", "compactlists", "applyonce", "modelcache"};
+    /**
+     * LegacyGL: a draw whose uniform inputs other than the modelview, normal matrix, lightmap coordinates and light
+     * directions equal those of the last full draw sets and uploads only those (LegacyGL#fastDraw); same values uploaded
+     */
+    public static boolean fastdraw = prop("fastdraw");
+
+    /**
+     * LegacyGL: fast-path draws collected per legacy section and drawn in order by glMultiDraw*Indirect (LegacyGL.Batch);
+     * only used when OpenGL 4.3 and ARB_shader_draw_parameters are there and the twin program builds
+     */
+    public static boolean batch = prop("batch");
+
+    private static final String[] NAMES = {"arena", "drawpath", "cull", "stream", "uniforms", "merge", "compactlists", "applyonce", "modelcache", "railsamples", "railgeom", "fastdraw", "batch"};
 
     /**
      * benchmark mode: "base" = every optimization off (the code path before them), "opt" = all on (defaults),
@@ -96,6 +108,12 @@ public final class RenderPerf {
             case "compactlists" -> compactlists = on;
             case "applyonce" -> applyonce = on;
             case "modelcache" -> modelcache = on;
+            // port (perf): rail map samples of the render thread (not a render-path class; -Drtm.perf.railsamples=false)
+            case "railsamples" -> tw.com.c_trec.rtmr.rail.RailSampleMemo.enabled = on;
+            // port (perf): static rail geometry kept per rail core (-Drtm.perf.railgeom=false)
+            case "railgeom" -> tw.com.c_trec.rtmr.render.RailGeometryCache.enabled = on;
+            case "fastdraw" -> fastdraw = on;
+            case "batch" -> batch = on;
             default -> throw new IllegalArgumentException("unknown optimization " + name);
         }
     }

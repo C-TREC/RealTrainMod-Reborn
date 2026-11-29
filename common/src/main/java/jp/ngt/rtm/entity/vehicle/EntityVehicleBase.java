@@ -72,6 +72,8 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
 
     protected int renderDelayTicks = RENDER_DELAY_TICKS;
     protected double perTickAlpha = DEFAULT_PER_TICK_ALPHA;
+    /** port addition (server, tw.com.c_trec.rtmr.train.VehicleInteractReach): the positions of the last ticks */
+    public final tw.com.c_trec.rtmr.train.VehicleTrail positionTrail = new tw.com.c_trec.rtmr.train.VehicleTrail();
 
     private ResourceState<T> state = new ResourceState<>(this.getSubType(), this);
     private ScriptExecuter executer = new ScriptExecuter();
@@ -303,7 +305,14 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
 
             this.updateFallState();
             this.updateMovement();
+            // port addition: where this vehicle was, for the interaction reach of players the client draws it behind
+            this.positionTrail.record(this.getX(), this.getY(), this.getZ());
         }
+    }
+
+    /** port addition: how many ticks behind the server a client draws this vehicle (updatePosAndRotationClient) */
+    public int getRenderDelayTicks() {
+        return this.renderDelayTicks;
     }
 
     /**

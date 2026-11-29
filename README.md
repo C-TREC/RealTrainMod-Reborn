@@ -150,3 +150,13 @@ JAVA_HOME="/c/Program Files/Java/jdk-17.0.18" ./gradlew :fabric:runClient
 | `tools/` | 建置、打包、測試輔助腳本 |
 | `docs/` | 測試截圖與文件 |
 | `PORTING.md` | 移植筆記 |
+
+---
+
+## 授權與致謝
+
+- **NGTLib／RTM／MCTE 的原始程式碼與資源**：著作權屬 [NGT-5479](https://twitter.com/ngt5479)，不在下方授權範圍內；本專案經 NGT-5479 同意散布（含公開發佈），在此致謝。
+- **其餘檔案**（AppleExtended、KaizPatchX、fixRTM 與本專案的修改）：GNU LGPL 3.0，附「RTM 原作者例外」，見 [LICENSE](LICENSE)、[LICENSE-GPL-3.0.txt](LICENSE-GPL-3.0.txt)、[LICENSE-FOR-ORIGINAL-AUTHOR.txt](LICENSE-FOR-ORIGINAL-AUTHOR.txt)。
+- 著作權：(c) C-TREC 2026（本專案）、(c) Applepie 2026（[AppleExtended](https://github.com/ringo-1234/AppleExtended)）、(c) Kaiz_JP 2021（[KaizPatchX](https://github.com/Kai-Z-JP/KaizPatchX)）、(c) anatawa12 2020（[fixRTM](https://github.com/fixrtm/fixRTM)）。
+- 模組 jar 內附的第三方函式庫（Nashorn：GPL v2 附 Classpath Exception；Sai：MPL 2.0）見 `common/src/main/resources/NOTICE.txt`。
+- 散布 jar 或整合包時，請一併提供對應的原始碼（或取得方式），並保留上述授權檔。
