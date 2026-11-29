@@ -225,12 +225,14 @@ public class ModelObject {
         }
 
         if (this.useShader) {
+            tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl(); // port: raw GL after the pending batched legacy draws
             ARBShaderObjects.glUseProgramObjectARB(this.program);
         }
     }
 
     public void postRender() {
         if (this.useShader) {
+            tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl(); // port: raw GL after the pending batched legacy draws
             ARBShaderObjects.glUseProgramObjectARB(0);
         }
     }

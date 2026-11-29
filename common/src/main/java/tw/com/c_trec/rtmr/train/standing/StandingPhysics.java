@@ -124,7 +124,7 @@ public final class StandingPhysics {
         place(e, s, pose);
 
         if (!shape.inside(s.x, s.z, LEAVE_MARGIN, ends[0], ends[1]) || s.y < -1.5D) {
-            leave(e, s);
+            leave(e, s, pose, done, s.y < -1.5D);
         }
     }
 
@@ -196,8 +196,14 @@ public final class StandingPhysics {
         return dx * dx + dy * dy + dz * dz > 1.0D;
     }
 
-    /** off the floor area: onto a coupled car if it is there, else off the train with the car's velocity */
-    private static void leave(Entity e, Standing s) {
+    /**
+     * Off the floor area: onto a coupled car if it is there, else off the train with the car's velocity. On the car the
+     * world blocks do not touch the entity, so where it steps off may be inside blocks (a platform a little above the
+     * floor, a wall): it steps up onto them as vanilla would (at most its step height), else it does not leave and this
+     * tick's walk is taken back, as a wall (1.12 AppleExtended TrainPlatformHandler moved standing players with world
+     * collisions, so they never ended inside blocks either). Falling through the floor ({@code fell}) leaves as before.
+     */
+    private static void leave(Entity e, Standing s, CarPose fromPose, Vec3 walked, boolean fell) {
         EntityTrainBase from = s.car;
         for (EntityTrainBase car : e.level().getEntitiesOfClass(EntityTrainBase.class, e.getBoundingBox().inflate(SEARCH, 4.0D, SEARCH))) {
             if (car == from || car.isRemoved()) {
@@ -220,7 +226,46 @@ public final class StandingPhysics {
                 return;
             }
         }
+        if (!fell && !stepOffOntoFreeSpace(e)) {
+            s.x -= walked.x;
+            s.z -= walked.z;
+            place(e, s, fromPose);
+            Vec3 v = fromPose.movementToLocal(e.getDeltaMovement());
+            e.setDeltaMovement(fromPose.movementToWorld(new Vec3(0.0D, v.y, 0.0D)));
+            e.horizontalCollision = true;
+            return;
+        }
         detach(e, s, true);
+    }
+
+    /**
+     * Whether the entity's box is clear of world blocks where it steps off the car, after stepping up onto them by at
+     * most its step height (it is moved up then); entities themselves are not obstacles here (the car is one).
+     */
+    private static boolean stepOffOntoFreeSpace(Entity e) {
+        AABB box = e.getBoundingBox();
+        double top = Double.NEGATIVE_INFINITY;
+        for (VoxelShape v : e.level().getBlockCollisions(e, box)) {
+            if (!v.isEmpty()) {
+                top = Math.max(top, v.max(Direction.Axis.Y));
+            }
+        }
+        if (top == Double.NEGATIVE_INFINITY) {
+            return true;
+        }
+        double up = top - box.minY;
+        if (up <= 0.0D || up > e.maxUpStep() + 1.0E-3D) {
+            return false;
+        }
+        AABB lifted = box.move(0.0D, up, 0.0D);
+        for (VoxelShape v : e.level().getBlockCollisions(e, lifted)) {
+            if (!v.isEmpty()) {
+                return false;
+            }
+        }
+        e.setPos(e.getX(), e.getY() + up, e.getZ());
+        e.setOnGround(true);
+        return true;
     }
 
     /**

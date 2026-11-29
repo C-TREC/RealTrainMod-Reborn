@@ -642,6 +642,7 @@ RTM 在客戶端對原版類別的 mixin 與存取器：重現 1.12 的渲染／
 | `GameRendererFovAccessor.java` | 12 | 目標 `GameRenderer#fov`：NGTLib `ClientProxy#zoom` 調整視野縮放用（1.12 `EntityRenderer.fovModifierHand`）。 |
 | `GameRendererTexturePumpMixin.java` | 16 | 目標 `GameRenderer#render` 開頭：每幀繪製前執行 `PackTextures` 的非同步追加包材質上傳步驟。 |
 | `GlStateManagerVaoMixin.java` | 37 | 目標 `GlStateManager`（`_glBindVertexArray`、`_bindTexture`、刪除材質）：記錄目前綁定的 VAO 並計算材質綁定變化，讓 `LegacyMeshArena` 只在中途被其他東西綁過時才重綁共用 VAO、`LegacyGL` 只在材質變更後重綁取樣器，減少 GL 呼叫。 |
+| `GlStateManagerBatchMixin.java` | 36 | 目標 `GlStateManager` 的全部 void 方法（狀態、材質、buffer、framebuffer、shader、uniform、讀回）：開頭先畫掉 `LegacyGL` 累積的合併 draw（`LegacyGL#onExternalGl`），讓它們仍排在這次呼叫之前；`LegacyGL` 自己的呼叫不觸發；沒有累積時沒有作用。 |
 | `GuiHotbarMixin.java` | 17 | 目標 `Gui#renderHotbar` 開頭：重現 1.12 `RenderGameOverlayEvent.Pre(HOTBAR)`，繪製 RTM 駕駛室內的 HUD（`GuiIngameCustom`）。 |
 | `GunFovMixin.java` | 16 | 目標 `AbstractClientPlayer#getFieldOfViewModifier`：重現 1.12 `FOVUpdateEvent`，以 `RTMCore.proxy.getFov` 取代視野倍率（槍械瞄準時的縮放）。 |
 | `GunHandMixin.java` | 28 | 目標 `GameRenderer#renderItemInHand`：重現 1.12 `RenderHandEvent`，在火砲／瞄準鏡視角模式（0～2）不畫手，並以世界相機變換畫出第一人稱的槍口火光。 |
@@ -792,6 +793,7 @@ RTM 工作台配方的 1.12 比對規則與資料包格式。
 | `RenderHelper.java` | 47 | 1.12 `RenderHelper`：開啟 GL_LIGHTING 與 1.12 的兩盞「標準物品」光源，光源方向以呼叫當時的模型視圖固定在眼空間，`legacy_gl` 著色器使用相同的 0.4 環境光／0.6 漫射模型。 |
 | `RenderPerf.java` | 88 | 高多邊形模型渲染最佳化的開關集合：全部預設開啟且不改變畫面，可用 `-Drtm.perf.<name>=false` 個別關閉；`ListMergeSelfTest` 用它比對合併前後的 display list，高多邊形基準測試（`HighPolyBench`）也會在執行中切換（arena、merge、compactlists 只影響切換後才編譯的 list）。 |
 | `RenderProfiler.java` | 136 | 僅供量測（`-Drtm.renderprofile=true`，高多邊形基準測試使用）：每幀量測 RTM 舊式渲染區段的 CPU 時間與 GPU 時間（GL timestamp 查詢）及整個世界繪製的 GPU 時間；未啟用時完全不作用。 |
+| `ScriptRawGl.java` | 37 | 合併 draw 用：判斷 pack 腳本（含 //include）是否呼叫 GL11 模擬以外的 OpenGL（GL12 以後、GL11C、ARB／EXT 等、`Java.type("org.lwjgl...")`）；是的話 `PartsRenderer` 在每次呼叫該腳本前先畫掉累積的 draw，執行期間不合併。讀不到腳本也視為是。 |
 | `Tessellator.java` | 23 | 1.12 `Tessellator` 建在舊式 GL 層上，搭配 `BufferBuilder` 使用。 |
 | `TileEntitySpecialRenderer.java` | 124 | 在 1.20 `BlockEntityRenderer` 上實作 1.12 `TileEntitySpecialRenderer`，經 `LegacyGL` 繪製，重現 1.12 傳給 TESR 的狀態：相機變換的模型視圖、方塊相對相機的座標、方塊的合成光照、白色與標準物品光照。RTM 的軌道、號誌等方塊模型都經由它繪製。 |
 | `Vector3f.java` | 127 | LWJGL2 `org.lwjgl.util.vector.Vector3f`（RTM 與腳本用到的子集）；LWJGL3 已無此類別，腳本經類別別名使用這一個。 |
@@ -896,12 +898,14 @@ Architectury `@ExpectPlatform` 的共通入口：事件基底、載入器服務�
 |---|---|---|
 | `RailBallastInvalidator.java` | 71 | 使用者選定 KaizPatchX 行為：KaizPatchX 把道碴畫在區塊網格中，會隨區段重建；移植版的道碴畫在軌道核心的顯示清單，所以每當原版標記區段需重建（鄰接方塊放置／破壞、光照變化），就把該區段內軌道基座的道碴標記為重建。每幀收集，於下一次世界渲染開始時一次處理。 |
 | `RailBaseTicking.java` | 104 | 效能最佳化（行為相同）：軌道基座方塊實體不再掛原版 ticker。其 1.12 `update()` 在伺服器什麼都不做、在客戶端只在找到軌道核心時做一次設定；尚未設定的基座放進小清單，在原版方塊實體刻的時機處理完就移出。軌道密集區有數萬個基座，可省下大量客戶端與整合伺服器的刻時間；`-Drtm.perf.railTicker=false` 恢復原版 ticker。 |
+| `RailSampleMemo.java` | 171 | 效能最佳化（行為相同）：render thread 上 `RailMapBasic`／`RailMapSwitch` 的 `getRailPos／Height／Yaw／Pitch／Roll(split, index)` 依 split 記住第一次算出的值（`getRailPos` 仍每次回傳新陣列）；每次使用前比對線段與 RailPosition 的輸入，變了就清掉；每個 RailMap 最多 4 種 split、全部合計最多約 26 萬個取樣，閒置的定期釋放。`-Drtm.perf.railsamples=false` 關閉。 |
 
 ## render（common）
 
 | 檔案 | 行數 | 內容與功用 |
 |---|---|---|
 | `PartsCapture.java` | 57 | 給追加模組的擴充點：設定接收器時，`Parts#render` 不繪製，而是回報每個要畫的部件與當時的模型視圖矩陣，讓追加模組得知模型部件在給定實體數值下的位置（例如哪些部件隨集電弓值移動）。未設定時完全沒有影響。 |
+| `RailGeometryCache.java` | 139 | 效能最佳化（行為相同）：軌道核心的靜態幾何（`RailPartsRendererBase#createRailGeometry`）在輸入不變時沿用；鍵為核心座標、railPositions[0]、minimumSplit／endOffset 與各 RailMap 及其線段、RailPosition 的值；光照未就緒而每幀要求重繪的軌道不再每幀重算。`-Drtm.perf.railgeom=false` 關閉。 |
 
 ## train/standing（common）
 

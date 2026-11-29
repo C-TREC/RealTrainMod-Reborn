@@ -2594,6 +2594,9 @@ before = 同一 jar `-Drtm.texture.async=false`（＝原本的同步載入）。
 - 視角（`StandingCamera`）：看的方向記在車廂座標，滑鼠在車內轉；車廂的 yaw／坡度／超高一起轉動視角，玩家 yaw／pitch 設為實際看的方向，
   剩下繞視線的旋轉作為畫面傾斜。`enableCantCamera` 關閉時只跟 yaw。座位與駕駛席仍用 AE 的 `PlayerCameraCant`。
 - 伺服器負擔：每節車每 tick 一次區域實體查詢（找上車的生物／物品），站著的實體每 tick 一次座標換算；不再有 AE 的雙端大範圍搜尋。
+- 走出地板（2026-11-30 修正，使用者回報會沉進方塊）：車上不碰世界方塊，走出的那一刻落點可能在方塊裡（比地板高一點的月台、牆）。離開時檢查落點：被方塊佔住但頂面在一步高度內（`maxUpStep`，玩家 0.6）就站上去；否則不離開、退回這一步（當作牆）。從地板下掉出不受影響。1.12 AE 的 `TrainPlatformHandler` 一直帶著世界碰撞移動玩家，所以也不會卡進方塊。standingtest 加月台（半磚高 0.25）與牆兩個情境（41／0）。
+- 座椅（`EntityFloor`）沒有碰撞箱＝ 1.12 AE（`getCollisionBoundingBox` 回傳 null）；1.7.10 KaizPatchX 的座椅是實心的、會擋住走路。使用者 2026-11-30 確認保留可穿過座椅（正式行為）。
+- 玩家模型隨超高傾斜（使用者決定 2026-11-30，1.12 是直立）：站在車上或坐在座位／駕駛席時，`PlayerCantRenderMixin` 以腳底（坐著為座位點）為中心、沿車廂長度軸套用車廂的 roll（身體與頭一起；不含坡度）；臥鋪（seatType 3）維持自己的姿勢。
 
 ## 本體程式整理（使用者核准 2026-11-28）
 - **開發用測試／量測工具移出正式 jar**：80 個自我測試、測試驅動、串接與基準工具搬到 `common/src/dev`（與遊戲程式一起編譯，開發執行不變），
@@ -2612,3 +2615,131 @@ before = 同一 jar `-Drtm.texture.async=false`（＝原本的同步載入）。
 - 測試（Fabric 開發執行）：clienttest＋listmerge（0 失敗）、traintest、ornamenttest、wirerendertest、standingtest 34／0、worldcontenttest 29／0（乾淨世界副本；
   `run/saves/rtmtest` 的 12.12 區域存有以前測試留下的列車，以它複製的副本放車會被擋住，與本次無關）、entityservertest 20／0＋41／0、tmhookstest 46／0、fixrtmtest 23／0、
   survivaltest 51／0 ×2（另一次 49／2、改動前 50／1：掉落物散落位置與熔化數量是隨機的）。
+
+## 行駛中列車的準星點選（2026-11-30，wip：台車／座位在高速時點不到）
+- 原因（用戶端）：準星點選（`GameRenderer#pick` → `ProjectileUtil#getEntityHitResult`）用實體碰撞箱＝上一個 tick 結束時的位置；畫面則在兩個 tick 之間內插（partial tick）。
+  RTM 在一個 tick 內不同時間擺放車廂的零件：台車在車廂移動前（`EntityTrainBase#onVehicleUpdate` → `BogieController#updateBogies`，之後才
+  `EntityVehicleBase#updatePosAndRotationClient`），地板／座位在自己的 tick（車廂移動後）。所以台車碰撞箱落後畫出來的台車 `pt × v`，座位碰撞箱超前
+  `(1 − pt) × v`（v＝每 tick 行駛距離：100 km/h 1.39 格、200 km/h 2.78 格），而碰撞箱只有 2.75（台車）／1.0（座位）寬。1.12（AE）與 1.7.10（K）程式順序相同，同樣有此偏差。
+- 修正（`tw.com.c_trec.rtmr.client.VehiclePick`，mixin `GameRendererVehiclePickMixin`＋`ProjectileUtilVehiclePickMixin`）：只在準星點選期間，RTM 車輛本體、
+  跟著車的台車、零件（座位／地板／貨物）以「這一幀畫的位置」測試（與 `RenderVehicleBase`／`RenderBogie`／`EntityVehiclePart#updatePartPos` 相同算式、帶 partial tick），
+  並把畫的位置可能進入搜尋範圍的這些實體加入候選。實體位置、碰撞箱、碰撞、伺服器都不變；靜止時偏移 0（與以前相同）；投射物等其他呼叫不受影響。
+- 伺服器端（使用者決定 2026-11-30 放寬）：用戶端畫的列車比伺服器晚約 6 tick（AE 的快照內插 `RENDER_DELAY_TICKS = 6`＋延遲；實測伺服器實體領先 6／7 tick（座位車體／台車）），
+  原版伺服器檢查互動（`ServerGamePacketListenerImpl#handleInteract`：眼睛到伺服器碰撞箱 < 6 格；Forge 47：`canReach(entity, 3.0)`＝碰撞箱加點選半徑、實體觸及距離＋3）。
+  站在車外的玩家點行駛中的列車，約 60–90 km/h 以上（依碰撞箱大小與站位）會被伺服器默默拒絕（1.12 同樣：`processUseEntity` 玩家到實體中心 < 6，延遲相同；1.7.10 K 約 3 tick）。
+  放寬（`tw.com.c_trec.rtmr.train.VehicleInteractReach`，mixin：Fabric `ServerGamePacketListenerInteractMixin` 包 `AABB#distanceToSqr`，Forge 同名 mixin 包 `canReach`）：
+  - 對象只限 RTM 車輛本體（`EntityVehicleBase` 與子類）、跟著車的台車（非 detached）、跟著車的零件（非 independent 的座位／地板／貨物）；原版判定不過時才另外檢查。
+  - 把目標的碰撞箱沿「它的車在本伺服器上實際走過的路徑」往回移（`EntityVehicleBase#positionTrail`＝`VehicleTrail`，每個伺服器 tick 記一次車的位置，留 24 個），
+    往回 `N = min(renderDelayTicks + 2 + min(ceil(延遲 ms / 50), 8), 16)` tick（火車 6＋2＋延遲，最多 16 tick；`EntityCar` 的 renderDelay 是 1），每兩個 tick 之間每 0.5 格取樣；
+    任一位置在同一個觸及距離內（原版 6 格／Forge 同 `canReach`）即接受。上限：位移最多 64 格，兩 tick 之間跳超過 16 格（傳送）就停止。
+  - 不變：其他實體、所有其他檢查（世界邊界、目標實體、互動本身）、坐在／站在 RTM 車上的玩家（伺服器上隨伺服器的車移動，原本就準；放寬反而會讓車上的人點到前方遠處的座位，所以不套用）、停著的車（位移 0）。
+- 測試：`-PrtmPickspeedtest`（`PickSpeedSelfTest`，乾淨世界副本）36／0（Fabric；Forge 只建置）。站在車外 2.9 格、車經過時點畫面上 2.8 格內的車體／台車／座位
+  （與 `Minecraft#startUseItem` 相同的封包，伺服器接受與否由 `InteractionEvent.INTERACT_ENTITY` 看，取消互動）：100 km/h 放寬前 3／13（座位 0／10）、放寬後 13／13；
+  200 km/h 放寬前 0／13、放寬後 13／13；接近中 24–40 格與通過後 40 格以上的點擊 0／4（放寬前後都拒絕）；站在 200 km/h 的車上點 15.9 格外的座位仍拒絕、身旁的座位接受。
+
+## 分岐器（轉轍器）繪製效能（使用者核准提案 1／3／4，2026-11-30，wip/switch-perf）
+### 調查（摘要）
+- 分岐器核心每幀比一般軌道核心貴約 40 倍：一般軌道是 1 個快取的 display list；分岐器的可動部分每幀由包腳本畫（內建 `LibRenderRail.js` 的
+  `renderRailDynamic2` → `renderPoint` → `renderRailMapDynamic`／`renderer.renderRailMapStatic`，許多包是修改過的複本），每半格一段，每段 2–3 次
+  `Parts.render`＝每次一個 glCallList。switch_depot：22 個分岐器每幀約 5300 次 callList／draw、6.3 ms（每個約 0.29 ms）；朋友的筆電約 0.86 ms／個。
+- 1.12 AE／1.7.10 K 做的事相同（同一個腳本、同樣每段一次 glCallList、同樣每幀呼叫 renderRailDynamic；K 的 static 路徑與移植版相同），沒有被停用的快取。
+  差別在每次 callList 的成本：1.12 是驅動內的 display list，移植版是模擬的 draw（state → RenderSystem、uniform 比較上傳、glDrawArrays），約一半時間；
+  另一半是 Nashorn 與 RailMap 計算（BezierCurve#getSlope 的 atan2）。
+- 量測工具（dev）：`RenderBench` 的 `rtm.bench.modes` 每個模式另記 `[bench] mode prof`（`BenchProf`：RenderProfiler 的 SUB、各方塊實體類別、腳本、
+  draw／callList，以該模式的錄製幀數平均）；每個視點的 settle 階段記 `[bench] settle prof`。
+
+### 提案 3：RailMap 取樣記憶（`tw.com.c_trec.rtmr.rail.RailSampleMemo`，`-Drtm.perf.railsamples=false` 關閉）
+- `RailMapBasic`／`RailMapSwitch` 的 `getRailPos／getRailHeight／getRailYaw（＝getRailRotation）／getRailPitch／getRailRoll(split, index)`：
+  在用戶端 render thread 上，0 ≤ index ≤ split ≤ 4096 時，把第一次算出的值（同一段程式、同一個 double／float）依 split 存起來，之後直接回傳；
+  `getRailPos` 每次仍回傳新的陣列（`LinePosPool.get`，與原本相同，腳本拿到的陣列互不共用）。其他執行緒（伺服器等）與其他 RailMap 子類別照舊計算
+  （`RailMapTurntable` 會換線，不使用）。
+- 失效：每次使用前比對取樣依賴的全部輸入——`lineHorizontal／lineVertical`（同一物件）、起終點 `posY`、`cantEdge`（起／終）、`cantCenter`、
+  `cantRandom`（位元相同）；任一不同就清掉重算。
+- 記憶體：每個 RailMap 最多 4 種 split、全部 RailMap 合計最多 262144 個取樣（約 10 MB）；超過時先釋放 200 tick 未用的，仍不夠就不記（照舊計算）；
+  每 600 tick 也釋放一次閒置的。
+- 結果（同 session A/B，`opt-railsamples` ↔ `opt` 各 10 秒 ×2 輪，renderprofile、noflicker、10G）：見下方總表；畫面 0 像素差異
+  （switch_depot、beitun_depot、railtest 分岐器視點，各 3 張：關／開／關）。
+
+### 提案 4：軌道靜態幾何的快取（`tw.com.c_trec.rtmr.render.RailGeometryCache`，`-Drtm.perf.railgeom=false` 關閉）
+- `RailPartsRendererBase#createRailGeometry`（K 的取樣：全部 RailMap 的 `createRailPos`＋分段計畫）在要求重繪時每幀算 2–3 次
+  （`areRailBrightnessPositionsLoaded`、`shouldRefreshDisplayList`、編譯）；光照尚未就緒（取樣點的區塊未載入／區段未亮）的軌道每幀都要求重繪（K 相同），
+  所以一直重算。現在把結果存在軌道核心（`TileEntityLargeRailCore#railGeometryCache`），輸入不變就沿用；幾何與軌道索引無關（副軌道共用）。
+- 鍵（每次使用前比對）：核心座標、`railPositions[0]`（物件、block x／z、pos x／z）、minimumSplit、endOffset、RailMap 數；每個 RailMap：物件本身、
+  取樣讀到的東西——`lineHorizontal／lineVertical`（同一物件，新增 `RailMapBasic#getLineHorizontal／getLineVertical`）、起終點 RailPosition（物件；posY、
+  cantEdge、cantCenter、cantRandom 位元相同）；分段軌道另加分段起點 RailPosition（物件、posY）與來源 RailMap。腳本 RailMap（`RailMapCustom`）、轉車台
+  與其他類別不快取；只用於 `createRailPos` 未被覆寫的 renderer（`RailPartsRenderer`、`BasicRailPartsRenderer`）。亮度、顯示清單、腳本呼叫不變。
+- 量測：RenderProfiler `SUB[11]`＝實際重算的次數（BenchProf 以每幀次數列出）。beitun_depot 平時就有 **每幀 65 次**重算（光照未就緒的軌道），
+  開啟後 0 次，靜態部分（SUB[1]）每幀 1.11–1.12 → 0.79 ms（兩次 session 一致）；switch_depot 平時 0 次（沒有差別）。剛傳送到視點時（settle，
+  區塊載入中）的 SUB[1] 主要是編譯本身，差別在雜訊內（switch_depot 1.54 → 1.22 ms、beitun 2.48 → 2.84 ms）。
+- 畫面 0 像素差異（switch_depot、beitun_depot、railtest 分岐器視點，關／開／關，兩次 session）。
+
+### 提案 1：重複 draw 的快速路徑（`LegacyGL#fastDraw`，`-Drtm.perf.fastdraw=false` 關閉）
+- 分岐器等腳本每個方塊實體重播數百個小 list，相鄰的 draw 之間通常只有 modelview（與其法線矩陣）、lightmap 座標不同。完整路徑每次 draw 都對
+  約 20 個 uniform 做 set、再逐一比較上傳值（`RenderPerf.uniforms`）。
+- 快速路徑：上一個走完整路徑的 draw 之後記下所有 uniform 的「輸入」（`recordFast`）；下一個 draw 若同一個 shader、仍是目前的 GL 程式、在同一個
+  legacy 區段內已套用過、uniform 陣列屬於它、沒有 legacy 投影、沒有 lightmap texgen／點光源，且以下輸入逐值相同——LegacyFlags、光源遮罩、alpha 參考值與
+  函式、legacy 貼圖矩陣、RenderSystem 的投影／反視角旋轉／貼圖矩陣、shader 顏色、glint alpha、霧起點／終點／顏色／形狀、遊戲時間、視窗大小——
+  就只設定並比較上傳 ModelViewMat、LegacyNormalMat、LegacyLightUV、Light0／1_Direction 這五個（與完整路徑相同的比較：值不同才上傳）；其他 uniform
+  在完整路徑也會被設成程式裡已有的值而不上傳。固定管線狀態（blend、深度、cull、colorMask…）、貼圖、sampler 重新綁定照舊每次處理。
+  不靠「狀態變更計數」：每次都直接比較輸入值；區段開始／結束、換 shader、Iris draw、`restoreVanillaState` 時丟棄記錄。上傳到 GL 的值與時機與完整路徑相同。
+- Iris：run/mods 沒有 Iris／Sodium，未測（Iris draw 走 `drawIris`，快速路徑不適用並丟棄記錄）。
+
+### 結果（同一 session A/B，各模式 10 秒 ×2 輪平均；開發用戶端、10G、1920×1080、視距 12、renderprofile（只 CPU）、noflicker；
+`base3`＝`opt-railsamples+railgeom+fastdraw`＝三項全關＝本次之前）
+| | switch_depot（24 個分岐器） | beitun_depot（29 個分岐器、約 198 個一般軌道） |
+|---|---|---|
+| 分岐器核心 ms／幀（base3 → 只關 fastdraw → 全開） | 5.76 → 5.62 → **5.11**（每個 0.240 → 0.213） | 7.09 → 6.67 → **6.12**（每個 0.244 → 0.211） |
+| 一般軌道核心 ms／幀 | 0.39 → 0.38 → 0.38 | 1.53 → 1.10 → 1.10（railgeom） |
+| draw 路徑 SUB5+6+7 ms（只關 fastdraw → 全開） | 3.17 → 2.71（97% 的 draw 走快速路徑） | 4.62 → 4.12 |
+| 靜態 SUB[1] ms／幾何重算次數 | 0.28 → 0.27／0 | 1.45 → 0.80／每幀 65 → 0 |
+| RTM CPU ms／fps | 6.35 → 5.69／118.6 → **129.7**（+9%） | 9.92 → 8.50／78.5 → **88.7**（+13%） |
+- 提案 3 單獨（另一 session）：switch_depot 分岐器 5.41 → 5.30 ms（−2%）；beitun 雜訊大於差異。
+- 每次 draw 的 uniform 處理（SUB6）約 2.0 → 1.08 ms，但快速路徑的輸入比較算在 SUB5（0.38 → 0.88 ms），淨省約 0.45–0.5 ms；
+  剩下的是 glUniformMatrix（ModelViewMat／法線）與 glDrawArrays 本身，要再降只能合併 draw（提案 2，另議）。
+- 畫面：switch_depot、beitun_depot、railtest 分岐器視點，base3／只關 fastdraw／全開／base3 四張兩兩 **0 像素差異**；各提案自己的 A/B 也都 0。
+- 自測（`run_sw` 副本，串接 clienttest＋listmerge、railtest、traintest、ornamenttest、wirerendertest）：全開與三項全關各跑一次，12 PASS／0 FAIL，Load errors 0；
+  例外只有既有的（authlib 401、advertisement.json、fix-rtm:test 模型、traintest 故意的錯誤腳本）。這些測試的截圖跨 session 不固定
+  （同一程式重跑兩次也差數千像素：雲、實體、時間），所以畫面比對用 bench 的 noflicker 截圖。
+- 建置：`:fabric:build :forge:build` 成功（Forge 未執行）。
+
+### 提案 2：依序合併 draw（`LegacyGL.Batch`，`-Drtm.perf.batch=false` 關閉；使用者核准 2026-11-30）
+- 走快速路徑（提案 1）的 draw 改為先記下（arena 靜態網格範圍、modelview、法線矩陣、lightmap 座標），在同一個 legacy 區段內累積，之後依記錄順序
+  用 `glMultiDrawArraysIndirect`／`glMultiDrawElementsIndirect` 一次畫出（每個 draw 一個 indirect 指令，順序不變）。
+- 雙胞胎程式：`legacy_gl.vsh` 只把 `ModelViewMat`、`LegacyNormalMat`、`LegacyLightUV` 三個 uniform 換成從 uniform block（std140，每 draw 128 bytes，
+  以 `gl_DrawIDARB` 取）讀出的同名區域變數，其餘原文不變（`#version 150` ＋ `#extension GL_ARB_shader_draw_parameters`）；片段 shader 原文；
+  屬性位置照 legacy_gl 程式。其他 uniform 以 `glProgramUniform` 設成 legacy_gl 程式目前持有的值（UP_LAST，有變才上傳）；光源方向在記錄時須等於
+  程式持有的值，否則該 draw 不合併。合併的 draw 用記錄時的固定管線狀態（blend、深度、cull、polygon offset、colorMask）、貼圖、頂點陣列畫，畫完照
+  draw() 的方式還原。
+- 先畫掉累積的 draw（flush）的時機（保守）：下一個 draw 的固定管線狀態／shader／lightmap 不同、或不能合併（慢路徑、Iris、非 arena 網格、串流網格、
+  不同 arena chunk、不同貼圖、光源方向不同、累積 4096 個）、legacy 區段開始／結束、換 shader、`restoreVanillaState`、GL_SELECT、display list
+  編譯開始／結束／刪除、未追蹤的 glEnable、**任何不是 LegacyGL 自己發出的 GlStateManager 呼叫**（新 mixin `GlStateManagerBatchMixin`，涵蓋 GlStateManager
+  的全部 void 方法：狀態、貼圖、buffer、framebuffer、shader、uniform、讀回）、RTM 的原生 GL 呼叫處（`ModelObject` ARB shader、`TrainFrontLightRenderer`、
+  `Camera`、compat `GlStateManager.viewport`、RenderProfiler GPU timestamp）、以及**腳本含 GL11 以外的 OpenGL 呼叫**的模型（`ScriptRawGl`：腳本與其
+  //include 中有 `GL12+.glXxx`、`GL11C`、`ARB/EXT/NV/AMD/KHR.glXxx`、`Java.type("org.lwjgl...")` 等；這種腳本每次呼叫前先 flush、執行期間不合併；
+  讀不到腳本也視為有）。
+- 少於 16 個（`-Drtm.perf.batch.min`）的累積 draw 不用 indirect，而是以 legacy_gl 程式逐一畫（與快速路徑相同的 uniform 上傳與 draw）：一次 indirect
+  呼叫的固定成本約等於十幾個單一 draw，第一版沒有這個門檻時一般軌道（每核心 1 個 draw）與 station_hibiki（每個方塊實體幾個 draw）反而變慢。
+  uniform block／indirect 指令資料寫在各自的環狀 buffer（4 MB／1 MB，滿了才 orphan）。
+- 能力條件：Minecraft 要的是 3.2 core context（GL_VERSION 維持 3.2），新功能要以擴充提供：multi draw indirect（OpenGL 4.3，或 `ARB_multi_draw_indirect`
+  ＋`ARB_draw_indirect`，且函式指標存在）、`ARB_shader_draw_parameters`、`glProgramUniform`（OpenGL 4.1 或 `ARB_separate_shader_objects`）、
+  `glBindBufferRange`；雙胞胎程式編譯／連結失敗也關閉。任一不符即照舊走快速路徑（log：`[LegacyGL] draw batching ...`）。本機 NVIDIA：全部符合。
+  macOS（4.1、無 `ARB_shader_draw_parameters`）不會啟用。
+- 結果（同 session A/B，`opt-batch` ↔ `opt`，各 10 秒 ×2 輪，條件同上）：
+| | switch_depot | beitun_depot | station_hibiki | station_yuzumi_train | railtest 分岐器 |
+|---|---|---|---|---|---|
+| 分岐器核心 ms／幀 | 5.16 → **3.85**（每個 0.215 → 0.160） | 6.22 → **4.54**（每個 0.214 → 0.157） | — | — | 0.242 → 0.207 |
+| 一般軌道核心 ms | 0.35 → 0.33 | 1.03 → 0.98 | — | — | — |
+| draw 路徑 SUB5+6+7 ms | 2.79 → 1.60 | 4.20 → 2.70 | 2.88 → 2.78 | 0.62 → 0.65 | — |
+| 合併的 draw／flush／indirect 呼叫（每幀） | 5234／76／24 | 6543／182／29 | 2038／552／19 | 354／86／0 | 167／1／1 |
+| RTM CPU ms | 5.68 → **4.35** | 8.49 → **6.74** | 7.65 → 7.37 | 2.65 → 2.66 | 2.06 → 1.98 |
+| fps | 130.9 → **161.9（+24%）** | 89.0 → **106.6（+20%）** | 92.8 → 96.3 | 218.7 → 220.0 | 326 → 340 |
+- 列車（station_yuzumi_train）大多不走快速路徑（每個材質／pass 換狀態），幾乎不合併，維持原狀。
+- 畫面：上表五個視點各 3 張（關／開／關）兩兩 **0 像素差異**（第一版與加上門檻後的版本各一次 session）。
+- 最終版（uniform block 一律綁定整個宣告大小的範圍，避免部分驅動不接受較小的範圍；另一次 session）：switch_depot 分岐器 4.92 → 3.78 ms、
+  fps 135.9 → 164.2、RTM CPU 5.45 → 4.28；beitun_depot 5.97 → 4.61 ms、fps 90.7 → 103.7、RTM CPU 8.26 → 6.90；railtest 分岐器 0.249 → 0.222 ms；
+  三個視點 0 像素差異。
+- 自測（`run_sw`，串接 clienttest＋listmerge、railtest、traintest、ornamenttest、wirerendertest）：合併開／關各一次 12 PASS／0 FAIL，Load errors 0，
+  例外只有既有的。建置：`:fabric:build :forge:build` 成功（Forge 未執行）。
+- 風險（剩下的）：(1) 畫面相同依賴「雙胞胎程式與 legacy_gl 對同樣的值算出同樣的結果」，本機 NVIDIA 已以 0 像素確認，AMD／Intel 未驗證；
+  (2) 不經 GlStateManager 的原生 GL 呼叫：RTM 本身的已加 flush；pack 腳本以文字比對判斷（GL11 以外的 OpenGL 類別），用反射或字串組類別名等
+  間接方式呼叫者偵測不到；其他模組在 RTM 方塊實體繪製當中直接呼叫原生 GL 的情況也看不到。有疑慮時 `-Drtm.perf.batch=false` 回到提案 1 的路徑。

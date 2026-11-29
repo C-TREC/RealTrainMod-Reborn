@@ -58,6 +58,46 @@ final class LegacyMeshArena {
         return CHUNKS.size();
     }
 
+    // ---- LegacyGL.Batch: draws of static arena ranges recorded and drawn later by glMultiDraw*Indirect
+
+    /** a range of a static arena chunk (not the streaming buffer, whose storage is reused) */
+    static boolean batchable(GpuMesh m) {
+        return m instanceof Range r && r.chunk != stream;
+    }
+
+    static Object chunkOf(GpuMesh m) {
+        return ((Range) m).chunk;
+    }
+
+    /** {glMode, elements (quads: 1), first vertex, vertex count or index count} of a {@link #batchable} range */
+    static void batchInfo(GpuMesh m, int[] out, int o) {
+        Range r = (Range) m;
+        out[o] = r.mode.asGLMode;
+        boolean quads = r.mode == VertexFormat.Mode.QUADS;
+        out[o + 1] = quads ? 1 : 0;
+        out[o + 2] = r.first;
+        out[o + 3] = quads ? r.indexCount : r.count;
+    }
+
+    static void bindChunk(Object chunk) {
+        ((Chunk) chunk).bind();
+    }
+
+    /** as Range#draw for quads: the shared quad index buffer on the chunk's vertex array (bound), its index type */
+    static int quadIndexType(Object c, int indexCount) {
+        Chunk chunk = (Chunk) c;
+        RenderSystem.AutoStorageIndexBuffer seq = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
+        if (!chunk.quadIndexBound || !seq.hasStorage(indexCount)) {
+            seq.bind(indexCount);
+            chunk.quadIndexBound = true;
+        }
+        return seq.type().asGLType;
+    }
+
+    static void countDraws(int n) {
+        rangeDraws += n;
+    }
+
     private static final class Chunk {
         final int vao, vbo;
         /** free vertex ranges: start -> length */

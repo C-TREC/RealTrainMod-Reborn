@@ -168,6 +168,7 @@ public final class TrainFrontLightRenderer {
     }
 
     public void onRenderLast(WorldRenderContext context) {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl(); // port: raw GL after the pending batched legacy draws
         Minecraft mc = Minecraft.getInstance();
         this.lastLightCount = 0;
         if (!ENABLED || mc.level == null || mc.getCameraEntity() == null || NGTUtilClient.usingShader()) {

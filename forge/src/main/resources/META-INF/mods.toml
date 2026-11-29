@@ -1,6 +1,6 @@
 modLoader = "javafml"
 loaderVersion = "[47,)"
-license = "LicenseRef-RTM"
+license = "LGPL-3.0-only (original NGTLib / RTM / MCTE code (c) NGT-5479, distributed with permission; see LICENSE.txt)"
 
 [[mods]]
 modId = "rtm"

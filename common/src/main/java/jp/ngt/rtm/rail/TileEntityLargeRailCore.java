@@ -64,6 +64,8 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase im
     /** KaizPatchX behavior (user decision 2026-11-11): K's per-list key of the compiled static rail geometry */
     @Environment(EnvType.CLIENT)
     private int[] staticRenderKeys;
+    /** port (perf): the static rail geometry and its key (client, tw.com.c_trec.rtmr.render.RailGeometryCache) */
+    public Object railGeometryCache;
     @Environment(EnvType.CLIENT)
     public GLObject railBlocks;
     /** port (pack manager): ModelPackManager#generation the cached render lists were built with */
