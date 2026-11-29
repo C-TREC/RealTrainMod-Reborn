@@ -17,9 +17,11 @@ package jp.ngt.rtm.rail.util;
 import com.anatawa12.fixRtm.Deprecation;
 import jp.ngt.ngtlib.math.BezierCurve;
 import jp.ngt.ngtlib.math.ILine;
+import jp.ngt.ngtlib.math.LinePosPool;
 import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.ngtlib.math.StraightLine;
 import net.minecraft.world.level.Level;
+import tw.com.c_trec.rtmr.rail.RailSampleMemo;
 
 public class RailMapBasic extends RailMap {
     protected final RailPosition startRP;
@@ -108,6 +110,16 @@ public class RailMapBasic extends RailMap {
         }
     }
 
+    /** port (perf): the horizontal line (replaced only by createLine / RailMapTurntable), for render caches' keys */
+    public ILine getLineHorizontal() {
+        return this.lineHorizontal;
+    }
+
+    /** port (perf): the vertical line, see {@link #getLineHorizontal} */
+    public ILine getLineVertical() {
+        return this.lineVertical;
+    }
+
     @Override
     public RailPosition getStartRP() {
         return this.startRP;
@@ -139,6 +151,19 @@ public class RailMapBasic extends RailMap {
 
     @Override
     public double[] getRailPos(int par1, int par2) {
+        RailSampleMemo.Split m = this.memoSplit(par1, par2);
+        if (m != null) {
+            if (m.has(par2, RailSampleMemo.POS)) return LinePosPool.get(m.posA[par2], m.posB[par2]);
+            double[] p = this.railPos(par1, par2);
+            m.posA[par2] = p[0];
+            m.posB[par2] = p[1];
+            m.set(par2, RailSampleMemo.POS);
+            return p;
+        }
+        return this.railPos(par1, par2);
+    }
+
+    private double[] railPos(int par1, int par2) {
         double ratio = par1 == 0 ? 0.0D : (double) par2 / (double) par1;
         return this.getRailPos(ratio);
     }
@@ -149,6 +174,18 @@ public class RailMapBasic extends RailMap {
 
     @Override
     public double getRailHeight(int par1, int par2) {
+        RailSampleMemo.Split m = this.memoSplit(par1, par2);
+        if (m != null) {
+            if (!m.has(par2, RailSampleMemo.HEIGHT)) {
+                m.height[par2] = this.railHeight(par1, par2);
+                m.set(par2, RailSampleMemo.HEIGHT);
+            }
+            return m.height[par2];
+        }
+        return this.railHeight(par1, par2);
+    }
+
+    private double railHeight(int par1, int par2) {
         double ratio = par1 == 0 ? 0.0D : (double) par2 / (double) par1;
         return this.getRailHeight(ratio);
     }
@@ -166,6 +203,18 @@ public class RailMapBasic extends RailMap {
 
     @Override
     public float getRailYaw(int par1, int par2) {
+        RailSampleMemo.Split m = this.memoSplit(par1, par2);
+        if (m != null) {
+            if (!m.has(par2, RailSampleMemo.YAW)) {
+                m.yaw[par2] = this.railYaw(par1, par2);
+                m.set(par2, RailSampleMemo.YAW);
+            }
+            return m.yaw[par2];
+        }
+        return this.railYaw(par1, par2);
+    }
+
+    private float railYaw(int par1, int par2) {
         double ratio = par1 == 0 ? 0.0D : (double) par2 / (double) par1;
         return this.getRailYaw(ratio);
     }
@@ -176,6 +225,18 @@ public class RailMapBasic extends RailMap {
 
     @Override
     public float getRailPitch(int par1, int par2) {
+        RailSampleMemo.Split m = this.memoSplit(par1, par2);
+        if (m != null) {
+            if (!m.has(par2, RailSampleMemo.PITCH)) {
+                m.pitch[par2] = this.railPitch(par1, par2);
+                m.set(par2, RailSampleMemo.PITCH);
+            }
+            return m.pitch[par2];
+        }
+        return this.railPitch(par1, par2);
+    }
+
+    private float railPitch(int par1, int par2) {
         double ratio = par1 == 0 ? 0.0D : (double) par2 / (double) par1;
         return this.getRailPitch(ratio);
     }
@@ -186,8 +247,41 @@ public class RailMapBasic extends RailMap {
 
     @Override
     public float getRailRoll(int split, int t) {
+        RailSampleMemo.Split m = this.memoSplit(split, t);
+        if (m != null) {
+            if (!m.has(t, RailSampleMemo.ROLL)) {
+                m.roll[t] = this.railRoll(split, t);
+                m.set(t, RailSampleMemo.ROLL);
+            }
+            return m.roll[t];
+        }
+        return this.railRoll(split, t);
+    }
+
+    private float railRoll(int split, int t) {
         double ratio = split == 0 ? 0.0D : (double) t / (double) split;
         return this.getRailRoll(ratio);
+    }
+
+    /** port (perf): render-thread sample memo ({@link RailSampleMemo}) */
+    private RailSampleMemo sampleMemo;
+
+    /**
+     * port (perf): the stored samples of {@code split} when {@code index} is one of its sample points and this is the
+     * render thread, else null (computed as before). Only RailMapBasic / RailMapSwitch: their lines are only replaced
+     * by createLine (RailMapTurntable moves its line); every input of the samples is checked on each use.
+     */
+    private RailSampleMemo.Split memoSplit(int split, int index) {
+        if (split <= 0 || index < 0 || index > split || split > RailSampleMemo.MAX_SPLIT || !RailSampleMemo.active()) {
+            return null;
+        }
+        Class<?> c = this.getClass();
+        if (c != RailMapBasic.class && c != RailMapSwitch.class) return null;
+        RailSampleMemo m = this.sampleMemo;
+        if (m == null) this.sampleMemo = m = new RailSampleMemo();
+        m.matches(this.lineHorizontal, this.lineVertical, this.startRP.posY, this.endRP.posY, this.startRP.cantEdge,
+                this.startRP.cantCenter, this.startRP.cantRandom, this.endRP.cantEdge);
+        return m.split(split);
     }
 
     public float getRailRoll(double ratio) {

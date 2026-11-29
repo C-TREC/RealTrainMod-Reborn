@@ -34,6 +34,8 @@ public class RTMClient {
 		});
 		// fixRTM ThreadUtil: TickEvent.ClientTickEvent without a phase check (START and END)
 		dev.architectury.event.events.client.ClientTickEvent.CLIENT_PRE.register(mc -> com.anatawa12.fixRtm.ThreadUtil.INSTANCE.onClientTick());
+		// port (perf): rail map samples kept for the render thread (tw.com.c_trec.rtmr.rail.RailSampleMemo)
+		dev.architectury.event.events.client.ClientTickEvent.CLIENT_PRE.register(mc -> tw.com.c_trec.rtmr.rail.RailSampleMemo.onClientTick());
 		dev.architectury.event.events.client.ClientTickEvent.CLIENT_POST.register(mc -> com.anatawa12.fixRtm.ThreadUtil.INSTANCE.onClientTick());
 		// port (user decision 2026-11-11): models skipped by a failed construct are noticed once per game start, on the
 		// first world join after the model load; the full list is in the log (PackLoadReport#logFailures)

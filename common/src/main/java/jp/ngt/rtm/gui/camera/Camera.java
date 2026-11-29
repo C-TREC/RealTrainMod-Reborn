@@ -246,6 +246,7 @@ public final class Camera {
     //   ココ
     //   renderHelmet
     public void onRenderGameOverlayPre() {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl(); // port: raw GL after the pending batched legacy draws
         if (!this.isActive) {
             return;
         }
@@ -263,6 +264,7 @@ public final class Camera {
 
     /** 1.12 RenderWorldLastEvent (end of the world pass, before the hand) */
     public void onRenderWorldPost() {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl(); // port: raw GL after the pending batched legacy draws
         if (!this.isActive) {
             return;
         }
@@ -355,6 +357,7 @@ public final class Camera {
 
     /** 1.12 RenderGameOverlayEvent.Pre(HELMET) while the camera is the view mode */
     public void render(Minecraft mc, int guiW, int guiH) {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl(); // port: raw GL after the pending batched legacy draws
         RenderTarget fb = mc.getMainRenderTarget();
         int w = fb.width;
         int h = fb.height;

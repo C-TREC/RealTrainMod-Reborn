@@ -51,7 +51,7 @@ public final class GlStateManager {
     public static void shadeModel(int mode) { }
     public static void enableRescaleNormal() { GL11.glEnable(0x803A); }
     public static void disableRescaleNormal() { GL11.glDisable(0x803A); }
-    public static void viewport(int x, int y, int w, int h) { org.lwjgl.opengl.GL11.glViewport(x, y, w, h); }
+    public static void viewport(int x, int y, int w, int h) { LegacyGL.onExternalGl(); org.lwjgl.opengl.GL11.glViewport(x, y, w, h); }
     public static void colorMask(boolean r, boolean g, boolean b, boolean a) { LegacyGL.colorMask(r, g, b, a); }
     public static void clear(int mask) { com.mojang.blaze3d.systems.RenderSystem.clear(mask, net.minecraft.client.Minecraft.ON_OSX); }
     public static void matrixMode(int mode) { LegacyGL.matrixMode(mode); }

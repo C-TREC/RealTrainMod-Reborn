@@ -55,6 +55,7 @@
 		"client.RenderTargetDepthMixin",
 		"client.LightTextureBenchMixin",
 		"client.GlStateManagerVaoMixin",
+		"client.GlStateManagerBatchMixin",
 		"client.GameRendererTexturePumpMixin",
 		"client.LevelRendererBallastMixin",
 		"client.LocalPlayerStandingMixin",
@@ -78,7 +79,10 @@
 		"client.SoundManagerAccessor",
 		"client.GameRendererFovAccessor",
 		"client.SleeperSeatRenderMixin",
+		"client.PlayerCantRenderMixin",
 		"client.SoundEngineAccessor",
+		"client.GameRendererVehiclePickMixin",
+		"client.ProjectileUtilVehiclePickMixin",
 		"client.PauseScreenAccessor"
 	],
 	"injectors": {

@@ -40,6 +40,7 @@ public final class RenderProfiler {
     }
 
     private static void mark() {
+        LegacyGL.flushBatch(); // the timestamp after the batched draws issued before it
         int[] q = QUERIES[slot];
         if (q == null) {
             q = QUERIES[slot] = new int[64];

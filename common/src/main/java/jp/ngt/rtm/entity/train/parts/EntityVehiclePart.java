@@ -257,6 +257,11 @@ public abstract class EntityVehiclePart extends EntityCustom {
     /**
      * 1.12 EntityVehiclePart#getVehicle (see class comment)
      */
+    /** port addition (crosshair pick, tw.com.c_trec.rtmr.client.VehiclePick): an independent part does not follow a vehicle */
+    public boolean isIndependentPart() {
+        return this.isIndependent;
+    }
+
     public EntityVehicleBase getParentVehicle() {
         if (this.parent == null) {
             int id = this.getEntityData().get(TRAIN_ID);

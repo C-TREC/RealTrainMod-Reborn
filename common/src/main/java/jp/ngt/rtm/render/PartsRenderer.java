@@ -67,7 +67,14 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
 
     public void setScript(ScriptEngine se, ResourceLocation rl) {
         this.script = se;
+        this.scriptRawGl = tw.com.c_trec.rtmr.ngtlib.renderer.compat.ScriptRawGl.uses(rl);
     }
+
+    /**
+     * port (perf, LegacyGL draw batching): the script calls OpenGL classes past the GL11 emulation (raw GL the batching
+     * cannot see): its calls draw the pending batched draws first and batch nothing (tw.com.c_trec.rtmr.ngtlib.renderer.compat.ScriptRawGl)
+     */
+    private boolean scriptRawGl;
 
     public ScriptEngine getScript() {
         return this.script;
@@ -91,6 +98,11 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
         long profT0 = prof ? System.nanoTime() : 0L;
         int[] gl = render ? tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.snapshot() : null;
         long profT1 = prof ? System.nanoTime() : 0L;
+        boolean rawGl = render && this.scriptRawGl;
+        if (rawGl) {
+            tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.flushBatch();
+            tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.batchSuppress++;
+        }
         try {
             Object r = ScriptUtil.doScriptFunction(this.script, func, args);
             return r != null ? r : fallback;
@@ -100,6 +112,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
             ScriptUtil.reportError(this.modelSet != null ? this.modelSet.getConfig().getName() : String.valueOf(this.script), func, e);
             return fallback;
         } finally {
+            if (rawGl) tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.batchSuppress--;
             if (render && tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.ON) {
                 if (prof) tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.script(System.nanoTime() - profT0, profT1 - profT0);
                 if (render && tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.scriptDepth > 0) tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.scriptDepth--;
