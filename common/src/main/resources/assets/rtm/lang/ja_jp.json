@@ -9,11 +9,30 @@
   "rtm.config.restart_note": "§c*§7 = ゲームの再起動後に反映されます",
   "rtm.config.restart_required.title": "RTM の設定を保存しました",
   "rtm.config.restart_required": "変更した設定の一部はゲームの再起動後に反映されます。",
+  "rtm.config.crossBlockEntityBatching.tooltip": "隣り合う RTM ブロックエンティティ（レール、架線柱、碍子など）の不透明な部分をまとめて、少ない GPU 呼び出しで描画します。\n見た目は同じで、ブロックエンティティが多いと速くなります。OpenGL の multi draw indirect か、無い場合は instancedBatchFallback が必要です（どちらも無い場合は自動で使いません）。\n他の MOD と一緒に表示がおかしくなったときだけオフにしてください。クライアント側、すぐに反映されます。",
+  "rtm.config.instancedBatchFallback.tooltip": "実験的機能。OpenGL の multi draw indirect が無い環境（macOS、一部の古い GPU）で、代わりにインスタンス描画で RTM モデルを描画します\n（繰り返されるレールや車両の部品を 1 回で描画）。見た目は同じです。multi draw indirect が使える環境では使いません。\nApple M5 では逆に遅くなったため、既定ではオフです。お使いの GPU で速くなるか試すときだけオンにしてください。クライアント側、すぐに反映されます。",
+  "rtm.config.distantRailScriptThrottle.tooltip": "distantRailScriptNear ブロックより遠い分岐器（可動部分をスクリプトで描くレール）は、毎フレームスクリプトを実行せず前回の描画を使います。\n転換・移動時はすぐ、それ以外も最長 distantRailScriptMaxStaleMs ミリ秒で更新します。近いものは従来どおり毎フレーム実行。\nIris シェーダー使用時は無効。クライアント側、すぐに反映されます。",
+  "rtm.config.distantRailScriptNear.tooltip": "カメラからこのブロック数以内のレールのスクリプトは必ず毎フレーム実行します（distantRailScriptThrottle）。初期値 64。",
+  "rtm.config.distantRailScriptBudgetMs.tooltip": "遠くのレールのスクリプトを順番に実行するための 1 フレームあたりの時間（ミリ秒、distantRailScriptThrottle）。毎フレーム最低 1 つは実行します。\n転換中の分岐器はこの制限を受けません。初期値 1.5。",
+  "rtm.config.distantRailScriptMaxStaleMs.tooltip": "遠くのレールが前回のスクリプトの描画を使い続ける最長時間（ミリ秒、distantRailScriptThrottle）。これを過ぎるとスクリプトを実行し直します：\n明るさの変化などは最長でこれだけ遅れて表示されます。初期値 1000。",
+  "rtm.config.kaizPatchXPersonaPacks.tooltip": "指定したアドオンパックのスクリプトには KaizPatchX 上で動いているように見せます（RTMCore.VERSION が「2.4.24 KaizPatchX/1.10.4」になり、パック内の KaizPatchX 用の分岐が動きます）。ほかのパックは今まで通り「2.4.24」です。\nボタンで「KaizPatchX 互換」画面を開きます。スクリプトに KaizPatchX の判定があるインストール済みパックだけが表示されます。\n次にパックを読み込んだときに反映されます（再起動またはパックの再読み込み）。サーバーではサーバーの設定が使われます。",
+  "rtm.kpx.open": "設定…",
+  "rtm.kpx.title": "KaizPatchX 互換",
+  "rtm.kpx.note1": "スクリプトに KaizPatchX の判定があるインストール済みパックだけを表示します。「KaizPatchX」にしたパックは KaizPatchX 用の分岐が動きます。",
+  "rtm.kpx.note2": "変更は次にパックを読み込んだときに反映されます（再起動、パックの再読み込み）。",
+  "rtm.kpx.on_server": "サーバーに接続中：サーバーの設定が使われます。ここでの変更はシングルプレイにだけ反映されます。",
+  "rtm.kpx.none": "KaizPatchX の判定を含むパックはインストールされていません。",
+  "rtm.kpx.recommended": "推奨",
+  "rtm.kpx.mode.kpx": "KaizPatchX",
+  "rtm.kpx.mode.112": "1.12",
+  "rtm.kpx.server_differs": "[RTM] サーバーの KaizPatchX 互換設定がこのクライアントと違います：%s。読み込み済みのスクリプトはクライアントの設定のままで、パックを再読み込みするとサーバーの設定になります。",
+  "rtm.packmgr.kpx_tip": "このパックのスクリプトには KaizPatchX の判定があります：クリックで 1.12／KaizPatchX を切り替え。\n次にパックを読み込んだときに反映されます。",
+  "rtm.config.scriptingMode.tooltip": "アドオンのスクリプトの実行方法（fixRTM、config/fix-rtm.cfg）。ゲームの再起動後に反映されます。\nuse-default / use-rtm-normal：Nashorn、スクリプトごとにエンジン、RTM と同じ（既定）。\nbetter-with-nashorn：Nashorn、スレッドごとに一つのエンジン。メモリが少なく、読み込みが速くなります。\ncache-with-sai：スクリプトを Java クラスにコンパイルしてキャッシュ。メモリが最も少なく読み込みも最も速いですが、\n描画スクリプトは 2～3 倍遅くなり、一部のアドオンのスクリプトは動かないことがあります（ログに記録して飛ばします）。",
   "rtm.config.vehicleLightGradient.tooltip": "AppleExtended（1.12）の明るさグラデーション：車体の明るさを前端から後端の明るさへ線形に変化させます。\nオフ = KaizPatchX：車体中心の明るさ（駅の屋根の下では暗め）。クライアント側の設定で、すぐに反映されます。",
   "rtm.config.dismountInPlace.tooltip": "プレイヤーが列車（運転台・座席）から降りると、座っていた位置にそのまま残ります（列車の床が受け止めます）。\nその位置がブロックに埋まる場合は 1.12 の車両の横への配置になります。オフ = 1.12：常に車両の横。\nモブ・NPC は常に車両の横に降ります。サーバー側の設定で、すぐに反映されます。",
   "rtm.config.packLoadMode.tooltip": "アドオンパックの読み込み場所（すぐに反映：パックを再読み込みします）。\nmods：mods フォルダ内のすべてのパック（1.12 と同じ）。\nresourcepacks：resourcepacks/rtm/ で有効にしたパックだけを、その順番で読み込みます（config/rtm_modelpacks.json）。\nmods 内のパックは読み込みません。RTM 内蔵コンテンツは常に読み込みます。"
   ,"rtm.config.preloadTextures.tooltip": "モデルパックの読み込み中にアドオンパックのすべてのモデルテクスチャをデコードして転送します（すべて終わるまで読み込みウィンドウは閉じません）。モデルが初めて画面に入ったときにテクスチャが一瞬欠けることがなくなります。\nオフのときはテクスチャは初めて使われたときにバックグラウンドで読み込まれ、その間それを使う部分は描画されません（一瞬、非常に大きなテクスチャでは少し長く）。\nすべてのモデルテクスチャがビデオメモリを使います（最大で半分、残りは初めて使われたときに読み込み）。ゲーム中にオンにするとバックグラウンドで先読みします。クライアント側の設定です。"
-  ,"rtm.config.lazyModelConstruct.tooltip": "ã¡ã¢ãªç¯ç´ï¼ã¢ããªã³ããã¯ã®ã¢ãã«ããããã¯ã®èª­ã¿è¾¼ã¿æã«ãã¹ã¦ä½ãã®ã§ã¯ãªããåãã¦å¿è¦ã«ãªã£ãã¨ãï¼è¨­ç½®ã»è¡¨ç¤ºã»é¸æï¼ã«ä½ãã¾ããèª­ã¿è¾¼ã¿ãéããªãã¡ã¢ãªä½¿ç¨éãæ¸ãã¾ãããã¢ãã«ãåãã¦ä½¿ãã¨ãã«ä¸ç¬æ­¢ã¾ãã¾ããæ¬¡ã«ããã¯ãèª­ã¿è¾¼ãã ã¨ãã«åæ ããã¾ãï¼åèµ·åã¾ãã¯ããã¯ã®åèª­ã¿è¾¼ã¿ï¼ã"
+  ,"rtm.config.lazyModelConstruct.tooltip": "メモリ節約：アドオンパックのモデルを、パックの読み込み時にすべて作るのではなく、初めて必要になったとき（設置・表示・選択）に作ります。読み込みが速くなりメモリ使用量も減りますが、モデルを初めて使うときに一瞬止まります。次にパックを読み込んだときに反映されます（再起動またはパックの再読み込み）。"
   ,"rtm.texpreload.over_budget": "§e[RTM] テクスチャの先読み：モデルテクスチャに %1$s MB のビデオメモリが必要で、先読みの上限 %2$s MB を超えています。%3$s 枚のテクスチャは初めて使われたときに読み込みます。"
   ,"rtm.packmgr.button": "RTM パック"
   ,"key.rtm.packmanager": "RTM パック管理"
@@ -62,7 +81,7 @@
   ,"key.rtm.destination_prev": "前の行先"
   ,"key.rtm.destination_next": "次の行先"
   ,"rtm.legacyWorld.backupQuestion": "この古い RealTrainMod ワールドを変換しますか？"
-  ,"rtm.legacyWorld.backupWarning": "このワールドは %s で保存されています。RTM のレール、信号、設置物、列車はチャンクの読み込み時に 1.20.1 用に変換され、他の MOD のブロック、ブロックエンティティ、エンティティは削除されます。元に戻せないので、先にバックアップを作成してください。"
+  ,"rtm.legacyWorld.backupWarning": "このワールドは %s で保存されています。変換時、RTM の内容はチャンクの読み込み時に 1.20.1 用の形式に変換され、UpToDate のブロックとアイテムは対応するバニラのブロックとアイテムになります。それ以外のすべての MOD のブロック、アイテム、ブロックエンティティ、エンティティは削除されず、元のデータを保ったプレースホルダーとして残り、後から対応表の設定または同名復元オプションで元に戻せます。変換したチャンクは元の形式に戻せないので、先にバックアップを作成してください。"
   ,"rtm.recipeview.workbench": "RTM専用作業台 (5x5)"
   ,"rtm.recipeview.rail_workbench": "レール用作業台"
   ,"rtm.recipeview.ballast": "＋ 道床: 同じブロック5個 (任意)"
@@ -74,4 +93,19 @@
   ,"tile.rtm:marker_switch_diagonal.name": "分岐用マーカー (斜め)"
   ,"tile.rtm:marker_switch_merged.name": "分岐用マーカー (全方向)"
   ,"tooltip.rtm.legacy_item": "旧アイテム (%s): インベントリ内で新しいアイテムに変わります"
+  ,"rtm.config.sound train.tooltip": "列車の音量（0～100）。"
+  ,"rtm.config.sound gun.tooltip": "銃の音量（0～100）。"
+  ,"rtm.config.Gun Break Block.tooltip": "オンにすると、RTM の銃弾でブロックが壊れます。"
+  ,"rtm.config.delete bat.tooltip": "オンにすると、コウモリが出現しなくなります。"
+  ,"rtm.config.use ServerModelPack.tooltip": "サーバー参加時に、手元にないアドオンパックをサーバーからダウンロードします。サーバー側でオンにすると、プレイヤーのダウンロードを許可します。"
+  ,"rtm.config.do smoothing.tooltip": "RTM 内蔵モデルを滑らかな陰影で描画します。オフにするとフラットな陰影になります。"
+  ,"rtm.config.version check.tooltip": "起動時に RTM とアドオンパック（pack*.json）の更新を確認します。"
+  ,"rtm.config.connector search range.tooltip": "接続点を右クリックしたときに、接続先を探す範囲（ブロック数）。"
+  ,"rtm.config.GeneratingDistance.tooltip": "マーカーでレールを敷くときの最大距離（ブロック数）。256 以下を推奨。サーバーではサーバーの設定が優先されます。"
+  ,"rtm.config.GeneratingHeight.tooltip": "マーカーでレールを敷くときの最大の高低差（ブロック数）。256 以下を推奨。"
+  ,"rtm.config.MarkerDisplayDistance.tooltip": "レールマーカーのプレビュー線を表示する最大距離（ブロック数）。"
+  ,"rtm.config.disableAutoSplitByDefault.tooltip": "レールアイテムに個別の設定がないとき、長いレールを自動で分割しません。サーバーではサーバーの設定が優先されます。"
+  ,"rtm.config.maxDownloadKB.tooltip": "画像と EBB モニターが URL からダウンロードできる最大サイズ（KB）。超えると表示しません。クライアント側。"
+  ,"rtm.config.maxImageSize.tooltip": "画像と EBB モニターが URL から読み込む画像（GIF の各フレーム）の最大の幅・高さ（ピクセル）。超えると表示しません。クライアント側。"
+  ,"rtm.config.autoRestoreSameName.tooltip": "変換した旧ワールド：他 MOD のプレースホルダーのブロック・アイテムは、元の ID と同名のブロック・アイテムが今あれば（追加データがない場合）そのまま戻します。config/rtm_legacy_mappings/ の対応は常に適用。サーバー側、すぐに反映。"
 }

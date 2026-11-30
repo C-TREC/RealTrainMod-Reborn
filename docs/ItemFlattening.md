@@ -32,6 +32,8 @@
 | `rtm:marker_switch`（方塊物品） | 同上 | 同上 | 3 | RAILWAY | **種類** |
 
 **合計：14 個舊 id → 98 個新種類 id**（installed_object 23 + item_train 5 + item_vehicle 5 + item_cargo 3 + item_motorman 2 + material 6 + money 9 + item_mirror 9 + bullet 21 + train_workbench 2 + signal_converter 5 + moving_machine 2 + marker 3 + marker_switch 3）。
+
+> 目前（2026-11-28 起）：鏡子功能連同 `rtm:item_mirror` 的 9 個種類已移除，程式的表是 **13 個舊 id（非方塊 8、方塊 5）→ 89 個種類**（`ItemFlattening` 的 `family(...)` 共 13 筆）。本文件以下的 14／98／9 是當時的數字。
 這 14 個舊 id 正好就是 `assets/rtm/models/item/*.json` 裡有 `rtm:meta` overrides 的 14 個檔案（`installed_object.json` 23 個 override、`bullet.json` 18、`money.json` 9 …），可以拿來自動產生新物品模型。
 
 ### 1.2 各物品明細
@@ -360,7 +362,7 @@
 
 ## 11. 實作狀態（第 1–6 步，wip/flatten）
 
-- 表：`tw.com.c_trec.rtmr.item.flattening.ItemFlattening`（只有字串：舊 id + meta → 新 id；載入掛點、轉換器、腳本層共用）。98 種類，新增 93 個 id（5 個方塊物品 meta 0 保留原 id）；9 個舊的非方塊 id 保留為隱藏的 `ItemLegacyFlattened`。
+- 表：`tw.com.c_trec.rtmr.item.flattening.ItemFlattening`（只有字串：舊 id + meta → 新 id；載入掛點、轉換器、腳本層共用）。98 種類，新增 93 個 id（5 個方塊物品 meta 0 保留原 id）；9 個舊的非方塊 id 保留為隱藏的 `ItemLegacyFlattened`。（2026-11-28 移除鏡子後：89 種類、8 個非方塊舊 id。）
 - 設置物（Q1 方案 B）：`rtm:istl_` + 方案 A 的名稱：`istl_fluorescent, istl_plant_ornament, istl_insulator, istl_pipe, istl_crossing, istl_rrs, istl_signal, istl_connector_in, istl_connector_out, istl_atc, istl_train_detector, istl_turnstile, istl_bumping_post, istl_linepole, istl_point, istl_signboard, istl_ticket_vendor, istl_light_block, istl_flag, istl_scaffold_stairs, istl_scaffold, istl_speaker, istl_mechanism`。其餘照第 2.2 節。
 - 未知 meta：train→diesel、vehicle→car、cargo→container、motorman 其他→npc（現行程式產生 EntityNPC）、bullet type>6→9mm、方塊物品家族→meta 0（marker 依 setPlacedBy 規則）；installed_object 2/15、material 5/6/7/9、money/mirror 未知、bullet +3 → `rtm:legacy_placeholder`（`Legacy.Source = "port"`）。
 - 相容層：`ItemUtil.create(家族, n, meta)` → 種類物品（無 Damage），`ItemUtil.getMetadata(種類)` → 舊 meta；`setMetadata` 對種類不寫 Damage；`writeToNBT` 寫 stack 的 Damage。
@@ -386,5 +388,5 @@
 - **(a) 工作台的決定**：1.12.2（AppleExtended）與 1.7.10（KaizPatchX）的 `rtm_work_bench` 都是 pattern `"III","ICI","III"` 但鍵寫成 `'S' = ingotSteel`，`I` 未定義 → 1.12 視為空格，等於「一個工作台就能合成 RTM 工作台」。整份 RTMRecipe 都用 `I` 表示鋼錠（隔壁的 `rail_work_bench` 就是 `'I' = ingotSteel`），鍵名 `S` 只是筆誤 → **`I` = 鋼錠**（`[rtm:ingot_steel, #rtm:steel_ingots]`），即 8 鋼錠圍一個工作台。
 - (b) `ammo_handgun_9mm`：與 1.12 被覆蓋的 9mm 配方相同；`ammo_4` 仍是火箭彈。(c) `magazine_rifle` 拿掉沒用的 `I`（格子不變）。(d) `rail` 的輸出拿掉 `{Damage:5}`（鐵軌工作台只看物品）。
 - **工作台配方頁**（`ContainerRecipe`）：清單改從世界的配方管理器取（`RecipeManager#getRecipeList(Level)`：RTM 依 1.12 順序，其他 id 依字母排在後面），`getRecipe` 也一樣；所以資料包覆寫／新增的 rtm:shaped55 配方也會出現。
-- **JEI／REI**：物品清單隱藏 9 個舊 id 安全網物品、`rtm:legacy_placeholder`、3 個 `rifle_5_56mm` 種類（`RTMRecipeViews#isHiddenItem`；JEI `removeIngredientsAtRuntime`、REI `registerEntries`）。
+- **JEI／REI**：物品清單隱藏舊 id 安全網物品（目前 8 個；鏡子移除前 9 個）、`rtm:legacy_placeholder`、3 個 `rifle_5_56mm` 種類（`RTMRecipeViews#isHiddenItem`；JEI `removeIngredientsAtRuntime`、REI `registerEntries`）。
 - 測試：`-PrtmFlattentest`（伺服器）新增「103 個 id、程式未註冊、工作台鋼錠、9mm／ammo_4、rail 無 Damage」；`-PrtmRecipeviewtest`（用戶端，無 JEI／REI）照舊。

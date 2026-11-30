@@ -50,6 +50,20 @@ public final class LegacyMembers {
         Object invoke(Object[] args);
     }
 
+    /**
+     * a static field whose value depends on the reading script (PackPersona: RTMCore.VERSION): {@code scriptGlobal} is
+     * the global of the script that reads it (Nashorn Global / sai top-level scope), null when not known
+     */
+    @FunctionalInterface
+    public interface ScriptStatic extends Supplier<Object> {
+        Object get(Object scriptGlobal);
+
+        @Override
+        default Object get() {
+            return this.get(null);
+        }
+    }
+
     record Field(Function<Object, Object> getter, BiConsumer<Object, Object> setter) {
     }
 
@@ -102,6 +116,11 @@ public final class LegacyMembers {
     static StaticInvoker findStaticMethod(Class<?> type, String name) {
         Map<String, StaticInvoker> m = STATIC_METHODS.get(type);
         return m == null ? null : m.get(name);
+    }
+
+    /** legacy static members registered on exactly this class (statics are not inherited by the table) */
+    static boolean hasAnyStaticFor(Class<?> type) {
+        return STATIC_FIELDS.containsKey(type) || STATIC_METHODS.containsKey(type);
     }
 
     static boolean hasAnyFor(Class<?> type) {

@@ -75,6 +75,16 @@ public final class RenderProfiler {
         }
     }
 
+    /**
+     * LegacyGL work done outside any section that belongs to the sections (batched draws drawn after the section that
+     * recorded them ended, RenderPerf.crossbatch): counted into the section CPU time of the frame; [12] of SUB as well
+     */
+    public static void outsideSection(long nanos) {
+        if (!ON || !inFrame || depth != 0) return;
+        frameCpu += nanos;
+        SUB[12] += nanos;
+    }
+
     /** block entity render calls per class while ON: [0] total ns, [1] ns inside the renderer's render(), [2] calls */
     private static final java.util.Map<Class<?>, long[]> BY_CLASS = new java.util.HashMap<>();
 
@@ -90,15 +100,21 @@ public final class RenderProfiler {
     }
 
     public static void byClass(Class<?> c, long total, long inner) {
+        byClass(c, total, inner, 0.0D);
+    }
+
+    /** {@link #byClass}; [3] the largest distance (blocks, from the camera to the block) of a call */
+    public static void byClass(Class<?> c, long total, long inner, double distSq) {
         if (!inFrame) return;
-        long[] a = BY_CLASS.computeIfAbsent(c, k -> new long[3]);
+        long[] a = BY_CLASS.computeIfAbsent(c, k -> new long[4]);
         a[0] += total;
         a[1] += inner;
         a[2]++;
+        a[3] = Math.max(a[3], (long) Math.sqrt(distSq));
     }
 
     /** sub-section CPU times (ns) and counts accumulated by callers while ON (rail: 0 ballast, 1 static list, 2 dynamic script, 3 cores); logged every 2000 frames */
-    public static final long[] SUB = new long[12];
+    public static final long[] SUB = new long[13];
     private static int subFrames;
 
     /** WorldRenderEvents.START */
@@ -132,15 +148,19 @@ public final class RenderProfiler {
                 sb.append(' ').append(i).append('=').append(String.format(java.util.Locale.ROOT, "%.3f", SUB[i] / 1e6 / subFrames));
                 SUB[i] = 0L;
             }
-            sb.append(" draws=").append(LegacyMeshArena.rangeDraws / subFrames).append(" callLists=").append(LegacyGL.CALL_LISTS / subFrames)
+            sb.append(" draws=").append(LegacyMeshArena.rangeDraws / subFrames).append(" glCalls=").append(LegacyMeshArena.rangeCalls / subFrames)
+                    .append(" batchCalls=").append(LegacyGL.BATCH_CALLS / subFrames).append(" callLists=").append(LegacyGL.CALL_LISTS / subFrames)
                     .append(" fullApplies=").append(LegacyGL.FULL_APPLIES / subFrames).append(" lightApplies=").append(LegacyGL.LIGHT_APPLIES / subFrames)
                     .append(" modelLists=").append(ModelListCache.REPLAYED / subFrames).append(" compiled ").append(ModelListCache.COMPILED);
             ModelListCache.REPLAYED = 0;
             LegacyGL.FULL_APPLIES = 0;
             LegacyGL.LIGHT_APPLIES = 0;
             LegacyMeshArena.rangeDraws = 0;
+            LegacyMeshArena.rangeCalls = 0;
+            LegacyGL.BATCH_CALLS = 0;
             LegacyGL.CALL_LISTS = 0;
             subFrames = 0;
+            sb.append(" | batch ").append(LegacyGL.batchStatus());
             jp.ngt.ngtlib.io.NGTLog.debug(sb.toString());
             StringBuilder bc = new StringBuilder("[renderprofile] block entities per frame (ms total / ms in render() / count):");
             BY_CLASS.entrySet().stream().sorted((p, q) -> Long.compare(q.getValue()[0], p.getValue()[0])).limit(12).forEach(e -> bc.append(String.format(java.util.Locale.ROOT, " %s=%.3f/%.3f/%d",

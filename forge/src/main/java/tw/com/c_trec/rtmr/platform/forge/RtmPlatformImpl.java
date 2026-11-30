@@ -113,4 +113,8 @@ public final class RtmPlatformImpl {
     public static net.minecraft.nbt.CompoundTag loaderEntityData(Entity entity) {
         return entity.getPersistentData(); // Forge saves / loads it as "ForgeData" itself
     }
+
+    public static net.minecraft.nbt.CompoundTag loaderBlockEntityData(net.minecraft.world.level.block.entity.BlockEntity blockEntity) {
+        return blockEntity.getPersistentData(); // Forge saves / loads it as "ForgeData" itself (BlockEntity#load / saveAdditional)
+    }
 }

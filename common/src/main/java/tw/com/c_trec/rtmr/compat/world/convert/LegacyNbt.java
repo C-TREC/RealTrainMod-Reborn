@@ -263,11 +263,6 @@ final class LegacyNbt {
                 }
                 return;
             }
-            if (LegacyModContent.isRemoved(name)) {
-                stack.putString("id", name); // vanilla removes unknown items
-                w.stats.inc("dropped item " + name);
-                return;
-            }
             stack.putString("id", "rtm:legacy_placeholder");
             stack.put("tag", placeholderItem(name, damage, tag, w, null));
             stack.remove("Damage");
@@ -323,10 +318,6 @@ final class LegacyNbt {
         if (!name.startsWith("minecraft:")) {
             String mapped = LegacyModContent.itemId(name, damage);
             if (mapped == null) {
-                if (LegacyModContent.isRemoved(name)) {
-                    w.stats.inc("dropped item " + name);
-                    return null;
-                }
                 w.stats.inc("placeholder item " + name + ":" + damage);
                 out.putString("id", "rtm:legacy_placeholder");
                 if (itemUtil) {

@@ -17,8 +17,11 @@ base {
 // The mixin configs (common's + the forge-only ones) are named in the jar manifest (MixinConfigs), which FML reads once
 // the mods are on the game layer, as in a production jar. Not loom.forge.mixinConfig: its "-mixin.config" arguments are
 // read at bootstrap, where the dev common jar (Architectury transformer, a mod of its own) is not visible yet.
-// Dev runs: src/main/resources/META-INF/MANIFEST.MF; jars: the same attribute below.
-def rtmMixinConfigs = "rtm.mixins.json,rtm.ae.mixins.json,rtm.fixrtm.mixins.json,mcte.mixins.json,rtm.forge.mixins.json,rtm.forge.devtest.mixins.json"
+// Dev runs: src/main/resources/META-INF/MANIFEST.MF (its MixinConfigs line is set from this list by processResources);
+// jars: the same attribute below. The dev-chain config (tw.com.c_trec.rtmr.forge.devtest, optional dev code) is named
+// only when it is checked out.
+def rtmMixinConfigs = "rtm.mixins.json,rtm.ae.mixins.json,rtm.fixrtm.mixins.json,mcte.mixins.json,rtm.forge.mixins.json" +
+		(file('src/main/resources/rtm.forge.devtest.mixins.json').isFile() ? ",rtm.forge.devtest.mixins.json" : "")
 
 configurations {
 	common
@@ -28,8 +31,8 @@ configurations {
 	developmentForge.extendsFrom common
 }
 
-// dev runs (run directory, -Prtm... self tests, chain): gradle/rtm-devruns.gradle, shared with fabric/
-apply from: rootProject.file('gradle/rtm-devruns.gradle')
+// dev runs (run directory, -Prtm... self tests, chain; plain runs in run/ without the optional dev code) and the dev
+// class exclusion: gradle/rtm-devclasses.gradle, shared with fabric/
 apply from: rootProject.file('gradle/rtm-devclasses.gradle')
 
 loom {
@@ -46,7 +49,8 @@ loom {
 // The script runtimes with "FMLModType: GAMELIBRARY" added to their manifests (else Forge loads a jar-in-jar library
 // below the game layer: not transformed by mixins, game classes not visible), served from a local repository as
 // <group>:<name>-gamelib:<version> (jar-in-jar needs maven coordinates)
-def rtmGameLibs = ["com.anatawa12.sai:sai:0.0.2"]
+// (sai is built by rtm-sai with its Nashorn adapters relocated and the GAMELIBRARY manifest; see below)
+def rtmGameLibs = []
 def rtmGameLibRepo = layout.buildDirectory.dir("gamelib-repo").get().asFile
 
 repositories {
@@ -127,6 +131,9 @@ dependencies {
 	// Nashorn: RTM's relocated copy (rtm-nashorn, a GAMELIBRARY already); Forge's own 15.3 serves its coremods
 	include(project(path: ":rtm-nashorn", configuration: "shadowRuntimeElements"))
 	runtimeOnly(project(path: ":rtm-nashorn", configuration: "shadowRuntimeElements"))
+	// sai (cache-with-sai): rtm-sai, a GAMELIBRARY whose Nashorn adapters use the relocated Nashorn above
+	include(project(path: ":rtm-sai", configuration: "shadowRuntimeElements"))
+	runtimeOnly(project(path: ":rtm-sai", configuration: "shadowRuntimeElements"))
 
 	// REI on Forge: the @REIPluginClient annotation of tw.com.c_trec.rtmr.forge.compat.RTMReiPluginForge (compile-only, as in common)
 	modCompileOnly("me.shedaniel:RoughlyEnoughItems-api-forge:${rootProject.rei_version}") { transitive = false }
@@ -137,9 +144,14 @@ dependencies {
 processResources {
 	def version = project.version
 	inputs.property 'version', version
+	inputs.property 'mixinConfigs', rtmMixinConfigs
 
 	filesMatching('META-INF/mods.toml') {
 		expand 'version': version
+	}
+	// the manifest the dev runs read (the jars set the attribute themselves)
+	filesMatching('META-INF/MANIFEST.MF') {
+		filter { it.startsWith('MixinConfigs:') ? 'MixinConfigs: ' + rtmMixinConfigs : it }
 	}
 }
 

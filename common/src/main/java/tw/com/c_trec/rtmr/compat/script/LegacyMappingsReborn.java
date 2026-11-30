@@ -90,6 +90,10 @@ public final class LegacyMappingsReborn {
         entities();
         blocks();
         misc();
+        // per-pack KaizPatchX persona (PackPersona): RTMCore.VERSION through the legacy static member table, which both
+        // runtimes consult first (Nashorn: LegacyMemberLinker; sai: SaiCompat.LegacyJavaClass), with the reading script's
+        // global; Java callers keep the constant
+        staticField(jp.ngt.rtm.RTMCore.class, (LegacyMembers.ScriptStatic) PackPersona::version, "VERSION");
     }
 
     private static void aliases() {
@@ -272,6 +276,18 @@ public final class LegacyMappingsReborn {
     private static void blocks() {
         // 1.12 Block#hasTileEntity() (Forge also hasTileEntity(IBlockState))
         method(Block.class, (bl, a) -> bl instanceof EntityBlock, "func_149716_u", "hasTileEntity");
+        // 1.7.10 / 1.12 ITileEntityProvider (implemented by BlockContainer and the blocks that create a tile entity) =
+        // 1.20 EntityBlock, so `block instanceof ITileEntityProvider` holds for the same blocks (SuperRailBuilderX
+        // RTMApiCompat#hasTileEntity, mc1710 / mc1122 targets)
+        LegacyClassAliases.register("net.minecraft.block.ITileEntityProvider", () -> EntityBlock.class);
+        // pre-flattening blocks (Blocks.xxx: LegacyBlock, not a Block): Forge 1.12 hasTileEntity(IBlockState) /
+        // 1.7.10 hasTileEntity(int meta) = whether that state's block has a block entity
+        method(tw.com.c_trec.rtmr.compat.legacy.LegacyBlocks.LegacyBlock.class, (b, a) -> (a.length == 0 ? b.getDefaultState()
+                : a[0] instanceof BlockState s ? s : b.getState(i(a[0]))).hasBlockEntity(), "func_149716_u", "hasTileEntity");
+        // 1.12 Block#getStateFromMeta(meta) on a 1.20 block (RTM / NGT blocks: their 1.12 metadata, others the default
+        // state), as LegacyBlock has it
+        method(Block.class, (bl, a) -> jp.ngt.ngtlib.block.BlockUtil.getStateFromMeta(bl, i(a[0])), "func_176203_a", "getStateFromMeta");
+        method(Block.class, (bl, a) -> bl.defaultBlockState(), "func_176223_P", "getDefaultState");
         // 1.12 canPlaceBlockAt(World, BlockPos) / 1.7.10 canPlaceBlockAt(World, x, y, z)
         method(Block.class, (bl, a) -> {
             Level w = (Level) a[0];

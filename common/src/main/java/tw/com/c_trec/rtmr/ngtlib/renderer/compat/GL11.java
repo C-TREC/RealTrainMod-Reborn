@@ -79,15 +79,18 @@ public class GL11 extends org.lwjgl.opengl.GL11 {
     public static void glColorMask(boolean r, boolean g, boolean b, boolean a) { LegacyGL.colorMask(r, g, b, a); }
     public static void glPolygonOffset(float factor, float units) { LegacyGL.polygonOffset(factor, units); }
     // smooth shading is always on in the shader; the mode is only kept for glGetInteger(GL_SHADE_MODEL)
-    private static int shadeModel = org.lwjgl.opengl.GL11.GL_SMOOTH;
+    static int shadeModel = org.lwjgl.opengl.GL11.GL_SMOOTH; // port (perf): also read / put back by LegacyDrawRecorder
     public static void glShadeModel(int mode) { shadeModel = mode; }
     // GL_MODULATE is the only mode reproduced; the mode is only kept for glGetTexEnvi(GL_TEXTURE_ENV_MODE)
-    private static int texEnvMode = org.lwjgl.opengl.GL11.GL_MODULATE;
+    static int texEnvMode = org.lwjgl.opengl.GL11.GL_MODULATE;
     public static void glTexEnvi(int target, int pname, int param) { if (pname == GL_TEXTURE_ENV_MODE) texEnvMode = param; }
     public static int glGetTexEnvi(int target, int pname) { return pname == GL_TEXTURE_ENV_MODE ? texEnvMode : 0; }
     public static void glTexParameteri(int target, int pname, int param) { LegacyGL.texParameter(target, pname, param); }
     public static void glTexEnvf(int target, int pname, float param) { }
-    public static void glLineWidth(float width) { RenderSystem.lineWidth(width); }
+    public static void glLineWidth(float width) {
+        if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.fail(LegacyDrawRecorder.F_GL); // port (perf): not recorded
+        RenderSystem.lineWidth(width);
+    }
     public static void glPushAttrib(int mask) { LegacyGL.pushAttrib(); }
     public static void glPopAttrib() { LegacyGL.popAttrib(); }
     public static void glBindTexture(int target, int texture) { LegacyGL.bindTexture(texture); }
@@ -102,6 +105,8 @@ public class GL11 extends org.lwjgl.opengl.GL11 {
         return switch (pname) {
             case GL_MATRIX_MODE -> LegacyGL.getMatrixMode();
             case GL_TEXTURE_BINDING_2D -> LegacyGL.boundTexture();
+            // GL13.GL_ACTIVE_TEXTURE: the unit of GL13#glActiveTexture / OpenGlHelper#setActiveTexture (not switched in GL)
+            case 0x84E0 -> GlStateManager.getActiveTexture();
             // fixed-function state (GL_INVALID_ENUM in the core profile): from the legacy state
             case GL_ALPHA_TEST_FUNC -> LegacyGL.alphaFuncGL();
             case GL_MODELVIEW_STACK_DEPTH -> LegacyGL.stackDepth(GL_MODELVIEW);
@@ -131,6 +136,14 @@ public class GL11 extends org.lwjgl.opengl.GL11 {
             for (int i = 0; i < 4; i++) out.put(out.position() + i, c[i]);
         } else if (pname == GL_ALPHA_TEST_REF) {
             out.put(out.position(), LegacyGL.alphaRefGL());
+        } else if (pname == GL_CURRENT_TEXTURE_COORDS) {
+            // fixed-function state (GL_INVALID_ENUM in the core profile, the buffer kept whatever it had): of the active
+            // unit (GL13#glActiveTexture): the lightmap unit = the lightmap coordinates (1.12 OpenGlHelper#
+            // setLightmapTextureCoords set them there), unit 0 = GL's initial (0, 0, 0, 1) outside glBegin
+            boolean lightmap = GlStateManager.getActiveTexture() == OpenGlHelper.lightmapTexUnit;
+            int p = out.position();
+            out.put(p, lightmap ? OpenGlHelper.lastBrightnessX : 0.0F).put(p + 1, lightmap ? OpenGlHelper.lastBrightnessY : 0.0F)
+                    .put(p + 2, 0.0F).put(p + 3, 1.0F);
         } else if (pname == GL_CURRENT_NORMAL) {
             // fixed-function state (GL_INVALID_ENUM in the core profile): the legacy layer's current normal
             float[] n = LegacyGL.getNormal();
@@ -140,8 +153,40 @@ public class GL11 extends org.lwjgl.opengl.GL11 {
         }
     }
 
+    /**
+     * the write masks and the capabilities the layer keeps itself come from the legacy state (the GL state is only set
+     * when the layer draws, so GL would answer what the last draw used, not what the script set); others from GL
+     */
     public static boolean glGetBoolean(int pname) {
-        return org.lwjgl.opengl.GL11.glGetBoolean(pname);
+        return switch (pname) {
+            case GL_DEPTH_WRITEMASK -> LegacyGL.depthMaskGL();
+            case GL_COLOR_WRITEMASK -> LegacyGL.colorMaskGL(0); // the first value, as glGetBooleanv into one byte
+            case GL_TEXTURE_2D, GL_LIGHTING, GL_BLEND, GL_CULL_FACE, GL_ALPHA_TEST, GL_DEPTH_TEST, GL_POLYGON_OFFSET_FILL,
+                 GL_LIGHT0, GL_LIGHT1, GL_LIGHT4, GL_LIGHT5, GL_LIGHT6, GL_LIGHT7 -> LegacyGL.isEnabled(pname);
+            default -> org.lwjgl.opengl.GL11.glGetBoolean(pname);
+        };
+    }
+
+    /**
+     * LWJGL2 {@code glGetBoolean(int, ByteBuffer)} (glGetBooleanv; SuperRailBuilderX's tool GUI reads
+     * GL_COLOR_WRITEMASK with it every frame): the buffer needs at least 16 bytes remaining (LWJGL2 BufferChecks, else
+     * IllegalArgumentException); the values (GL_TRUE 1 / GL_FALSE 0) are written from its position, which stays.
+     * Same sources as {@link #glGetBoolean(int)}.
+     */
+    public static void glGetBoolean(int pname, java.nio.ByteBuffer params) {
+        if (params.remaining() < 16) {
+            throw new IllegalArgumentException("Number of remaining buffer elements is " + params.remaining() + ", must be at least 16");
+        }
+        int p = params.position();
+        switch (pname) {
+            case GL_COLOR_WRITEMASK -> {
+                for (int i = 0; i < 4; i++) params.put(p + i, (byte) (LegacyGL.colorMaskGL(i) ? 1 : 0));
+            }
+            case GL_DEPTH_WRITEMASK, GL_TEXTURE_2D, GL_LIGHTING, GL_BLEND, GL_CULL_FACE, GL_ALPHA_TEST, GL_DEPTH_TEST,
+                 GL_POLYGON_OFFSET_FILL, GL_LIGHT0, GL_LIGHT1, GL_LIGHT4, GL_LIGHT5, GL_LIGHT6, GL_LIGHT7 ->
+                    params.put(p, (byte) (glGetBoolean(pname) ? 1 : 0));
+            default -> org.lwjgl.opengl.GL11.glGetBooleanv(pname, params);
+        }
     }
 
     // ---- immediate mode

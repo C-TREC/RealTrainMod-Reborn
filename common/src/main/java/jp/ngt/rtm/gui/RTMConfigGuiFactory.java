@@ -1,3 +1,19 @@
+/*
+ *
+ *  * RealTrainMod
+ *  *
+ *  * Original code (c) NGT-5479 (RealTrainMod), distributed with permission; see LICENSE.txt.
+ *  * Modifications (c) 2021 Kaiz_JP and other contributors (KaizPatchX).
+ *  * Modifications (c) 2026 Applepie and other contributors (AppleExtended).
+ *  * Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): rewritten for Minecraft 1.20.1 (Fabric / Forge).
+ *  *
+ *  * The KaizPatchX, AppleExtended and RealTrainMod:Reborn changes are licensed under the GNU Lesser
+ *  * General Public License version 3 (with the Original RTM Author Exception).
+ *  * See LICENSE.txt in the mod root for full license text.
+ *
+ *
+ */
+
 package jp.ngt.rtm.gui;
 
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Keyboard;
@@ -57,7 +73,19 @@ public final class RTMConfigGuiFactory {
         private GuiCheckBox chkApplyGlobally;
 
         public RTMConfigGui(Screen parentScreen) {
-            this(parentScreen, "RealTrainMod", null, allProperties(RTMConfig.cfg), RTMConfig::syncConfig, RTMConfigGui::rtmTooltip);
+            this(parentScreen, "RealTrainMod", null, withFixRtm(allProperties(RTMConfig.cfg)), () -> {
+                RTMConfig.syncConfig();
+                com.anatawa12.fixRtm.asm.config.MainConfig.save();
+            }, RTMConfigGui::rtmTooltip);
+        }
+
+        /**
+         * port addition: fixRTM's script runtime (config/fix-rtm.cfg model_loading.scriptingMode) as the last row;
+         * Done writes both files
+         */
+        private static List<LegacyConfiguration.Property> withFixRtm(List<LegacyConfiguration.Property> list) {
+            list.add(com.anatawa12.fixRtm.asm.config.MainConfig.getScriptingModeProperty());
+            return list;
         }
 
         /**
@@ -84,6 +112,25 @@ public final class RTMConfigGuiFactory {
                 }
             }
             return list;
+        }
+
+        /**
+         * port addition (user request 2026-11-30): the description lines wrapped so the box stays on the screen at any
+         * GUI scale / window size: at most half the screen wide (320 px at most), and no wider than the room right of
+         * the mouse (1.12 drawHoveringText puts the box right of the mouse, or left of it when it does not fit)
+         */
+        private List<String> wrapTooltip(List<String> lines, int mouseX) {
+            int room = Math.max(this.width - mouseX - 24, mouseX - 24);
+            int max = Math.max(100, Math.min(Math.min(320, this.width / 2), room));
+            List<String> out = new ArrayList<>();
+            for (String line : lines) {
+                if (line.isEmpty()) {
+                    out.add(line);
+                } else {
+                    out.addAll(this.fontRenderer.listFormattedStringToWidth(line, max));
+                }
+            }
+            return out;
         }
 
         /** port addition: translated description of the port's own properties ("rtm.config.<name>.tooltip") */
@@ -170,7 +217,7 @@ public final class RTMConfigGuiFactory {
                 if (this.tooltip != null && this.rowVisible(e.y) && mouseX >= this.labelX && mouseX < this.controlX && mouseY >= e.y && mouseY < e.y + SLOT_HEIGHT) {
                     List<String> lines = this.tooltip.apply(e.prop);
                     if (lines != null) {
-                        this.drawHoveringText(lines, mouseX, mouseY);
+                        this.drawHoveringText(this.wrapTooltip(lines, mouseX), mouseX, mouseY);
                     }
                 }
             }
@@ -239,6 +286,11 @@ public final class RTMConfigGuiFactory {
         }
 
         /** property name, with a red * when it only takes effect after a restart (port addition, user request 2026-11-11) */
+        /** port addition: properties edited on a screen of their own (a button instead of a text field) */
+        static boolean isScreenButton(LegacyConfiguration.Property p) {
+            return "kaizPatchXPersonaPacks".equals(p.name);
+        }
+
         static String label(tw.com.c_trec.rtmr.compat.config.LegacyConfiguration.Property p) {
             return p.requiresMcRestart() ? p.name + " §c*" : p.name;
         }
@@ -289,7 +341,10 @@ public final class RTMConfigGuiFactory {
             }
 
             void init() {
-                if (this.prop.getType() == 'B' || this.prop.getValidValues() != null) { // port: valid values = cycle button
+                if (isScreenButton(this.prop)) { // port addition: a button opening its own screen (KaizPatchX compatibility)
+                    this.valueButton = new GuiButton(0, RTMConfigGui.this.controlX, 0, RTMConfigGui.this.controlWidth, 18, I18n.get("rtm.kpx.open"));
+                    this.field = null;
+                } else if (this.prop.getType() == 'B' || this.prop.getValidValues() != null) { // port: valid values = cycle button
                     this.valueButton = new GuiButton(0, RTMConfigGui.this.controlX, 0, RTMConfigGui.this.controlWidth, 18, this.value);
                     this.field = null;
                 } else {
@@ -318,6 +373,14 @@ public final class RTMConfigGuiFactory {
             }
 
             void refresh() {
+                if (isScreenButton(this.prop)) {
+                    // the screen saves the value itself: follow it, so Done never writes an old one back
+                    this.value = this.prop.getString();
+                    this.valueButton.displayString = I18n.get("rtm.kpx.open");
+                    this.undoButton.enabled = false;
+                    this.defaultButton.enabled = !this.value.equals(this.prop.getDefault());
+                    return;
+                }
                 if (this.valueButton != null) {
                     this.valueButton.displayString = this.value;
                     if (this.prop.getValidValues() == null)
@@ -364,6 +427,16 @@ public final class RTMConfigGuiFactory {
                     this.field.mouseClicked(mouseX, mouseY, mouseButton);
                 }
                 if (mouseButton != 0) {
+                    return;
+                }
+                if (isScreenButton(this.prop)) {
+                    if (this.valueButton.mousePressed(RTMConfigGui.this.mc, mouseX, mouseY)) {
+                        this.valueButton.playPressSound(RTMConfigGui.this.mc.getSoundManager());
+                        RTMConfigGui.this.mc.setScreen(new tw.com.c_trec.rtmr.compat.script.gui.KaizPatchXScreen(RTMConfigGui.this));
+                    } else if (this.defaultButton.mousePressed(RTMConfigGui.this.mc, mouseX, mouseY)) {
+                        this.defaultButton.playPressSound(RTMConfigGui.this.mc.getSoundManager());
+                        tw.com.c_trec.rtmr.compat.script.gui.KaizPatchXClient.save(this.prop.getDefault());
+                    }
                     return;
                 }
                 if (this.valueButton != null && this.valueButton.mousePressed(RTMConfigGui.this.mc, mouseX, mouseY)) {

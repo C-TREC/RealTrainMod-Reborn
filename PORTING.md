@@ -2,6 +2,7 @@
 
 > 2026-11-21 起目標改為 **Minecraft 1.20.1 + Architectury（common／fabric，之後加 forge）**，見文末「1.20.1／Architectury」。
 > 以下 1.20.4 時期的筆記照原樣保留（類別名稱、決策仍適用；路徑 `src/main` 現在是 `common/src/main`）。
+> 筆記提到的自我測試、量測工具與 `tools/regress.sh` 等開發用程式放在另一個私人儲存庫（選用；沒有它也能建置與執行）。
 
 ## 原則
 - 主體：AppleExtended（`..\AppleExtended`，RTM/NGTLib/MCTE 1.12.2 + fixRTM，LGPLv3）。
@@ -292,7 +293,7 @@ JAVA_HOME = JDK 17，`./gradlew build`。Architectury Loom 1.6.422 / Gradle 8.8�
   專用伺服器等追加包讀完才載入世界（否則 13 個看板 NPE 被丟）；模型建構中開世界改為等待；Java 17 下非 UTF-8 檔名 zip 以 MS932 重試；
   fixRTM dummy model set 移植。腳本別名：AxisAlignedBB、func_177228_b、Vec3/Vec3d、EnumFacing、EnumDyeColor 等約 90 個成員。
 - 其他模組方塊（docs/world-conversion/other-mod-content_*.tsv）：UpToDate（Niura 3.7 億、自撞 9.1 億、東杏 1430 萬）→ 對照到 1.20.4 原版（進行中）；
-  chisel 與 asphaltmod **轉成空氣**（數量過大，使用者 2026-11-11 改變決定；做成資料驅動規則，日後可改）；
+  chisel 與 asphaltmod **轉成空氣**（數量過大，使用者 2026-11-11 改變決定；做成資料驅動規則，日後可改；**2026-11-30 起改為佔位**，見「其他模組內容只保留佔位」）；
   其餘模組（oe、h10bm、stationsMod/eki、ForgeMultipart、C&B、ATSAssistMod、未對應數字 id）**保留為佔位方塊**
   （使用者決定 2026-11-11）：佔位方塊不帶 BE，原始資料按區域另存，可日後還原（ATSAssistMod 移植後自動還原）。
 - 不支援資料：Transponder、installedObject meta 24、坡道軌道、markerStraight/Void 在四個世界皆 0；佔位：子彈（自撞 4、東杏 197）、
@@ -324,7 +325,7 @@ JAVA_HOME = JDK 17，`./gradlew build`。Architectury Loom 1.6.422 / Gradle 8.8�
   TODO：大型 BE 未依 render box 做 culling（大型裝飾物在其區段離開畫面時會消失）。
 - UpToDate 對照＋其他模組佔位（wip/legacy-mod-content → 4157aac）：145 種 UpToDate 方塊／476 組（13 億方塊）＋33 物品，
   `docs/world-conversion/uptodate-mapping.tsv`、`-PrtmModcontenttest`；海磷石磚牆 → prismarine_wall（使用者決定），深色海磷石牆維持佔位；
-  chisel／asphaltmod 移除（資料驅動規則）；其他模組 → `rtm:legacy_block`（無 BE）／`rtm:legacy_air`，原始資料存 `<world>/rtm_legacy/placeholders/`，
+  chisel／asphaltmod 移除（資料驅動規則；2026-11-30 起改為佔位）；其他模組 → `rtm:legacy_block`（無 BE）／`rtm:legacy_air`，原始資料存 `<world>/rtm_legacy/placeholders/`，
   `LegacyPlaceholderStore` 提供查詢/還原；`-PrtmWorldtestAll`：Niura 82k 區塊 202 秒、自撞 203k 區塊 559 秒，數量全部一致。
 - 植物裝飾物隨機大小 = A（使用者 2026-11-11）：依 minRandomScale 隨機縮放無腳本的植物模型（K 存值但不套用）。現行即為 A。
 - AO 陰影修正（2026-11-11）：1.20 依碰撞形狀決定 AO（整格碰撞的架線柱/鋼骨會在周圍壓出方形陰影），改用 1.12 規則
@@ -1107,6 +1108,7 @@ AE 的 Groovy 腳本支援已移除：`.groovy` 腳本在載入時回報「Groov
 
 ## 追加包管理：載入模式與遊戲中重新載入（第 1 階段「載入核心」，wip/packmgr-1，2026-11-13）
 使用者決定（2026-11-13）：新增 `config/rtm.cfg` 的 `ModelPack/packLoadMode`，預設 `mods`（與以前完全相同），`resourcepacks` 為新模式；
+- 預設值改為 `resourcepacks`（使用者決定 2026-11-30，0.3.0-beta 起；原為 `mods`）。已存在的 rtm.cfg 保留原值；`fromConfig` 只有 `mods` 讀成 MODS，其餘（未知、空白）都讀成 RESOURCEPACKS。
 切換立即生效（觸發重新載入，不需重開）。第 2 階段（追加包畫面、多人重送、OP 指令）會接在下列 API 上，本階段不做 UI。
 
 ### 模式
@@ -1575,8 +1577,8 @@ AE 的 Groovy 腳本支援已移除：`.groovy` 腳本在載入時回報「Groov
 - port：better-with-nashorn 的引擎以 mod 的 class loader 建立（同 `ScriptUtil.doScript`），因此舊類別名（NashornContextMixin）與
   SRG/MCP 成員名（LegacyMemberLinker）照常可用；選項同 1.12（不加 `-doe`/`--language=es6`）。
 - port：sai 的 class loader 也回答 `LegacyClassAliases`（1.12 類別名），且所有 sai Context 都用它（1.12 只有部分 Context 設定）。
-  **限制**：SRG/MCP **成員**名稱轉接只有 Nashorn 版（dynalink）；cache-with-sai 模式下腳本若用到改名的 MC 成員會失敗（該模型組被略過並記錄，
-  一個包失敗不影響其他包）。1.12 fixRTM 本身也標示此模式「不穩定」；預設不是此模式。
+  （2026-11-30 更新）cache-with-sai 原本完全無法執行（Java 17 沒有 sai 需要的 `jdk.nashorn`），SRG/MCP 成員名轉接、`Java` 物件等
+  也已補上：見文末「腳本模式 sai」。1.12 fixRTM 本身也標示此模式「不穩定」；預設不是此模式。
 - `scriptRuntime` 改為 lazy（只有選到 sai 才建立 sai 的快取）；選到的 runtime 相同。
 
 ### FixRtm 生命週期（`FixRtm.construct/preInit/initClient`，由 RTMCore／RTMClient 依 1.12 順序呼叫）
@@ -1745,7 +1747,7 @@ TileEntityLegacyPlaceholder（移植專用）。新綁定：Effect、ConverterCo
 - 原始碼：AppleExtended `jp.ngt.mcte.world.*`、`gui.GuiCreatePictorialWorld`（1.12.2 forge jar 反編譯對照）。移植為 1.20 的 world preset／ChunkGenerator／BiomeSource：
   - **pictorial**（`mcte:pictorial`，建立世界的「世界類型」按鈕，文字沿用 1.12 語系 `generator.pictorial`）：`ChunkProviderPictorialCustom`＋`ChunkManagerPictorialCustom`。
     「自訂」＝ GuiCreatePictorialWorld（地形圖、生態域圖、底座方塊、Y 最小值、Y 倍率、海平面、顏色→生態域清單）；設定檔與圖片在建立世界時移到 `<世界>/mcte/`（同 1.12）。
-    有地形圖時逐方塊重現 1.12 的 generateChunk（layout 1.12.2；新世界改用 1.7.10，見下方決定 B）：底座地形、`genBiomeTerrain`（1.12 雜訊、1.12 區塊亂數、岩床）、開啟結構時的 1.12 洞穴與峽谷（`gen.LegacyMapGen`）。
+    有地形圖時逐方塊重現 1.12 的 generateChunk（layout 1.12.2；新世界改用 1.7.10，見下方決定 B）：底座地形、`genBiomeTerrain`（1.12 雜訊、1.12 區塊亂數、岩床）、開啟結構時的 1.12 洞穴與峽谷（`gen.LegacyCaveCarver`；2026-11-30 淨室重寫，見文末）。
     沒有地形圖時 1.12 退回原版 1.12 地形，這裡改用 1.20 原版主世界雜訊產生器（無法逐方塊相同）。
     裝飾（礦物、樹、湖、地牢）、結構、生物生成使用 1.20 系統（1.12 BiomeDecorator／MapGenStructure 不存在）；結構限於 1.12 pictorial 世界有的種類（村莊、廢棄礦坑、要塞、沙漠神殿、叢林神廟、女巫小屋、雪屋）。
     沒有生態域圖時全部 PLAINS（1.12 GenLayerPictorialCustom），不是原版生態域。
@@ -1811,8 +1813,10 @@ TileEntityLegacyPlaceholder（移植專用）。新綁定：Effect、ConverterCo
   實測（Windows 11，jstack nid 對照 `Get-Process` 執行緒）：上述執行緒 BasePriority 7（BelowNormal），Render thread 8（Normal）。
 - 決定 3：記憶體不足時自動放慢（`MemoryThrottle`＋`ConcurrencyGate`＋`ThrottlePolicy`，rtm/modelpack/init/LoadThrottle.kt）。
   建構工作在執行前取得許可；每 0.5 秒取樣 GC 通知（只算 heap 區的 GC 後用量、暫停時間、full GC；System.gc() 只更新用量）。
-  壓力＝近 3 秒內有 GC，且（GC 後 ≥ 90% -Xmx，或 4 秒內 GC 暫停 ≥ 30% 且 GC 後 ≥ 75%，或發生 full GC）→ 同時建構數減半（之後等 3 秒），最低 1；
-  GC 後 < 75% 且 GC 時間 < 10% 連續 2 秒 → 加 1，最多回到原本的池大小。變動時記錄 WARN／INFO，結束時記錄總結。
+  壓力＝近 3 秒內有 GC，且（GC 後 ≥ 93% -Xmx，或 4 秒內 GC 暫停 ≥ 40% 且 GC 後 ≥ 80%，或 full GC（非 System.gc）後 ≥ 80%）→ 同時建構數減半（之後等 3 秒），
+  最低 2（池比 2 小時為池大小）；GC 後 < 80% 且 GC 時間 < 15% 連續 2 秒 → 加 1，最多回到原本的池大小。變動時記錄 WARN／INFO，結束時記錄總結。
+  （以上是目前的門檻＝使用者 2026-11-14 選的 option B，`ThrottlePolicy`。第一版是 ≥ 90%、≥ 30% 且 ≥ 75%、任何 full GC、最低 1，平靜 < 75%／< 10%；
+  下面的量測是第一版門檻下的數字。）
   許可數最低 1、等待者只等持有者釋放，不會死結；同一批工作、同一段程式，只有同時執行的數量不同。
 - 決定 4：啟動時的記憶體檢查（`PackLoadMemory`）：載入開始時以追加包檔案大小估計需要的 heap（用戶端 1 GiB＋6×包大小，
   專用伺服器 512 MiB＋2×包大小；55 包 626 MB 的測試組載入後常駐 3.3 GB、-Xmx4G 記憶體不足），-Xmx 低於估計時記錄 WARN，
@@ -1964,7 +1968,7 @@ TileEntityLegacyPlaceholder（移植專用）。新綁定：Effect、ConverterCo
 ### 已知限制（最終清單，`port (limitation)` 註解）
 1. 模型包自訂 shader（ModelObject 的 vsh/fsh，ARB／舊 GLSL）不支援，走無 shader 路徑（`GLHelper.getShaderProgram` 回傳 -1）。相機景深、AE 頭燈已另行改寫為 GLSL 150。
 2. `NGTUtil.getMethod` 不轉換 MCP／SRG 方法名（欄位 getField／setValueToField 有轉換）；只影響直接呼叫它的包腳本。
-3. sai（cache-with-sai）腳本模式沒有 SRG／MCP 成員名轉接（Nashorn 有）。
+3. ~~sai（cache-with-sai）腳本模式沒有 SRG／MCP 成員名轉接~~（2026-11-30 已補上，見「腳本模式 sai」；該模式的繪製腳本比 Nashorn 慢 2～3 倍）。
 4. NGTObject 內儲存的實體不會建立（1.20 實體需要真正的 Level）；NGTO 內的方塊實體掛在真實 client world。
 5. LegacyGL 選取（picking）模式不畫、不判定 GPU 端幾何（display list／static mesh）；RTM 只用即時幾何選取。
 6. LegacyBlockRenderer 不畫 ENTITYBLOCK_ANIMATED 方塊（箱子等）。NGTObjectRenderer 畫方塊失敗時記錄並略過（1.12 會崩潰）。
@@ -1989,7 +1993,7 @@ TileEntityLegacyPlaceholder（移植專用）。新綁定：Effect、ConverterCo
 
 ## 遊戲內指南書 rtm:guide（Patchouli，使用者決定 2026-11-14，wip/guidebook）
 
-選用相依 Patchouli（`vazkii.patchouli:Patchouli:1.20.4-85-FABRIC`，maven.blamejared.com，`modCompileOnly`，fabric.mod.json `suggests`），
+選用相依 Patchouli（1.20.4 時期為 `vazkii.patchouli:Patchouli:1.20.4-85-FABRIC`；1.20.1 版用 gradle.properties 的 `patchouli_version`＝1.20.1-84.1；maven.blamejared.com，`modCompileOnly`，fabric.mod.json `suggests`），
 和 JEI／REI 一樣：沒有 Patchouli 時 RTM 照常運作，不載入任何 Patchouli 類別。
 
 - `jp.ngt.rtm.compat.patchouli.RTMGuideBook`（不碰 Patchouli）：有 Patchouli 時註冊多方塊預覽，並在玩家加入時給書一次。
@@ -2557,8 +2561,9 @@ before = 同一 jar `-Drtm.texture.async=false`（＝原本的同步載入）。
 
 ## 物品扁平化與配方資料包（使用者決定 2026-11-23，wip/flatten）
 計畫、決定與實作細節在 `docs/ItemFlattening.md`（第 10–12 節）；玩家與附加模組作者的說明在 `docs/RELEASE_0.1.8-beta.md`。
-- 以 Damage 分種類的 14 個物品改為每種一個 id（`tw.com.c_trec.rtmr.item.flattening.ItemFlattening` 的表）；舊 id＋Damage 在 `ItemStack#of`、
-  `ItemUtil.readFromNBT`、舊世界轉換器換成新 id，9 個舊的非方塊 id 保留為隱藏的安全網物品。`ItemUtil.create／getMetadata` 依家族換算，1.12 依 meta 分支的程式不變；
+- 以 Damage 分種類的 13 個物品（家族；非方塊 8、方塊 5）改為每種一個 id，共 89 個種類（`tw.com.c_trec.rtmr.item.flattening.ItemFlattening` 的表；
+  2026-11-23 時是 14 個、98 種，鏡子物品 item_mirror 的 9 種已在 2026-11-28 隨鏡子移除）；舊 id＋Damage 在 `ItemStack#of`、
+  `ItemUtil.readFromNBT`、舊世界轉換器換成新 id，8 個舊的非方塊 id 保留為隱藏的安全網物品。`ItemUtil.create／getMetadata` 依家族換算，1.12 依 meta 分支的程式不變；
   身分比對改用 `ItemFlattening.isFamily／sameFamily`；腳本的 `getItem()` 回傳家族代表、`getItemDamage()` 回傳舊 meta。
 - **配方**：上面「NGTLib 配方系統」「RTMRecipe 移植」寫的程式配方已移除。RTM 的 103 個配方是 `common/src/main/resources/data/rtm/recipes/*.json`
   （`rtm:shaped55`／`rtm:repair` 的 `fromJson`，1.12 → 1.20 材料對照直接寫在 JSON 的 `key`），資料包可依 id 覆寫。`RTMRecipe.init()` 只剩序列化器與工作台配方頁的 1.12 順序；
@@ -2602,7 +2607,7 @@ before = 同一 jar `-Drtm.texture.async=false`（＝原本的同步載入）。
 - **開發用測試／量測工具移出正式 jar**：80 個自我測試、測試驅動、串接與基準工具搬到 `common/src/dev`（與遊戲程式一起編譯，開發執行不變），
   fabric／forge 的 shadowJar 排除它們（`gradle/rtm-devclasses.gradle`；建置後檢查正式 jar 的每個 class 都沒有直接引用它們，否則建置失敗）。
   遊戲程式原本登錄測試的地方改為 `DevHooks.site("名稱")`（時機、監聽器順序不變），由 `devtest.DevSites` 以名稱接上；正式 jar 少 138 個 class。
-  留在正式 jar 的開發用小件：`DevHooks`、`RenderProfiler`（`-Drtm.renderprofile`，渲染路徑上的計時點）、`LightTextureBenchMixin`、loader 的 devtest mixin（只在 `-Drtm.chain` 的開發執行套用）。
+  留在正式 jar 的開發用小件：`DevHooks`、`RenderProfiler`（`-Drtm.renderprofile`，渲染路徑上的計時點）、`LightTextureBenchMixin`、loader 的 devtest mixin（只在 `-Drtm.chain` 的開發執行套用；沒有開發用程式時不打包，fabric.mod.json／MixinConfigs 也不列出）。
 - **刪除已驗證完的新舊對照路徑**（預設路徑不變）：`EntityPerfIndex` 的 `-Drtm.entperf.legacy`／`-Drtm.perfcheck`（`CollisionHelper`、`BlockScaffold` 只留索引路徑；`EntPerfSelfTest`）、
   display list 雙重編譯 `-Drtm.perf.dual`（`GpuMesh.Dual`）、`ListVerifier`（`-Drtm.perf.verifylists`）、`PackCheck`（`-Drtm.packcheck`）、`-Drtm.iris.noFastPath`、
   `-Drtm.sound.noLegacyAttenuation`、`-Drtm.wire.allLoaded=false`。
@@ -2743,3 +2748,471 @@ before = 同一 jar `-Drtm.texture.async=false`（＝原本的同步載入）。
 - 風險（剩下的）：(1) 畫面相同依賴「雙胞胎程式與 legacy_gl 對同樣的值算出同樣的結果」，本機 NVIDIA 已以 0 像素確認，AMD／Intel 未驗證；
   (2) 不經 GlStateManager 的原生 GL 呼叫：RTM 本身的已加 flush；pack 腳本以文字比對判斷（GL11 以外的 OpenGL 類別），用反射或字串組類別名等
   間接方式呼叫者偵測不到；其他模組在 RTM 方塊實體繪製當中直接呼叫原生 GL 的情況也看不到。有疑慮時 `-Drtm.perf.batch=false` 回到提案 1 的路徑。
+
+## 跨方塊實體合併 draw（`RenderPerf.crossbatch`，使用者核准「提案 1」2026-11-30，wip/cross-batch）
+- 提案 2（`LegacyGL.Batch`）只在一個 legacy 區段（＝一個方塊實體）內合併；一般軌道核心每個 1 個 draw、電桿／礙子每個幾個，數量多但各自
+  不到門檻，等於沒合併。現在**方塊實體 pass 內、不透明**的合併 draw 可以留到下一個方塊實體，接上它的 draw 一起畫（記錄順序不變，仍是同一套
+  雙胞胎程式／indirect 呼叫）。腳本照舊每幀、同順序、同樣呼叫；只有送 GPU 的方式不同。`-Drtm.perf.crossbatch=false` 回到提案 2。
+- 範圍：只有 `TileEntitySpecialRenderer` 的 pass 0 區段（`LegacyGL.begin(pose, true)`，之後一定是 `end()`＋`restoreVanillaState()`），
+  且在 level 的方塊實體迴圈內（新 mixin `LevelRendererBlockEntityPassMixin`：實體迴圈結束的 `endLastBatch` 前——Sodium 在其後的
+  `checkPoseStack` 畫方塊實體——與 `"blockentities"` 開始，到 `"destroyProgress"`；`renderLevel` 結尾也結束）。實體（列車）、pass 1、GUI、
+  物品、其他地方的區段照舊。Iris 光影包使用中（迴圈開始時判斷）不跨區段。
+- 區段結束時留下的條件：outermost 區段、累積的 draw 不透明（無 blend、深度測試開、深度寫入開）、沒有在錄 display list、不是 GL_SELECT、沒有
+  執行含原生 GL 的腳本（`batchSuppress`）、batch／fastdraw 開。`end()` 的 `releaseVao`、`restoreVanillaState()` 的狀態重設照舊做（標為
+  LegacyGL 自己的 GL，不觸發 flush），flush 畫完這些 draw 後再把 `restoreVanillaState` 的狀態（無 VAO、深度測試／寫入、LEQUAL、cull、無 blend／
+  offset）放回去——也就是不合併時，之後的 GL 呼叫看到的狀態。若之後又接了新區段的 draw，最後一個 draw 是新區段的，flush 後留下的是它的狀態（與不合併相同）。
+- 下一個區段的 draw 怎麼接上：原本每個區段的第一個 draw 一定走完整路徑（`appliedInSection`）。現在快速路徑另有「跨區段」入口：同一個 shader、
+  所有 uniform 輸入與上一次完整 draw 記下的逐值相同（與提案 1 同一個比較：LegacyFlags、光源遮罩、alpha、貼圖矩陣、投影、反視角旋轉、shader 顏色、
+  glint、霧、遊戲時間、視窗大小；光源方向須等於程式持有的值）、不透明、outermost 方塊實體區段、vanilla 記錄的上一個程式（`lastProgramId`）仍是
+  legacy_gl（之後任何別的程式都經 GlStateManager → 先 flush），就只記錄進 batch，不畫。記下的輸入因此不再在區段開始／結束時丟棄（只在 crossbatch
+  開時；一般快速路徑仍要求 `appliedInSection`）。這種 draw 在 flush 逐一畫時先 `glUseProgram(legacy_gl)`（它沒在這區段套用過程式）。
+- 先畫掉（flush）的時機：提案 2 的全部（下一個 draw 的狀態／shader／lightmap 不同、不能合併的 draw、換 shader、`restoreVanillaState`（區段中途）、
+  GL_SELECT、display list 編譯／刪除、**任何非 LegacyGL 的 GlStateManager 呼叫**（`GlStateManagerBatchMixin`：vanilla 的方塊實體／緩衝 draw、
+  `endBatch`、貼圖上傳…）、RTM 的原生 GL 呼叫處、含原生 GL 的腳本），加上：非方塊實體區段的開始、巢狀區段、不能留下時的區段結束、方塊實體迴圈的
+  開始／結束、`renderLevel` 結尾、arena 網格釋放（`LegacyMeshArena.Range#close`）。順序永遠是記錄的順序，所以不透明與否都不會改變畫面；只合併
+  不透明是保守的範圍限制。
+- 能力條件：與提案 2 相同（multi draw indirect、`ARB_shader_draw_parameters`、`glProgramUniform`）；不符時提案 2 也關閉，什麼都不改。
+  （2026-11-30 起：沒有 multi draw indirect 時改用 instanced 備援，跨方塊實體合併同樣有效，見「macOS：instanced 合併備援」。）
+- 量測：`BenchProf` 多了 crossDraws（跨區段入口記錄的 draw）、carriedFlushes、flushBy（flush 原因：0 狀態、1 貼圖／chunk／滿、2 GlStateManager、
+  3 區段開始、4 區段結束、5 vanilla 還原、6 迴圈開始／結束、7 不合併的 draw、8 其他）、crossMiss（跨區段 draw 因哪個輸入不同而走完整路徑）、
+  各類別的最遠距離；`census`：視距內已載入的 RTM 方塊實體數（依距離）；`rtm.bench.metrics`：在 bench 內錄 vanilla 的 F3+L profiler（10 秒）。
+  RenderProfiler 把區段外的 flush 時間也算進 RTM CPU（`SUB[12]`）。
+
+### 依狀態分組（`RenderPerf.crossgroup`，**預設關閉**，`-Drtm.perf.crossgroup=true`）
+- 順序不變時，相鄰方塊實體貼圖不同（電桿、礙子、軌道交錯）batch 就斷（flushBy[1]）。分組：不透明的 draw 依「固定管線狀態＋shader＋arena chunk＋
+  貼圖」各放一組，最多 16 組，flush 時逐組畫（最新 draw 的那組最後）。會改變不同組之間的先後，**深度完全相同**處的像素會不同：
+  switch_depot 1 px、beitun_depot 4 px（散點，色差 ≤ 63）、beitun_rd32 22 px（≤ 93）；station_hibiki、yuzumi_train、railtest 0 px。
+  所以預設關閉，只供比較。
+
+### 結果（同一 session A/B，各模式 10 秒、輪流；開發用戶端、10G、1920×1080、renderprofile（只 CPU）、noflicker；`off`＝`opt-crossbatch`）
+視距 12（c2tc，2 輪平均；beitun 第 2 輪 on 被干擾〔分岐器核心也慢了 23%〕，表中另列第 1 輪）：
+| | switch_depot | beitun_depot | station_hibiki | station_yuzumi_train | railtest 分岐器 |
+|---|---|---|---|---|---|
+| fps off → on | 154.7 → **161.0（+4%）** | 101.9 → 91.4（第 1 輪 102.1 → 102.5） | 111.0 → **132.5（+19%）** | 307.2 → 290.2（−6%） | 雜訊內（只有 1 個分岐器） |
+| RTM CPU ms | 4.70 → 4.58 | 7.14 → 7.99（第 1 輪 7.18 → 7.10） | 6.06 → **5.01** | 1.84 → 1.98 | — |
+| 電桿／礙子 ms | — | 0.70 → 0.37／0.03 | 2.01 → **1.15**／0.74 → 0.67 | 0.14 → 0.08／0.06 | — |
+| 一般軌道核心 ms | 0.33 → 0.41 | 1.01 → 1.68 | 0.22 → 0.22 | 0.12 → 0.14 | — |
+| 分岐器核心 ms | 4.20 → 3.88 | 4.93 → 5.31 | 0.31 → 0.23 | — | 0.25 → 0.18（雜訊） |
+| draw 路徑 SUB5+6+7 ms | 1.77 → 2.19 | 2.90 → 4.26 | 2.99 → 3.55 | 0.62 → 0.99 | — |
+| 合併 draw／flush／indirect 呼叫（每幀） | 5234／76／24 → 5282／106／24 | 6543／182／29 → 6926／351／33 | 2038／847／19 → 2741／767／32 | 354／182／0 → 439／223／0 | 167／1／1（不變） |
+- SUB5 在 on 時包含跨區段入口的比較與 tryAppend 內觸發的 flush（與 SUB7 重複計算），所以 SUB 合計變大不代表變慢；看 RTM CPU 與 fps。
+- 一般軌道核心變貴、電桿變便宜：前一個方塊實體留下的 draw 常在下一個（貼圖不同的）方塊實體的第一個 draw 時畫掉，時間算到後者。順序不變的前提下，
+  相鄰方塊實體貼圖不同時 batch 很小（beitun：flushBy[1] 每幀 243），幾乎沒有收益，小視點（yuzumi_train，300 fps）甚至多約 0.1–0.15 ms。
+- 畫面：五個視點（c1tc、c2tc、c3rt 三次 session，各 off／on／off）兩兩 **0 像素差異**。
+
+### 使用者指定視點：北屯機廠 RD 32（`beitun_rd32`：5960 123 −2318、yaw 219、pitch 20，視距 32；`run_cx/vp_rd32.txt`，世界另做 prepare）
+- 使用者實機（正式版 0.2.3-beta＋Sodium 0.5.13＋Sodium Extra，背景有開發用戶端在跑）：67 fps（min 59、avg 64）。目標本機 75–100 fps、朋友筆電 ≥ 60。
+- 視距內的 RTM 方塊實體（census，已載入區塊）：一般軌道核心 347（0–128 m：73、–256：183、–384：60、–512：26、>512：5）、分岐器核心 47、
+  轉轍點 53、電桿 630（全部 128–384 m）、礙子 32、其他 ~70。全部都在各自的最大繪製距離內（軌道 = 視距×32 格，其他 = 視距×16 格），
+  所以 **RD 32 會把 RTM 方塊實體畫到 512 格**；實際每幀畫的是視錐內的：一般軌道 261、分岐器 32、轉轍點 38、電桿 631、礙子 32，
+  最遠 441 m（一般軌道）、376 m（分岐器）、354 m（電桿）。
+- Sodium 0.5.13（開發用戶端以 `-Dfabric.addMods` 載入，與使用者相同版本；r32s2，3 輪，第 3 輪全部模式都被干擾，表中用第 1–2 輪）：
+| | off | on | 分組（crossgroup） |
+|---|---|---|---|
+| fps（第 1–2 輪） | 108.4／112.0 → **110.2** | 114.3／126.2 → **120.2（+9%）** | 122.5／124.9 → 123.7 |
+| 幀時間中位數 ms | 9.03／8.75 | 8.30／7.74 | 7.80／7.61 |
+| RTM CPU ms | 7.05／6.92 | 6.53／6.07 | 6.07／5.99 |
+| 分岐器核心（32 個） | 3.70／3.62 | 3.58／3.39 | 3.57／3.56 |
+| 一般軌道核心（261） | 1.17／1.15 | 1.61／1.46 | 1.22／1.18 |
+| 電桿（631） | 1.75／1.73 | 0.84／0.78 | 0.87／0.85 |
+| 分岐器腳本 SUB[2] ms | 3.40／3.35 | 3.56／3.37 | 3.48／3.47 |
+| 腳本合計 ms（1174 次） | 5.04／4.97 | 4.43／4.17 | 4.30／4.28 |
+| draw／合併／flush／indirect | 8992／7961／982／31 | 8992／8818／1190／37 | 8991／8817／298／42 |
+- vanilla F3+L profiler（同一 session，profiler 本身拖慢約 10%，off／on 交替 2 次）：off 98.2／100.4 fps、on 117.4／118.3 fps；
+  `blockentities` 8.09／8.09 → **6.80／6.76 ms**，其他全部 < 0.5 ms（entities 0.3、terrain 0.19（Sodium）、particles 0.19、translucent 0.08、
+  tick 0.3）。也就是 Sodium 下這個視點的 CPU 幀時間約 85% 是 RTM 方塊實體。
+- 不用 Sodium（vanilla 地形，r32a，off／on 各 2 輪）：44.0／57.1 → 60.0／61.3 fps；vanilla profiler：`blockentities` 11.5 → 11.2 ms、
+  `terrain` 3.6–4.2 ms、translucent 1.1、string（tripwire）0.7–0.8 ms。
+- 剩下的大項（Sodium、on）：分岐器核心 3.4–3.6 ms（32 個，幾乎全是 `renderRailDynamic` 腳本與 RailMap 計算，每個 0.11 ms）、一般軌道核心 1.5 ms
+  （261 個，含前一個方塊實體留下的 flush）、電桿 0.8 ms（631 個）、draw 路徑本身約 1.5–2 ms。跨方塊實體合併後，再減只能從腳本（分岐器）下手，
+  或讓遠處的方塊實體不畫／少畫（會改變畫面，需使用者決定）。
+- 朋友的筆電（每個 draw 約慢 2 倍）：本機 on ≈ 8.3 ms／幀，其中 RTM 6–6.5 ms；換算約 14–15 ms ≈ 65–70 fps（粗估，未實測）。
+- 自測（`run_cx`，串接 clienttest＋listmerge、railtest、traintest、ornamenttest、wirerendertest）：crossbatch 開／關各一次 12 PASS／0 FAIL，
+  Load errors 0，例外只有既有的（authlib 401、fix-rtm:test 模型、traintest 故意的錯誤腳本）。建置：`:fabric:build :forge:build` 成功（Forge 未執行）。
+- 風險：(1) 與提案 2 相同（雙胞胎程式的結果相同只在本機 NVIDIA 確認；不經 GlStateManager 的原生 GL 看不到）；跨方塊實體後「看不到的原生 GL」
+  範圍變大：方塊實體迴圈內其他模組的 BER 若直接呼叫原生 GL（不經 RenderSystem／GlStateManager），會排在留下的 draw 之前。有疑慮時
+  `-Drtm.perf.crossbatch=false`。(2) Sodium 以外的 BE 迴圈替換（Embeddium／其他）若在 `endLastBatch` 與 `"destroyProgress"` 以外的地方畫
+  方塊實體，只是不跨區段（照提案 2），不會錯。(3) Forge 端的 `endLastBatch`／`"destroyProgress"` 注入點是 `require = 0`，找不到時由
+  `"blockentities"` 與 `renderLevel` 結尾代替。
+
+## macOS：instanced 合併備援（`RenderPerf.instanced`，rtm.cfg `Render/instancedBatchFallback`，2026-11-30，worktree-agent-a3e9ee3ed9c4ff5b8）
+### 背景
+- macOS（Apple M5，OpenGL 4.1 on Metal）沒有 multi draw indirect 也沒有 `ARB_shader_draw_parameters`，提案 2（`LegacyGL.Batch`）與跨方塊實體合併
+  都不會啟用，所有 draw 走快速路徑逐一畫。使用者在 Mac 上量到基準場景每幀約 9000 個 draw、每個約 1.5 µs CPU，RTM 的 draw 路徑約佔 RTM CPU
+  23 ms 中的 16 ms；29.3 fps（遠處軌道節流關）／36.6 fps（開）。Mac 有 `glProgramUniform`（4.1）、`glBindBufferRange`、UBO 與
+  `glDrawArraysInstanced`／`glDrawElementsInstancedBaseVertex`（3.1／3.2 core）。
+### 做法（`LegacyGL.Batch`，只在 multi draw indirect 路徑不能用時）
+- 路徑選擇（`Batch.twin()`）：multi draw indirect 條件成立且其雙胞胎程式建得起來 → 照舊用它（**畫面與行為完全不變**）；否則若有
+  `glProgramUniform`＋`glBindBufferRange`＋instanced draw 且 `RenderPerf.instanced` 開 → instanced 備援；都不行 → 快速路徑逐一畫（與以前相同）。
+  開發用 `-Drtm.perf.forceInstanced=true`（或 bench 模式後綴 `@forceInstanced`）在有 multi draw indirect 的 GPU 上強制走備援，只供比較。
+- 記錄、flush 時機、狀態／貼圖／頂點陣列、跨方塊實體合併全部與提案 2 共用；只有 flush 的畫法不同（`drawInstanced`）：
+  每個 draw 的記錄（std140 128 bytes：modelview、法線矩陣三欄、lightmap 座標）照舊寫進同一個環狀 uniform buffer，但以
+  `perCall`（= `GL_MAX_UNIFORM_BLOCK_SIZE`／128，最多 512）筆為一窗，每窗從 `GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT` 對齊的位置開始，
+  以 `glBindBufferRange` 綁定整個宣告大小。
+- 第二個雙胞胎程式：與提案 2 相同的 `legacy_gl.vsh` 改寫，只是不加擴充（`#version 150` core 原樣），記錄索引改為
+  `LegacyBase + gl_InstanceID`（`uniform int LegacyBase`＝這次呼叫第一筆在窗內的位置）。
+- 依記錄順序畫：**連續同一個網格範圍**（模式、元素／陣列、起點、數量都相同，只有每個 draw 的記錄不同）合成一次
+  `glDrawArraysInstanced`／`glDrawElementsInstancedBaseVertex`（instance 依序畫，等同依序的多次 draw）；其他每個 draw 一次呼叫，
+  只在 `LegacyBase` 改變時 `glUniform1i`，不再每個 draw 上傳 modelview／法線矩陣／lightmap 座標。其他 uniform 照提案 2 以
+  `glProgramUniform` 同步成 legacy_gl 程式持有的值。少於 4 個（`-Drtm.perf.batch.instmin`）的累積 draw 照快速路徑逐一畫。
+- 失敗處理：雙胞胎程式編譯／連結失敗、找不到 `LegacyDraws`／`LegacyBase`、`GL_MAX_UNIFORM_BLOCK_SIZE` 小於 16 筆（2 KB）→ 記錄一次 log，
+  該路徑之後不再使用（`Twin.broken`），draw 走快速路徑。multi draw indirect 的雙胞胎程式失敗時（以前整個合併關閉）現在會改試 instanced 備援。
+- 診斷：`LegacyGL.batchStatus()`（bench 的 `batch=[...]`、RenderProfiler 每 2000 幀的記錄）寫出目前路徑與原因及 GL 能力
+  （`[mdi …, sso …, sdp …, ubo range …, instanced …]`），並附上視窗大小（screen coordinates）、framebuffer 大小（pixels）、content scale、
+  GUI 倍率；客戶端啟動時（`ClientLifecycleEvent.CLIENT_STARTED`）記錄一次 `[LegacyGL] display: …`（含 GL_VERSION／RENDERER）與
+  `[LegacyGL] draw batching …`。統計：`LegacyMeshArena.rangeCalls`（實際的 GL draw 呼叫數）、`LegacyGL.INST_MULTI`（畫多個 instance 的呼叫）、
+  `INST_BASE_SETS`（`LegacyBase` 上傳次數），BenchProf 印出 `glCalls`／`instMulti`／`instBaseSets`。
+### 驗證（本機 RTX 3070 Ti，dev 用戶端，tc_1201_prepared 7 個視點，1920×1080，視距 12，renderprofile（只 CPU）、noflicker；同 session
+`opt`（multi draw indirect）／`opt@forceInstanced`（備援）／`opt-batch`（不合併＝目前 Mac 的路徑）各 6 秒，截圖 opt／備援／不合併／opt）
+- 畫面：6 個視點三種模式兩兩 **0 像素差異**（station_hibiki、switch_depot、tra_catenary_signal、station_yuzumi、station_yuzumi_train（列車）、
+  beitun_depot）。mrt_viaduct_station 有 1–23 px 差（色差 ≤ 2），全部在畫面中央的原版農田作物上（不是 RTM 的東西），兩張 `opt` 之間也有
+  （1 px），與以前記錄的這個視點的雜訊相同。
+- 呼叫數與 CPU（每幀；備援 vs 不合併）：
+| | 範圍 draw | GL draw 呼叫：不合併 → 備援（MDI） | 多 instance 呼叫 | RTM CPU ms：不合併 → 備援（MDI） | fps：不合併 → 備援 |
+|---|---|---|---|---|---|
+| beitun_depot | 6045 | 6045 → **5586**（548） | 78 | 8.74 → **6.85**（4.46） | 73.3 → 90.5 |
+| switch_depot | 5371 | 5371 → 5119（233） | 65 | 3.86 → 3.69（2.91） | 179.4 → 186.3 |
+| station_hibiki | 2961 | 2961 → **1973**（776） | 132 | 7.51 → **6.05**（5.71） | 93.7 → 112.1 |
+| mrt_viaduct_station | 984 | 984 → 801（262） | 38 | 2.92 → 2.22（2.01） | 206.3 → 248.8 |
+| station_yuzumi_train | 576 | 576 → 476（293） | 34 | 2.53 → 2.02（1.70） | 214.6 → 274.5 |
+| station_yuzumi | 491 | 491 → 392（209） | 34 | 1.38 → 1.30（1.33） | 雜訊內 |
+| tra_catenary_signal | 197 | 197 → 160（197） | 7 | 1.15 → 1.16（1.11） | 雜訊內 |
+- 解讀：連續同一網格的 draw 不多（分岐器腳本每個核心畫不同部件），呼叫數只少 5–33%；省下的主要是每個 draw 的 uniform 設定與上傳
+  （3 個 uniform 的 Java 比較／上傳 → 1 個 `glUniform1i`）。本機每個 draw 約省 0.3 µs；Mac 每個 draw 的成本約 1.5 µs，實際效果要在 Mac 上量。
+  有 multi draw indirect 的本機仍以 MDI 最快，所以備援只在 MDI 不能用時啟用。
+- 可能的下一步（未做，會增加 GPU 工作，需另外決定）：`glMultiDrawArrays`／`glMultiDrawElementsBaseVertex`（GL 1.4／3.2 core，Mac 有）一次畫多個
+  不同網格，著色器以 `gl_VertexID`（含 first／basevertex）在 uniform 表中二分搜尋自己屬於哪一筆記錄，可以把不同網格也合成一次呼叫。
+- guitest（rtmtest 副本）：設定畫面 Render 列含 `instancedBatchFallback`（B、預設 true、四語提示、立即生效）PASS；唯一的 FAIL 是既有的 K station GUI NBT。
+- 建置 `:fabric:build :forge:build` 成功，正式 jar 不含開發類別。Mac 上的 GLSL 編譯（`#version 150` core，UBO 陣列以 uniform＋`gl_InstanceID`
+  索引）未能在本機驗證；若 Mac 編譯失敗，log 會有 `[LegacyGL] draw batching: instanced fallback twin program failed …`，並照舊逐一畫。
+
+### Mac 實測與預設值（2026-11-30）
+- Mac（Apple M5，GL 4.1 Metal - 90.5，北屯視距 32，道岔節流開，視窗 1920x921、framebuffer 3840x1842，Sodium 0.5.13，3 輪 × 15 s）：
+  備援開 25.38 fps、關 29.84 fps，**開反而慢約 15%**；分析器下 RTM CPU 31.4 ms 對 26.3 ms。GL 呼叫只從 9835 降到 8777（-11%），
+  `instBaseSets` 7291：幾乎每個 draw 仍要設一次 `LegacyBase` uniform，再加上 uniform buffer 視窗綁定與分組，在 Metal 上比省下的呼叫還貴。
+  雙胞胎程式在 Mac 上編譯、連結都成功，畫面無異常。
+- 因此 `instancedBatchFallback` 預設改為 **false**（實驗性選項，提示文字註明 M5 上較慢），`RenderPerf.instanced` 只在 `-Drtm.perf.instanced=true`
+  或 rtm.cfg 打開時啟用；bench 的 `opt`（＝預設值）不再包含它，要量時用 `opt@instanced`。
+- 要真正減少 Mac 的呼叫次數，下一步是不同網格也合成一次呼叫（`glMultiDrawArrays`／`glMultiDrawElementsBaseVertex`，以 `gl_VertexID`
+  查每筆紀錄），尚未實作，待使用者決定。
+
+## 腳本模式 sai（fixRTM `cache-with-sai`，預設關閉；2026-11-30，wip/sai-scripting）
+### 原本的狀態
+- `cache-with-sai` 自移植以來沒有能用的狀態：sai 0.0.2 是給 Java 8 建的，它的 `WrapFactory` 對每個包裝的 Java 物件檢查
+  `jdk.nashorn.api.scripting.JSObject`，Java 17 沒有 `jdk.nashorn` → 腳本第一次碰到 Java 物件就 `NoClassDefFoundError`。
+  dev 實測（全部 58 個包）：Load errors 213（16 個包；194 個 JSObject、12 個「Program too complex: too big jump offset」、
+  6 個 `Java is not defined`（TR-TIDS）、1 個 `importPackage` 參數是類別（hi03 TrainDetector））；其餘模型雖建立了，
+  但 render／init 每次呼叫都失敗（1198 種腳本錯誤，全部只記錄、遊戲照常，沒有崩潰）。軌道、列車都畫不出來。
+- 1.12 fixRTM 的 sai 也沒有 `Java` 物件與 SRG／MCP 成員名轉接（後者是 RTMR 的 Nashorn 路徑才有）。
+
+### 修正（行為以 Nashorn 路徑為準）
+- `rtm-sai/`（新子專案，同 `rtm-nashorn` 的做法）：把 sai 0.0.2 的 `jdk.nashorn.api.scripting` 重新定位到
+  `jp.ngt.rtm.libs.nashorn.api.scripting`（RTM 內含的 Nashorn 15.4 有同樣的 `JSObject`／`AbstractJSObject`），
+  manifest 加 `FMLModType: GAMELIBRARY`；Fabric／Forge 都以此 jar 做 jar-in-jar（取代原本的 `com.anatawa12.sai:sai:0.0.2`）。
+- `tw.com.c_trec.rtmr.compat.script.SaiCompat`（新類別）：
+  - WrapFactory（所有 sai Context 使用）：Java 字串／數字／Boolean 是 JS 原始值（Nashorn 相同；1.12 只在 invokeFunction 裡切換）；
+    有舊成員名稱的物件／類別包成 `LegacyJavaObject`／`LegacyJavaClass`，先查 `LegacyMembers` 表、再（正式版）查 `MojmapIndex`，
+    最後才是 sai 自己的成員——與 dynalink `LegacyMemberLinker` 排在 bean linker 之前的順序相同。Rhino 分不出「讀屬性」與「呼叫」，
+    同名的欄位與方法都存在時取欄位（Nashorn 的純讀取規則）。
+  - `Java` 物件：`type`（與腳本自己的 `Packages.x.y.Z` 是同一個物件）／`from`／`to`／`extend`（經 Rhino `JavaAdapter`）／
+    `isType`／`isJavaObject`／`typeName`。
+  - 每個腳本的全域 scope（`ScriptScope`）：mozilla_compat 的 `importPackage`／`importClass`——依匯入順序找、第一個符合者勝
+    （Rhino 原本在兩個套件都有時丟 ambiguous 錯誤）、接受字串、非套件參數（類別）像 Nashorn 一樣被忽略而非丟錯；找到的類別存回全域；
+    只在全域與 base scope 都沒有該名稱時才查（同 `__noSuchProperty__`）。
+  - 引擎交還 Java 的值：undefined → null、JS 字串（ConsString）→ String、包裝的 Java 物件解開；`invokeFunction` 以全域鏈找函式、
+    找不到丟 `NoSuchMethodException`（同 Nashorn），`this` 是全域。`engine.put` 的值同樣經 WrapFactory 包裝。
+- `ScriptCompiledClassCache`：太大的腳本（JVM 方法跳躍距離超過 32K，EMU3000 render、SuperRailBuilder3）改用 sai 直譯器執行
+  （Rhino `compileString` 本身也是這樣處理；1.12 是該模型失敗），同一 session 只編譯一次、不寫磁碟；class loader 記住找不到的類別名
+  （同 `ScriptClassLookup`，`importPackage` 大多是找不到的名稱），編譯出的腳本類別不記。
+- `usingContext`：執行緒有了 sai Context 之後就一直保留（1.12 每次腳本呼叫都新建／釋放一個 Context）。
+- fixRTM 的「執行後 scope 快取」（`fixrtm-cache/excluded-script`，下次啟動不再執行腳本頂層程式碼）預設關閉
+  （`-Dfixrtm.sai.scopeCache=true` 才開）：還原的 scope 不會重做頂層的副作用、只留可序列化的東西，與 Nashorn 行為不同。
+  編譯後類別的快取（`fixrtm-cache/script-compiled-class`，全部包 463 個類別、16 MB）照常。
+- `ScriptGifRenderer.setGif`：sai 的 JS 陣列是 `java.util.List`（Nashorn 是 ScriptObjectMirror），兩者都接受。
+- 設定：`config/fix-rtm.cfg` `model_loading` 的 `S:scriptingMode`（`use-default`＝`use-rtm-normal`（預設）／`better-with-nashorn`／
+  `cache-with-sai`（別名 `cache-with-rhino`）），重新啟動才生效；註解補上 RTMR 的實測說明。RTM 設定畫面（Mod Menu／Forge 模組清單的
+  Config）最後一列加入 `scriptingMode`（循環按鈕、紅色 * 需重新啟動），滑鼠提示有 zh_tw／zh_cn／ja_jp／en_us 說明；Done 同時寫入
+  rtm.cfg 與 fix-rtm.cfg。開發用：`-Dfixrtm.scriptingMode=<值>` 只覆寫該次執行（不存檔）。
+- 自測：`ScriptSelfTest` 的全部案例（伺服器 29 個＋客戶端 7 個，舊類別名、SRG／MCP 成員、1.7.10 API、`Java.extend` 覆寫 SRG 名稱等）
+  另以 sai 執行一次，與 Nashorn 的結果逐字比對（`[selftest] SAI OK／ERR`），再加 4 個 sai 專用案例（Java 字串是 JS 字串、
+  importPackage 字串／順序／類別參數、`Java.from`／`Java.to`、importClass）。
+
+### 測試（run_sai 副本，58 個包，串接 clienttest＋listmerge、railtest、traintest、ornamenttest、wirerendertest）
+| | use-rtm-normal | better-with-nashorn | cache-with-sai（修正前） | cache-with-sai（修正後） |
+|---|---|---|---|---|
+| Load errors | 0 | 0 | 213 | **0** |
+| 自測 | 12 PASS／0 FAIL | 12／0 | — | 12／0 |
+| 腳本錯誤（除了 traintest 故意的 `bad`） | 0 | 0 | 1198 種 | **0** |
+| SAI 對照 | — | 40/40 相同 | — | 40/40 相同 |
+- bench 的四個視點（下方）在三種模式下都沒有任何腳本錯誤。仍走 Nashorn 的：`RailMapCustom`（K 的軌道形狀腳本）、MCTE 篩選器
+  （直接呼叫 `ScriptUtil.doScript`，1.12 fixRTM 也沒改它們）。
+
+### 量測（dev 用戶端、10G、1920×1080、視距 12、renderprofile（只 CPU）、noflicker、無 JFR；各 10 秒 ×2 輪；
+執行環境無法在同一 session 切換，所以是「同設定、不同 session」：normal、sai 各兩次交錯，better-with-nashorn 一次）
+| 視點 | 項目 | use-rtm-normal | cache-with-sai | better-with-nashorn |
+|---|---|---|---|---|
+| switch_depot | 腳本 ms／幀 | 4.03／3.91 | 13.35／10.63 | 3.83 |
+| | 分岐器核心 ms | 3.99／3.87 | 13.20／10.85 | 3.81 |
+| | RTM CPU ms／fps | 4.45／4.27、165／174 | 13.83／11.38、62／74 | 4.19、176 |
+| beitun_depot | 腳本 ms | 5.62／5.57 | 17.82／15.16 | 5.39 |
+| | 分岐器核心 ms | 4.53／4.48 | 14.81／12.52 | 4.40 |
+| | RTM CPU ms／fps | 6.87／6.74、109／110 | 19.10／16.79、45／51 | 6.54、113 |
+| station_hibiki | 腳本 ms | 4.66／4.55 | 9.78／9.98 | 3.75 |
+| | RTM CPU ms／fps | 6.81／6.52、104／108 | 11.89／12.08、67／66 | 5.60、123 |
+| station_yuzumi_train | 腳本 ms | 1.54／1.57 | 3.49／3.17 | 1.14 |
+| | RTM CPU ms／fps | 2.10／2.09、277／286 | 4.15／3.74、164／185 | 1.63、350 |
+- **cache-with-sai 的繪製腳本慢 2～3 倍**。JFR（switch_depot，1 ms 取樣）：sai 每次 Java 呼叫都走 `NativeJavaMethod.callMethod`——
+  以參數類別查多載快取（每次配置 `ClassList`）、每個參數 `jsToJava`（內部 `MethodHandle.asType`、裝箱）、`Method.invoke` 反射、
+  回傳值每次新建 `NativeJavaObject`／`NativeJavaList`；Nashorn 的呼叫點連結一次後是直接的 MethodHandle 並可內聯。RTM 的軌道／
+  架線柱腳本幾乎都是 Java 呼叫（`renderer.*`、`GL11.*`、RailMap），所以 sai 的「編譯成類別」在這裡贏不回來。相容層本身
+  （`SaiCompat` 的包裝與舊名稱查詢）在 profile 中約 2%。要追上 Nashorn 得改 sai 的 Java 呼叫機制（呼叫點快取、MethodHandle），
+  不在這次範圍。
+- 載入（LoadBench，同一 tcbench、10G；建構＝constructed−registered）：
+| | 建構 s | 建構執行緒 CPU s | 載入後常駐 heap | 進世界 400 tick 後 heap |
+|---|---|---|---|---|
+| use-rtm-normal（兩次） | 21.2／19.5 | 104.7／87.6 | 2829／2826 MB | 3046／3045 MB |
+| cache-with-sai 冷（無類別快取） | 12.5 | 53.4 | 1827 MB | 2097 MB |
+| cache-with-sai 熱 | **8.1** | 45.4 | **1809 MB** | **2032 MB** |
+| better-with-nashorn | 16.7 | 60.8 | 2159 MB | 2392 MB |
+  sai 省下約 1 GB 常駐記憶體與一半以上的建構時間（每個模型不再各自有一個 Nashorn 引擎與它編譯的類別）。
+- 畫面（bench noflicker 截圖，四個視點）：同模式跨 session 本來就有差異（normal1↔normal2：beitun 138、switch 296、
+  yuzumi_train 3429 px；sai1↔sai2 相近），兩兩比對後每個 sai session 都有一個 normal session 與它 0～7 px（normal2↔sai2：
+  beitun／switch／hibiki 0 px；normal1↔sai1：beitun 7、switch 1、hibiki／yuzumi_train 0 px）；better-with-nashorn 同樣。
+  **沒有可歸因於 sai 的差異**（同樣的腳本算出同樣的值）。
+
+### 結論與啟用方式
+- 預設不變（`use-rtm-normal`）。`cache-with-sai` 現在能正常執行全部 58 個包的腳本（與 Nashorn 結果相同），適合記憶體吃緊、
+  載入慢的環境；代價是繪製腳本慢 2～3 倍（分岐器多的場景 fps 減半以上），**不是**加速選項。實測 `better-with-nashorn`
+  反而兩邊都不差：記憶體少約 670 MB、建構快約 15%，繪製腳本持平或較快（hibiki 4.6 → 3.75 ms、列車 1.55 → 1.14 ms）。
+- 啟用：設定畫面最後一列 `scriptingMode`，或 `config/fix-rtm.cfg` 的 `S:scriptingMode=cache-with-sai`，重新啟動。
+- 風險：(1) Forge 未實際執行（建置成功；sai 為 GAMELIBRARY 自動模組，讀取重新定位的 Nashorn 模組）；(2) 正式版（intermediary／SRG 名稱）
+  的 Mojang 名稱備援走 `MojmapIndex`，只在 dev 測過（dev 索引為空）；(3) Rhino 無法區分讀取與呼叫，舊名稱表中同名的欄位與方法並存時
+  只能當欄位用；(4) sai 的 JSObject 鏡像（`ScriptableMirror`）需要進入的 Context，所以交還 Java 的 JS 物件是 sai 原生物件
+  （陣列＝List、物件＝Map），期待 `ScriptObjectMirror` 的 Java 端程式（目前只有 `ScriptGifRenderer`，已處理）在 sai 下要另外接受。
+
+## 繪製設定（A／C）與遠處軌道腳本節流（C）（使用者決定 2026-11-30，wip/rail-throttle）
+### 使用者決定
+- A＝跨方塊實體合併 draw（`RenderPerf.crossbatch`）：改成 RTM 設定（rtm.cfg、RTM 設定畫面），預設開。
+- B＝`scriptingMode better-with-nashorn`：已在設定畫面（fix-rtm.cfg），預設維持 `use-rtm-normal`，不變。
+- C＝新增：遠處分岐器（軌道）的繪製腳本不再每幀執行，限制它們每幀的成本；設定選項，預設開，參數可調。**這是相對 1.12 的行為變更（已核准）**：1.12 每幀執行 `renderRailDynamic`。
+  使用者核准「2＋3 混合」：錄製／重播＋（狀態改變優先、時間預算內輪流、最長過期時間）。近距離預設 **64 格**（使用者 2026-11-30 改定，原提案 128）。
+
+### 設定（rtm.cfg `Render` 類別，設定畫面自動列出，滑鼠提示 zh_tw／zh_cn／ja_jp／en_us；客戶端，按 Done 立即生效）
+| 鍵 | 預設 | 內容 |
+|---|---|---|
+| `crossBlockEntityBatching` | true | A（`RenderPerf.crossbatch`） |
+| `instancedBatchFallback` | false | 實驗性：沒有 multi draw indirect 時的 instanced 合併（`RenderPerf.instanced`，見「macOS：instanced 合併備援」；2026-11-30 加入，Mac 實測較慢故預設關） |
+| `distantRailScriptThrottle` | true | C 開關（`RailScriptThrottle.enabled`） |
+| `distantRailScriptNear` | 64 | 這個距離（格，鏡頭到軌道核心渲染包圍盒）內一律每幀執行 |
+| `distantRailScriptBudgetMs` | 1.5 | 每幀輪流執行遠處腳本的時間預算（毫秒，System.nanoTime 量上次執行的時間；每幀至少一個） |
+| `distantRailScriptMaxStaleMs` | 1000 | 紀錄最多沿用多久（毫秒），超過就優先重新執行 |
+- 套用：`RTMConfig#syncConfig` → `tw.com.c_trec.rtmr.render.RenderConfig#apply`（只在客戶端）。排查用的 JVM 參數照舊有效且優先於設定檔：
+  `-Drtm.perf.crossbatch=true|false`、`-Drtm.perf.railthrottle=true|false`、`-Drtm.perf.railthrottle.near=<格>`、`.budget=<ms>`、`.stale=<ms>`。
+  bench 的模式名 `railthrottle`（`opt-railthrottle`＝只關 C）。伺服器端不受影響（只有繪製）。
+
+### C 的做法
+- 範圍：只有軌道核心的 `renderRailDynamic`（`RailPartsRendererBase#renderRailDynamic` → 腳本），也就是分岐器（及其他在 dynamic 畫東西的軌道）；
+  列車、號誌、電桿不變。一般軌道的 dynamic 腳本多半什麼都不畫（`renderRailDynamic2` 在非分岐器直接 return），它們的紀錄是 0 個 draw，重播＝省下一次 Nashorn 呼叫。
+- 錄製（`tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder`）：腳本執行時，每個經 `LegacyGL.draw` 的 draw 記下：網格（顯示清單／靜態網格）、mesh flags、
+  完整固定管線狀態（`LegacyGL.State`：顏色、lightmap 座標、貼圖、blend／深度／cull／alpha…，相鄰相同者共用）、legacy modelview（16 float＋JOML properties：
+  決定法線矩陣走「正交」還是「反轉置」的捷徑，必須一起還原，否則光照會差 1 個色階）、貼圖矩陣；以及呼叫前的狀態／矩陣／堆疊深度與呼叫後的狀態、
+  `OpenGlHelper.lastBrightness`、shadeModel。
+- 重播：檢查呼叫前狀態（全部欄位逐位元）、堆疊深度、matrix mode、shader 與紀錄相同、網格都還活著（新增 `GpuMesh#live`：關閉過的 arena 範圍／VBO
+  不會重播）；逐一設回狀態與矩陣後呼叫**同一個 `LegacyGL.draw`**（所以照樣走快速路徑與合併 draw、跨方塊實體合併、視錐剔除），最後留下呼叫後的狀態。
+  鏡頭與錄製時相同（起始矩陣逐位元相同、方塊偏移相同）時矩陣原樣放回＝與腳本畫的逐位元相同；鏡頭移動後以 double 算「相對起始矩陣」的變換，
+  再乘上這一幀的起始矩陣與偏移差（`Matrix4d`），每幀用新的鏡頭變換。
+- 重播的快速通道（`LegacyGL#appendLikeTail`）：下一個 draw 的狀態物件、貼圖矩陣與上一個重播 draw 相同，且上一個 draw 剛被放進合併 batch 的末尾
+  （之後什麼都沒發生），則 `draw()` 一定走同一條快速路徑進同一個 batch key：直接算 modelview／法線、做視錐測試、放進 batch（beitun_rd32：每幀約 6400 個重播 draw 中約 5200 個走這條）。
+- 不錄（照舊每幀執行）的情況：立即幾何（glBegin／Tessellator：串流緩衝會被重用）、顯示清單編譯／刪除、任何非 LegacyGL 自己的 GlStateManager 呼叫
+  （原版繪製、貼圖參數、RTM 回報的原生 GL）、`ScriptRawGl` 判定含原生 GL 的腳本、巢狀 legacy 區段、`restoreVanillaState`、換 shader、GL_SELECT、
+  legacy 投影、點光源／光照 texgen（eye space，隨鏡頭變）、glLineWidth、載入中的追加包貼圖（placeholder）、呼叫後堆疊／matrix mode 不平衡、腳本錯誤
+  （`callScript` 照舊回報一次並還原狀態，紀錄丟棄）、Iris 光影包使用中、pass 1。連續 3 次錄不起來的核心 10 秒內不再嘗試（照舊每幀執行）。
+- 何時執行（`tw.com.c_trec.rtmr.render.RailScriptThrottle`，每個核心每幀決定一次，子軌道各有紀錄）：
+  1. 鏡頭到核心渲染包圍盒的距離 ≤ `distantRailScriptNear`：每幀執行，與現在相同（不錄）。
+  2. 較遠：沒有紀錄／重播被拒、分岐器狀態改變或轉換中（`SwitchType` 物件與每個 `Point#getMovement` 和紀錄時不同）→ 立即執行並重錄（不等預算）。
+  3. 紀錄超過 `distantRailScriptMaxStaleMs` → 優先執行。
+  4. 其餘依「最久沒執行」輪流：每幀開始時（`LevelRenderer#renderLevel` HEAD）把上一幀看到的遠處核心依上次執行時間排序，取上次執行成本加總在預算內的
+     （至少一個）為本幀應更新者；執行時再以本幀已用時間檢查預算（優先項目也算入）。
+  5. 視錐外的核心照舊不畫也不執行；第一次看到（沒有紀錄）就執行。
+- 亮度、腳本內的時間／鏡頭距離 LOD 等「分岐器狀態以外」的變化，最晚 `distantRailScriptMaxStaleMs`（通常更早，輪流）後才反映——這是核准的行為差異。
+
+### 量測（beitun_rd32：5960 123 −2318、yaw 219、pitch 20，視距 32，2560×1440，Sodium 0.5.13，A 開；同 session A/B `opt-railthrottle`（C 關）↔ `opt`（C 開））
+- fps（renderprofile 關，各 15 秒 ×3 輪，同 session 輪流）：
+| | C 關（`opt-railthrottle`） | C 開（`opt`） |
+|---|---|---|
+| fps 第 1／2／3 輪 | 94.9／99.0／98.6（平均 **97.5**） | 136.1／137.9／138.3（平均 **137.4，+41%**） |
+| 幀時間中位數 ms | 10.31／9.90／9.95 | 7.20／7.09／7.12 |
+- 分項（renderprofile 開，各 10 秒 ×2 輪）：
+| | C 關 | C 開 |
+|---|---|---|
+| fps | 81.6／85.8 | 116.1／118.4 |
+| RTM CPU ms | 9.77／9.29 | 6.37／6.31 |
+| 分岐器核心 ms（33 個） | 6.18／5.79 | **2.88／2.83** |
+| dynamic 步驟 SUB[2] ms | 6.14／5.74 | 2.99／2.96 |
+| 腳本合計 ms（呼叫數） | 7.52（1176）／7.09 | **3.10（807）**／3.05（810） |
+| 一般軌道核心 ms（262 個） | 1.71／1.67 | 1.71／1.72 |
+| 每幀：近距離執行／輪流執行／重播 | — | 2／65–67／366–369 |
+| 每幀重播的 draw（其中走快速通道） | — | 6352–6407（5127–5166） |
+| 遠處腳本實際用掉的時間（預算 1.5 ms） | — | 1.66 ms（含錄製；超出部分是「至少一個」與單次執行的粒度） |
+| 錄製失敗／重播被拒 | — | 0／0 |
+- 這個視點 33 個畫出的分岐器核心只有少數在 64 格內（每幀近距離執行 2 次，含一般軌道）；census：分岐器核心 47（0–128 m：7）。
+- 剩下的分岐器核心時間 ≈ 輪流預算（約 1.6 ms）＋重播（約 6400 個 draw）。預算越小越快、遠處亮度等更新越慢；預算 0 時每幀只更新 1 個。
+- 第一版（沒有快速通道）同條件：分岐器核心 6.1 → 3.4 ms、fps +27%；快速通道後 → 2.8 ms、+35%（profile 開）。
+- 其他視點（視距 12、1920×1080，renderprofile 開，各 8 秒 ×2 輪）：beitun_depot 119.3／119.1 → **162.0／158.8 fps**（分岐器核心 4.07 → 2.05 ms）；
+  switch_depot 183.9／177.6 → 185.4／182.2（分岐器大多在 64 格內：每幀 36 次近距離執行）；station_hibiki、station_yuzumi_train 不變
+  （遠處核心少，全部在預算內每幀輪到＝照舊每幀執行）。
+- 畫面（bench noflicker 截圖，關／開／關，兩兩比較）：beitun_rd32（三次 session）、switch_depot、beitun_depot、station_hibiki、station_yuzumi_train
+  **全部 0 像素差異**（靜止場景：紀錄都在同一個鏡頭錄的，重播與腳本逐位元相同）。
+
+### 測試
+- railtest 新增的節流檢查（`RailRenderSelfTest`，同一 session 內以 `RailScriptThrottle.enabled` 開關比較；測試區的生物移除、水填掉、預算暫設 0
+  讓遠處核心大多重播）：
+  - 遠景（約 95 格，超過 64）：重播 vs 每幀執行 **0 px**（10 tick 內 708–767 次重播）。
+  - 鏡頭剛移動（0.4 格、轉 0.7°）的下一個 tick：用舊鏡頭紀錄的重播（這一幀的鏡頭變換）vs 每幀執行：0 px／4 px（兩次執行；分岐器邊緣幾個像素，
+    double 重算與腳本 float 運算順序不同的捨入；1 秒內被重錄，靜止後為 0）——記為 INFO。
+  - 遠處（>64 格）分岐器轉換（伺服器 API `setApiPointPosition`，4 秒動畫）：畫面上的狀態每一幀都跟上（最晚 0 ms，上限 1000 ms；動畫期間 80 次
+    「狀態改變」執行），轉換後重播 vs 每幀執行 0 px（轉換本身改變 40–188 px）。
+  - 近處（64 格內）轉換回來：每幀執行（約 530 次近距離執行），延遲 0 ms。
+- 串接自測（`run/t`：主 checkout 的 run/mods，rtmtest 副本；clienttest＋listmerge、railtest、traintest、ornamenttest、wirerendertest）：
+  C 開 16 PASS（原有 12＋節流 4）＋1 INFO／0 FAIL；C 關（`-Drtm.perf.railthrottle=false`）12 PASS／0 FAIL；Load errors 0；例外只有既有的
+  （authlib 401、fix-rtm:test 模型、traintest 故意的錯誤腳本）。
+- guitest：設定畫面 Render 五列（型別、預設值、提示、非重啟項目）PASS、Done 立即套用（near 100、crossbatch 關）PASS、還原預設 PASS、
+  最後一列仍是 scriptingMode PASS；唯一的 FAIL（K station GUI 的 NBT）是既有的（其他 worktree 的 guitest 同樣失敗）。
+- 建置：`:fabric:build :forge:build` 成功（Forge 未執行；共用 mixin `LevelRendererBlockEntityPassMixin` 多一個 `renderLevel` HEAD 注入）。
+
+### 風險
+- 只在本機 NVIDIA 確認；重播走原本的 draw 路徑，雙胞胎程式等風險與提案 2／跨方塊實體合併相同。
+- 腳本若讀取 LegacyGL 以外的狀態並據此改變畫面（系統時間動畫、鏡頭距離 LOD、`renderer.setData` 計數器、粒子／音效等副作用），遠處時最多延遲
+  `distantRailScriptMaxStaleMs` 或依輪流頻率（核准的行為變更）；分岐器轉換本身一律立即。
+- 無法辨識的「看不到的 GL」：以反射或其他間接方式呼叫原生 GL、且不經 GlStateManager 的腳本，錄製偵測不到（與合併 draw 的風險相同）；
+  有疑慮時 `distantRailScriptThrottle=false` 或 `-Drtm.perf.railthrottle=false`。
+- 紀錄記憶體：每個 draw 約 100 byte（beitun_rd32 全部約 1 MB）。
+
+## MCTE 地形雜訊與洞穴／峽谷的淨室重寫（2026-11-30）
+- 原因：`mcte.world.gen.LegacyNoise`／`LegacyMapGen` 是 Mojang 1.12.2 程式（MathHelper、NoiseGeneratorSimplex／Perlin、MapGenCaves／Ravine）的逐行複製，
+  不能放在本專案。改為新類別 `LegacyTerrainNoise`（表格 sin／cos、floor、2D simplex、octave 合成、舊 improved-noise 建構子的亂數消耗、生態域溫度雜訊）與
+  `LegacyCaveCarver`（洞穴、峽谷、方塊身分輔助），兩個舊檔案已刪除。
+- 作法：另一人先從舊程式寫出功能規格（`cleanroom/MCTE_terrain_spec.md`，不在 repo），實作者只看規格與公開演算法說明（Gustavson 的 simplex），
+  未看舊檔案或任何 Minecraft 原始碼。`ChunkProviderPictorialCustom` 只改 import 與呼叫名稱，輸出不變（1.12.2／1.7.10 兩種 layout 都逐方塊相同）。
+- 驗證（`runServer -PrtmMcteTerrainTest`，`MCTETerrainSelfTest`，黑箱、只用公開 API）：刪除前新舊類別並排執行，79 組全部相同：全部 2^32 個 float 位元樣式的
+  sin／cos、floor 特殊值＋1000 萬亂數、45 個種子建構後的 Random 狀態、simplex／octave 取值與 region（含非正方形尺寸、重用陣列、9 參數）、呼叫端的石頭雜訊
+  （區塊 [-200,200]² 與 ±1,875,000）、溫度雜訊、方塊輔助（所有 BlockState）、25 個種子 51,700 個合成 primer 的洞穴＋峽谷（逐格比較，含未設定 vs 空氣），
+  合計約 153 億個值。另以舊類別擷取 `generatePrimer(x, z, true)` 的參考（3 種地形設定 × 2 layout × 6 種子 × 300 區塊）。三次執行結果相同，
+  摘要值存於 dev 專用的 `MCTETerrainReference`（約 6 KB），刪除後的新版 115 組全部等於參考值。
+- 唯一的差異來源是測試本身：無限大／NaN 輸入的 octave 取值，舊類別在直譯與 JIT 編譯時給出不同的 NaN 位元（Java 不固定 NaN 的位元），比較時把 NaN 視為同一值；
+  實作沒有因比對結果做任何修改。
+
+## 腳本 API 缺口：getTileData、glGetBoolean、GL13、getStateId、ITileEntityProvider、TextureUtil、編成 ID（使用者核准 2026-11-30，wip/script-gaps）
+先前調查（KaizPatchX 人格可行性）找到的、不論人格都會讓腳本出錯的 1.12／KaizPatchX API 缺口。行為以 1.12 AppleExtended（含 Forge 1.12.2）為準，`RTMCore.VERSION` 對所有包仍是 "2.4.24"。
+
+### 修正
+| 缺口 | 誰用 | 原因 | 修正 |
+|---|---|---|---|
+| `TileEntity#getTileData()` | SuperRailBuilderX（v0.4.0／v1.1.0）AppleExtended 路徑：路基所有權（`SRBXEndpointRoadbedLoan`、`SRBXPromotedRoadbed`） | 1.20 沒有 Forge 的每個 TE 自由 compound | `ForgeTileData`：Forge 上用 Forge 1.20 自己的 `getPersistentData`，Fabric 由 `BlockEntityForgeDataMixin`（`saveAdditional`／`load`，鍵 "ForgeData"，存成複本）提供；腳本名 `getTileData`（Forge 方法，沒有 SRG 名）。1.12 沒有自動同步，但 `writeInternal` 屬於每次 `writeToNBT`，而 RTM 的 TE 以整份 `writeToNBT` 當更新標籤／封包，所以客戶端也拿得到；移植版 `TileEntityCustom#writeToNBT`／`readFromNBT` 改為經 `BlockEntity#saveAdditional`／`load`，同樣把 ForgeData（以及 Forge 的 ForgeCaps）放進存檔與更新標籤。舊世界轉換本來就整份複製 RTM TE 的 NBT，ForgeData 保留 |
+| `GL11.glGetBoolean(int, ByteBuffer)` | SRBX 工具 GUI（`SRBXToolGui.js` 每幀存／還原 GL 狀態） | 只有單值版本 | LWJGL2 語意：buffer 至少 16 個剩餘位元組（否則 IllegalArgumentException）、自 position 寫入、position 不動；`GL_COLOR_WRITEMASK`／`GL_DEPTH_WRITEMASK` 與舊 GL 層自己保管的能力（TEXTURE_2D、BLEND、DEPTH_TEST…）取舊 GL 狀態（GL 本身只在繪製時才設定），其他問 GL。單值版本同樣改取舊 GL 狀態 |
+| LWJGL2 `GL13`（新發現） | SRBX 工具 GUI：上一項修好後才走到 | 腳本拿到 LWJGL3 的 GL13；core profile 沒有 `glMultiTexCoord*`，LWJGL 直接讓 JVM 中止（實測 entitytest 騎上建造車即崩潰） | `GL13` 替身（別名）：`glActiveTexture` 只記在 `GlStateManager`（同 `OpenGlHelper#setActiveTexture`，GL 不切換；`glGetInteger(GL_ACTIVE_TEXTURE)` 回答它）；`glMultiTexCoord*`：單元 0 → 目前貼圖座標、光照貼圖單元 → 光照貼圖座標（1.12 `setLightmapTextureCoords` 就是 glMultiTexCoord2f）；`GL11.glGetFloat(GL_CURRENT_TEXTURE_COORDS)` 依目前單元回答（以前 GL_INVALID_ENUM、buffer 留著舊內容，還原時會把光照貼圖座標設成顏色值）。所有包中只有 SRBX 用 GL13 |
+| `Block.func_176210_f` | SRBX AppleExtended 路徑（升格的路基記下原本的 metadata） | 1.12 SRG `Block#getStateId` 沒有對應 | `getStateId` = `getIdFromBlock + (meta << 12)`，加上反向 `func_176220_d`／`getStateById`。另外：沒有扁平化前 ID 的方塊（RTM 自己的方塊、其他模組、1.13 以後的方塊）以前 `getIdFromBlock` 回 -1、`getBlockById` 找不到，SRBX 還原升格路基時會放不回去；現在給它們 256＋方塊登錄 ID（< 4096，與 1.12 相同不超過 12 位元），可來回轉換。順帶補 1.20 方塊上的 `getStateFromMeta`（`func_176203_a`）與 `getDefaultState`（`func_176223_P`） |
+| `net.minecraft.block.ITileEntityProvider` | SRBX mc1710／mc1122 的 `RTMApiCompat#hasTileEntity` | 類別不存在（`Packages...` 變成套件物件，instanceof 拋錯被 catch，所有方塊都當成沒有 TE） | 別名 → 1.20 `EntityBlock`；`Blocks.xxx`（`LegacyBlock`）補 `hasTileEntity(state | meta)` |
+| `TextureUtil.func_110996_a`／`func_110987_a`、`TextureManager.func_110577_a`／`func_110578_a`、`new DynamicTexture(BufferedImage)` | E259 `lib_CustomTexture`（捲簾貼圖） | 類別／成員都沒有（`TextureUtil` 是 1.20 的另一個類別；`DynamicTexture` 名稱與 1.20 相同但沒有 BufferedImage 建構子） | `LegacyTextureUtil`（`glGenTextures`、`uploadTextureImage`：依圖片大小重新配置、ARGB 上傳、GL_NEAREST、GL_REPEAT、上傳後保持綁定，`deleteTexture`）；`LegacyDynamicTexture`（1.12 建構子）；`bindTexture(ResourceLocation)` 綁到舊 GL 狀態、`getDynamicTextureLocation` → `dynamic/<名稱>_<n>`（路徑轉小寫同 1.12） |
+| E259 `formation.getEntry(entity)` 為 null（`entryId` TypeError，每幀） | E259 render | **不是同步時機**：兩列車在同一毫秒放置（traintest 同一 tick 放兩列），`getNewFormationId()` = `System.currentTimeMillis()` 給出相同 ID，第二個編成在 `FormationManager` 中取代第一個；客戶端收到第一列車的 NBT 時 `readFormationData` 把它 `setTrain` 進「同 ID」的另一個編成，第二列車的編成就沒有它自己的 entry。1.12 程式相同，所以 1.12 在同一毫秒放兩列時也一樣（伺服器存檔的編成資料也只留下一個） | `getNewFormationId` 仍是目前毫秒，但同一毫秒（或該 ID 已在使用）時取下一個（與 1.12 只差在原本會撞號的情況；1.12 撞號時編成資料損壞） |
+
+### 測試
+- 新的 `ScriptGapsSelfTest`（traintest 經 `ScriptSelfTest.runClient` 執行；JS 案例同時在 sai 比對）：`getTileData`（腳本、存檔、更新標籤、無 ForgeData 的標籤保留、未碰過的 TE 不寫、原版告示牌、1.12 世界轉換）、SRBX 自己的 `SRBXRoadbedOwnership.js` 在 traintest 實際軌道上 transfer → 存檔／更新標籤讀回 → release → promotion（區塊 ID 來回）並還原世界、`glGetBoolean`、`GL13`、`getStateId`、`ITileEntityProvider`、貼圖上傳（從 GL 讀回像素、filter、wrap）、編成 ID、E259 腳本走 1.12 分支。
+- run_w（主 checkout 的 58 包＋E259-1.7.10.zip＋SuperRailBuilderX-v1.1.0-nosplit.zip）：traintest（`-Drtm.traintest.model=E259-1`）＋entitytest（`-Drtm.entitytest.extraCars=` SRBX 三種建造車，生成、騎乘、下車）：selftest 全 OK（0 ERR、SAI 對照全同）、entitytest 38 PASS／0 FAIL、腳本錯誤只有 traintest 故意的 `bad`；E259 的 `entryId`、貼圖錯誤消失（兩列車的編成 ID 不同）；SRBX GUI 的 GL 狀態存／還原正常（日誌 entry／exit 相同），不再 JVM 中止，沒有 GL 錯誤。
+- 串接 clienttest、railtest、traintest、ornamenttest、guitest、wirerendertest（同 run_w）：Load errors 0；selftest 0 ERR（E259 沒有放的 traintest 記 INFO）、SAI 對照全同；guitest 76 PASS／1 FAIL（K station GUI 的 NBT，既有）；railtest 3 PASS／2 FAIL（節流「遠景重播 vs 每幀執行」差數十到數千 px）——在同一 run_w 以修正前的程式（d30d1892）跑兩次同樣 FAIL（58／76 px、1985／4312 px），是這個執行環境本來的差異，不是本次變更。
+- `:fabric:build :forge:build` 成功（Forge 未執行）。
+- 修正前（同包組）：E259 `entryId of null` 每幀、`TextureUtil.func_110996_a`／`texManager.func_110577_a` 每幀；SRBX 三種建造車 render `glGetBoolean` 每幀；修好 glGetBoolean 後騎上建造車 JVM 中止（GL13）。
+
+### 風險
+- 1.20 方塊的 `getIdFromBlock` 數字是「這次遊戲」的（登錄 ID＋256），不是舊世界的 1.12 數字：腳本把它存進 NBT（SRBX 升格紀錄）後換了模組組合會對不上；1.12 的數字本來就是每個世界各自的。
+- `GL13.glActiveTexture` 不再切換 GL 本身（只有 SRBX 用）；`GL14.glBlendFuncSeparate` 等仍直接呼叫 GL（不崩潰，但繞過舊 GL 層）。
+- Forge 只建置未執行；Forge 上 ForgeData 由 Forge 自己存讀。
+
+## 每包 KaizPatchX 人格（使用者決定 2026-11-30，wip/kpx-persona）
+### 使用者決定
+- B1：只對指定的追加包，讓它的腳本讀 `RTMCore.VERSION` 得到 "2.4.24 KaizPatchX/1.10.4"（含 "2.4"／"2.4.24"／"KaizPatch"，不含 "1.7.10"），走包內的 KaizPatchX 分支；其他包與所有 Java 呼叫端照舊 "2.4.24"。預設只有 E259（SRBX 要等 B3 的 KaizPatchX 軌道 API 完成才加入預設）。
+- B2：介面兩個入口、四種語言；「KaizPatchX 相容」畫面只自動列出腳本裡有 KaizPatchX 判斷的已安裝包，每包一個「1.12／KaizPatchX」切換，已驗證有益的包標「建議」，不用打字。存在 rtm.cfg（包檔名）。
+- B3：SRBX 的 KaizPatchX 路徑（K 的軌道 API）——**尚未實作**，見下方「B3 範圍」。
+
+### 設定
+- rtm.cfg `Script/kaizPatchXPersonaPacks`（字串，預設 `E259-1.7.10*`）：包的檔名或資料夾名（mods/ 或 resourcepacks/rtm/ 中的名稱＝fixRTM `FIXModelPack#file` 的名稱），逗號分隔，`*`／`?`，不分大小寫。
+- 入口 1：RTM 設定畫面（Mod Menu／Forge 模組清單 Config）中這一列是「設定…」按鈕，開啟 `KaizPatchXScreen`；該列的「預設」鈕直接寫回預設清單。
+- 入口 2：追加包管理畫面（`PackManagerScreen`）中，腳本有 KaizPatchX 判斷的包在名稱右側有 `[1.12]`／`[KaizPatchX]` 切換（滑鼠提示說明），按 Done 時寫入 rtm.cfg。
+- 列出哪些包：`KaizPatchXPacks` 讀每個包的 .js（zip／jar／資料夾；檔名非 UTF-8 時以 MS932 再試），有含 "KaizPatch" 的字串常值即列入（依路徑、大小、時間快取）。「建議」：目前只有 E259。
+- 生效時機：腳本「建立時」依清單決定，所以變更在下次載入追加包時生效（重新啟動或重新載入追加包），畫面上寫明。
+- 伺服器與客戶端一致：兩邊都跑腳本。伺服器在玩家加入時以 `PacketServerSettings` 送出自己的清單（加在原有欄位之後；舊伺服器沒有這欄則客戶端用自己的）；客戶端在連線期間以伺服器清單為準（之後重新載入追加包時套用），與自己的清單判定不同的包會在聊天欄列出（已載入的腳本仍是本機設定，重新載入後以伺服器為準）；離開伺服器即恢復本機清單。單人／區網主機同一份設定，不提示。專用伺服器只改設定檔。
+
+### 怎麼決定「呼叫的腳本屬於哪個包」
+- 腳本建立時標記它的 global：`ScriptUtil#doScript(s, fileName)`（use-rtm-normal）以檔名經 fixRTM 的 `FIXFileLoader` 找到讀出該檔的包；fixRTM 的 `getScriptAndDoScript`（better-with-nashorn／cache-with-sai）在 `runtime.exec` 期間以執行緒區域變數傳入 `resource.pack`。Nashorn：引擎的 `Global`（經 `ScriptObjectMirror#callMember` 在該 global 中取 `Context.getGlobal()`；`ScriptUtils.unwrap` 只在該 global 為目前 global 時才拆開，第一版因此全部失敗）；sai：腳本自己的 `ScriptScope`。弱參照表，腳本消失即移除。
+- 讀取時：`RTMCore.VERSION` 放進舊名稱 static 表（`LegacyMembers.ScriptStatic`），兩種執行環境都先查這張表。Nashorn：`LegacyMemberLinker` 每次讀取時問目前 global（better-with-nashorn 一個編譯好的腳本在多個 global 執行，呼叫點共用，所以不能在連結時決定）；sai：類別包裝的頂層 scope（`Packages`／`Java.type`／`importPackage` 每個腳本各有一份）。
+- `//include`：被引入的腳本在引入者的 global 中執行（use-rtm-normal 直接貼上；fixRTM 的匯入函式以引入者的 scope 評估），所以**由引入者的包決定**，不管被引入的檔案來自哪個包。
+- 開發用：`-Drtm.persona.kpx=true|false` 全部／全不，`-Drtm.persona.kpx.version=<字串>`。
+
+### B3 範圍（SRBX 的 KaizPatchX 路徑，未實作，回報）
+- SRBX 依 `RTMCore.VERSION.indexOf("KaizPatch")` 選路徑：`__targets__/kaizpatch`（v1.1.0 6 檔約 4800 行）＋`__targets__/mc1710`。需要的不只是三個區段軌道類別的別名：整條路徑用的是 K 1.7.10 的軌道編輯 API——`RailProperty`（31 處，含 5 參數建構子、`readFromNBT`／`writeToNBT` 的 K 格式）、`core.getProperty()`（23 處，1.12 是 `ResourceStateRail`）、`core.subRails` 當成 `RailProperty` 清單（51 處，公開欄位，要一個雙向轉換的即時清單）、`addSubRail(RailProperty)`、`RailMap#getRailBlockList(RailProperty)`（1 參數）、`ItemRail.getProperty(stack)`、`RailMaker(world, RailPosition[], version)`、`BlockMarker.createRail(...)` 的 K 簽名（11 處）、區段核心的 `getRailGroupId`，以及 1.7.10 欄位名（`field_145851_c` 等 21 處，多數已有）。
+- 路基所有權的存放位置不同：KaizPatchX 路徑存在世界資料 `SRBXRoadbedOwnership_<維度>`（`MapGenStructureData`，以座標＋stamp 為鍵），AppleExtended 路徑存在 TE 的 `ForgeData`。使用者的主世界（1.7.10 KaizPatchX，Toukou）`world/data/SRBXRoadbedOwnership_0.dat` 有 6.8 KB 紀錄；RTMR 現在 SRBX 走 AppleExtended 路徑，轉換後的世界裡這些紀錄**不會被讀到**（只影響 SRBX 的復原／所有權移轉，不影響軌道本身）。切換路徑前必須兩邊都讀或做一次搬移。
+- 實際規模估計：介面轉接約 400～600 行＋路基資料雙向讀取／搬移約 150 行，加上以腳本函式直接驅動 SRBX 建造／分割／復原流程的動態驗證；約 1.5～3 天，遠多於「半天」，依指示先停下回報。
+
+### 測試（run_w：58 包＋E259＋SRBX v1.1.0）
+- `ScriptGapsSelfTest` 的人格案例：清單比對（glob、大小寫、逗號／分號、畫面切換的加入／移除不重複）；Nashorn（頂層、`Packages`、`Java.type`、`importPackage`、之後的呼叫）、fixRTM Nashorn 執行環境（同一個編譯好的腳本在 E259 與其他包的 global 各自正確）、sai——E259 讀到人格、其他包與無包讀到 "2.4.24"、Java 是常數；E259 的腳本檔由檔案載入器找到 `E259-1.7.10.zip`；E259 實際的 render／sound 腳本 `isKaizPatch` true、煞車段數 9／9。
+- 畫面：KaizPatchX 相容畫面列出 61 包中的 14 包（都確實有判斷）、E259 標「建議」、SRBX 不標；切換關／開；追加包管理畫面點 E259 列的切換改變工作清單；儲存寫入 rtm.cfg；伺服器清單在連線期間優先（測試後設定還原）。
+- traintest（E259）selftest 0 ERR、腳本錯誤只有故意的 `bad`；guitest 76 PASS／1 FAIL（既有的 K station）；packmgrtest 59 PASS／0 FAIL；`:fabric:build :forge:build` 成功。
+- 第一版的錯誤：`ScriptUtils.unwrap` 拿不到 Global（只在該 global 為目前 global 時才拆開）→ Nashorn 全部讀到 "2.4.24"（sai 正常）；單人遊戲時整合伺服器送來的清單蓋過畫面上的變更 → 單人／區網主機不採用伺服器清單。
+
+### 風險
+- 已載入的腳本不會即時改變（頂層常把 `isKaizPatch` 存成變數），一定要重新載入追加包。
+- 偵測是字串比對：註解中的 "KaizPatch" 字串常值也會讓包出現在清單（只影響列不列出，預設不開）。
+- 伺服器清單只在玩家已加入後提示；客戶端改過但伺服器不同時，以伺服器為準。
+
+## 舊世界轉換：SuperRailBuilderX 的路基所有權紀錄（1.7.10 KaizPatchX → AppleExtended 路徑，使用者決定 2026-11-30）
+SRBX 在 RTMR 走 AppleExtended 路徑（不給 SRBX KaizPatchX 人格）。在 1.7.10 KaizPatchX 上它走 KaizPatchX 路徑，紀錄存在別處，轉換後的世界原本讀不到。
+
+### 兩種格式（v0.4.0 與 v1.1.0 的 `SRBXKaizRoadbedData.js`、`SRBXRoadbedOwnership.js` 逐字相同；以實際的 .dat 確認）
+- KaizPatchX 路徑：世界資料 `data/SRBXRoadbedOwnership_<維度>.dat`（`MapGenStructureData`；1.7.10 的 mapStorage 全部在主世界的 data/）：`data.Features` = `{"x,y,z": {stamp, data}}`。
+  stamp＝寫入當時該格 TE 的身分：`core:x,y,z`（軌道核心）／`section:<群組 UUID>`（區段核心）／`base:<起點 x,y,z>`（軌道基座＝它目前的擁有者）；讀取時 stamp 與 TE 現況不同就當作沒有（`get()` 回空的 compound）。
+- AppleExtended 路徑：同一個 `data` compound 放在那個 TE 的 Forge `getTileData()`（ForgeData）。內容相同：基座上的 `SRBXEndpointRoadbedLoan`（`x/y/z/key`，經 `previous` 串成鏈）、核心上的 `SRBXPromotedRoadbed`（`block/metadata/key/tile`，經 `nextPromotion` 串成鏈）；`key` 兩條路徑都是 `core:x,y,z`／`section:<UUID>`（轉換保留座標與 `RailSection` 的群組 ID）。
+- 差異只在升格紀錄內：`block` 是 1.7.10 世界的數字方塊 ID（Toukou：411＝`RTM:LRBase`），`tile` 是 1.7.10 的 `writeToNBT`＋`SRBXRoadbedData`（AppleExtended 路徑是 `writeToNBT`，ForgeData 在其中）。
+
+### 搬移（`LegacySrbxRoadbed`）
+- 伺服器啟動前讀世界 `data/` 下的 `SRBXRoadbedOwnership_<n>.dat`（只讀，不改不刪；0／-1／1 對應主世界／地獄／終界，其他維度記一行不搬）。沒有這個檔案時完全不動作（與以前相同）。
+- 紀錄所在的區塊載入時（區塊轉換之後）：該格轉換後 TE 的 stamp（同 SRBX 的算法）與紀錄相同才搬，否則記為過期（SRBX 自己也會忽略）；空的 `data` 不用搬。`data` 的每個標籤放進該 TE 的 ForgeData，升格紀錄（整條鏈）先換算：`block` → 該方塊在 RTMR 給腳本的 ID（`getIdFromBlock`，`LegacyBlocks.scriptBlockId`），`tile` → 經轉換器的 TE 轉換、`SRBXRoadbedData` 改放 ForgeData。TE 上已有同名標籤（SRBX 已在 AppleExtended 路徑寫過）時不覆寫。
+- 一次性：做過的座標（搬了／空／過期）記在 `data/rtmr_srbx_roadbed.dat`，之後不再處理——重複轉換或重開世界都不會重複。
+- 以前的 RTMR 已轉換過的世界：用同一條路徑。區塊早已是 1.20 格式，紀錄照樣在區塊載入時搬，不另外處理（選這個做法是因為轉換本來就是「區塊載入時」逐塊進行，兩種情況在那個時點完全相同）。
+- 開發用：`-Drtm.srbxroadbed.off=true` 模擬沒有這個功能的 RTMR。
+
+### 驗證（使用者主世界 Toukou 的副本：level.dat＋`SRBXRoadbedOwnership_0.dat`＋紀錄所在的 15 個 region；專用伺服器、只裝 SRBX v0.4.0；`SrbxRoadbedSelfTest`，`-PrtmServerArgs="-Drtm.srbxroadbedtest=true"`）
+- .dat 共 534 筆：468 筆 `data` 是空的（只有 stamp）、66 筆有資料（42 筆基座借用、24 筆升格）。對照原始 1.7.10 region：其中 22 筆的位置已經沒有 TE、29 筆的 TE 身分與 stamp 不同（例如基座已換擁有者），SRBX 在 1.7.10 上也讀不到；**有效 15 筆**（11 筆借用、4 筆升格）。
+- 第一次：搬移 15 筆（基座 11、核心 4）、過期 51、空 468；15 筆的 ForgeData 與 .dat 相同（借用原樣；升格的 block 換成 RTMR ID、tile 為轉換後的 NBT 且 ForgeData＝原 `SRBXRoadbedData`）；以 SRBX 自己的 `SRBXRoadbedOwnership.promotions()` 讀 4 個核心的鏈長與 .dat 相同，11 筆借用經 `getTileData` 讀到的 key 與 .dat 相同。存檔後停止。
+- 第二次（同一世界重開）：534 筆全部「已處理」，沒有任何重複搬移，資料原樣讀回（同樣的比對全 PASS）。
+- 以前的 RTMR 轉換過的世界（`-Drtm.srbxroadbed.off=true` 先轉換一次，之後正常啟動）：同樣搬移 15 筆、全 PASS。
+- 原始 .dat 前後 MD5 相同。沒有 .dat 的世界：沒有任何 SRBX 紀錄的日誌、不產生 `rtmr_srbx_roadbed.dat`。
+
+### 風險
+- 只在載入過的區塊搬移；從未載入的區塊等到載入時才搬（日誌在伺服器停止時列出尚未處理的筆數）。
+- 升格紀錄中的方塊 ID 是「這次遊戲」的 RTMR ID（見「腳本 API 缺口」的風險）。
+
+## 舊世界轉換：其他模組內容只保留佔位（UpToDate 除外；使用者決定 2026-11-30）
+### 決定
+- 其他模組的方塊／物品／方塊實體／實體一律走既有的佔位路徑（`LegacyPlaceholderStore`／`LegacyPlaceholders`，保留原始資料），之後可以用
+  `LegacyMappings`（內建／資料包／`config/rtm_legacy_mappings` 的 JSON 對照與 Java 掛鉤）或同名自動還原（`Legacy/autoRestoreSameName`）還原。
+- **只有 UpToDate（`uptodate`）**照舊轉成原版 1.20 內容。RTM／NGTLib／MCTE／AppleExtended／KaizPatchX 本身的轉換不變。
+- 不再刪除任何模組：以前的移除清單（`chisel`、`asphaltmod`，數量過大而轉成空氣，2026-11-11）取消，改為佔位。
+
+### 變更
+- `LegacyModContent`：只剩 UpToDate 表（方塊 183 個名稱／1113 筆（名稱, meta）對照、物品 197 個名稱／1115 筆、方塊實體替身 1 個：`uptodate.barrel` → 箱子 → `minecraft:barrel`），
+  連同它需要的機制（原版替身 id＋原版升級、升級後換成另一個方塊、樓梯／柵欄／牆的鄰居形狀更新佇列、方塊實體替身改名）——這些都只被 UpToDate 使用，全部保留。
+  移除：移除清單（2 筆：`chisel`、`asphaltmod`）與 `remove`／`isRemoved`、`LegacyWorld#isRemovedBlock`、轉換器的「刪除方塊／物品」分支，以及額外對照檔
+  `config/rtm_legacy_mod_content.txt`（`block`／`item`／`remove`／`keep` 行；可加任何模組的對照）——舊設定檔若存在，啟動時記一行「不再使用」後忽略，不報錯。
+  對照表的新增方法改為 private（沒有外部呼叫者）。內建程式碼中原本就沒有 UpToDate 以外模組的對照（那些模組本來就是佔位）。
+- 其他模組的**實體**：以前直接刪除（`dropped entity`），現在變成佔位實體（`rtm:legacy_placeholder`，保留整份原始 NBT，騎乘者也在其中），可由 `LegacyMappings`／註冊的還原器還原。
+- 仍會「丟棄」的只剩：fixRTM 測試方塊、沒有方塊的 RTM 方塊實體、方塊不是其他模組方塊（原版方塊上）的其他模組方塊實體、對照為 DROP 的 RTM 實體、未知的 DataMap 項目。
+- 使用者看得到的字串：啟動橫幅改為「UpToDate 方塊與物品變成對應的原版方塊；其他所有模組的方塊、物品、方塊實體與實體都保留為帶原始資料的佔位物，之後可由對照或同名選項還原」，並把 1.20.4 改為 1.20.1（橫幅、`converting ... to 1.20.1`、`ConversionStats` 的說明、C&B 的「沒有 1.20.1 方塊」）；
+  `dropped` 的說明改為「RTM 測試內容或方塊／擁有者已不存在的資料」。C&B（`LegacyChiselsAndBits`）的方塊內位元仍用 UpToDate 表對照，其他照舊。
+
+### 測試
+- `-PrtmModcontenttest`：PASS；對照表只含 UpToDate；其他模組全部為佔位（chisel 39,965,773、asphaltmod 21,015,791 等）；其他模組實體 → 佔位實體 PASS；舊的 `rtm_legacy_mod_content.txt` 只記一行。
+- `-PrtmWorldtest -PrtmWorldtestAll`：
+  - 台中捷運（1.12.2，RenderBench pristine 副本）118,542 區塊 204 秒：chisel 39,965,773 個方塊成為佔位（以前轉成空氣），佔位方塊 40,007,434＝儲存區記錄，0 不符；沒有任何 `dropped` 記錄、0 ERROR。
+  - 自撞地圖（1.7.10，伺服器世界的 6 個 region 副本）6,673 區塊：UpToDate 28,539,572 個方塊照舊轉成原版（木桶方塊實體 27 個照舊經替身轉換）、asphaltmod 629,993 個成為佔位（以前刪除），佔位 640,543＝儲存區，0 不符；其他模組方塊實體全部隨佔位保存。
+- `-PrtmLegacyrestoretest`（兩次，新世界）：26 PASS／20 FAIL——FAIL 全部是需要 Eki Mod 的項目（沒有 1.20.1 版的 Eki Mod／Eki Lib 可放進 run/mods，現有的是 1.20.4 版）；資料包對照、設定檔對照＋`/rtm legacy reload`、同名選項即時切換、未對照者保留、掃描、指令補全全部 PASS。
+- `:fabric:build :forge:build` 成功。

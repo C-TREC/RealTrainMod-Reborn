@@ -9,6 +9,25 @@
   "rtm.config.restart_note": "§c*§7 = takes effect after restarting the game",
   "rtm.config.restart_required.title": "RTM config saved",
   "rtm.config.restart_required": "Some changed settings take effect after restarting the game.",
+  "rtm.config.crossBlockEntityBatching.tooltip": "Draws the opaque parts of neighbouring RTM block entities (rails, poles, insulators ...) together, in fewer GPU calls.\nSame picture, faster with many block entities. Needs OpenGL multi draw indirect, or without it instancedBatchFallback (not used otherwise).\nTurn it off only if something looks wrong together with other mods. Client side, takes effect at once.",
+  "rtm.config.instancedBatchFallback.tooltip": "Experimental. Graphics without OpenGL multi draw indirect (macOS, some older GPUs): RTM models are drawn with instanced drawing instead\n(repeated rail and train parts in one call). Same picture. Never used where multi draw indirect works.\nMeasured slower on an Apple M5, so it is off by default: turn it on only to try whether it helps on your GPU. Client side, takes effect at once.",
+  "rtm.config.distantRailScriptThrottle.tooltip": "Turnouts (and other rails whose script draws moving parts) farther than distantRailScriptNear blocks reuse their last drawing instead of running the script every frame.\nThey update at once when they switch or move, otherwise within distantRailScriptMaxStaleMs. Nearer ones run every frame.\nOff with Iris shaders. Client side, takes effect at once.",
+  "rtm.config.distantRailScriptNear.tooltip": "Rail scripts within this many blocks of the camera always run every frame (distantRailScriptThrottle). Default 64.",
+  "rtm.config.distantRailScriptBudgetMs.tooltip": "Time (milliseconds) per frame for running the scripts of distant rails in turns (distantRailScriptThrottle); at least one runs every frame.\nSwitching turnouts do not wait for it. Default 1.5.",
+  "rtm.config.distantRailScriptMaxStaleMs.tooltip": "Longest time (milliseconds) a distant rail keeps showing what its script drew last before the script runs again (distantRailScriptThrottle):\nbrightness changes and the like show at most this late. Default 1000.",
+  "rtm.config.kaizPatchXPersonaPacks.tooltip": "The scripts of the chosen add-on packs are told they run on KaizPatchX (RTMCore.VERSION reads \"2.4.24 KaizPatchX/1.10.4\", their KaizPatchX branches run); every other pack still reads \"2.4.24\".\nThe button opens the \"KaizPatchX compatibility\" screen, which lists only installed packs whose scripts check for KaizPatchX.\nTakes effect the next time the packs load (restart or pack reload). On a server the server's setting is used.",
+  "rtm.kpx.open": "Configure…",
+  "rtm.kpx.title": "KaizPatchX compatibility",
+  "rtm.kpx.note1": "Only installed packs whose scripts check for KaizPatchX are listed; packs set to \"KaizPatchX\" run their KaizPatchX branch.",
+  "rtm.kpx.note2": "Changes take effect the next time the packs load (restart or pack reload).",
+  "rtm.kpx.on_server": "On a server: the server's setting is used; changes here apply to single player only.",
+  "rtm.kpx.none": "No installed pack checks for KaizPatchX.",
+  "rtm.kpx.recommended": "Recommended",
+  "rtm.kpx.mode.kpx": "KaizPatchX",
+  "rtm.kpx.mode.112": "1.12",
+  "rtm.kpx.server_differs": "[RTM] The server's KaizPatchX compatibility differs from this client's: %s. Scripts already loaded keep the client's setting; after a pack reload the server's applies.",
+  "rtm.packmgr.kpx_tip": "This pack's scripts check for KaizPatchX: click to switch 1.12 / KaizPatchX.\nTakes effect the next time the packs load.",
+  "rtm.config.scriptingMode.tooltip": "How pack scripts run (fixRTM, config/fix-rtm.cfg). Takes effect after restarting the game.\nuse-default / use-rtm-normal: Nashorn, one engine per script, same as RTM (default).\nbetter-with-nashorn: Nashorn, one engine per thread: less memory, faster pack loading.\ncache-with-sai: scripts compiled to Java classes and cached: the least memory and the fastest pack loading,\nbut drawing scripts run 2 to 3 times slower, and some pack scripts may fail (reported in the log and skipped).",
   "rtm.config.vehicleLightGradient.tooltip": "AppleExtended (1.12) light gradient: a car body is lit from the light at its front end to the light at its rear end.\nOff = KaizPatchX: the light at the centre of the car (darker under station roofs). Client side, takes effect at once.",
   "rtm.config.dismountInPlace.tooltip": "A player getting off a train (driver seat or seat) stays where they sat; the train floor holds them.\nWhen that spot is inside blocks, the 1.12 placement beside the car is used. Off = 1.12: always beside the car.\nMobs and NPCs always get off beside the car. Server side, takes effect at once.",
   "rtm.config.packLoadMode.tooltip": "Where RTM add-on packs are loaded from (takes effect at once: the packs are reloaded).\nmods: every pack in the mods folder (as in 1.12).\nresourcepacks: only the packs enabled in resourcepacks/rtm/ (config/rtm_modelpacks.json), in that order;\npacks in mods are ignored. Built-in RTM content always loads."
@@ -68,7 +87,7 @@
   ,"key.rtm.destination_prev": "Previous destination"
   ,"key.rtm.destination_next": "Next destination"
   ,"rtm.legacyWorld.backupQuestion": "Convert this old RealTrainMod world?"
-  ,"rtm.legacyWorld.backupWarning": "This world was saved by %s. RTM rails, signals, installed objects and trains are converted to 1.20.1 when their chunks load; blocks, tile entities and entities of other mods are removed. This cannot be undone: make a backup first."
+  ,"rtm.legacyWorld.backupWarning": "This world was saved by %s. RTM content is converted to the 1.20.1 format when its chunks load, and UpToDate blocks and items become their vanilla equivalents. Blocks, items, tile entities and entities of every other mod are not deleted: they are kept as placeholders with their original data and can be restored later through restore mappings or the same-name restore option. Converted chunks cannot be turned back into the old format: make a backup first."
   ,"tile.rtm:moving_machine.0.name": "Moving Machine"
   ,"tile.rtm:moving_machine.1.name": "Vehicle Generator"
   ,"tooltip.item.ticket.entered": "Entered"
@@ -181,4 +200,19 @@
   ,"tile.rtm:marker_switch_diagonal.name": "Marker Switch (Diagonal)"
   ,"tile.rtm:marker_switch_merged.name": "Marker Switch (Any Direction)"
   ,"tooltip.rtm.legacy_item": "Old item (%s): becomes the new item in your inventory"
+  ,"rtm.config.sound train.tooltip": "Train sound volume (0-100)."
+  ,"rtm.config.sound gun.tooltip": "Gun sound volume (0-100)."
+  ,"rtm.config.Gun Break Block.tooltip": "When on, RTM gun bullets can break blocks."
+  ,"rtm.config.delete bat.tooltip": "When on, bats do not spawn."
+  ,"rtm.config.use ServerModelPack.tooltip": "Download add-on packs you do not have from the server when joining. On a server: allow players to download them."
+  ,"rtm.config.do smoothing.tooltip": "Smooth shading on RTM's built-in models. Off: flat shading."
+  ,"rtm.config.version check.tooltip": "Check RTM and add-on packs (pack*.json) for updates at start-up."
+  ,"rtm.config.connector search range.tooltip": "How far (blocks) a right click on a connector searches for other connectors."
+  ,"rtm.config.GeneratingDistance.tooltip": "Longest rail (blocks) markers can build. 256 at most is recommended; on a server the server's value applies."
+  ,"rtm.config.GeneratingHeight.tooltip": "Largest height difference (blocks) of a rail markers can build. 256 at most is recommended."
+  ,"rtm.config.MarkerDisplayDistance.tooltip": "How far (blocks) the preview lines of rail markers are shown."
+  ,"rtm.config.disableAutoSplitByDefault.tooltip": "Rail items without their own choice do not split long rails into sections. On a server the server's value applies."
+  ,"rtm.config.maxDownloadKB.tooltip": "Largest download (KB) a picture or EBB monitor accepts from a URL; larger ones are not shown. Client side."
+  ,"rtm.config.maxImageSize.tooltip": "Largest width / height (pixels) of an image or GIF frame a picture or EBB monitor loads from a URL. Client side."
+  ,"rtm.config.autoRestoreSameName.tooltip": "Converted old worlds: another mod's placeholder block / item whose old id now exists as a block / item of the same id (without extra data) becomes it. Mappings in config/rtm_legacy_mappings/ always apply. Server side, takes effect at once."
 }

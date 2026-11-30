@@ -59,9 +59,11 @@ public abstract class WorldOpenFlowsMixin {
         Component title = Component.translatableWithFallback("rtm.legacyWorld.backupQuestion",
                 "Convert this old RealTrainMod world?").withStyle(s -> s.withColor(0xDF2020));
         Component text = Component.translatableWithFallback("rtm.legacyWorld.backupWarning",
-                "This world was saved by %s. RTM rails, signals, installed objects and trains are converted to 1.20.1 "
-                        + "when their chunks load; blocks, tile entities and entities of other mods are removed. "
-                        + "This cannot be undone: make a backup first.", w.describe());
+                "This world was saved by %s. RTM content is converted to the 1.20.1 format when its chunks load, and "
+                        + "UpToDate blocks and items become their vanilla equivalents. Blocks, items, tile entities and entities of "
+                        + "every other mod are not deleted: they are kept as placeholders with their original data and can be "
+                        + "restored later through restore mappings or the same-name restore option. Converted chunks cannot be "
+                        + "turned back into the old format: make a backup first.", w.describe());
         this.minecraft.setScreen(new BackupConfirmScreen(lastScreen, (backup, eraseCache) -> {
             if (backup) {
                 EditWorldScreen.makeBackupAndShowToast(this.levelSource, levelName);

@@ -4,6 +4,7 @@
  *  *
  *  * Original code (c) 2020 anatawa12 and other contributors.
  *  * Modifications (c) 2026 Applepie.
+ *  * Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): ported to Minecraft 1.20.1 (Fabric / Forge).
  *  *
  *  * This file is part of AppleExtended, which is a derivative work of fixRTM.
  *  * Both are licensed under the GNU Lesser General Public License version 3.
@@ -76,6 +77,14 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
      */
     private boolean scriptRawGl;
 
+    /** port (perf): the script calls OpenGL past the GL11 emulation (see scriptRawGl) */
+    public boolean scriptUsesRawGl() {
+        return this.scriptRawGl;
+    }
+
+    /** port (perf, tw.com.c_trec.rtmr.render.RailScriptThrottle): set when a callScript call threw (reported, fallback returned) */
+    protected boolean scriptFailed;
+
     public ScriptEngine getScript() {
         return this.script;
     }
@@ -108,6 +117,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
             return r != null ? r : fallback;
         } catch (Throwable e) {
             if (e instanceof VirtualMachineError vme && !(e instanceof StackOverflowError)) throw vme;
+            this.scriptFailed = true;
             if (gl != null) tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.restore(gl);
             ScriptUtil.reportError(this.modelSet != null ? this.modelSet.getConfig().getName() : String.valueOf(this.script), func, e);
             return fallback;

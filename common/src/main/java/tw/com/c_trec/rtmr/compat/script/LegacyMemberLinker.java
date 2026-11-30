@@ -136,21 +136,21 @@ public final class LegacyMemberLinker implements GuardingDynamicLinker {
 
 
     /** RTM classes extend MC classes (EntityTrainBase extends Entity ...): inherited members need the index too */
-    private static boolean isMinecraftSubclass(Class<?> c) {
+    static boolean isMinecraftSubclass(Class<?> c) {
         for (Class<?> s = c.getSuperclass(); s != null; s = s.getSuperclass()) {
             if (MojmapIndex.isMinecraftClass(s)) return true;
         }
         return false;
     }
 
-    private static LegacyMembers.Field mojmapField(Class<?> cls, String name) {
+    static LegacyMembers.Field mojmapField(Class<?> cls, String name) {
         java.lang.reflect.Field fl = MojmapIndex.field(cls, name);
         if (fl == null || java.lang.reflect.Modifier.isStatic(fl.getModifiers())) return null;
         boolean ro = java.lang.reflect.Modifier.isFinal(fl.getModifiers());
         return new LegacyMembers.Field(o -> ReflectiveCall.get(fl, o), ro ? null : (o, v) -> ReflectiveCall.set(fl, o, v));
     }
 
-    private static LegacyMembers.Method mojmapMethod(Class<?> cls, String name) {
+    static LegacyMembers.Method mojmapMethod(Class<?> cls, String name) {
         java.lang.reflect.Method[] ms = MojmapIndex.methods(cls, name, false);
         return ms.length == 0 ? null : new LegacyMembers.Method((o, a) -> ReflectiveCall.invoke(ms, o, a));
     }
@@ -163,7 +163,9 @@ public final class LegacyMemberLinker implements GuardingDynamicLinker {
     }
 
     private static Object staticGet(Supplier<Object> s, Object ignoredStaticClass) {
-        return s.get();
+        // a value per reading script (PackPersona): the call site may be shared by scripts (fixRTM's Nashorn runtime
+        // runs one compiled script in many globals), so the global is asked on every read, not at link time
+        return s instanceof LegacyMembers.ScriptStatic ss ? ss.get(PackPersona.nashornGlobal()) : s.get();
     }
 
     private static Object bind(LegacyMembers.Method m, Object self) {

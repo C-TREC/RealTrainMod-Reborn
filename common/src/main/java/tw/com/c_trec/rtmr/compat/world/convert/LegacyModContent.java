@@ -27,9 +27,10 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Known blocks / items of other mods in old worlds -> 1.20.4 content, applied by the world conversion before its
- * fallback (other mods' content becomes a placeholder that keeps the original data, see
- * {@link LegacyPlaceholderStore}, or is removed for mods listed by {@link #remove}: chisel, asphaltmod). Keys are the registry names as the world's Forge id table has them
+ * UpToDateMod blocks / items in old worlds -> vanilla 1.20 content (user decision 2026-11-30: the only other mod
+ * converted to vanilla content), applied by the world conversion before its fallback: every other mod's content
+ * becomes a placeholder that keeps the original data ({@link LegacyPlaceholderStore}, {@link LegacyPlaceholders};
+ * restorable later with {@link LegacyMappings}). Nothing is removed. Keys are the registry names as the world's Forge id table has them
  * ({@code "uptodate:stone"}) plus the block metadata / item damage; {@link #ANY} matches every value not listed
  * separately.
  * <p>
@@ -55,8 +56,6 @@ public final class LegacyModContent {
     private static final Map<String, Map<Integer, String>> ITEMS = new HashMap<>();
     /** legacy tile entity id -> {1.7.10 vanilla stand-in id, 1.12 vanilla stand-in id, 1.20.4 block entity id} */
     private static final Map<String, String[]> TILES = new HashMap<>();
-    /** mods (namespace) or single names whose unmapped blocks / items are removed instead of kept as placeholders */
-    private static final java.util.Set<String> REMOVED = new java.util.HashSet<>();
     private static final java.util.Set<String> TILE_BLOCKS = new java.util.HashSet<>();
     private static final Map<String, Target> PARSED = new ConcurrentHashMap<>();
     private static final Target INVALID = new Target(null, -1, -1, null);
@@ -100,12 +99,10 @@ public final class LegacyModContent {
     // ================================================================== table
 
     private static void register() {
+        // user decision 2026-11-30: only UpToDate is converted to vanilla content; every other mod's block / item / tile
+        // entity / entity becomes a placeholder keeping the original data (chisel and asphaltmod were removed before)
         upToDate();
-        // too many blocks to keep as placeholders (tc: 40 million chisel blocks, zz: 20 million asphalt; user decision
-        // 2026-11-11): removed like before. Every other mod not mapped here becomes a placeholder.
-        remove("chisel");
-        remove("asphaltmod");
-        loadFile(dev.architectury.platform.Platform.getConfigFolder().resolve(FILE_NAME));
+        ignoreOldFile(dev.architectury.platform.Platform.getConfigFolder().resolve(FILE_NAME));
     }
 
     /** vanilla wool / dye order (UpToDate ColorUtil.metaToString: 0 white ... 15 black) */
@@ -283,80 +280,38 @@ public final class LegacyModContent {
         item(name, meta, "@block");
     }
 
-    // ================================================================== file
-
-    /** optional extra entries (server / instance config), same meaning as the table */
-    public static final String FILE_NAME = "rtm_legacy_mod_content.txt";
+    // ================================================================== file (no longer used)
 
     /**
-     * Lines {@code block <legacy name> <meta|*> <target>}, {@code item <legacy name> <damage|*> <1.20.4 item id>} and
-     * {@code remove / keep <namespace or name>} (unmapped content removed / kept as placeholders); a line starting with {@code #}, or {@code " #"} followed by a non-digit, is a comment.
+     * the optional extra-entries file of earlier versions (block / item mappings of other mods, remove / keep lines);
+     * since 2026-11-30 only UpToDate is mapped and nothing is removed, so an existing file is ignored (one log line)
      */
-    static void loadFile(java.nio.file.Path file) {
-        if (!java.nio.file.Files.isRegularFile(file)) return;
-        int n = 0;
-        try {
-            for (String line : java.nio.file.Files.readAllLines(file, java.nio.charset.StandardCharsets.UTF_8)) {
-                String l = line.trim();
-                if (l.startsWith("#")) continue;
-                int hash = l.indexOf(" #");
-                if (hash >= 0 && !l.substring(hash + 2).matches("\\d.*")) l = l.substring(0, hash).trim();
-                if (l.isEmpty()) continue;
-                String[] p = l.split("\\s+", 4);
-                if (p.length == 2 && (p[0].equals("remove") || p[0].equals("keep"))) {
-                    if (p[0].equals("remove")) remove(p[1]);
-                    else REMOVED.remove(p[1]);
-                    n++;
-                    continue;
-                }
-                if (p.length != 4 || !(p[0].equals("block") || p[0].equals("item"))) {
-                    RTMCore.LOGGER.error("[RTM world conversion] {}: cannot read line '{}'", file.getFileName(), line);
-                    continue;
-                }
-                int meta = p[2].equals("*") ? ANY : Integer.parseInt(p[2]);
-                if (p[0].equals("block")) block(p[1], meta, p[3]);
-                else item(p[1], meta, p[3]);
-                n++;
-            }
-        } catch (java.io.IOException | NumberFormatException e) {
-            RTMCore.LOGGER.error("[RTM world conversion] cannot read {}", file, e);
+    public static final String FILE_NAME = "rtm_legacy_mod_content.txt";
+
+    static void ignoreOldFile(java.nio.file.Path file) {
+        if (java.nio.file.Files.isRegularFile(file)) {
+            RTMCore.LOGGER.info("[RTM world conversion] {} is no longer used (only UpToDate blocks / items become vanilla ones; every other mod's"
+                    + " content is kept as placeholders, restorable with config/rtm_legacy_mappings): ignored", file);
         }
-        RTMCore.LOGGER.info("[RTM world conversion] {} other-mod mappings from {}", n, file);
     }
 
-    // ================================================================== API
+    // ================================================================== table entries
 
     /** {@code meta} = 0..15 or {@link #ANY} */
-    public static void block(String legacyName, int meta, String target) {
+    private static void block(String legacyName, int meta, String target) {
         BLOCKS.computeIfAbsent(legacyName, k -> new HashMap<>()).put(meta, target);
     }
 
     /** {@code damage} = item damage or {@link #ANY} */
-    public static void item(String legacyName, int damage, String itemId) {
+    private static void item(String legacyName, int damage, String itemId) {
         ITEMS.computeIfAbsent(legacyName, k -> new HashMap<>()).put(damage, itemId);
-    }
-
-    /**
-     * Unmapped blocks / items of a mod ({@code "chisel"}) or of one registry name ({@code "chisel:marble"}) are removed
-     * (air / no item) instead of being kept as placeholders.
-     */
-    public static void remove(String namespaceOrName) {
-        REMOVED.add(namespaceOrName);
-    }
-
-    /** whether an unmapped block / item of this registry name is removed rather than kept as a placeholder */
-    public static boolean isRemoved(String legacyName) {
-        if (legacyName == null) return false;
-        if (REMOVED.contains(legacyName)) return true;
-        int c = legacyName.indexOf(':');
-        return c > 0 && REMOVED.contains(legacyName.substring(0, c));
     }
 
     /**
      * Another mod's tile entity that belongs to a mapped block: renamed to a vanilla tile entity (1.7.10 / 1.12 id)
      * so that vanilla upgrades its contents, then given its 1.20.4 block entity id.
      */
-    public static void blockEntity(String legacyBlock, String legacyId, String vanilla1710, String vanilla1122, String target) {
+    private static void blockEntity(String legacyBlock, String legacyId, String vanilla1710, String vanilla1122, String target) {
         TILES.put(legacyId, new String[]{vanilla1710, vanilla1122, target});
         TILE_BLOCKS.add(legacyBlock);
     }
@@ -374,6 +329,11 @@ public final class LegacyModContent {
     /** every block name / meta key of the table (dev checks) */
     static Map<String, Map<Integer, String>> blockTable() {
         return BLOCKS;
+    }
+
+    /** every item name / damage key of the table (dev checks) */
+    static Map<String, Map<Integer, String>> itemTable() {
+        return ITEMS;
     }
 
     /** the target of an other-mod block, or null when it is not mapped (or the target does not parse) */

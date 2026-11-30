@@ -2,6 +2,19 @@
 // them as before, but left out of the release jars (fabric/forge shadowJar). The game code only reaches them by name
 // (tw.com.c_trec.rtmr.devtest.DevHooks); after the jar is built every class in it is checked to name none of them, so a
 // direct reference that would fail without the dev classes fails the build instead.
+//
+// The dev code is optional: it lives in a separate private repository and is checked out into this tree (common/src/dev,
+// gradle/rtm-devruns.gradle, the loaders' devtest mixins and rtm*.devtest.mixins.json). Without it the release jars
+// are built the same way (minus the dev-chain mixins) and runClient / runServer are plain runs in run/.
+
+def devRuns = rootProject.file('gradle/rtm-devruns.gradle')
+if (devRuns.isFile()) {
+	// dev runs: run directory, -Prtm... self tests, self-test chain (rtmClientRun / rtmServerRun)
+	apply from: devRuns
+} else {
+	ext.rtmClientRun = { run -> run.runDir '../run' }
+	ext.rtmServerRun = { run -> run.runDir '../run' }
+}
 
 def devRoot = rootProject.file('common/src/dev')
 
@@ -27,7 +40,9 @@ def devClassNames = { ->
 
 ext.rtmExcludeDevClasses = { task ->
 	Set<String> names = devClassNames()
-	task.inputs.dir(devRoot).withPropertyName('rtmDevSources').optional()
+	if (devRoot.isDirectory()) {
+		task.inputs.dir(devRoot).withPropertyName('rtmDevSources').optional()
+	}
 	task.exclude { el ->
 		String p = el.path
 		if (el.directory || !p.endsWith('.class')) return false

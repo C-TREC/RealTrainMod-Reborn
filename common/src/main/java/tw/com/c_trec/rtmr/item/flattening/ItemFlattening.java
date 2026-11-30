@@ -39,7 +39,7 @@ import java.util.function.Supplier;
  * The table is strings only (old id + meta -> new id), so it can convert stacks read before the items are registered
  * (hotbar.nbt); the items are bound when RTM registers them.
  * <p>User decisions (docs/ItemFlattening.md section 10): installed objects get ids of their own (the hidden block items
- * of the placed blocks stay as they are); the 9 old non-block ids stay registered as hidden legacy items that turn into
+ * of the placed blocks stay as they are); the 8 old non-block ids stay registered as hidden legacy items that turn into
  * the new item in an inventory; the 5 block items keep their id for meta 0; an unknown meta becomes the kind the code
  * treated it as, or {@code rtm:legacy_placeholder} when it did nothing.
  */
@@ -241,7 +241,7 @@ public final class ItemFlattening {
         }
     }
 
-    /** the hidden safety-net items under the 9 old non-block ids (user decision Q2): not in a creative tab */
+    /** the hidden safety-net items under the 8 old non-block ids (user decision Q2): not in a creative tab */
     public static void registerLegacyItems() {
         for (Map.Entry<String, Family> e : BY_PATH.entrySet()) {
             Family f = e.getValue();

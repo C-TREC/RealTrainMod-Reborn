@@ -1,10 +1,12 @@
 /// Copyright (c) 2020 anatawa12 and other contributors
+/// Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): ported to Minecraft 1.20.1 (Fabric / Forge).
 /// This file is part of fixRTM, released under GNU LGPL v3 with few exceptions
 /// See LICENSE at https://github.com/fixrtm/fixRTM for more details
 
 package com.anatawa12.fixRtm.scripting.sai
 
 import com.anatawa12.sai.Function
+import com.anatawa12.sai.Scriptable
 import com.anatawa12.sai.ScriptableObject
 import java.io.Reader
 import javax.script.*
@@ -49,11 +51,14 @@ class FIXSaiScriptEngine : ScriptEngine, Invocable {
     }
 
     override fun put(key: String, value: Any?) {
-        scope.put(key, scope, value)
+        // port: wrapped like every Java value a script gets (SaiCompat wrap factory)
+        usingContext { cx -> scope.put(key, scope, cx.wrapFactory.wrap(cx, scope, value, null)) }
     }
 
-    override fun get(key: String): Any? {
-        return scope[key]
+    // port: values as Nashorn's engine returns them (undefined -> null, JS strings -> String, wrapped Java objects
+    //  unwrapped; SaiCompat.toJavaResult); 1.12 returned sai's own values (ConsString, Undefined, NativeJavaObject)
+    override fun get(key: String): Any? = usingContext {
+        tw.com.c_trec.rtmr.compat.script.SaiCompat.toJavaResult(ScriptableObject.getProperty(scope, key).takeIf { it != Scriptable.NOT_FOUND })
     }
 
     override fun getFactory(): ScriptEngineFactory {
@@ -72,13 +77,16 @@ class FIXSaiScriptEngine : ScriptEngine, Invocable {
         TODO("Not yet implemented")
     }
 
-    override fun invokeFunction(name: String?, vararg args: Any?): Any {
-        val func = (scope[name] as? Function) ?: throw ScriptException("$name is not function")
+    override fun invokeFunction(name: String?, vararg args: Any?): Any? {
         usingContext { ctx ->
-            ctx.wrapFactory.isJavaPrimitiveWrap = false
-            return func.call(ctx, func.parentScope, null, args
-                .map { ctx.wrapFactory.wrap(ctx, scope, it, null) }
-                .toTypedArray())
+            // port: the function looked up through the scope chain (1.12: own properties only) like Nashorn's global
+            val func = (ScriptableObject.getProperty(scope, name) as? Function)
+                ?: throw NoSuchMethodException("No such function $name")
+            // port: the Java primitive wrapping is the context's (SaiCompat.WRAP_FACTORY, never wrapped); 1.12 switched
+            //  the shared wrap factory here. `this` is the script's global like a Nashorn invokeFunction (1.12: null).
+            val wrapped = arrayOfNulls<Any>(args.size)
+            for (i in args.indices) wrapped[i] = ctx.wrapFactory.wrap(ctx, scope, args[i], null)
+            return tw.com.c_trec.rtmr.compat.script.SaiCompat.toJavaResult(func.call(ctx, scope, scope, wrapped))
         }
     }
 

@@ -21,8 +21,8 @@ configurations {
 	developmentFabric.extendsFrom common
 }
 
-// dev runs (run directory, -Prtm... self tests, chain): gradle/rtm-devruns.gradle, shared with forge/
-apply from: rootProject.file('gradle/rtm-devruns.gradle')
+// dev runs (run directory, -Prtm... self tests, chain; plain runs in run/ without the optional dev code) and the dev
+// class exclusion: gradle/rtm-devclasses.gradle, shared with forge/
 apply from: rootProject.file('gradle/rtm-devclasses.gradle')
 
 loom {
@@ -48,8 +48,8 @@ dependencies {
 	// jar-in-jar script runtimes (see common/build.gradle)
 	implementation project(path: ":rtm-nashorn", configuration: "shadowRuntimeElements")
 	include project(path: ":rtm-nashorn", configuration: "shadowRuntimeElements")
-	implementation "com.anatawa12.sai:sai:0.0.2"
-	include "com.anatawa12.sai:sai:0.0.2"
+	implementation project(path: ":rtm-sai", configuration: "shadowRuntimeElements")
+	include project(path: ":rtm-sai", configuration: "shadowRuntimeElements")
 
 	// KaizPatchX config screen in Mod Menu (compile-only, the "modmenu" entrypoint is only loaded with Mod Menu).
 	// transitive = false: Mod Menu's own fabric-api module deps made Loom drop Fabric API's transitive access wideners
@@ -60,10 +60,17 @@ dependencies {
 
 processResources {
 	def version = project.version
+	// the dev-chain mixin config (tw.com.c_trec.rtmr.fabric.devtest, optional dev code) is named in fabric.mod.json only
+	// when it is checked out
+	def devMixins = file('src/main/resources/rtm.devtest.mixins.json').isFile()
 	inputs.property 'version', version
+	inputs.property 'devMixins', devMixins
 
 	filesMatching('fabric.mod.json') {
 		expand 'version': version
+		if (devMixins) {
+			filter { it.replace('"rtm.fabric.mixins.json"]', '"rtm.devtest.mixins.json", "rtm.fabric.mixins.json"]') }
+		}
 	}
 }
 
