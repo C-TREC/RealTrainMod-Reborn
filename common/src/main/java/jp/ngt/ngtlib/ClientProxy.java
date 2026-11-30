@@ -55,6 +55,8 @@ public class ClientProxy extends CommonProxy {
 		}*/
 
         jp.ngt.ngtlib.event.NGTEventHandlerClient.INSTANCE.register();
+        // port: block entities in an NGTWorld get a Level view of it (1.12: the NGTWorld was their World)
+        jp.ngt.ngtlib.world.NGTWorld.clientLevelView = tw.com.c_trec.rtmr.ngtlib.world.FakeWorldClientLevel::create;
     }
 
     @Override

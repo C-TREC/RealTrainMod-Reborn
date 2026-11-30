@@ -88,7 +88,7 @@ import java.util.function.Predicate;
  * port: 1.12 NGTWorld extended World (fake save handler / provider / profiler). A 1.20 Level cannot be created
  * without a server or a client connection, so this is a {@link LevelAccessor} (what the block renderer, block shape
  * updates and fluids read) with the 1.12 NGTWorld behaviour: blocks from the NGTObject (air outside), the 1.12
- * light rules ({@link #getBrightness}: 15 everywhere when {@code posY < 0}, i.e. models and scripts), biome ocean,
+ * light rules ({@link #getBrightness}: 15 everywhere without a world position ({@link #noWorldPos}: models and scripts), biome ocean,
  * block writes go into the NGTObject, no entities in AABB, no chunks. Calls that need a real world (light engine,
  * registries, world border, level data) use the wrapped {@link #world}.
  * <p>
@@ -102,6 +102,14 @@ public class NGTWorld implements LevelAccessor, IBlockAccessNGT {
      * 明るさの取得に使用
      */
     public final int posX, posY, posZ;
+    /**
+     * 1.12 {@code posY < 0}: the fake world has no position in the real world (the 2-argument constructor passes y -1:
+     * models, items, scripts), so every block is lit 15 / 15. 1.12 worlds started at y 0, so a world position never
+     * had a negative y; a 1.20 world goes down to its minimum build height (-64 in the overworld), where a placed
+     * miniature / moving machine (MCTEWorld / NGTWorld at the block) was taken for a model and drawn at full
+     * brightness, day and night. port: "below the bottom of the world" instead of "below 0".
+     */
+    private final boolean noWorldPos;
     private List<BlockEntity> renderTileEntities = new ArrayList<BlockEntity>();
     private final List<Entity> loadedEntityList = new ArrayList<>();
     public boolean tileEntityLoaded;
@@ -114,15 +122,20 @@ public class NGTWorld implements LevelAccessor, IBlockAccessNGT {
     private final RandomSource random = RandomSource.create();
 
     public NGTWorld(Level par1, NGTObject par2) {
-        this(par1, par2, 0, -1, 0);
+        this(par1, par2, 0, -1, 0, true);
     }
 
     public NGTWorld(Level par1, NGTObject par2, int x2, int y2, int z2) {
+        this(par1, par2, x2, y2, z2, y2 < (par1 != null ? par1.getMinBuildHeight() : 0));
+    }
+
+    private NGTWorld(Level par1, NGTObject par2, int x2, int y2, int z2, boolean noWorldPos) {
         this.world = par1;
         this.blockObject = par2;
         this.posX = x2;
         this.posY = y2;
         this.posZ = z2;
+        this.noWorldPos = noWorldPos;
         this.loadTileEntity();
         this.loadEntity();
     }
@@ -191,16 +204,35 @@ public class NGTWorld implements LevelAccessor, IBlockAccessNGT {
         return this.getBlockState(pos).getFluidState();
     }
 
-    /** the level of the block entities created here (1.12: this world); the wrapped world (MCTEWorld: its ServerLevel view) */
+    /**
+     * client: makes the Level view of an NGTWorld (tw.com.c_trec.rtmr.ngtlib.world.FakeWorldClientLevel#create, set by the
+     * client init so that this common class never names the client class); returns null when it cannot
+     */
+    public static java.util.function.Function<NGTWorld, Level> clientLevelView;
+    private Level levelView;
+    private boolean levelViewTried;
+
+    /**
+     * the level of the block entities created here (1.12: this world). Client: a Level view of this world (see
+     * FakeWorldClientLevel; port, user decision 2026-12-01: the renderers of block entities inside a miniature / NGTO
+     * read the fake world, as in 1.12); otherwise, or when the view cannot be made, the wrapped world (MCTEWorld on the
+     * server: its ServerLevel view).
+     */
     protected Level getTileEntityLevel() {
-        return this.world;
+        if (!this.levelViewTried) {
+            this.levelViewTried = true;
+            if (this.world != null && this.world.isClientSide && clientLevelView != null) {
+                this.levelView = clientLevelView.apply(this);
+            }
+        }
+        return this.levelView != null ? this.levelView : this.world;
     }
 
     /**
      * 1.12 getTileEntity: created once per position from the stored NBT (1.12 TileEntity#readFromNBT). port: vanilla
      * block entity NBT is upgraded with the vanilla data fixer first (1.12 ids "minecraft:x" from data version 1343,
      * 1.7.10 ids "Chest" from 99); NGT/RTM tile entities read their 1.12 NBT as-is. The level of the block entity is
-     * the wrapped world (1.12: this NGTWorld, which is no Level here).
+     * {@link #getTileEntityLevel()} (1.12: this NGTWorld, which is no Level here).
      */
     @Override
     public BlockEntity getBlockEntity(BlockPos pos) {
@@ -331,7 +363,7 @@ public class NGTWorld implements LevelAccessor, IBlockAccessNGT {
             blockLight = defaultValue;
         }
 
-        if (this.posY < 0) {
+        if (this.noWorldPos) { // 1.12: this.posY < 0
             skyLight = blockLight = 15;
         } else {
             // port: 1.12 read the world light before the posY check (also for models, posY = -1); same result

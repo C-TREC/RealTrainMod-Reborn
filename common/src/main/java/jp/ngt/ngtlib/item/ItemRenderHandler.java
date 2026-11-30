@@ -50,7 +50,7 @@ public class ItemRenderHandler {
         if (renderer == null) {
             return;
         }
-        LegacyGL.begin(matrices.last().pose());
+        LegacyGL.begin(matrices.last().pose(), matrices.last().normal());
         // port: the item's GL state stays with the item (an item drawn inside a GUI section would otherwise leave the
         // lightmap on in the GUI's state)
         LegacyGL.pushAttrib();

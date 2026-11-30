@@ -84,6 +84,43 @@ final class LegacyBlockMappings {
         // keeps the metadata of a promoted rail base with it: (getStateId(state) >>> 12) & 15) and its inverse
         staticMethod(Block.class, a -> stateId((BlockState) a[0]), "func_176210_f", "getStateId");
         staticMethod(Block.class, a -> stateById(i(a[0])), "func_176220_d", "getStateById");
+
+        // NGTO Builder 2 (lib_RotatableBlockObject / lib_BlockBuilder, v1 Prop): the metadata of these blocks is turned
+        // or completed (door / double plant upper half) when an NGTO is rotated or placed, chosen by instanceof. Without
+        // the names every rotation / placement threw "instanceof must be called with a ... object". The 1.20 classes
+        // hold exactly the blocks of the 1.12 classes (plus later variants); 1.12 BlockLog is a marker (logs are
+        // RotatedPillarBlock in 1.20, as hay / quartz / purpur pillars), see LegacyInstanceof.
+        LegacyClassAliases.register("net.minecraft.block.BlockStairs", () -> net.minecraft.world.level.block.StairBlock.class);
+        LegacyClassAliases.register("net.minecraft.block.BlockDoor", () -> net.minecraft.world.level.block.DoorBlock.class);
+        LegacyClassAliases.register("net.minecraft.block.BlockFenceGate", () -> net.minecraft.world.level.block.FenceGateBlock.class);
+        LegacyClassAliases.register("net.minecraft.block.BlockLadder", () -> net.minecraft.world.level.block.LadderBlock.class);
+        LegacyClassAliases.register("net.minecraft.block.BlockButton", () -> net.minecraft.world.level.block.ButtonBlock.class);
+        LegacyClassAliases.register("net.minecraft.block.BlockDoublePlant", () -> net.minecraft.world.level.block.DoublePlantBlock.class);
+        LegacyClassAliases.register("net.minecraft.block.BlockLog", () -> LegacyInstanceof.BlockLog.class);
+
+        // Forge 1.12 Block#isLeaves(state, world, pos): state.getMaterial() == Material.LEAVES (NGTO Builder 2 snowfall
+        // brush); 1.20 has no materials, the leaves tag holds the same blocks
+        LegacyMembers.Invoker<Object> isLeaves = (b, a) -> ((BlockState) a[0]).is(net.minecraft.tags.BlockTags.LEAVES);
+        method(LegacyBlock.class, isLeaves::invoke, "isLeaves");
+        method(Block.class, isLeaves::invoke, "isLeaves");
+        // 1.12 Block#canPlaceBlockAt(world, pos) (NGTO Builder 2 snowfall: Blocks.snow_layer.canPlaceBlockAt): the block's
+        // own placement test (1.12 overrides: snow / flowers / torches ... check the block below; the default checks that
+        // the block at pos is replaceable) = 1.20 canSurvive + the replaceable check of the default
+        method(LegacyBlock.class, (b, a) -> canPlace(b.getDefaultState(), a), "func_176196_c", "canPlaceBlockAt");
+        method(Block.class, (b, a) -> canPlace(b.defaultBlockState(), a), "func_176196_c", "canPlaceBlockAt");
+
+        // ngtlib BlockUtil.getBlock from a script: the same block object as World.getBlock / IBlockState.getBlock and
+        // Blocks.xxx (a LegacyBlock for vanilla blocks), so 1.12 comparisons like getBlock(..) === Blocks.air hold
+        // (NGTO Builder: snowfall ground search, "air only" placement, BlockSet of the world)
+        staticMethod(jp.ngt.ngtlib.block.BlockUtil.class, a -> LegacyBlocks.legacyBlockOrModern(
+                a.length == 2 ? ((net.minecraft.world.level.BlockGetter) a[0]).getBlockState((BlockPos) a[1])
+                        : ((net.minecraft.world.level.BlockGetter) a[0]).getBlockState(new BlockPos(i(a[1]), i(a[2]), i(a[3])))), "getBlock");
+    }
+
+    private static boolean canPlace(BlockState state, Object[] a) {
+        Level level = (Level) a[0];
+        BlockPos pos = (BlockPos) a[1];
+        return level.getBlockState(pos).canBeReplaced() && state.canSurvive(level, pos);
     }
 
     /**

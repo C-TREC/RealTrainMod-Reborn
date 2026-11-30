@@ -25,6 +25,7 @@ import jp.ngt.ngtlib.renderer.GLObject;
 import jp.ngt.ngtlib.renderer.NGTObjectRenderer;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyBlockRenderer;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.MinecraftForgeClient;
 import jp.ngt.ngtlib.util.NGTUtil;
 import jp.ngt.ngtlib.util.NGTUtilClient;
@@ -77,17 +78,7 @@ public class RenderItemMiniature implements RtmClientPlatform.DynamicItemRendere
         if (mode == ItemDisplayContext.HEAD) {
             ++HEAD_RENDERS;
         }
-        if (!stack.hasTag()) {
-            //MissingModel代わり (1.12 renderBlockBrightness(STONE) at y -0.425 in the renderItem(stack) frame)
-            matrices.pushPose();
-            matrices.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180.0F));
-            matrices.translate(-0.5F, -0.425F, -0.5F);
-            Minecraft.getInstance().getBlockRenderer().renderSingleBlock(Blocks.STONE.defaultBlockState(), matrices, vertexConsumers, light, overlay);
-            matrices.popPose();
-            return;
-        }
-
-        LegacyGL.begin(matrices.last().pose());
+        LegacyGL.begin(matrices.last().pose(), matrices.last().normal());
         try {
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glEnable(GL11.GL_DEPTH_TEST);
@@ -119,7 +110,16 @@ public class RenderItemMiniature implements RtmClientPlatform.DynamicItemRendere
      */
     public void renderItem(ItemStack item, int renderType) {
         if (!item.hasTag()) {
-            // port: drawn in render() (the missing-model stone block needs the 1.20 block renderer)
+            //MissingModel代わり
+            // 1.12 BlockRendererDispatcher#renderBlockBrightness(STONE, player brightness): LegacyBlockRenderer draws it
+            // as 1.12 BlockModelRenderer#renderModelBrightness did, including its rotate(90, Y). (The port drew it with
+            // the 1.20 block renderer without that rotation: the cube sat 0.5 off on x and z, i.e. down-right of the
+            // slot centre in the GUI and off in every other display context.)
+            GL11.glPushMatrix();
+            GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+            GL11.glTranslatef(0.0F, -0.425F, 0.0F);//-0.5
+            LegacyBlockRenderer.renderBlockBrightness(Blocks.STONE.defaultBlockState(), playerBrightness());
+            GL11.glPopMatrix();
             return;
         }
 
@@ -160,6 +160,23 @@ public class RenderItemMiniature implements RtmClientPlatform.DynamicItemRendere
         GLHelper.setLightmapMaxBrightness();
         GL11.glPopAttrib();
         GL11.glPopMatrix();
+    }
+
+    /**
+     * 1.12 {@code mc.player.getBrightness()} (Entity#getBrightness: World#getLightBrightness at the eye position, 0 when
+     * that block is not loaded); 1.0 without a player (1.12 would have thrown)
+     */
+    private static float playerBrightness() {
+        net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return 1.0F;
+        }
+        net.minecraft.world.level.Level world = player.level();
+        net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.containing(player.getX(), player.getEyeY(), player.getZ());
+        if (!world.hasChunkAt(pos)) {
+            return 0.0F;
+        }
+        return net.minecraft.client.renderer.LightTexture.getBrightness(world.dimensionType(), world.getMaxLocalRawBrightness(pos));
     }
 
     private void renderWithProp(RenderProp prop, int pass) {
@@ -221,12 +238,12 @@ public class RenderItemMiniature implements RtmClientPlatform.DynamicItemRendere
      */
     public void renderWorn(net.minecraft.world.entity.LivingEntity living, boolean mob, PoseStack poseStack, int packedLight) {
         ItemStack chest = living.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
-        if (chest.isEmpty() || chest.getItem() != MCTE.itemMiniature || !chest.hasTag()) {
+        if (chest.isEmpty() || chest.getItem() != MCTE.itemMiniature) { // 1.12: a miniature without NBT is drawn as the missing-model stone too
             return;
         }
 
         ++WORN_RENDERS;
-        LegacyGL.begin(poseStack.last().pose());
+        LegacyGL.begin(poseStack.last().pose(), poseStack.last().normal());
         try {
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glEnable(GL11.GL_DEPTH_TEST);
