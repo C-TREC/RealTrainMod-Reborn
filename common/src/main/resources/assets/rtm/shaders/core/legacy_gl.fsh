@@ -65,5 +65,6 @@ void main() {
                          mix(texelFetch(Sampler2, ivec2(i0.x, i1.y), 0), texelFetch(Sampler2, i1, 0), t.x), t.y);
     }
     color *= lightColor;
-    fragColor = linear_fog(color, vertexDistance, FogStart, FogEnd, FogColor);
+    // bit6: GL_FOG disabled by the 1.12 code
+    fragColor = (LegacyFlags & 64) != 0 ? color : linear_fog(color, vertexDistance, FogStart, FogEnd, FogColor);
 }

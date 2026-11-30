@@ -38,7 +38,7 @@ public final class LegacyVanillaBridge {
         Matrix4f mv = LegacyGL.modelView();
         PoseStack poseStack = new PoseStack();
         poseStack.last().pose().set(mv);
-        poseStack.last().normal().set(mv.normal(new Matrix3f()));
+        poseStack.last().normal().set(LegacyGL.normalMatrix(mv, new Matrix3f()));
         return poseStack;
     }
 

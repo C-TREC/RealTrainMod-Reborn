@@ -3216,3 +3216,107 @@ SRBX 在 RTMR 走 AppleExtended 路徑（不給 SRBX KaizPatchX 人格）。在 
   - 自撞地圖（1.7.10，伺服器世界的 6 個 region 副本）6,673 區塊：UpToDate 28,539,572 個方塊照舊轉成原版（木桶方塊實體 27 個照舊經替身轉換）、asphaltmod 629,993 個成為佔位（以前刪除），佔位 640,543＝儲存區，0 不符；其他模組方塊實體全部隨佔位保存。
 - `-PrtmLegacyrestoretest`（兩次，新世界）：26 PASS／20 FAIL——FAIL 全部是需要 Eki Mod 的項目（沒有 1.20.1 版的 Eki Mod／Eki Lib 可放進 run/mods，現有的是 1.20.4 版）；資料包對照、設定檔對照＋`/rtm legacy reload`、同名選項即時切換、未對照者保留、掃描、指令補全全部 PASS。
 - `:fabric:build :forge:build` 成功。
+
+## SuperRailBuilder3／SuperRailBuilderX／NGTO Builder 實際操作檢查（2026-12-01）
+使用者要求檢查這三個以腳本為主的工具包。以前只測過「生成、騎乘、下車」與幾個 API 缺口，實際建軌、放置從沒有跑過；這次像玩家一樣把每個工具用一遍。
+
+### 測試方法
+- 包：SuperRailBuilder3_v1.5、SuperRailBuilderX-v1.1.0-nosplit（RTMR 走 AppleExtended 路徑）、NGTOBuilder2.3.1、NGTO Builder_v1.12（只載入這 4 個）。
+- 新的 entitytest 段落 `srb3`／`srbx`／`ngto`（`-PrtmEntitytest -PrtmEntitytestOnly=srb3,srbx,ngto`；沒有該包時整段略過）：從物品放置工具車、右鍵成為主機（工具跟著玩家），
+  以模擬的 LWJGL2 鍵盤／滑鼠（新的 `Keyboard.setSimulatedKey`，與既有的 `Mouse.setSimulatedButton` 同樣只給腳本輪詢）與準星對準世界上的點操作；
+  檢查伺服器腳本寫回 DataMap 的 `...Result`（SRBX 每個請求）、世界上的軌道核心（AppleExtended 自動分段的 section core 以邏輯軌道計）、方塊數、方塊朝向、絕緣子數；
+  截圖 docs/entitytest_srb3_*.png／srbx_*.png／ngto1_*.png／ngto2_*.png。NGTO 段落在 y=64（工具以 1.12 的世界高度從 y=255 往下找地面，負的 y 找不到）。
+- SRB3：直線（兩點＋Enter）、經過中點的曲線、從既有軌道端點延伸、Ctrl＋右鍵分割、從選取的軌道做分岐、Delete 刪除、I（軌道下放方塊）、Q 結束。
+- SRBX：レール生成A（直線、Ctrl+Z、從軌道端點接出的曲線）、Tab 工具輪（打開、方向鍵選下一個、放開 Tab 切換成レール生成B）、レール生成B（長度、Enter、Ctrl+Z）、
+  複線コピー、線路分割、レール移動、カント整形、分岐生成、組ホーム（都含 Ctrl+Z）、渡り線生成。
+- NGTO Builder 2：ライン設置（NGTO 沿兩點的線、Ctrl+Z）、プロップ設置（原木橫放＋樓梯的 NGTO：放置後朝向不變；轉 90° 後原木與樓梯一起轉；Ctrl+Z）、
+  プロップ配列設置（主物品欄的 NGTO）、草木ブラシ、積雪ブラシ、ワイヤー設置、計測、地面設置、山脈生成（都含 Ctrl+Z）；ビーム／架線設置只測啟動與選點（需要支柱／軌道）。
+- NGTO Builder 1.12：ライン設置（MCTE API）、プロップ設置、ワイヤー設置、計測；架線設置（Wire2）只測啟動。
+
+### 發現的問題與修正（都在相容層，沒有針對單一包的特例）
+1. **SRBX 的 AppleExtended 路徑完全不能建軌**：每個建軌請求都是 `create_failed`，日誌 `[SuperRailBuilderX AE] creation exception: java.lang.ClassNotFoundException: net.minecraft.world.World`。
+   SRBX 以 `java.lang.Class.forName("net.minecraft.world.World", false, loader)` 反射 `BlockMarker#createRail(World, …)`；1.12 Forge 以 MCP 類別名執行，這個名字存在。
+   修正（`LegacyMappingsExtra#classForName`）：腳本的 `java.lang.Class.forName(name[, init, loader])` 先查 `LegacyClassAliases`（與 Java.type／Packages／importPackage 相同），其餘照舊交給 `Class.forName`（找不到時同樣拋 ClassNotFoundException）。
+   sai：舊成員表的 Java 呼叫拋出受檢例外時改包成 `WrappedException`（與 sai 自己的 Java 呼叫相同；以前 `ClassCastException`），`SaiCompat.LegacyFunction`。
+   修正後 SRBX 9 種工具的建立／Undo 請求全部 `ok`／`undo_ok`。
+2. **SRBX 工具 GUI 看不到**：GUI 是在工具的實體繪製中以 `glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(…)` 畫，事後以 `glLoadMatrix` 放回存下的投影（不 push：「RTM 的 renderer 中投影／貼圖堆疊可能已滿」）。
+   `LegacyGL` 把投影堆疊的底層視為「原版的投影」，只有 push 過才用腳本的投影，所以這些改動被忽略：GUI 以世界的透視投影繪製並被視錐剔除。
+   修正（`LegacyGL#touchProjectionBase`／`customProjection`）：在底層投影上做的矩陣操作讓底層成為腳本的投影（非載入類操作先取原版投影當底，同 1.12 乘在目前投影上），直到載回與原版相同的矩陣或 legacy 區段結束；原本判斷「`PROJECTION.size() > 1`」的地方（投影、modelview 疊加、Iris、視錐剔除、batch／快速路徑、錄製、GL_SELECT）改用 `customProjection()`。有 push 的既有用法（模型選擇畫面預覽等）不變。
+   同一個 GUI 還有兩處：（a）`glDisable(GL_FOG)` 被忽略（`LegacyGL` 把 GL_FOG 當成「由 shader 處理」），GUI 在眼座標 z=-1001，整個被霧蓋成天空色——
+   修正：`State#fog`（glEnable／glDisable／glIsEnabled，屬於 attrib 狀態、可錄進 display list），關閉時 `legacy_gl` 的 LegacyFlags bit6 不套霧；每個 legacy 區段開始時回到開啟（1.12 原版每個世界 pass 都重開霧）；`ListCompiler` 不再把 GL_FOG 當成無作用而丟掉。
+   （b）文字（`FontRenderer` 經 1.20 Font）照舊用原版的投影與 modelview，畫在 GUI 後面被深度擋掉——修正：程式自己的投影生效時，文字用同一組投影與 legacy modelview（1.12 的 FontRenderer 就是用目前的 GL 矩陣）。
+3. **legacy 貼圖矩陣完全沒有作用**：`legacy_gl` 的 `TextureMat` uniform 與原版 `TEXTURE_MATRIX` 同名，`draw()` 先寫入 legacy 貼圖矩陣，`drawBound()` 又以 RenderSystem 的（單位矩陣）覆蓋。
+   影響所有 `glMatrixMode(GL_TEXTURE)`（`GLHelper.preMoveTexUV` 的貼圖捲動、SRBX GUI 以貼圖矩陣縮放的圖示與 GUI 底圖：工具輪的圖示都變成單色方塊）。修正：legacy_gl 的 draw 以 legacy 貼圖矩陣上傳（`LegacyGL#drawBound`）。
+4. **工具車每 tick 一行伺服器 ERROR**「Invalid entity rotation: NaN, discarding.」（每個放著的工具 20 行／秒）：工具車 maxSpeed 0，`EntityVehicle#updateMotion` 的 `speed / maxSpeed` = 0/0。
+   1.12 存成 NaN（送給客戶端時變 0，工具腳本又設回 0）；1.20 的 setYRot 拒絕並記錄。修正：轉向量不是有限值時不轉（＝1.20 拒絕後的結果，但不記錄），`EntityVehicle#updateMotion`。
+5. **NGTO Builder 2 旋轉／放置 NGTO 一律例外**（ライン設置、プロップ設置、プロップ配列、草木ブラシ、ワイヤー設置都生成不了；伺服器與客戶端每幀「instanceof must be called with a javascript or java object」）：
+   `lib_RotatableBlockObject`／`lib_BlockBuilder` 依 `instanceof BlockStairs/BlockDoor/BlockFenceGate/BlockLog/BlockLadder/BlockButton/BlockDoublePlant` 轉 metadata，這些 1.12 類別沒有別名；v1 プロップ設置「BlockStairs is not defined」。
+   修正（`LegacyBlockMappings`）：別名到 1.20 的 StairBlock／DoorBlock／FenceGateBlock／LadderBlock／ButtonBlock／DoublePlantBlock（1.12 類別的方塊＝這些 1.20 類別的方塊）；
+   1.12 `BlockLog` 只有 log／log2，1.20 的原木與乾草塊、石英柱、紫珀柱、骨塊同為 RotatedPillarBlock，所以用標記類別 `LegacyInstanceof.BlockLog`，判斷以舊方塊名（石英柱等若被當成原木，旋轉會改壞 metadata）。
+   新的 `LegacyInstanceof`（Nashorn：`NashornInstanceofMixin` 攔 `ScriptRuntime.INSTANCEOF`；sai：`SaiCompat.LegacyJavaClass#hasInstance`）：標記類別用自己的判斷；`LegacyBlock`（Blocks.xxx、getBlock() 給的 1.12 方塊）以其 1.20 方塊判斷 `instanceof 方塊類別／Minecraft 介面`，`Blocks.oak_stairs instanceof BlockStairs`、`Blocks.chest instanceof ITileEntityProvider` 與 1.12 相同。
+6. **NGTO 放的方塊朝向全部變成預設**：腳本以 `BlockUtil.setBlock(world, x, y, z, block, meta)` 放置；`BlockUtil.getStateFromMeta` 對原版方塊忽略 meta（`getMetadata` 卻回 1.12 meta，兩者不對稱），旋轉過的樓梯、橫放的原木、門的上下半都放成預設狀態。
+   修正：原版方塊取該 1.12 meta 的展平狀態（與 `BlockSet#toBlockState` 原本的規則相同：結果須是同一個方塊，否則預設狀態；white_wool＋meta 5 仍是白羊毛），`BlockSet#toBlockState` 改呼叫它。
+7. **腳本的 1.12 方塊（LegacyBlock）不能傳給 Java 的 Block 參數**：地面設置、山脈生成「Cannot cast LegacyBlocks$LegacyBlock to Block」（`new BlockSet(Blocks.stone, 0)`）；SRB3 的 I（軌道下放 `Blocks.wool`）在伺服器腳本例外、軌道也不生成；600VsBlockSetter 的 `BlockUtil.setBlock(…, Block.getBlockById(id), …)` 同樣。
+   修正：`BlockSet` 與 `BlockUtil.setBlock` 加 LegacyBlock 多載（取該方塊與 meta 的確切狀態，＝1.12 getStateFromMeta）。
+8. **腳本的 `BlockUtil.getBlock` 與 `Blocks.air` 不相等**：它回 1.20 方塊，`World.getBlock`／`IBlockState.getBlock`／`Blocks.xxx` 卻是 LegacyBlock，`getBlock(..) === Blocks.air` 永遠為假：積雪ブラシ找地面、草木ブラシ「地面不是草／土」、只放空氣的判斷都錯。
+   修正：腳本呼叫的 `BlockUtil.getBlock` 回同一種方塊物件（`LegacyBlocks.legacyBlockOrModern`，舊成員表的靜態方法）。
+9. **Forge 的 `Block#isLeaves(state, world, pos)`、`Block#canPlaceBlockAt(world, pos)`**（積雪ブラシ）缺少：isLeaves＝葉子標籤（1.12 Material.LEAVES 的方塊）；canPlaceBlockAt＝1.20 canSurvive＋該格可被取代（1.12 預設只看可取代；雪等覆寫只看下方——積雪ブラシ只在空氣格呼叫，結果相同）。
+
+### 不是問題（與 1.12 相同）
+- SRBX 在 AppleExtended 路徑照 AE 的自動分段：跨區塊的軌道成為多個 section core（nosplit 修改只作用在 KaizPatchX 路徑，讀我檔已說明）。
+- NGTO ライン／プロップ以選到的地面方塊那一格為基準（第一層取代地面）；v1 ライン／ワイヤー手持 NGTO／電線時右鍵被忽略（`ignoreItemList`），要先空手選點再換手持物。
+- 計測的 Enter（マーカー確定）會在現地留下計測用的車實體。
+- SRB3 用沒有 NBT 的軌道物品時，客戶端腳本第一幀「NBTTagCompound is not defined」（客戶端腳本沒有 import，1.12 相同；伺服器腳本補上 NBT 後就沒有）。
+
+### 結果（run_srb：只放這 4 個包；`-PrtmTraintest -PrtmEntitytest -PrtmEntitytestOnly=srb3,srbx,ngto` 一次串接）
+- entitytest 167 PASS／0 FAIL（srb3 12、srbx 66、ngto 89）；ScriptSelfTest 36 OK＋SAI 48 OK、0 ERR（新增 Class.forName、1.12 方塊類別 instanceof／BlockSet／getStateFromMeta／isLeaves 兩個案例，Nashorn 與 sai 結果相同）。
+- 修正前（同一組測試）：SRBX 每個建立請求 `create_failed`（9 種工具全滅）；NGTO 2 ライン／プロップ／配列／草木／積雪／ワイヤー／地面設置全部 0 方塊並每幀報錯；v1 プロップ「BlockStairs is not defined」；
+  放置的方塊朝向全是預設；SRBX 工具 GUI 不見、工具輪圖示是單色方塊；工具每 tick 一行 NaN ERROR。
+- traintest 截圖與修正前相同（貼圖矩陣、霧、投影的修改不影響一般繪製）；日誌沒有 GL 錯誤、沒有逐幀錯誤，腳本錯誤只有 selftest 故意的 `bad`。
+- `:fabric:build :forge:build` 成功（正式 jar 沒有引用開發用類別）；遊戲內測試只在 Fabric 上跑。
+
+### 沒有測到／不確定
+- 與 1.12 AE 實機逐畫面比對沒有做（RenderBench 的 AE 環境是量測用，沒有操作工具的驅動）；SRBX GUI 現在畫得出來（工具輪圖示與文字、上方工具列、右側狀態欄），但配色與位置只對照了腳本程式碼。
+- ビーム設置／架線設置（v2）與 v1 架線設置只測了啟動與選點（需要支柱或軌道才能生成）；SRBX 的 N 鍵原生位置吸附、渡り線的各模式、カント整形實際寫入的 cant 值沒有逐一驗證（只看結果 `ok`／`undo_ok`）。
+- `ListMergeSelfTest`（display list 合併，含 GL_TEXTURE 模式的矩陣操作）沒有重跑：它需要 TK5000 的模型包，這次的包組沒有；合併本身會追蹤矩陣模式（非 modelview 的操作不併入幾何）。
+- 多人（專用伺服器＋客戶端）沒有跑；工具的資料都經 DataMap 同步，與單人走同一條路，但沒有實測。
+- `canPlaceBlockAt` 的 1.20 對應多檢查了「該格可被取代」：1.12 的雪等方塊只看下方。積雪ブラシ只在空氣格呼叫，結果相同；其他腳本在非空氣格呼叫時可能不同。
+- `BlockLog` 只認 1.12 的 log／log2：1.20 才有的原木（櫻花、紅樹林、去皮原木…）不算原木，NGTO 旋轉時不換軸（1.12 沒有這些方塊，所以沒有對照）。
+
+## MCTE 縮小方塊：物品顯示位置與縮小方塊內的光照（2026-12-01）
+### 問題 1：沒有 NBT 的縮小方塊（「缺模型」石頭）偏離物品格中心
+- 原因：`RenderItemMiniature#render` 用 1.20 方塊渲染器（`renderSingleBlock`）畫 1.12 `renderBlockBrightness(STONE)` 的石頭，
+  少了 1.12 `BlockModelRenderer#renderModelBrightness` 內部的 `rotate(90, Y)`。方塊中心在顯示座標 (-0.5, -0.425, -0.5)，1.12 是 (-0.5, -0.425, +0.5)；
+  經 GUI 的 225° 旋轉後，1.12 的偏移只落在視線方向（看起來置中），移植版則向右約 7 px、向下約 4 px（16 px 一格），壓到格子框線。
+  手持（左右手）、第三人稱、掉落物、物品展示框、頭／胸穿戴都偏同樣的 0.5 格。有 NBT 的縮小方塊（含偏移／縮放）與 1.12 一致，沒有問題。
+- 修正：回到 1.12 的流程，在 `renderItem(item, type)` 的 LegacyGL 區段內呼叫 `LegacyBlockRenderer.renderBlockBrightness(STONE, 玩家亮度)`
+  （已含 90° 旋轉；亮度 = 1.12 `Entity#getBrightness`：玩家眼睛位置的光）。胸部穿戴沒有 NBT 的縮小方塊時 1.12 也畫石頭，移植版原本跳過，一併恢復。
+### 問題 1b：LegacyGL 在 GUI 物品圖示中的法線（光照上下顛倒）
+- 原因：`GuiGraphics#renderItem` 以 `mulPoseMatrix(scaling(1, -1, 1))` 翻轉 y，只改 pose、不改法線矩陣，`Lighting#setupFor3DItems` 的燈光方向是配合
+  那個法線矩陣設的；LegacyGL 一律由 pose 取法線矩陣（含翻轉），所以 GUI 中用 LegacyGL 畫的物品（縮小方塊、`ItemRenderHandler` 的物品如裝飾方塊）
+  頂面變暗、底面變亮。改用 LegacyGL 畫石頭後這個差異才在縮小方塊上看得出來。
+- 修正：`LegacyGL.begin(pose, vanillaNormal)` 記下「原版法線矩陣 × pose 法線矩陣的反矩陣」，各繪製路徑與給原版渲染器的 PoseStack
+  （`LegacyGL.normalMatrix`：`draw`、批次／快速路徑、`LegacyVanillaBridge`、`NGTObjectRenderer`）都套用；物品渲染器傳入 `poseStack.last().normal()`。
+  其他區段（方塊實體、實體）pose 與法線一致，修正矩陣為單位矩陣，結果不變。
+### 問題 2：縮小方塊內的光照
+- 已修正：1.12 `NGTWorld#getLightValue` 以 `posY < 0` 判斷「沒有世界座標」（模型、物品：兩參數建構子傳 -1），此時整個假世界亮度 15。
+  1.12 世界從 y 0 開始，所以放置的縮小方塊／移動機械永遠不會符合；1.20 世界往下到 -64，放在 y < 0 的縮小方塊被當成模型，
+  遮蔽處（洞穴、室內）一律全亮。改為 `noWorldPos`：兩參數建構子為 true，有座標時為「低於世界最低高度」。
+- 縮小方塊內的方塊實體查錯世界（使用者決定 2026-12-01：選項 B，含一項經使用者同意、偏離 1.12 的地方）：
+  - 原因：1.12 縮小方塊內方塊實體的 `getWorld()` 是假世界（NGTWorld）；移植版的 NGTWorld 不是 `Level`，它們的 level 是真實客戶端世界，
+    光照與連接查詢落在真實世界「縮小方塊內局部座標」（世界原點附近）。鐵軌（`RailPartsRendererBase#getWorldBrightness`）查到未載入的區塊 → 亮度 0 → 全黑；
+    號誌底座方塊（`RenderSignal#renderBaseBlock`）、電線桿連接（`RenderConnectablePole.js` 的 `BlockLinePole.isConnected(world, …)`）也查錯世界。
+  - 修正（依 1.12）：`tw.com.c_trec.rtmr.ngtlib.world.FakeWorldClientLevel`——NGTWorld 的客戶端 `Level` 視圖（`ClientLevel` 子類別，
+    以 Unsafe 建立，同 `MiniatureServerLevel`）：方塊、方塊實體、光照（1.12 NGTWorld 規則：`getBrightness`／`getRawBrightness`／
+    `getMaxLocalRawBrightness`）、`isLoaded`（1.12 `isBlockLoaded` = 結構內）來自假世界；時間、維度、登錄表、光照引擎來自真實世界；聲音、粒子、事件、實體為空。
+    `NGTWorld#getTileEntityLevel` 在客戶端回傳這個視圖（由 NGTLib 客戶端初始化設定 `NGTWorld.clientLevelView`，common 類別不直接引用客戶端類別），
+    `MCTEWorld` 在伺服器仍用 `MiniatureServerLevel`。鐵軌亮度的「位置已載入」判斷遇到視圖時用 1.12 `isBlockLoaded`（`FakeWorldLevel#isFakeBlockLoaded`）。
+    `Level#isClientSide`／`random` 以 `LevelRandomAccessor` 設定。
+  - **偏離 1.12（使用者同意）**：`NGTObjectRenderer#renderTileEntities` 在每個方塊實體前後 `LegacyGL.pushAttrib`／`popAttrib`，每個都從呼叫者設定的
+    GL 狀態（光照圖座標、光照、顏色）開始。1.12 依序直接畫，鐵軌渲染留下最後一段的亮度（超出縮小方塊範圍 → 0），之後畫的電線桿、號誌柱變黑。
+  - 另外與 1.12 不同（既有的 K 行為，未改）：鐵軌超出縮小方塊範圍的那一段沿用前一段的亮度（移植版的 K 規則），1.12 該段為黑色。
+### 測試
+- `./gradlew :fabric:runClient -PrtmMinirendertest`（新，`common/src/dev`；只用內建模型，不需要包）：4×4×4 場景（鐵軌、3color 號誌、電線桿、日光燈、轉轍器、
+  玻璃／金塊／樓梯）做成 0.25 與 1.0 的縮小方塊；放置、展示框、掉落物、雙手、頭／胸、物品欄；截圖 `docs/minirender_*.png`（修正前 `docs/minirender_before/`）。
+  檢查：無 NBT 石頭與石頭方塊圖示的平均 RGB 差（< 20；修正後 5.7）、y -63 暗處縮小方塊的遮蔽方塊取得世界光（修正前 15）、無座標假世界仍為 15、縮小方塊內 14 個方塊實體的 level 都是假世界視圖、鐵軌核心的光照來自假世界（非 0）。
+- 1.12.2 對照：RTM_RenderBench 的 AppleExtended perf-baseline 複本（scratchpad）加同場景 harness `MiniRender1122`（`-Drtm.minirender=true`，超平坦新世界）。

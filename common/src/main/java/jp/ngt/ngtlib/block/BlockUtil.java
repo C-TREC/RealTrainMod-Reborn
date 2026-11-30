@@ -175,13 +175,28 @@ public final class BlockUtil {
         return 0;
     }
 
-    /** 1.12 {@code block.getStateFromMeta(meta)} */
+    /**
+     * 1.12 {@code block.getStateFromMeta(meta)}. port: a vanilla block takes the flattened state of the 1.12 metadata
+     * (the inverse of {@link #getMetadata(BlockState)}: stairs facing, log axis, door half ...) when that state is the
+     * same block, else its default state (1.20 split the 1.12 block: white_wool + meta 5 stays white_wool).
+     * Before, vanilla blocks always gave the default state, so a script's setBlock(world, x, y, z, block, meta)
+     * lost the metadata (NGTO Builder placed rotated stairs / logs / doors in their default orientation).
+     */
     public static BlockState getStateFromMeta(Block block, int meta) {
         if (block instanceof ILegacyMetaBlock) {
             return ((ILegacyMetaBlock) block).getStateFromMeta(meta);
         }
         if (block instanceof LiquidBlock) {
             return block.defaultBlockState().setValue(LiquidBlock.LEVEL, meta & 15);
+        }
+        if ("minecraft".equals(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).getNamespace())) {
+            tw.com.c_trec.rtmr.compat.legacy.LegacyBlocks.LegacyBlock legacy = tw.com.c_trec.rtmr.compat.legacy.LegacyBlocks.blockOf(block.defaultBlockState());
+            if (legacy != null) {
+                BlockState s = legacy.getState(meta);
+                if (s.getBlock() == block) {
+                    return s;
+                }
+            }
         }
         return block.defaultBlockState();
     }
@@ -212,6 +227,19 @@ public final class BlockUtil {
     public static boolean setBlock(Level world, BlockPos pos, Block block, int meta, int flag) {
         BlockState newState = getStateFromMeta(block, meta);
         return world.setBlock(pos, newState, flag);
+    }
+
+    /**
+     * port: a 1.12 block from a pack script (Blocks.xxx, Block.getBlockById, World / IBlockState / BlockUtil.getBlock
+     * give a LegacyBlock for vanilla blocks): its state of that metadata, as 1.12 (SuperRailBuilder3's block under the
+     * rail, 600VsBlockSetter's getBlockById(id), NGTO Builder)
+     */
+    public static boolean setBlock(Level world, int x, int y, int z, tw.com.c_trec.rtmr.compat.legacy.LegacyBlocks.LegacyBlock block, int meta, int flag) {
+        return setBlock(world, new BlockPos(x, y, z), block, meta, flag);
+    }
+
+    public static boolean setBlock(Level world, BlockPos pos, tw.com.c_trec.rtmr.compat.legacy.LegacyBlocks.LegacyBlock block, int meta, int flag) {
+        return world.setBlock(pos, block.getState(meta), flag);
     }
 
     /**

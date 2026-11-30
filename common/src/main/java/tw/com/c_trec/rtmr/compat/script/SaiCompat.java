@@ -159,7 +159,7 @@ public final class SaiCompat {
 
         @Override
         public Scriptable wrapJavaClass(Context cx, Scriptable scope, Class<?> javaClass) {
-            if (STATIC_CAPABLE.get(javaClass)) {
+            if (STATIC_CAPABLE.get(javaClass) || LegacyInstanceof.handles(javaClass)) {
                 return new LegacyJavaClass(scope, javaClass);
             }
             return super.wrapJavaClass(cx, scope, javaClass);
@@ -222,6 +222,16 @@ public final class SaiCompat {
             return staticMember(getClassObject(), name) != null || super.has(name, start);
         }
 
+        /** {@code x instanceof} this class: the 1.12 answer for legacy blocks / marker classes (LegacyInstanceof) */
+        @Override
+        public boolean hasInstance(Scriptable value) {
+            if (value instanceof Wrapper w && !(value instanceof NativeJavaClass)) {
+                Boolean r = LegacyInstanceof.test(getClassObject(), w.unwrap());
+                if (r != null) return r;
+            }
+            return super.hasInstance(value);
+        }
+
         @Override
         @SuppressWarnings("unchecked")
         public Object get(String name, Scriptable start) {
@@ -261,7 +271,16 @@ public final class SaiCompat {
         public Object call(Context cx, Scriptable scope, Scriptable thisObj, Object[] args) {
             Object[] a = new Object[args.length];
             for (int i = 0; i < args.length; i++) a[i] = toJava(args[i]);
-            Object r = this.invoker != null ? this.invoker.invoke(this.self, a) : this.staticInvoker.invoke(a);
+            Object r;
+            try {
+                r = this.invoker != null ? this.invoker.invoke(this.self, a) : this.staticInvoker.invoke(a);
+            } catch (RuntimeException | Error e) {
+                throw e;
+            } catch (Throwable t) {
+                // a checked exception of the Java call (Class.forName's ClassNotFoundException): what sai's own Java
+                // method calls give a script's catch (a WrappedException; Nashorn hands the exception itself)
+                throw new com.anatawa12.sai.WrappedException(t);
+            }
             return cx.getWrapFactory().wrap(cx, getParentScope(), r, null);
         }
 

@@ -313,7 +313,12 @@ public abstract class EntityVehicle extends EntityVehicleBase<ModelSetVehicle> {
         f0 *= cfg.changeYawOnStopping ? ((this.speed >= 0.0F) ? 1.0F : -1.0F) : (this.speed / maxSpeed);
         float maxYaw = cfg.getMaxYaw(this.onGround());
         f0 = (f0 > maxYaw) ? maxYaw : ((f0 < -maxYaw) ? -maxYaw : f0);
-        this.setYRot(this.getYRot() + f0);
+        // a car with maxSpeed 0 (the script tools of SuperRailBuilder3 / SRBX / NGTO Builder) turns by 0 / 0 = NaN every
+        // tick: 1.12 stored the NaN yaw (sent to clients as 0, the tool scripts set it to 0 again); 1.20 Entity#setYRot
+        // refuses a non-finite yaw and logs an error each time. Leave the yaw as it is, without the log.
+        if (Float.isFinite(f0)) {
+            this.setYRot(this.getYRot() + f0);
+        }
 
         this.speed = (this.speed > maxSpeed) ? maxSpeed : ((this.speed < -maxSpeed) ? -maxSpeed : this.speed);
 
