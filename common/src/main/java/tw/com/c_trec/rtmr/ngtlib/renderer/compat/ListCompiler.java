@@ -166,7 +166,8 @@ final class ListCompiler {
 
     /** glEnable / glDisable LegacyGL#setCapability records but that change nothing (implied by the shader) */
     private static boolean noOpCap(int cap) {
-        return cap == GL11.GL_COLOR_MATERIAL || cap == GL11.GL_NORMALIZE || cap == 0x803A /* GL_RESCALE_NORMAL */ || cap == GL11.GL_FOG;
+        // GL_FOG is no longer one: LegacyGL keeps it (State#fog, legacy_gl LegacyFlags bit6)
+        return cap == GL11.GL_COLOR_MATERIAL || cap == GL11.GL_NORMALIZE || cap == 0x803A /* GL_RESCALE_NORMAL */;
     }
 
     /** state values that op sets (key, value, key, value ...), null if it is not a plain state set */

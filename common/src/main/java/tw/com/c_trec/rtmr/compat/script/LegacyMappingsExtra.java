@@ -61,6 +61,42 @@ final class LegacyMappingsExtra {
         world();
         nbt();
         hitResult();
+        classForName();
+    }
+
+    // ------------------------------------------------------------------ Class.forName
+
+    /**
+     * {@code java.lang.Class.forName(name[, initialize, loader])} called by a script. 1.12 Forge runs with the MCP class
+     * names, so a pack can look a Minecraft class up by its 1.12 name: SuperRailBuilderX's AppleExtended path reflects
+     * {@code BlockMarker#createRail(World, ...)} with {@code Class.forName("net.minecraft.world.World", false, loader)}
+     * for every rail it lays (a ClassNotFoundException here made every SRBX build fail with "create_failed"). Names
+     * in {@link LegacyClassAliases} resolve to their 1.20 class, as for Java.type / Packages / importPackage; every
+     * other name goes to Class.forName unchanged (same ClassNotFoundException as before).
+     */
+    private static void classForName() {
+        staticMethod(Class.class, LegacyMappingsExtra::forName, "forName");
+    }
+
+    private static Object forName(Object[] a) {
+        String name = String.valueOf(a.length > 0 ? a[0] : null);
+        Class<?> alias = LegacyClassAliases.resolve(name);
+        if (alias != null) return alias;
+        try {
+            if (a.length >= 3) {
+                return Class.forName(name, !(a[1] instanceof Boolean b) || b, (ClassLoader) a[2]);
+            }
+            // the 1-argument form uses the caller's loader: the one of the game classes
+            return Class.forName(name, true, LegacyMappingsExtra.class.getClassLoader());
+        } catch (ClassNotFoundException e) {
+            throw LegacyMappingsExtra.<RuntimeException>sneaky(e);
+        }
+    }
+
+    /** rethrows a checked exception unchanged (scripts catch the same ClassNotFoundException as with the plain call) */
+    @SuppressWarnings("unchecked")
+    private static <T extends Throwable> T sneaky(Throwable e) throws T {
+        throw (T) e;
     }
 
     // ------------------------------------------------------------------ AxisAlignedBB

@@ -416,7 +416,17 @@ public class NGTObjectRenderer {
 
         for (BlockEntity tile : par1.getTileEntityList()) {
             BlockPos pos = tile.getBlockPos();
-            this.renderTileEntityByRenderer(tile, pos.getX(), pos.getY(), pos.getZ(), par8, pass);
+            // port (deviation from 1.12, user decision 2026-12-01): every block entity starts from the GL state the
+            // caller set (lightmap coordinates, lighting, colour ...). 1.12 drew them one after another in the same
+            // state, so a renderer that left its own state behind changed the next one: the rail renderer sets the
+            // lightmap per rail section and leaves the last one (0 for a section outside the miniature), which drew the
+            // line poles / signal posts after it black.
+            LegacyGL.pushAttrib();
+            try {
+                this.renderTileEntityByRenderer(tile, pos.getX(), pos.getY(), pos.getZ(), par8, pass);
+            } finally {
+                LegacyGL.popAttrib();
+            }
         }
     }
 
@@ -475,7 +485,7 @@ public class NGTObjectRenderer {
         Matrix4f mv = LegacyGL.modelView();
         PoseStack poseStack = new PoseStack();
         poseStack.last().pose().set(mv);
-        poseStack.last().normal().set(mv.normal(new Matrix3f()));
+        poseStack.last().normal().set(LegacyGL.normalMatrix(mv, new Matrix3f()));
         return poseStack;
     }
 

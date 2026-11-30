@@ -4,6 +4,7 @@
 // LegacyFlags: bit0 = GL_LIGHTING, bit1 = per-vertex lightmap (NGTTessellator.setBrightness),
 //              bit2 = GL_TEXTURE_2D, bit3 = per-vertex color present, bit4 = lightmap texture disabled
 //              bit5 = lightmap texgen (GL_EYE_LINEAR planes LegacyGenS/T, sampled per fragment like GL_LINEAR)
+//              bit6 = GL_FOG disabled (fragment shader)
 
 #moj_import <light.glsl>
 

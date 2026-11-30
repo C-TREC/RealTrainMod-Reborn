@@ -95,7 +95,7 @@ public final class LegacyDrawRecorder {
         }
         LegacyGL.State s = LegacyGL.state;
         if (LegacyGL.shader == null || LegacyGL.beginDepth == 0 || LegacyGL.selectMode || LegacyGL.isRecording()
-                || LegacyGL.PROJECTION.size() > 1 || s.lightGen || s.pointLights != 0 || LegacyGL.batchSuppress > 0
+                || LegacyGL.customProjection() || s.lightGen || s.pointLights != 0 || LegacyGL.batchSuppress > 0
                 || (IrisCompat.loaded() && IrisCompat.isShaderPackInUse())) {
             FAILS[F_START]++;
             return false;
@@ -165,7 +165,7 @@ public final class LegacyDrawRecorder {
             capFail = F_TRANSIENT;
             return;
         }
-        if (LegacyGL.beginDepth != r.beginDepth || LegacyGL.selectMode || LegacyGL.PROJECTION.size() > 1) {
+        if (LegacyGL.beginDepth != r.beginDepth || LegacyGL.selectMode || LegacyGL.customProjection()) {
             capFail = F_SECTION;
             return;
         }

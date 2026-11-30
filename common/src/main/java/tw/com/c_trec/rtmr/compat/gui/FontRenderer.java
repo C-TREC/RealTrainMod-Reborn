@@ -58,8 +58,32 @@ public class FontRenderer {
         MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
         Matrix4f m = new Matrix4f(LegacyGL.modelView());
         Font.DisplayMode mode = LegacyGL.depthTestEnabled() ? Font.DisplayMode.NORMAL : Font.DisplayMode.SEE_THROUGH;
-        int end = font().drawInBatch(text, x, y, color, dropShadow, m, buf, mode, 0, 0xF000F0);
-        buf.endBatch();
+        // a projection set by the 1.12 code (SuperRailBuilderX's tool GUI: glOrtho without a push): 1.12 drew the text
+        // with the current GL matrices, like the legacy draws (LegacyGL#customProjection): its projection, the legacy
+        // modelview alone. Drawn with vanilla's, the text landed behind what the GUI had drawn (depth) and vanished.
+        boolean own = LegacyGL.customProjection();
+        Matrix4f prevProj = null;
+        com.mojang.blaze3d.vertex.VertexSorting prevSort = null;
+        if (own) {
+            prevProj = new Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix());
+            prevSort = com.mojang.blaze3d.systems.RenderSystem.getVertexSorting();
+            com.mojang.blaze3d.systems.RenderSystem.setProjectionMatrix(new Matrix4f(LegacyGL.projection()), prevSort);
+            com.mojang.blaze3d.vertex.PoseStack mvs = com.mojang.blaze3d.systems.RenderSystem.getModelViewStack();
+            mvs.pushPose();
+            mvs.setIdentity();
+            com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
+        }
+        int end;
+        try {
+            end = font().drawInBatch(text, x, y, color, dropShadow, m, buf, mode, 0, 0xF000F0);
+            buf.endBatch();
+        } finally {
+            if (own) {
+                com.mojang.blaze3d.systems.RenderSystem.getModelViewStack().popPose();
+                com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
+                com.mojang.blaze3d.systems.RenderSystem.setProjectionMatrix(prevProj, prevSort);
+            }
+        }
         // 1.12 FontRenderer#renderString leaves GlStateManager.color at the text colour and the alpha test enabled
         if ((color & 0xFC000000) == 0) {
             color |= 0xFF000000;

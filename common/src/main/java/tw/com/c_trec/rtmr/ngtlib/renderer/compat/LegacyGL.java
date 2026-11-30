@@ -69,6 +69,9 @@ public final class LegacyGL {
     static int matrixMode = GL11.GL_MODELVIEW;
     /** true while a vanilla-supplied base is active; outside of it the stack still works but draws use identity */
     static int beginDepth;
+    /** per section: vanilla normal matrix x inverse(normal matrix of the section pose); see begin(pose, normal) */
+    static final Deque<Matrix3f> NORMAL_FIX = new ArrayDeque<>();
+    private static final Matrix3f NO_NORMAL_FIX = new Matrix3f();
 
     static {
         MODELVIEW.push(new Matrix4f());
@@ -85,6 +88,37 @@ public final class LegacyGL {
     }
 
     /**
+     * {@link #begin(Matrix4f)} with the normal matrix of the vanilla PoseStack entry. In 1.20 the two can disagree:
+     * GuiGraphics#renderItem flips y with {@code mulPoseMatrix(scaling(1, -1, 1))}, which changes the pose but not the
+     * normal matrix, and the GUI item lights (Lighting#setupFor3DItems) are set for that normal matrix. A legacy
+     * normal matrix taken from the pose alone (1.12 GL: inverse transpose of the modelview, flip included, with the
+     * 1.12 GUI lights set for it) then lights an item icon upside down: top faces dark. With this the section's
+     * normals are those of the vanilla entry times the legacy GL transforms made inside the section, as vanilla item
+     * models are lit. Item / block entity renderers pass {@code poseStack.last().normal()}.
+     */
+    public static void begin(Matrix4f pose, Matrix3f vanillaNormal) {
+        begin(pose, false);
+        Matrix3f poseNormal = pose.normal(new Matrix3f());
+        if (Math.abs(poseNormal.determinant()) > 1.0E-12F) {
+            NORMAL_FIX.pop();
+            NORMAL_FIX.push(new Matrix3f(vanillaNormal).mul(poseNormal.invert()));
+        }
+    }
+
+    /**
+     * the normal matrix of the legacy modelview {@code mv} of the current section (GL: its inverse transpose),
+     * corrected to the vanilla normal matrix of the section (see {@link #begin(Matrix4f, Matrix3f)})
+     */
+    public static Matrix3f normalMatrix(Matrix4f mv, Matrix3f dest) {
+        mv.normal(dest);
+        Matrix3f fix = NORMAL_FIX.peek();
+        if (fix != null && fix != NO_NORMAL_FIX) {
+            fix.mul(dest, dest);
+        }
+        return dest;
+    }
+
+    /**
      * {@link #begin(Matrix4f)}; {@code crossBatch}: a block entity section of the level's block entity pass
      * (TileEntitySpecialRenderer, followed by {@link #end()} and {@link #restoreVanillaState()}) whose opaque batched
      * draws may stay pending past its end and take in those of the next sections ({@link RenderPerf#crossbatch})
@@ -93,7 +127,10 @@ public final class LegacyGL {
         if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.fail(LegacyDrawRecorder.F_SECTION); // nested section
         // pending draws carried over from the previous block entity section stay pending (see Batch)
         if (!(crossBatch && beginDepth == 0 && Batch.carried && canCarry())) flushBatch(3);
-        if (beginDepth == 0) crossSection = crossBatch;
+        if (beginDepth == 0) {
+            crossSection = crossBatch;
+            resetProjectionBase();
+        }
         beginDepth++;
         // another renderer may have switched the GL program without telling vanilla (Sodium terrain: glUseProgram 0),
         // so the first draw of every section applies the shader in full (or, crossbatch, goes into the pending batch:
@@ -102,6 +139,7 @@ public final class LegacyGL {
         appliedInSection = false;
         if (!keepFastInputs()) fastShader = null;
         MODELVIEW.push(new Matrix4f(pose));
+        NORMAL_FIX.push(NO_NORMAL_FIX);
         if (beginDepth == 1) {
             LegacyMeshArena.currentVao = -1; // unknown: other renderers bind vertex arrays with raw GL calls
             depthClamp = RenderPerf.cull && GL11.glIsEnabled(0x864F /* GL_DEPTH_CLAMP */);
@@ -110,6 +148,9 @@ public final class LegacyGL {
             state.light0 = true;
             state.light1 = true;
             state.pointLights = 0;
+            // 1.12: vanilla turned the fog on again for every world pass (EntityRenderer#setupFog); a glDisable(GL_FOG)
+            // of 1.12 code (SuperRailBuilderX's tool GUI drawn from its entity renderer) lasts until then
+            state.fog = true;
         }
     }
 
@@ -122,9 +163,13 @@ public final class LegacyGL {
         if (MODELVIEW.isEmpty()) {
             MODELVIEW.push(new Matrix4f());
         }
+        if (!NORMAL_FIX.isEmpty()) {
+            NORMAL_FIX.pop();
+        }
         beginDepth = Math.max(0, beginDepth - 1);
         if (!keepFastInputs()) fastShader = null;
         if (beginDepth == 0) {
+            resetProjectionBase();
             crossSection = false;
             if (carry) {
                 // the flush puts back what restoreVanillaState leaves (Batch.flush)
@@ -207,11 +252,13 @@ public final class LegacyGL {
 
     public static void loadIdentity() {
         if (recording != null && rec(Rec.of(ListCompiler.IDENTITY))) return;
+        touchProjectionBase(true);
         current.peek().identity();
     }
 
     public static void translate(float x, float y, float z) {
         if (recording != null && rec(Rec.f(ListCompiler.TRANSLATE, x, y, z))) return;
+        touchProjectionBase(false);
         current.peek().translate(x, y, z);
     }
 
@@ -219,36 +266,91 @@ public final class LegacyGL {
         if (recording != null && rec(Rec.f(ListCompiler.ROTATE, angleDeg, x, y, z))) return;
         float len = (float) Math.sqrt(x * x + y * y + z * z);
         if (len == 0.0F) return;
+        touchProjectionBase(false);
         current.peek().rotate((float) Math.toRadians(angleDeg), x / len, y / len, z / len);
     }
 
     public static void scale(float x, float y, float z) {
         if (recording != null && rec(Rec.f(ListCompiler.SCALE, x, y, z))) return;
+        touchProjectionBase(false);
         current.peek().scale(x, y, z);
     }
 
     public static void multMatrix(FloatBuffer m) {
         Matrix4f mat = new Matrix4f().set(m.duplicate());
         if (recording != null && rec(new Rec(ListCompiler.MULT, null, null, new Object[]{mat}))) return;
-        current.peek().mul(mat);
+        applyMult(mat);
     }
 
     public static void loadMatrix(FloatBuffer m) {
         Matrix4f mat = new Matrix4f().set(m.duplicate());
         if (recording != null && rec(new Rec(ListCompiler.LOAD, null, null, new Object[]{mat}))) return;
-        current.peek().set(mat);
+        applyLoad(mat);
     }
 
     public static void ortho(double l, double r, double b, double t, double n, double f) {
         if (recording != null && rec(Rec.f(ListCompiler.ORTHO, (float) l, (float) r, (float) b, (float) t, (float) n, (float) f))) return;
+        touchProjectionBase(false);
         current.peek().ortho((float) l, (float) r, (float) b, (float) t, (float) n, (float) f);
+    }
+
+    private static void applyMult(Matrix4f mat) {
+        touchProjectionBase(false);
+        current.peek().mul(mat);
+    }
+
+    private static void applyLoad(Matrix4f mat) {
+        touchProjectionBase(true);
+        current.peek().set(mat);
+        // vanilla's projection loaded back (what glGetFloat(GL_PROJECTION_MATRIX) gave): follow vanilla again
+        if (projectionSet && current == PROJECTION && PROJECTION.size() == 1 && mat.equals(RenderSystem.getProjectionMatrix())) {
+            projectionSet = false;
+        }
+    }
+
+    /**
+     * port: the base entry of the projection stack stands for vanilla's projection (RenderSystem), so 1.12 code that
+     * pushes and sets its own projection is drawn with it (see {@link #customProjection}). 1.12 code may also change the
+     * current projection without a push and load the saved one back afterwards: SuperRailBuilderX draws its tool GUI from
+     * the tool's entity renderer with glMatrixMode(GL_PROJECTION) + glLoadIdentity + glOrtho, restored with glLoadMatrix
+     * of what glGetFloat(GL_PROJECTION_MATRIX) gave ("projection / texture stacks can already be full inside RTM's
+     * renderer"). Such a change made the base entry the projection until vanilla's is loaded back or the legacy
+     * section ends; before, it was ignored (the GUI was drawn in the world's perspective, culled: never visible).
+     */
+    static boolean projectionSet;
+
+    /** a projection of the 1.12 code is current (instead of vanilla's): pushed, or the base entry changed */
+    public static boolean customProjection() {
+        return PROJECTION.size() > 1 || projectionSet;
+    }
+
+    /** the current legacy projection (the code's own, else vanilla's) */
+    public static Matrix4f projection() {
+        return customProjection() ? PROJECTION.peek() : RenderSystem.getProjectionMatrix();
+    }
+
+    /** before a matrix operation: on the base projection entry, it now holds the code's own projection */
+    private static void touchProjectionBase(boolean replaces) {
+        if (current == PROJECTION && PROJECTION.size() == 1 && !projectionSet) {
+            projectionSet = true;
+            // 1.12: an operation on the current projection multiplies onto vanilla's
+            if (!replaces) PROJECTION.peek().set(RenderSystem.getProjectionMatrix());
+        }
+    }
+
+    /** the base projection entry follows vanilla again (a legacy section ends) */
+    private static void resetProjectionBase() {
+        if (projectionSet) {
+            projectionSet = false;
+            PROJECTION.peekLast().identity(); // the base entry (push = addFirst)
+        }
     }
 
     /** glGetFloat(GL_MODELVIEW_MATRIX / GL_PROJECTION_MATRIX / GL_TEXTURE_MATRIX, buf) */
     public static boolean getMatrix(int pname, FloatBuffer out) {
         Matrix4f m = switch (pname) {
             case GL11.GL_MODELVIEW_MATRIX -> MODELVIEW.peek();
-            case GL11.GL_PROJECTION_MATRIX -> PROJECTION.size() > 1 ? PROJECTION.peek() : RenderSystem.getProjectionMatrix();
+            case GL11.GL_PROJECTION_MATRIX -> customProjection() ? PROJECTION.peek() : RenderSystem.getProjectionMatrix();
             case GL11.GL_TEXTURE_MATRIX -> TEXTURE.peek();
             default -> null;
         };
@@ -263,6 +365,8 @@ public final class LegacyGL {
         float r = 1, g = 1, b = 1, a = 1;
         boolean texture2D = true;
         boolean lighting;
+        /** GL_FOG: false = no fog on the legacy draws (1.12 glDisable(GL_FOG)); true = vanilla's fog uniforms */
+        boolean fog = true;
         boolean blend;
         int blendSrc = GL11.GL_SRC_ALPHA, blendDst = GL11.GL_ONE_MINUS_SRC_ALPHA;
         boolean cull = true;
@@ -314,7 +418,7 @@ public final class LegacyGL {
         void set(State o) {
             State s = this;
             float r = o.r, g = o.g, b = o.b, a = o.a;
-            boolean texture2D = o.texture2D, lighting = o.lighting, blend = o.blend, cull = o.cull, alphaTest = o.alphaTest;
+            boolean texture2D = o.texture2D, lighting = o.lighting, fog = o.fog, blend = o.blend, cull = o.cull, alphaTest = o.alphaTest;
             int blendSrc = o.blendSrc, blendDst = o.blendDst, alphaFunc = o.alphaFunc, alphaFuncGL = o.alphaFuncGL;
             float alphaRef = o.alphaRef, alphaRefGL = o.alphaRefGL;
             boolean depthTest = o.depthTest, depthMask = o.depthMask, polygonOffset = o.polygonOffset;
@@ -331,7 +435,7 @@ public final class LegacyGL {
             float[] pointPos = o.pointPos, pointSpec = o.pointSpec;
             float nx = o.nx, ny = o.ny, nz = o.nz;
             s.r = r; s.g = g; s.b = b; s.a = a;
-            s.texture2D = texture2D; s.lighting = lighting;
+            s.texture2D = texture2D; s.lighting = lighting; s.fog = fog;
             s.blend = blend; s.blendSrc = blendSrc; s.blendDst = blendDst;
             s.cull = cull; s.alphaTest = alphaTest; s.alphaRef = alphaRef; s.alphaFunc = alphaFunc;
             s.alphaFuncGL = alphaFuncGL; s.alphaRefGL = alphaRefGL;
@@ -352,7 +456,7 @@ public final class LegacyGL {
         /** port (perf, LegacyDrawRecorder): every field equal to {@code o}'s (floats bit for bit) */
         boolean same(State o) {
             return fe(r, o.r) && fe(g, o.g) && fe(b, o.b) && fe(a, o.a)
-                    && texture2D == o.texture2D && lighting == o.lighting && blend == o.blend && blendSrc == o.blendSrc
+                    && texture2D == o.texture2D && lighting == o.lighting && fog == o.fog && blend == o.blend && blendSrc == o.blendSrc
                     && blendDst == o.blendDst && cull == o.cull && alphaTest == o.alphaTest && fe(alphaRef, o.alphaRef)
                     && alphaFunc == o.alphaFunc && alphaFuncGL == o.alphaFuncGL && fe(alphaRefGL, o.alphaRefGL)
                     && depthTest == o.depthTest && depthMask == o.depthMask && depthFunc == o.depthFunc
@@ -432,6 +536,7 @@ public final class LegacyGL {
         switch (cap) {
             case GL11.GL_TEXTURE_2D -> state.texture2D = on;
             case GL11.GL_LIGHTING -> state.lighting = on;
+            case GL11.GL_FOG -> state.fog = on;
             case GL11.GL_BLEND -> state.blend = on;
             case GL11.GL_CULL_FACE -> state.cull = on;
             case GL11.GL_ALPHA_TEST -> state.alphaTest = on;
@@ -464,6 +569,7 @@ public final class LegacyGL {
         return switch (cap) {
             case GL11.GL_TEXTURE_2D -> state.texture2D;
             case GL11.GL_LIGHTING -> state.lighting;
+            case GL11.GL_FOG -> state.fog;
             case GL11.GL_BLEND -> state.blend;
             case GL11.GL_CULL_FACE -> state.cull;
             case GL11.GL_ALPHA_TEST -> state.alphaTest;
@@ -1011,8 +1117,8 @@ public final class LegacyGL {
                     scale(f[fi], f[fi + 1], f[fi + 2]);
                     fi += 3;
                 }
-                case ListCompiler.MULT -> current.peek().mul((Matrix4f) o[oi++]);
-                case ListCompiler.LOAD -> current.peek().set((Matrix4f) o[oi++]);
+                case ListCompiler.MULT -> applyMult((Matrix4f) o[oi++]);
+                case ListCompiler.LOAD -> applyLoad((Matrix4f) o[oi++]);
                 case ListCompiler.ORTHO -> {
                     ortho(f[fi], f[fi + 1], f[fi + 2], f[fi + 3], f[fi + 4], f[fi + 5]);
                     fi += 6;
@@ -1118,11 +1224,11 @@ public final class LegacyGL {
             case ListCompiler.SCALE -> () -> scale(f[0], f[1], f[2]);
             case ListCompiler.MULT -> {
                 Matrix4f m = (Matrix4f) o[0];
-                yield () -> current.peek().mul(m);
+                yield () -> applyMult(m);
             }
             case ListCompiler.LOAD -> {
                 Matrix4f m = (Matrix4f) o[0];
-                yield () -> current.peek().set(m);
+                yield () -> applyLoad(m);
             }
             case ListCompiler.ORTHO -> () -> ortho(f[0], f[1], f[2], f[3], f[4], f[5]);
             case ListCompiler.COLOR -> () -> color(f[0], f[1], f[2], f[3]);
@@ -1688,7 +1794,7 @@ public final class LegacyGL {
      */
     static boolean appendLikeTail(GpuMesh vb, GpuMesh tail, int tailCount) {
         if (tail == null || Batch.count != tailCount || Batch.cur == 0 || Batch.meshes[Batch.cur - 1] != tail
-                || Batch.count >= Batch.MAX || selectMode || shader == null || PROJECTION.size() > 1 || beginDepth == 0
+                || Batch.count >= Batch.MAX || selectMode || shader == null || customProjection() || beginDepth == 0
                 || !RenderPerf.batch || !LegacyMeshArena.batchable(vb) || LegacyMeshArena.chunkOf(vb) != Batch.kChunk) {
             return false;
         }
@@ -1700,7 +1806,7 @@ public final class LegacyGL {
             CULLED++;
             return true;
         }
-        legacyMv.normal(TMP_NORMAL);
+        normalMatrix(legacyMv, TMP_NORMAL);
         if (Batch.lastCross) {
             CROSS_DRAWS++;
         } else {
@@ -1781,7 +1887,7 @@ public final class LegacyGL {
         RenderSystem.setShaderColor(s.r, s.g, s.b, s.a);
 
         Matrix4f legacyMv = MODELVIEW.peek();
-        if (PROJECTION.size() > 1) {
+        if (customProjection()) {
             // a legacy projection is active (glMatrixMode(GL_PROJECTION) + glLoadIdentity/gluPerspective/glOrtho, e.g.
             // the 1.12 model preview of the model selection GUI): 1.12 code that sets its own projection also owns
             // the whole modelview (it usually glLoadIdentity()s it), so the vanilla RenderSystem modelview
@@ -1790,11 +1896,11 @@ public final class LegacyGL {
         } else {
             TMP_MV.set(RenderSystem.getModelViewMatrix()).mul(legacyMv);
         }
-        ShaderInstance irisShader = PROJECTION.size() > 1 ? null : IrisCompat.pick(s.blend);
+        ShaderInstance irisShader = customProjection() ? null : IrisCompat.pick(s.blend);
         // port (async pack textures): with the placeholder of a pack texture still loading bound, the mesh is left out for
         // those frames, the same way as a culled one
         boolean placeholder = s.texture2D && s.texture == placeholderTexture && placeholderTexture >= 0;
-        if (placeholder || (irisShader == null && RenderPerf.cull && beginDepth > 0 && PROJECTION.size() <= 1 && outsideFrustum(vb.bounds()))) {
+        if (placeholder || (irisShader == null && RenderPerf.cull && beginDepth > 0 && !customProjection() && outsideFrustum(vb.bounds()))) {
             // every vertex of the mesh is outside one clip plane: the GPU would clip all of its primitives, so nothing of
             // it reaches the screen; skip the uniform uploads and the draw call (the fixed-function state above is set
             // as for a drawn mesh, and restored below as after one)
@@ -1824,7 +1930,7 @@ public final class LegacyGL {
             return;
         }
         clearIris();
-        int flagsV = meshFlags | (s.lighting ? 1 : 0) | (s.texture2D ? 4 : 0) | (s.lightmapTex ? 0 : 16) | (s.lightGen ? 32 : 0);
+        int flagsV = meshFlags | (s.lighting ? 1 : 0) | (s.texture2D ? 4 : 0) | (s.lightmapTex ? 0 : 16) | (s.lightGen ? 32 : 0) | (s.fog ? 0 : 64);
         int maskV = (s.light0 ? 1 : 0) | (s.light1 ? 2 : 0) | (s.pointLights << 2);
         float alphaRefV = s.alphaTest ? s.alphaRef : -1.0F;
         int alphaFuncV = s.alphaTest ? s.alphaFunc : 0;
@@ -1838,7 +1944,7 @@ public final class LegacyGL {
             return;
         }
         flushBatch(7);
-        legacyMv.normal(TMP_NORMAL);
+        normalMatrix(legacyMv, TMP_NORMAL);
         u(U_NORMAL).set(TMP_NORMAL);
         u(U_TEXMAT).set(TEXTURE.peek());
         u(U_LIGHTUV).set(s.lightU, s.lightV);
@@ -1868,7 +1974,7 @@ public final class LegacyGL {
         u(U_ALPHAFUNC).set(alphaFuncV);
         u(U_IVIEWROT).set(RenderSystem.getInverseViewRotationMatrix());
 
-        Matrix4f proj = PROJECTION.size() > 1 ? PROJECTION.peek() : RenderSystem.getProjectionMatrix();
+        Matrix4f proj = customProjection() ? PROJECTION.peek() : RenderSystem.getProjectionMatrix();
         vb.bind();
         if (RenderProfiler.ON) {
             long t = System.nanoTime();
@@ -2054,7 +2160,10 @@ public final class LegacyGL {
         if (sh.FOG_END != null) sh.FOG_END.set(RenderSystem.getShaderFogEnd());
         if (sh.FOG_COLOR != null) sh.FOG_COLOR.set(RenderSystem.getShaderFogColor());
         if (sh.FOG_SHAPE != null) sh.FOG_SHAPE.set(RenderSystem.getShaderFogShape().getIndex());
-        if (sh.TEXTURE_MATRIX != null) sh.TEXTURE_MATRIX.set(RenderSystem.getTextureMatrix());
+        // legacy_gl's TextureMat is the legacy texture matrix (glMatrixMode(GL_TEXTURE): GLHelper.preMoveTexUV, pack
+        // scripts such as SuperRailBuilderX's GUI icons), set by draw() (U_TEXMAT) under the uniform name of vanilla's
+        // TEXTURE_MATRIX: writing RenderSystem's (identity) here replaced it on every draw of the full path
+        if (sh.TEXTURE_MATRIX != null) sh.TEXTURE_MATRIX.set(sh == shader ? TEXTURE.peek() : RenderSystem.getTextureMatrix());
         if (sh.GAME_TIME != null) sh.GAME_TIME.set(RenderSystem.getShaderGameTime());
         if (sh.SCREEN_SIZE != null) {
             com.mojang.blaze3d.platform.Window window = Minecraft.getInstance().getWindow();
@@ -3246,7 +3355,7 @@ public final class LegacyGL {
     /** after a full-way draw of the legacy_gl program: its uniform inputs, see {@link #fastDraw} */
     private static void recordFast(int flagsV, int maskV, float alphaRefV, int alphaFuncV) {
         if (!RenderPerf.fastdraw || !RenderPerf.drawpath || !RenderPerf.uniforms || shader == null || upArraysShader != shader
-                || appliedShader != shader || !appliedInSection || beginDepth == 0 || PROJECTION.size() > 1) {
+                || appliedShader != shader || !appliedInSection || beginDepth == 0 || customProjection()) {
             fastShader = null;
             return;
         }
@@ -3276,7 +3385,7 @@ public final class LegacyGL {
     private static boolean fastDraw(GpuMesh vb, State s, Matrix4f legacyMv, int flagsV, int maskV, float alphaRefV, int alphaFuncV) {
         ShaderInstance sh = shader;
         if (!RenderPerf.fastdraw || sh == null || sh != fastShader || sh != appliedShader || sh != upArraysShader
-                || !RenderPerf.drawpath || !RenderPerf.uniforms || beginDepth == 0 || PROJECTION.size() > 1 || s.lightGen
+                || !RenderPerf.drawpath || !RenderPerf.uniforms || beginDepth == 0 || customProjection() || s.lightGen
                 || (s.pointLights != 0 && s.lighting)) {
             return false;
         }
@@ -3305,7 +3414,7 @@ public final class LegacyGL {
         }
         // the values the full way sets for these five (draw(): normal matrix, lightmap coordinates; drawBound:
         // ModelViewMat, setupShaderLights)
-        legacyMv.normal(TMP_NORMAL);
+        normalMatrix(legacyMv, TMP_NORMAL);
         if (!current) {
             if (!Batch.tryAppend(vb, s, sh, true)) return false; // the full way
             CROSS_DRAWS++;
@@ -3564,9 +3673,9 @@ public final class LegacyGL {
     private static void selectTest(int glMode, float[] v, int count) {
         if (count == 0) return;
         Matrix4f legacyMv = MODELVIEW.peek();
-        Matrix4f proj = PROJECTION.size() > 1 ? PROJECTION.peek() : RenderSystem.getProjectionMatrix();
+        Matrix4f proj = customProjection() ? PROJECTION.peek() : RenderSystem.getProjectionMatrix();
         SEL_MVP.set(proj);
-        if (PROJECTION.size() <= 1) SEL_MVP.mul(RenderSystem.getModelViewMatrix());
+        if (!customProjection()) SEL_MVP.mul(RenderSystem.getModelViewMatrix());
         SEL_MVP.mul(legacyMv);
         float[][] c = new float[count][];
         for (int i = 0; i < count; i++) {

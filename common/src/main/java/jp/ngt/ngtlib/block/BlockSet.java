@@ -84,6 +84,26 @@ public class BlockSet implements Comparable<BlockSet> {
         this(par1, par2, par3, par4, par5, par6, null, null);
     }
 
+    // port: a 1.12 block given by a pack script (Blocks.xxx, World / IBlockState / BlockUtil.getBlock give a LegacyBlock
+    // for vanilla blocks): the state of that block and metadata, as 1.12 block.getStateFromMeta(meta) (NGTO Builder 2:
+    // new BlockSet(Blocks.stone, 0) for the flat / mountain tools, new BlockSet(getBlock(...), getMetadata(...)))
+
+    public BlockSet(LegacyBlocks.LegacyBlock par1, int par2) {
+        this(0, -1, 0, par1, par2, null);
+    }
+
+    public BlockSet(LegacyBlocks.LegacyBlock par1, int par2, CompoundTag par3) {
+        this(0, -1, 0, par1, par2, par3);
+    }
+
+    public BlockSet(int par1, int par2, int par3, LegacyBlocks.LegacyBlock par4, int par5) {
+        this(par1, par2, par3, par4, par5, null);
+    }
+
+    public BlockSet(int par1, int par2, int par3, LegacyBlocks.LegacyBlock par4, int par5, CompoundTag par6) {
+        this(par1, par2, par3, par4.getState(par5).getBlock(), par5, par6, par4.getState(par5), "minecraft:" + par4.name);
+    }
+
     private BlockSet(int par1, int par2, int par3, Block par4, int par5, CompoundTag par6, BlockState state, String legacyName) {
         this.x = par1;
         this.y = par2;
@@ -210,7 +230,7 @@ public class BlockSet implements Comparable<BlockSet> {
     }
 
     public static BlockSet toBlockSet(BlockPos pos) {
-        return new BlockSet(pos.getX(), pos.getY(), pos.getZ(), null, 0);
+        return new BlockSet(pos.getX(), pos.getY(), pos.getZ(), (Block) null, 0);
     }
 
     public BlockPos toBlockPos() {
@@ -226,17 +246,7 @@ public class BlockSet implements Comparable<BlockSet> {
         if (this.state != null) {
             return this.state;
         }
-        Block b = this.block;
-        if (b != null && !(b instanceof ILegacyMetaBlock) && !(b instanceof LiquidBlock)
-                && "minecraft".equals(BuiltInRegistries.BLOCK.getKey(b).getNamespace())) {
-            LegacyBlocks.LegacyBlock legacy = LegacyBlocks.blockOf(b.defaultBlockState());
-            if (legacy != null) {
-                BlockState s = legacy.getState(this.metadata);
-                if (s.getBlock() == b) {
-                    return s;
-                }
-            }
-        }
+        // the vanilla case (flattened state of the 1.12 metadata when it is the same block) is in BlockUtil
         return BlockUtil.getStateFromMeta(this.block, this.metadata);
     }
 

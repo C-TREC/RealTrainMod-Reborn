@@ -512,6 +512,10 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
      * (LevelLightEngine#lightOnInSection, the 1.20 counterpart of the 1.7.10 isLightPopulated flag).
      */
     private static boolean isRailBrightnessPositionLoaded(Level world, int x, int y, int z) {
+        if (world instanceof tw.com.c_trec.rtmr.ngtlib.world.FakeWorldLevel fake) {
+            // a rail inside a miniature / NGTO: 1.12 NGTWorld#isBlockLoaded (inside the stored structure)
+            return fake.isFakeBlockLoaded(x, y, z);
+        }
         if (world.isOutsideBuildHeight(y)) {
             return false;
         }

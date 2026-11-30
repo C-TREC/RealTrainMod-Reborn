@@ -102,7 +102,7 @@ public class MCTEWorld extends NGTWorld {
     /** 1.12 TileEntity#setWorld(this): the tile entities of a simulated miniature live in it */
     @Override
     protected Level getTileEntityLevel() {
-        return this.level != null ? this.level : this.world;
+        return this.level != null ? this.level : super.getTileEntityLevel(); // client: the Level view of NGTWorld
     }
 
     private void fail(String what, Throwable e) {

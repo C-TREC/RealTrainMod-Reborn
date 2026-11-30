@@ -271,11 +271,23 @@ public final class Keyboard {
     }
 
     public static boolean isKeyDown(int key) {
+        if (key >= 0 && key < KEYBOARD_SIZE && SIMULATED[key]) {
+            return true;
+        }
         int glfw = toGlfw(key);
         if (glfw < 0) {
             return false;
         }
         return GLFW.glfwGetKey(Minecraft.getInstance().getWindow().getWindow(), glfw) == GLFW.GLFW_PRESS;
+    }
+
+    private static final boolean[] SIMULATED = new boolean[KEYBOARD_SIZE];
+
+    /** dev self tests (pack tools driven by keys): a key held down for code that polls isKeyDown, like {@link Mouse#setSimulatedButton} */
+    public static void setSimulatedKey(int key, boolean down) {
+        if (key >= 0 && key < KEYBOARD_SIZE) {
+            SIMULATED[key] = down;
+        }
     }
 
     public static boolean isCreated() {
