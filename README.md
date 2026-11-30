@@ -57,6 +57,15 @@ Forge 版同樣放入 `mods` 資料夾。
 
 追加包請放在 `resourcepacks/rtm/`。若想沿用 1.12 的方式放在 `mods` 資料夾，請將 `config/rtm.cfg` 的 `packLoadMode` 改為 `mods`。
 
+下列模組並非必要，安裝後可以使用對應的功能。版本欄是開發時實際搭配測試的版本。
+
+| 模組 | 用途 | 測試版本 |
+|---|---|---|
+| [Mod Menu](https://modrinth.com/mod/modmenu)（Fabric） | 從模組清單開啟 RTM 設定畫面。Forge 版不需要，模組清單本身就有「設定」按鈕 | 7.2.2 |
+| [JEI](https://modrinth.com/mod/jei) 或 [REI](https://modrinth.com/mod/rei) | 查看 RTM 工作台的配方 | JEI 15.20.0.106、REI 12.1.785 |
+| [Patchouli](https://modrinth.com/mod/patchouli) | 遊戲內的 RTM 說明書 | 1.20.1-84.1 |
+| [Sodium](https://modrinth.com/mod/sodium)、[Iris](https://modrinth.com/mod/iris)、[Lithium](https://modrinth.com/mod/lithium)（Fabric） | 可以一起使用。使用 Iris 光影包時，部分繪製優化會自動停用 | Sodium 0.5.13 |
+
 ### 注意事項
 
 - 伺服器與用戶端請使用相同版本。0.1.x 無法與 0.2.x 以後的版本連線。
@@ -174,6 +183,15 @@ Forge 版は、`rtmr-forge-1201-<バージョン>.jar`、Architectury API（Forg
 
 アドオンパックは `resourcepacks/rtm/` に置いてください。1.12 と同じく `mods` フォルダーに置く場合は、`config/rtm.cfg` の `packLoadMode` を `mods` に変更してください。
 
+次の MOD は必須ではありませんが、入れると対応する機能が使えます。バージョン欄は開発時に組み合わせて確認したものです。
+
+| MOD | 用途 | 確認したバージョン |
+|---|---|---|
+| [Mod Menu](https://modrinth.com/mod/modmenu)（Fabric） | MOD 一覧から RTM の設定画面を開けます。Forge は MOD 一覧に「設定」ボタンがあるため不要です | 7.2.2 |
+| [JEI](https://modrinth.com/mod/jei) または [REI](https://modrinth.com/mod/rei) | RTM の作業台のレシピを確認できます | JEI 15.20.0.106、REI 12.1.785 |
+| [Patchouli](https://modrinth.com/mod/patchouli) | ゲーム内の RTM ガイドブック | 1.20.1-84.1 |
+| [Sodium](https://modrinth.com/mod/sodium)、[Iris](https://modrinth.com/mod/iris)、[Lithium](https://modrinth.com/mod/lithium)（Fabric） | 併用できます。Iris のシェーダーパック使用時は、一部の描画最適化が自動的に無効になります | Sodium 0.5.13 |
+
 ### 注意事項
 
 - サーバーとクライアントは同じバージョンを使用してください。0.1.x と 0.2.x 以降は接続できません。
@@ -255,6 +273,15 @@ For Fabric, put `rtmr-fabric-1201-<version>.jar`, Fabric API 0.92.3+1.20.1 or la
 For Forge, put `rtmr-forge-1201-<version>.jar`, Architectury API (Forge) 9.2.14 or later and Kotlin for Forge 4.10 or later (4.x) into the `mods` folder. Forge 47 (1.20.1) or later, or NeoForge 1.20.1, is required.
 
 Add-on packs go into `resourcepacks/rtm/`. To keep them in the `mods` folder as in 1.12, set `packLoadMode` to `mods` in `config/rtm.cfg`.
+
+The following mods are optional and enable the features listed. The versions are the ones RTMR was tested with during development.
+
+| Mod | What for | Tested with |
+|---|---|---|
+| [Mod Menu](https://modrinth.com/mod/modmenu) (Fabric) | Opens the RTM config screen from the mod list. Not needed on Forge, whose mod list already has a "Config" button | 7.2.2 |
+| [JEI](https://modrinth.com/mod/jei) or [REI](https://modrinth.com/mod/rei) | Shows the recipes of the RTM workbenches | JEI 15.20.0.106, REI 12.1.785 |
+| [Patchouli](https://modrinth.com/mod/patchouli) | The in-game RTM guide book | 1.20.1-84.1 |
+| [Sodium](https://modrinth.com/mod/sodium), [Iris](https://modrinth.com/mod/iris), [Lithium](https://modrinth.com/mod/lithium) (Fabric) | Can be used together with RTMR. With an Iris shader pack, some rendering optimisations turn themselves off | Sodium 0.5.13 |
 
 ### Notes
 
