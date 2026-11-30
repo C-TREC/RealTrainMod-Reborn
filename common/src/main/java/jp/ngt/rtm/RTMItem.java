@@ -80,7 +80,8 @@ public final class RTMItem {
 
     /**
      * port (user decision 2026-11-14): steel ingots of other mods. #rtm:steel_ingots = rtm:ingot_steel + #c:steel_ingots
-     * (the Fabric 1.20.4 common tag, which also lists rtm:ingot_steel) + #c:ingots/steel (the later common name); the
+     * (the Fabric 1.20.4 common tag, which also lists rtm:ingot_steel) + #c:ingots/steel (the later common name)
+     * + #forge:ingots/steel (the Forge 1.20.1 name, which also lists rtm:ingot_steel, as does #forge:ingots); the
      * RTM recipes accept it (1.12 ore name "ingot_steel" had no other member)
      */
     public static final net.minecraft.tags.TagKey<Item> STEEL_INGOTS = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, new ResourceLocation("rtm", "steel_ingots"));
