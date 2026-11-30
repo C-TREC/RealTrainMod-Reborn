@@ -27,6 +27,14 @@ interface GpuMesh {
     void close();
 
     /**
+     * port (perf, LegacyDrawRecorder): false once closed (its storage may hold other geometry since); a recorded draw of
+     * a mesh that is no longer live is not replayed
+     */
+    default boolean live() {
+        return true;
+    }
+
+    /**
      * object-space bounding box {minX, minY, minZ, maxX, maxY, maxZ} of a filled-primitive mesh (triangles / quads /
      * strips / fans), null when unknown or not such a mesh (no frustum test, see LegacyGL#draw)
      */
@@ -96,9 +104,17 @@ interface GpuMesh {
             this.vb.draw();
         }
 
+        private boolean closed;
+
         @Override
         public void close() {
+            this.closed = true;
             this.vb.close();
+        }
+
+        @Override
+        public boolean live() {
+            return !this.closed;
         }
 
         @Override

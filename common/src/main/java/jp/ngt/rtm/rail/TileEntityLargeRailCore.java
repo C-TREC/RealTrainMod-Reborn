@@ -4,6 +4,7 @@
  *  *
  *  * Original code (c) 2020 anatawa12 and other contributors.
  *  * Modifications (c) 2026 Applepie.
+ *  * Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): ported to Minecraft 1.20.1 (Fabric / Forge).
  *  *
  *  * This file is part of AppleExtended, which is a derivative work of fixRTM.
  *  * Both are licensed under the GNU Lesser General Public License version 3.
@@ -66,6 +67,8 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase im
     private int[] staticRenderKeys;
     /** port (perf): the static rail geometry and its key (client, tw.com.c_trec.rtmr.render.RailGeometryCache) */
     public Object railGeometryCache;
+    /** port (perf): recorded renderRailDynamic draws and their schedule (client, tw.com.c_trec.rtmr.render.RailScriptThrottle) */
+    public Object railScriptThrottle;
     @Environment(EnvType.CLIENT)
     public GLObject railBlocks;
     /** port (pack manager): ModelPackManager#generation the cached render lists were built with */

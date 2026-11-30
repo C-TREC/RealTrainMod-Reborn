@@ -55,6 +55,20 @@ public final class LegacyMappingsRebornClient {
         // 1.7.10 Block#getIcon(side, meta): the sprite of that face of the block's model
         method(Block.class, (b, a) -> faceSprite(b.defaultBlockState(), Direction.from3DDataValue(tw.com.c_trec.rtmr.compat.script.LegacyMembers.toInt32(a[0]))), "func_149691_a", "getIcon");
         LegacyMappingsReborn.clientLoadedBlockEntities = LegacyMappingsRebornClient::loadedBlockEntities;
+
+        // 1.12 TextureUtil / DynamicTexture / TextureManager (E259 lib_CustomTexture: one texture per GIF / PNG frame)
+        LegacyClassAliases.register("net.minecraft.client.renderer.texture.TextureUtil",
+                () -> tw.com.c_trec.rtmr.compat.script.shim.LegacyTextureUtil.class);
+        LegacyClassAliases.register("net.minecraft.client.renderer.texture.DynamicTexture",
+                () -> tw.com.c_trec.rtmr.compat.script.shim.LegacyDynamicTexture.class);
+        // 1.12 bindTexture(ResourceLocation) into the legacy draw state (1.20 TextureManager#bindForSetup binds GL directly)
+        method(net.minecraft.client.renderer.texture.TextureManager.class, (tm, a) -> {
+            tw.com.c_trec.rtmr.compat.script.shim.LegacyTextureUtil.bindTexture(tm, (net.minecraft.resources.ResourceLocation) a[0]);
+            return null;
+        }, "func_110577_a", "bindTexture");
+        method(net.minecraft.client.renderer.texture.TextureManager.class, (tm, a) -> tw.com.c_trec.rtmr.compat.script.shim.LegacyTextureUtil
+                .dynamicTextureLocation(tm, String.valueOf(a[0]), (net.minecraft.client.renderer.texture.DynamicTexture) a[1]),
+                "func_110578_a", "getDynamicTextureLocation");
     }
 
     /** 1.12 TextureMap#getAtlasSprite with a 1.12 name ("minecraft:blocks/x"; renamed vanilla textures followed) */

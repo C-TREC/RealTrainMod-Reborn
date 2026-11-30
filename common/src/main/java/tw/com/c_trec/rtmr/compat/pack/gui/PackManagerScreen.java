@@ -64,6 +64,8 @@ public class PackManagerScreen extends Screen {
     /** working copy, top first */
     private final List<String> enabled = new ArrayList<>();
     private final List<String> savedEnabled = new ArrayList<>();
+    /** port addition (KaizPatchX compatibility): working copy of rtm.cfg Script/kaizPatchXPersonaPacks (PackPersona) */
+    private String personaList = tw.com.c_trec.rtmr.compat.script.PackPersona.packs();
     private PackList availableList;
     private PackList enabledList;
 
@@ -179,7 +181,7 @@ public class PackManagerScreen extends Screen {
     private void switchMode() {
         this.minecraft.setScreen(new ConfirmScreen(ok -> {
             if (ok) {
-                RTMConfig.cfg.get("ModelPack", "packLoadMode", "mods").set(PackLoadMode.RESOURCEPACKS.configValue);
+                RTMConfig.cfg.get("ModelPack", "packLoadMode", PackLoadMode.RESOURCEPACKS.configValue).set(PackLoadMode.RESOURCEPACKS.configValue);
                 RTMConfig.syncConfig(); // reloads (RtmPackManager.onModeChanged)
                 this.minecraft.setScreen(new PackReloadProgressScreen(new PackManagerScreen(this.parent), null));
             } else {
@@ -189,6 +191,7 @@ public class PackManagerScreen extends Screen {
     }
 
     private void done() {
+        tw.com.c_trec.rtmr.compat.script.gui.KaizPatchXClient.save(this.personaList); // applies at the next pack load
         if (this.modsMode || this.enabled.equals(this.savedEnabled)) {
             this.onClose();
             return;
@@ -435,6 +438,29 @@ public class PackManagerScreen extends Screen {
             return Component.translatable("narrator.select", this.id);
         }
 
+        /** port addition: the pack's file name when its scripts check for KaizPatchX, else null */
+        String personaFile() {
+            if (this.builtin || this.info == null || this.info.file() == null || !this.info.present()) return null;
+            return tw.com.c_trec.rtmr.compat.script.KaizPatchXPacks.hasCheck(this.info.file()) ? this.info.file().getName() : null;
+        }
+
+        Component personaLabel() {
+            String f = this.personaFile();
+            if (f == null) return null;
+            return tw.com.c_trec.rtmr.compat.script.PackPersona.isPersonaPack(PackManagerScreen.this.personaList, f)
+                    ? Component.literal("[").append(Component.translatable("rtm.kpx.mode.kpx")).append("]").withStyle(ChatFormatting.GREEN)
+                    : Component.literal("[").append(Component.translatable("rtm.kpx.mode.112")).append("]").withStyle(ChatFormatting.GRAY);
+        }
+
+        /** port addition: toggles this pack between the 1.12 and the KaizPatchX persona (working copy) */
+        void togglePersona() {
+            String f = this.personaFile();
+            if (f == null) return;
+            String l = PackManagerScreen.this.personaList;
+            PackManagerScreen.this.personaList = tw.com.c_trec.rtmr.compat.script.PackPersona.withPack(l, f,
+                    !tw.com.c_trec.rtmr.compat.script.PackPersona.isPersonaPack(l, f));
+        }
+
         @Override
         public void render(GuiGraphics g, int index, int top, int left, int width, int height, int mouseX, int mouseY, boolean hovered, float partialTick) {
             Font font = PackManagerScreen.this.font;
@@ -458,6 +484,19 @@ public class PackManagerScreen extends Screen {
                     : this.info == null ? this.id : this.info.displayName();
             int textX = left + 32 + 2;
             int textW = width - 32 - 8;
+            // port addition (KaizPatchX compatibility): a "1.12 / KaizPatchX" toggle on packs whose scripts check for it
+            Component kpx = this.personaLabel();
+            if (kpx != null) {
+                int kw = font.width(kpx);
+                int kx = left + width - 6 - kw;
+                g.drawString(font, kpx, kx, top + 1, 0xFFFFFF);
+                textW = Math.max(10, kx - 4 - textX);
+                if (mouseX >= kx && mouseX < kx + kw && mouseY >= top && mouseY < top + 10) {
+                    List<FormattedCharSequence> tip = new ArrayList<>();
+                    for (String l : Component.translatable("rtm.packmgr.kpx_tip").getString().split("\n")) tip.add(Component.literal(l).getVisualOrderText());
+                    PackManagerScreen.this.setTooltipForNextRenderPass(tip);
+                }
+            }
             g.drawString(font, fit(font, name, textW), textX, top + 1, present ? 0xFFFFFF : 0x808080);
             // description lines (vanilla: two lines of grey text)
             String line2;
@@ -490,6 +529,11 @@ public class PackManagerScreen extends Screen {
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
             double x = mouseX - this.list.getRowLeft();
             double y = mouseY - this.list.rowTop(this);
+            Component kpx = this.personaLabel();
+            if (kpx != null && y < 10.0D && x >= this.list.getRowWidth() - 6 - PackManagerScreen.this.font.width(kpx)) {
+                this.togglePersona();
+                return true;
+            }
             if (this.editable() && x <= 32.0D) {
                 if (this.canSelect()) {
                     PackManagerScreen.this.move(this.id, true);
@@ -564,6 +608,24 @@ public class PackManagerScreen extends Screen {
             }
         }
         return false;
+    }
+
+    /** dev self-test: a click on the KaizPatchX toggle of a pack row (true = the row has one), then the working list */
+    public boolean clickPersonaForTest(String fileName) {
+        for (PackList l : List.of(this.availableList, this.enabledList)) {
+            for (PackEntry e : l.children()) {
+                if (!fileName.equals(e.personaFile())) continue;
+                l.setScrollAmount(l.children().indexOf(e) * (double) ITEM_HEIGHT); // the row in view, as a player scrolls to it
+                Component kpx = e.personaLabel();
+                double x = l.getRowLeft() + l.getRowWidth() - 6 - this.font.width(kpx) / 2.0D;
+                return l.mouseClicked(x, l.rowTop(e) + 4, 0);
+            }
+        }
+        return false;
+    }
+
+    public String personaListForTest() {
+        return this.personaList;
     }
 
     public void doneForTest() {

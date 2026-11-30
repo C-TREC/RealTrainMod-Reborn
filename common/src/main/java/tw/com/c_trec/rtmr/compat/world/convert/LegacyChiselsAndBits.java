@@ -294,9 +294,9 @@ public final class LegacyChiselsAndBits {
                     v[0] += perKey[i];
                     v[1]++;
                 }
-                if (w != null) w.stats.add("chisels&bits bits without a 1.20.4 block (-> stone): " + d, perKey[i]);
+                if (w != null) w.stats.add("chisels&bits bits without a 1.20.1 block (-> stone): " + d, perKey[i]);
                 if (WARNED.add("unknown " + d)) {
-                    RTMCore.LOGGER.warn("[RTM legacy] Chisels & Bits bits of {} have no 1.20.4 block: they become {} (summary at server stop)", d, FALLBACK);
+                    RTMCore.LOGGER.warn("[RTM legacy] Chisels & Bits bits of {} have no 1.20.1 block: they become {} (summary at server stop)", d, FALLBACK);
                 }
             }
         }
@@ -563,7 +563,7 @@ public final class LegacyChiselsAndBits {
             long[] v = l.get(i).getValue();
             sb.append("\n  ").append(v[0]).append(" bits in ").append(v[1]).append(" blocks: ").append(l.get(i).getKey());
         }
-        RTMCore.LOGGER.warn("[RTM legacy] Chisels & Bits bits whose old block has no 1.20.4 block (they became {}): {} old blocks{}{}",
+        RTMCore.LOGGER.warn("[RTM legacy] Chisels & Bits bits whose old block has no 1.20.1 block (they became {}): {} old blocks{}{}",
                 FALLBACK, l.size(), l.size() > 20 ? ", top 20" : "", sb);
     }
 

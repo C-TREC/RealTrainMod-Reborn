@@ -33,8 +33,8 @@ dependencies {
 	// Pack JS runtime (JDK Nashorn was removed in Java 15); jar-in-jar in each loader jar
 	// Nashorn 15.4 relocated to jp.ngt.rtm.libs.nashorn (rtm-nashorn)
 	api project(path: ":rtm-nashorn", configuration: "shadowRuntimeElements")
-	// fixRTM scripting mode "cache-with-sai" (Rhino fork, MPL 2.0)
-	api "com.anatawa12.sai:sai:0.0.2"
+	// fixRTM scripting mode "cache-with-sai" (Rhino fork sai 0.0.2, MPL 2.0; Nashorn adapters relocated: rtm-sai)
+	api project(path: ":rtm-sai", configuration: "shadowRuntimeElements")
 	// Kotlin (fixRTM); provided at run time by fabric-language-kotlin (Fabric) / Kotlin for Forge
 	compileOnly "org.jetbrains.kotlin:kotlin-stdlib:1.9.22"
 

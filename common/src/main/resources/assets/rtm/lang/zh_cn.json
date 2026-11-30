@@ -9,11 +9,30 @@
   "rtm.config.restart_note": "§c*§7 = 需要重新启动游戏才会生效",
   "rtm.config.restart_required.title": "RTM 设置已保存",
   "rtm.config.restart_required": "部分更改的设置需要重新启动游戏才会生效。",
+  "rtm.config.crossBlockEntityBatching.tooltip": "把相邻 RTM 方块实体（轨道、电杆、绝缘子…）的不透明部分合在一起，用较少次 GPU 调用画出。\n画面相同，方块实体多时更快。需要显卡支持 OpenGL multi draw indirect，不支持时需要 instancedBatchFallback（都没有时自动不使用）。\n只有在与其他模组一起出现画面异常时才需要关闭。客户端设置，立即生效。",
+  "rtm.config.instancedBatchFallback.tooltip": "实验性功能。显卡不支持 OpenGL multi draw indirect 时（macOS、部分较旧的显卡），改用 instanced 绘制画出 RTM 模型\n（重复的轨道、列车部件一次画完）。画面相同。支持 multi draw indirect 时不会使用。\n在 Apple M5 上实测反而变慢，因此默认关闭；只在想试试你的显卡是否变快时才打开。客户端设置，立即生效。",
+  "rtm.config.distantRailScriptThrottle.tooltip": "比 distantRailScriptNear 格远的道岔（以及脚本会画可动部分的轨道）不再每帧执行脚本，改为重画上次的结果；\n转换或移动时立刻更新，其余最晚 distantRailScriptMaxStaleMs 毫秒后更新。比这近的照旧每帧执行。\n使用 Iris 光影时不起作用。客户端设置，立即生效。",
+  "rtm.config.distantRailScriptNear.tooltip": "离镜头几格以内的轨道脚本一定每帧运行（distantRailScriptThrottle）。默认 64。",
+  "rtm.config.distantRailScriptBudgetMs.tooltip": "每一帧用来轮流运行远处轨道脚本的时间（毫秒，distantRailScriptThrottle）；每帧至少运行一个。\n正在转换的道岔不受此限制。默认 1.5。",
+  "rtm.config.distantRailScriptMaxStaleMs.tooltip": "远处轨道沿用上次脚本画面的最长时间（毫秒，distantRailScriptThrottle），超过就重新运行脚本：\n亮度变化等最晚这么久后才会显示。默认 1000。",
+  "rtm.config.kaizPatchXPersonaPacks.tooltip": "让指定追加包的脚本以为自己运行在 KaizPatchX 上（RTMCore.VERSION 读到“2.4.24 KaizPatchX/1.10.4”，走包内的 KaizPatchX 分支）；其他包照旧是“2.4.24”。\n点按钮打开“KaizPatchX 兼容”界面，只列出脚本里有 KaizPatchX 判断的已安装追加包。\n下次加载追加包时生效（重新启动或重新加载追加包）。在服务器上以服务器的设置为准。",
+  "rtm.kpx.open": "设置…",
+  "rtm.kpx.title": "KaizPatchX 兼容",
+  "rtm.kpx.note1": "只列出脚本里有 KaizPatchX 判断的已安装追加包；选“KaizPatchX”的包，脚本会走它的 KaizPatchX 分支。",
+  "rtm.kpx.note2": "更改在下次加载追加包时生效（重新启动或重新加载追加包）。",
+  "rtm.kpx.on_server": "当前在服务器上：使用服务器的设置，这里的更改只在本机游戏生效。",
+  "rtm.kpx.none": "没有已安装的追加包含有 KaizPatchX 判断。",
+  "rtm.kpx.recommended": "推荐",
+  "rtm.kpx.mode.kpx": "KaizPatchX",
+  "rtm.kpx.mode.112": "1.12",
+  "rtm.kpx.server_differs": "[RTM] 服务器的 KaizPatchX 兼容设置与本机不同：%s。已加载的脚本仍是本机设置，重新加载追加包后以服务器设置为准。",
+  "rtm.packmgr.kpx_tip": "这个包的脚本有 KaizPatchX 判断：点一下切换 1.12／KaizPatchX。\n下次加载追加包时生效。",
+  "rtm.config.scriptingMode.tooltip": "附加包脚本的运行方式（fixRTM，config/fix-rtm.cfg）。需要重新启动游戏才会生效。\nuse-default／use-rtm-normal：Nashorn，每个脚本一个引擎，同 RTM（默认）。\nbetter-with-nashorn：Nashorn，每个线程共用一个引擎：内存较少、加载附加包较快。\ncache-with-sai：把脚本编译成 Java 类并缓存：内存最少、加载最快，\n但绘制用的脚本会慢 2～3 倍，部分附加包的脚本也可能无法运行（记录在日志中并跳过）。",
   "rtm.config.vehicleLightGradient.tooltip": "AppleExtended（1.12）光照渐变：车体亮度由车头端到车尾端的光照线性变化。\n关闭 = KaizPatchX：整节车使用车体中心的光照（站台顶棚下较暗）。客户端设置，立即生效。",
   "rtm.config.dismountInPlace.tooltip": "玩家下车（驾驶座或座位）时留在原来坐的位置，由列车地板接住。\n该位置卡在方块内时改用 1.12 的车旁位置。关闭 = 1.12：一律移到车旁。\n生物与 NPC 一律在车旁下车。服务器端设置，立即生效。",
   "rtm.config.packLoadMode.tooltip": "追加包的加载位置（立即生效：会重新加载追加包）。\nmods：mods 文件夹内的所有追加包（同 1.12）。\nresourcepacks：只加载 resourcepacks/rtm/ 中已启用的追加包（config/rtm_modelpacks.json），按其顺序；\nmods 内的追加包不加载。RTM 内置内容始终加载。"
   ,"rtm.config.preloadTextures.tooltip": "在加载模型包时预先解码并上传追加包的所有模型贴图（加载窗口会等到全部完成才关闭），模型第一次进入画面时就不会短暂缺少贴图。\n关闭时贴图在第一次使用时才在后台加载，加载期间使用它的部分暂时不绘制（一瞬间，非常大的贴图会久一点）。\n每张模型贴图都会占用显存（最多一半，其余第一次使用时才加载）。在游戏中开启会在后台预先加载。客户端设置。"
-  ,"rtm.config.lazyModelConstruct.tooltip": "èçåå­ï¼è¿½å åçæ¨¡åå¨ç¬¬ä¸æ¬¡éè¦æ¶ï¼æ¾ç½®ãæ¾ç¤ºãéæ©ï¼ææå»ºï¼èä¸æ¯å¨å è½½è¿½å åæ¶å¨é¨æå»ºãå è½½æ´å¿«ãåå­å ç¨æ´å°ï¼ç¬¬ä¸æ¬¡ä½¿ç¨æä¸ªæ¨¡åæ¶æ¸¸æä¼åé¡¿ä¸ä¸ãä¸æ¬¡å è½½è¿½å åæ¶çæï¼éæ°å¯å¨æéæ°å è½½è¿½å åï¼ã"
+  ,"rtm.config.lazyModelConstruct.tooltip": "节省内存：追加包的模型在第一次需要时（放置、显示、选择）才构建，而不是在加载追加包时全部构建。加载更快、内存占用更少；第一次使用某个模型时游戏会停顿一下。下次加载追加包时生效（重新启动或重新加载追加包）。"
   ,"rtm.texpreload.over_budget": "§e[RTM] 预加载贴图：模型贴图需要 %1$s MB 显存，超过预加载上限 %2$s MB；有 %3$s 张贴图会在第一次使用时才加载。"
   ,"rtm.packmgr.button": "RTM 追加包"
   ,"key.rtm.packmanager": "RTM 追加包管理"
@@ -76,7 +95,7 @@
   ,"message.train.start_auto_concatenation": "开始自动连挂"
   ,"usage.item.painter": "菜单 : K 键"
   ,"rtm.legacyWorld.backupQuestion": "要转换这个旧版 RealTrainMod 世界吗？"
-  ,"rtm.legacyWorld.backupWarning": "这个世界是由 %s 保存的。RTM 的轨道、信号机、设置物和列车会在所在区块加载时转换为 1.20.1 格式；其他模组的方块、方块实体和实体会被移除。此操作无法撤销，请先备份。"
+  ,"rtm.legacyWorld.backupWarning": "这个世界是由 %s 保存的。转换时，RTM 的内容会在所在区块加载时转成 1.20.1 格式；UpToDate 的方块和物品会换成对应的原版方块和物品；其他所有模组的方块、物品、方块实体和实体都不会删除，而是保留为带有原始数据的占位物，之后可通过映射设置或同名还原选项恢复。转换后的区块无法变回旧格式，请先备份。"
   ,"rtm.recipeview.workbench": "RTM专用工作台（5×5）"
   ,"rtm.recipeview.rail_workbench": "铁轨工作台"
   ,"rtm.recipeview.ballast": "＋ 道砟：5 个相同方块（任意方块）"
@@ -88,4 +107,19 @@
   ,"tile.rtm:marker_switch_diagonal.name": "分岔标记 (斜向)"
   ,"tile.rtm:marker_switch_merged.name": "分岔标记 (全方向)"
   ,"tooltip.rtm.legacy_item": "旧物品 (%s)：放进物品栏后会变成新的物品"
+  ,"rtm.config.sound train.tooltip": "列车音效的音量（0～100）。"
+  ,"rtm.config.sound gun.tooltip": "枪炮音效的音量（0～100）。"
+  ,"rtm.config.Gun Break Block.tooltip": "开启时，RTM 枪炮的子弹可以破坏方块。"
+  ,"rtm.config.delete bat.tooltip": "开启时，蝙蝠不会生成。"
+  ,"rtm.config.use ServerModelPack.tooltip": "加入服务器时，下载服务器上有、自己没有的追加包。在服务器上开启则是允许玩家下载。"
+  ,"rtm.config.do smoothing.tooltip": "RTM 内置模型使用平滑阴影。关闭时改为平面阴影。"
+  ,"rtm.config.version check.tooltip": "启动时检查 RTM 与追加包（pack*.json）有没有新版本。"
+  ,"rtm.config.connector search range.tooltip": "右键点击接线点时，寻找可连接接线点的范围（格数）。"
+  ,"rtm.config.GeneratingDistance.tooltip": "用标记铺设轨道时，起点到终点的最远距离（格数）。建议不超过 256，在服务器上以服务器的设置为准。"
+  ,"rtm.config.GeneratingHeight.tooltip": "用标记铺设轨道时，起点与终点最大的高低差（格数）。建议不超过 256。"
+  ,"rtm.config.MarkerDisplayDistance.tooltip": "轨道标记的预览线最远显示到多远（格数）。"
+  ,"rtm.config.disableAutoSplitByDefault.tooltip": "轨道物品没有另外设置时，放置长轨道默认不自动分段。在服务器上以服务器的设置为准。"
+  ,"rtm.config.maxDownloadKB.tooltip": "图片和 EBB 屏幕从网址下载时，可接受的最大文件大小（KB），超过就不显示。客户端设置。"
+  ,"rtm.config.maxImageSize.tooltip": "图片和 EBB 屏幕从网址加载的图片（或 GIF 每一帧）最大宽高（像素），超过就不显示。客户端设置。"
+  ,"rtm.config.autoRestoreSameName.tooltip": "转换过的旧世界：其他模组的占位方块或物品，如果原本的 ID 现在有同名的方块或物品（且没有额外数据），就直接还原。config/rtm_legacy_mappings/ 的对照一律套用。服务器端，立即生效。"
 }

@@ -99,6 +99,8 @@ public final class LegacyMappings {
 
     private static void aliases() {
         LegacyClassAliases.register("org.lwjgl.opengl.GL11", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11.class);
+        // LWJGL3's own GL13 has no glMultiTexCoord* in the core profile: calling it aborted the JVM (SuperRailBuilderX GUI)
+        LegacyClassAliases.register("org.lwjgl.opengl.GL13", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL13.class);
         LegacyClassAliases.register("org.lwjgl.util.vector.Vector3f", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.Vector3f.class);
         LegacyClassAliases.register("org.lwjgl.input.Mouse", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.Mouse.class);
         LegacyClassAliases.register("org.lwjgl.input.Keyboard", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.Keyboard.class);

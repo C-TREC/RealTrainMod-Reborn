@@ -104,37 +104,27 @@ public final class LegacyWorld {
     }
 
     private LegacyModContent.Target[][] mapped;
-    private boolean[] removed;
 
-    /** {@link LegacyModContent} target of an OTHER block, null when it is not mapped (placeholder or removed) */
+    /** {@link LegacyModContent} (UpToDate) target of an OTHER block, null when it is not mapped (a placeholder) */
     LegacyModContent.Target mappedTarget(int id, int meta) {
         LegacyModContent.Target[][] m = this.mapped;
         if (m == null) {
             synchronized (this) {
                 if (this.mapped == null) {
                     LegacyModContent.Target[][] t = new LegacyModContent.Target[4096][];
-                    boolean[] r = new boolean[4096];
                     for (int i = 0; i < 4096; i++) {
                         String n = this.blockName(i);
                         if (this.blockKind(i) != OTHER) continue;
-                        r[i] = LegacyModContent.isRemoved(n);
                         if (!LegacyModContent.hasBlock(n)) continue;
                         t[i] = new LegacyModContent.Target[16];
                         for (int j = 0; j < 16; j++) t[i][j] = LegacyModContent.blockTarget(n, j);
                     }
-                    this.removed = r;
                     this.mapped = t;
                 }
                 m = this.mapped;
             }
         }
         return id >= 0 && id < 4096 && m[id] != null ? m[id][meta & 15] : null;
-    }
-
-    /** an unmapped OTHER block that is removed (air) instead of kept as a placeholder ({@link LegacyModContent#remove}) */
-    boolean isRemovedBlock(int id) {
-        if (this.removed == null) this.mappedTarget(0, 0);
-        return id >= 0 && id < 4096 && this.removed[id];
     }
 
     public String itemName(int id) {
@@ -293,7 +283,7 @@ public final class LegacyWorld {
             this.started = true;
             this.record.putLong("ConversionStarted", System.currentTimeMillis());
             this.record.putString("ConvertedBy", RTMCore.VERSION);
-            RTMCore.LOGGER.warn("[RTM world conversion] converting {} ({}) to 1.20.4: chunks are converted when they are first loaded",
+            RTMCore.LOGGER.warn("[RTM world conversion] converting {} ({}) to 1.20.1: chunks are converted when they are first loaded",
                     this.root.getFileName(), this.describe());
             this.save();
         }

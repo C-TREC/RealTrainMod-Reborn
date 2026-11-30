@@ -68,6 +68,12 @@ final class MojmapIndex {
         }
     }
 
+    /** the index has entries (production); in the development environment it stays empty */
+    static boolean active() {
+        load();
+        return !METHODS.isEmpty() || !FIELDS.isEmpty();
+    }
+
     static boolean isMinecraftClass(Class<?> c) {
         String n = c.getName();
         return n.startsWith("net.minecraft.") || n.startsWith("com.mojang.");

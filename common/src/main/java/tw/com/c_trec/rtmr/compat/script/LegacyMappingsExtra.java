@@ -355,6 +355,9 @@ final class LegacyMappingsExtra {
             te.load((CompoundTag) a[0]);
             return null;
         }, "func_145839_a", "readFromNBT");
+        // Forge 1.12 TileEntity#getTileData (no SRG name: a Forge method): the block entity's own persistent compound,
+        // saved / synced with it as "ForgeData" (SuperRailBuilderX roadbed ownership on rail cores / bases)
+        method(BlockEntity.class, (te, a) -> tw.com.c_trec.rtmr.compat.legacy.ForgeTileData.get(te), "getTileData");
         method(CommandBlockEntity.class, (te, a) -> te.getCommandBlock(), "func_145993_a", "getCommandBlockLogic");
         method(BaseCommandBlock.class, (c, a) -> c.getCommand(), "func_145753_i");
         method(BaseCommandBlock.class, (c, a) -> {

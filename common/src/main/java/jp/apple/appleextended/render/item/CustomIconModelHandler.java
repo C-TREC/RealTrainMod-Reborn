@@ -4,6 +4,7 @@
  *  *
  *  * Original code (c) 2020 anatawa12 and other contributors.
  *  * Modifications (c) 2026 Applepie.
+ *  * Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): ported to Minecraft 1.20.1 (Fabric / Forge).
  *  *
  *  * This file is part of AppleExtended, which is a derivative work of fixRTM.
  *  * Both are licensed under the GNU Lesser General Public License version 3.
@@ -31,6 +32,8 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * 1.12 (ModelBakeEvent): the inventory model of every ItemWithModel was wrapped so that a stack whose model set has a
@@ -39,10 +42,29 @@ import java.util.List;
  * port: mixin tw.com.c_trec.rtmr.appleextended.mixin.ItemRendererCustomIconMixin on ItemRenderer#getModel (the model every item
  * rendering resolves, overrides included) for the items of {@link ClientIconSetup} (1.12 RTMItem.MODEL_TO_ITEM: the
  * same items): the same result without wrapping baked models.
+ * The built-in model keeps the display transforms of the item's own model (item/generated: the held angle in first /
+ * third person, dropped, item frame, head), so a custom icon is held like the item's normal icon, as in 1.7.10.
  */
 @Environment(EnvType.CLIENT)
 public class CustomIconModelHandler {
-    private static final BakedModel BUILTIN_EMPTY = new BakedModel() {
+    /** original model -> its built-in counterpart (weak: models are replaced on every resource reload) */
+    private static final Map<BakedModel, BakedModel> BUILTIN = new WeakHashMap<>();
+
+    /**
+     * the model for {@code stack}: a built-in empty model with {@code original}'s transforms when its model set has a
+     * customIconTexture (1.12: the wrapped model's item overrides), otherwise {@code original}. Called by
+     * ItemRendererCustomIconMixin.
+     */
+    public static BakedModel getModel(ItemStack stack, BakedModel original) {
+        if (stack.isEmpty() || !ClientIconSetup.ITEMS.contains(stack.getItem())) {
+            return original;
+        }
+        ResourceLocation tex = ((ItemWithModel<?>) stack.getItem()).getCustomIconTexture(stack);
+        return tex == null ? original : BUILTIN.computeIfAbsent(original, m -> new Builtin(m.getTransforms()));
+    }
+
+    /** holds the transforms only: a reference to the original model would keep the weak key alive */
+    private record Builtin(ItemTransforms transforms) implements BakedModel {
         @Override
         public List<BakedQuad> getQuads(BlockState s, Direction side, RandomSource rand) {
             return Collections.emptyList();
@@ -80,19 +102,7 @@ public class CustomIconModelHandler {
 
         @Override
         public ItemTransforms getTransforms() {
-            return ItemTransforms.NO_TRANSFORMS;
+            return this.transforms == null ? ItemTransforms.NO_TRANSFORMS : this.transforms;
         }
-    };
-
-    /**
-     * the model for {@code stack}: the built-in empty model when its model set has a customIconTexture (1.12: the
-     * wrapped model's item overrides), otherwise {@code original}. Called by ItemRendererCustomIconMixin.
-     */
-    public static BakedModel getModel(ItemStack stack, BakedModel original) {
-        if (stack.isEmpty() || !ClientIconSetup.ITEMS.contains(stack.getItem())) {
-            return original;
-        }
-        ResourceLocation tex = ((ItemWithModel<?>) stack.getItem()).getCustomIconTexture(stack);
-        return tex == null ? original : BUILTIN_EMPTY;
     }
 }

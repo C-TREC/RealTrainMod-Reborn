@@ -49,6 +49,9 @@ public final class LegacyGL {
 
     public static void setShader(ShaderInstance s) {
         flushBatch();
+        // port (perf, LegacyDrawRecorder): recorded draws name the shader / textures of their time
+        LegacyDrawRecorder.epoch++;
+        if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.fail(LegacyDrawRecorder.F_SECTION);
         if (appliedShader != null && tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor.rtm$getLastProgramId() == appliedShader.getId()) {
             appliedShader.clear(); // shader reload: do not leave a deleted program current (see drawBound)
         }
@@ -59,13 +62,13 @@ public final class LegacyGL {
 
     // ---------------------------------------------------------------- matrices
 
-    private static final Deque<Matrix4f> MODELVIEW = new ArrayDeque<>();
-    private static final Deque<Matrix4f> TEXTURE = new ArrayDeque<>();
-    private static final Deque<Matrix4f> PROJECTION = new ArrayDeque<>();
-    private static Deque<Matrix4f> current = MODELVIEW;
-    private static int matrixMode = GL11.GL_MODELVIEW;
+    static final Deque<Matrix4f> MODELVIEW = new ArrayDeque<>();
+    static final Deque<Matrix4f> TEXTURE = new ArrayDeque<>();
+    static final Deque<Matrix4f> PROJECTION = new ArrayDeque<>();
+    static Deque<Matrix4f> current = MODELVIEW;
+    static int matrixMode = GL11.GL_MODELVIEW;
     /** true while a vanilla-supplied base is active; outside of it the stack still works but draws use identity */
-    private static int beginDepth;
+    static int beginDepth;
 
     static {
         MODELVIEW.push(new Matrix4f());
@@ -78,13 +81,26 @@ public final class LegacyGL {
      * would have been called (camera-relative, like 1.12.2's GL modelview inside entity renderers).
      */
     public static void begin(Matrix4f pose) {
-        flushBatch();
+        begin(pose, false);
+    }
+
+    /**
+     * {@link #begin(Matrix4f)}; {@code crossBatch}: a block entity section of the level's block entity pass
+     * (TileEntitySpecialRenderer, followed by {@link #end()} and {@link #restoreVanillaState()}) whose opaque batched
+     * draws may stay pending past its end and take in those of the next sections ({@link RenderPerf#crossbatch})
+     */
+    public static void begin(Matrix4f pose, boolean crossBatch) {
+        if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.fail(LegacyDrawRecorder.F_SECTION); // nested section
+        // pending draws carried over from the previous block entity section stay pending (see Batch)
+        if (!(crossBatch && beginDepth == 0 && Batch.carried && canCarry())) flushBatch(3);
+        if (beginDepth == 0) crossSection = crossBatch;
         beginDepth++;
         // another renderer may have switched the GL program without telling vanilla (Sodium terrain: glUseProgram 0),
-        // so the first draw of every section applies the shader in full
+        // so the first draw of every section applies the shader in full (or, crossbatch, goes into the pending batch:
+        // that draws with a program it binds itself)
         irisInSection = false;
         appliedInSection = false;
-        fastShader = null;
+        if (!keepFastInputs()) fastShader = null;
         MODELVIEW.push(new Matrix4f(pose));
         if (beginDepth == 1) {
             LegacyMeshArena.currentVao = -1; // unknown: other renderers bind vertex arrays with raw GL calls
@@ -98,17 +114,65 @@ public final class LegacyGL {
     }
 
     public static void end() {
-        flushBatch();
+        if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.fail(LegacyDrawRecorder.F_SECTION);
+        // crossbatch: opaque pending draws of a block entity section are carried past its end
+        boolean carry = crossSection && beginDepth == 1 && Batch.count != 0 && Batch.opaque() && canCarry();
+        if (!carry) flushBatch(4);
         MODELVIEW.pop();
         if (MODELVIEW.isEmpty()) {
             MODELVIEW.push(new Matrix4f());
         }
         beginDepth = Math.max(0, beginDepth - 1);
-        fastShader = null;
+        if (!keepFastInputs()) fastShader = null;
         if (beginDepth == 0) {
-            releaseVao();
+            crossSection = false;
+            if (carry) {
+                // the flush puts back what restoreVanillaState leaves (Batch.flush)
+                Batch.carried = true;
+                ownGl++;
+                try {
+                    releaseVao();
+                } finally {
+                    ownGl--;
+                }
+            } else {
+                releaseVao();
+            }
             clearIris();
         }
+    }
+
+    // ---------------------------------------------------------------- cross-section batching (RenderPerf.crossbatch)
+
+    /** the outermost legacy section is a block entity section that may carry its batched draws (begin(pose, true)) */
+    private static boolean crossSection;
+    /** inside the level's block entity pass (LevelRendererBlockEntityPassMixin), Iris shader pack in use then */
+    private static boolean blockEntityPass, blockEntityPassIris;
+    /** draws added to the pending batch by a section that had not applied the shader itself (statistics) */
+    public static long CROSS_DRAWS;
+
+    /** the recorded fast-path inputs survive section boundaries (the cross-section route of fastDraw compares them) */
+    private static boolean keepFastInputs() {
+        return RenderPerf.crossbatch && RenderPerf.batch;
+    }
+
+    /** pending opaque draws may stay pending past a block entity section end */
+    private static boolean canCarry() {
+        return RenderPerf.crossbatch && RenderPerf.batch && RenderPerf.fastdraw && blockEntityPass && !blockEntityPassIris
+                && recording == null && !selectMode && batchSuppress == 0;
+    }
+
+    /** LevelRenderer#renderLevel: the block entity loop starts (profiler "blockentities") */
+    public static void beginBlockEntityPass() {
+        flushBatch(6);
+        blockEntityPass = true;
+        blockEntityPassIris = IrisCompat.loaded() && IrisCompat.isShaderPackInUse();
+    }
+
+    /** LevelRenderer#renderLevel: the block entity loop is over (profiler "destroyProgress", and renderLevel's end) */
+    public static void endBlockEntityPass() {
+        blockEntityPass = false;
+        flushBatch(6);
     }
 
     public static Matrix4f modelView() {
@@ -242,6 +306,30 @@ public final class LegacyGL {
 
         State copy() {
             State s = new State();
+            s.set(this);
+            return s;
+        }
+
+        /** port (perf, LegacyDrawRecorder): every field of {@code o} into this one */
+        void set(State o) {
+            State s = this;
+            float r = o.r, g = o.g, b = o.b, a = o.a;
+            boolean texture2D = o.texture2D, lighting = o.lighting, blend = o.blend, cull = o.cull, alphaTest = o.alphaTest;
+            int blendSrc = o.blendSrc, blendDst = o.blendDst, alphaFunc = o.alphaFunc, alphaFuncGL = o.alphaFuncGL;
+            float alphaRef = o.alphaRef, alphaRefGL = o.alphaRefGL;
+            boolean depthTest = o.depthTest, depthMask = o.depthMask, polygonOffset = o.polygonOffset;
+            int depthFunc = o.depthFunc;
+            float offsetFactor = o.offsetFactor, offsetUnits = o.offsetUnits;
+            boolean colorR = o.colorR, colorG = o.colorG, colorB = o.colorB, colorA = o.colorA;
+            int lightU = o.lightU, lightV = o.lightV, texture = o.texture;
+            boolean lightmapTex = o.lightmapTex, lightGen = o.lightGen;
+            org.joml.Vector4f lightGenS = o.lightGenS, lightGenT = o.lightGenT;
+            int lightTableCount = o.lightTableCount;
+            float[] lightTableU = o.lightTableU, lightTableV = o.lightTableV;
+            boolean light0 = o.light0, light1 = o.light1;
+            int pointLights = o.pointLights;
+            float[] pointPos = o.pointPos, pointSpec = o.pointSpec;
+            float nx = o.nx, ny = o.ny, nz = o.nz;
             s.r = r; s.g = g; s.b = b; s.a = a;
             s.texture2D = texture2D; s.lighting = lighting;
             s.blend = blend; s.blendSrc = blendSrc; s.blendDst = blendDst;
@@ -259,12 +347,32 @@ public final class LegacyGL {
             System.arraycopy(pointPos, 0, s.pointPos, 0, 12);
             System.arraycopy(pointSpec, 0, s.pointSpec, 0, 12);
             s.nx = nx; s.ny = ny; s.nz = nz;
-            return s;
+        }
+
+        /** port (perf, LegacyDrawRecorder): every field equal to {@code o}'s (floats bit for bit) */
+        boolean same(State o) {
+            return fe(r, o.r) && fe(g, o.g) && fe(b, o.b) && fe(a, o.a)
+                    && texture2D == o.texture2D && lighting == o.lighting && blend == o.blend && blendSrc == o.blendSrc
+                    && blendDst == o.blendDst && cull == o.cull && alphaTest == o.alphaTest && fe(alphaRef, o.alphaRef)
+                    && alphaFunc == o.alphaFunc && alphaFuncGL == o.alphaFuncGL && fe(alphaRefGL, o.alphaRefGL)
+                    && depthTest == o.depthTest && depthMask == o.depthMask && depthFunc == o.depthFunc
+                    && polygonOffset == o.polygonOffset && fe(offsetFactor, o.offsetFactor) && fe(offsetUnits, o.offsetUnits)
+                    && colorR == o.colorR && colorG == o.colorG && colorB == o.colorB && colorA == o.colorA
+                    && lightU == o.lightU && lightV == o.lightV && lightmapTex == o.lightmapTex && texture == o.texture
+                    && lightGen == o.lightGen && lightGenS.equals(o.lightGenS) && lightGenT.equals(o.lightGenT)
+                    && lightTableCount == o.lightTableCount && java.util.Arrays.equals(lightTableU, o.lightTableU)
+                    && java.util.Arrays.equals(lightTableV, o.lightTableV) && light0 == o.light0 && light1 == o.light1
+                    && pointLights == o.pointLights && java.util.Arrays.equals(pointPos, o.pointPos)
+                    && java.util.Arrays.equals(pointSpec, o.pointSpec) && fe(nx, o.nx) && fe(ny, o.ny) && fe(nz, o.nz);
+        }
+
+        private static boolean fe(float x, float y) {
+            return Float.floatToRawIntBits(x) == Float.floatToRawIntBits(y);
         }
     }
 
-    private static State state = new State();
-    private static final Deque<State> ATTRIB_STACK = new ArrayDeque<>();
+    static State state = new State();
+    static final Deque<State> ATTRIB_STACK = new ArrayDeque<>();
 
     /**
      * A separate fixed-function state with the defaults of {@link State}. GUI sections ({@code jp.ngt.rtm.compat.gui})
@@ -418,6 +526,21 @@ public final class LegacyGL {
         return state.alphaRefGL;
     }
 
+    /** glGetBoolean(GL_DEPTH_WRITEMASK) of the legacy state (glDepthMask) */
+    public static boolean depthMaskGL() {
+        return state.depthMask;
+    }
+
+    /** glGetBoolean(GL_COLOR_WRITEMASK) component 0..3 (r, g, b, a) of the legacy state (glColorMask) */
+    public static boolean colorMaskGL(int component) {
+        return switch (component) {
+            case 0 -> state.colorR;
+            case 1 -> state.colorG;
+            case 2 -> state.colorB;
+            default -> state.colorA;
+        };
+    }
+
     /** GL_MODELVIEW / PROJECTION / TEXTURE_STACK_DEPTH */
     public static int stackDepth(int mode) {
         return switch (mode) {
@@ -452,6 +575,7 @@ public final class LegacyGL {
 
     /** glTexParameteri on the texture the legacy state has bound (1.12: the texture bound to GL_TEXTURE_2D) */
     public static void texParameter(int target, int pname, int param) {
+        if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.fail(LegacyDrawRecorder.F_GL);
         if (recording != null && rec(Rec.i(ListCompiler.TEXPARAM, target, pname, param))) return;
         int tex = state.texture >= 0 ? state.texture : RenderSystem.getShaderTexture(0);
         if (tex == placeholderTexture && tex >= 0 && target == GL11.GL_TEXTURE_2D) {
@@ -552,6 +676,7 @@ public final class LegacyGL {
      * The light still has to be enabled (glEnable(GL_LIGHT4 + index)).
      */
     public static void pointLight(int index, float x, float y, float z, float r, float g, float b) {
+        if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.fail(LegacyDrawRecorder.F_STATE); // eye space: camera dependent
         if (index < 0 || index > 3) return;
         if (recording != null && rec(new Rec(ListCompiler.POINT_LIGHT, new int[]{index}, new float[]{x, y, z, r, g, b}, null))) return;
         org.joml.Vector4f p = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(MODELVIEW.peek()).transform(new org.joml.Vector4f(x, y, z, 1.0F));
@@ -584,6 +709,7 @@ public final class LegacyGL {
      * texgen on; {@code lightmapTexGen(false)} ends it.
      */
     public static void lightmapTexGenTable(float a, float b, float c, float d, float[] u, float[] v, int n) {
+        if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.fail(LegacyDrawRecorder.F_STATE);
         float[] cu = java.util.Arrays.copyOf(u, LIGHT_TABLE_MAX), cv = java.util.Arrays.copyOf(v, LIGHT_TABLE_MAX);
         int count = Math.max(2, Math.min(n, LIGHT_TABLE_MAX));
         if (recording != null && rec(new Rec(ListCompiler.TEXGEN_TABLE, new int[]{count}, new float[]{a, b, c, d}, new Object[]{cu, cv}))) return;
@@ -602,6 +728,7 @@ public final class LegacyGL {
      * plane is given in object coordinates and stored in eye coordinates (times the inverse of the current modelview).
      */
     public static void lightmapTexGenPlane(int coord, float a, float b, float c, float d) {
+        if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.fail(LegacyDrawRecorder.F_STATE);
         if (recording != null && rec(new Rec(ListCompiler.TEXGEN_PLANE, new int[]{coord}, new float[]{a, b, c, d}, null))) return;
         // p_eye = p_obj * M^-1 (row vector) = (M^-1)^T p_obj
         org.joml.Vector4f p = new Matrix4f(MODELVIEW.peek()).invert().transpose().transform(new org.joml.Vector4f(a, b, c, d));
@@ -761,6 +888,7 @@ public final class LegacyGL {
 
     public static void newList(int id, int mode) {
         flushBatch();
+        if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.fail(LegacyDrawRecorder.F_LIST);
         // a glNewList while compiling another list (a GL error): that list keeps what was recorded so far
         if (recording != null) endList();
         DisplayList list = getList(id);
@@ -1064,6 +1192,7 @@ public final class LegacyGL {
 
     public static void deleteLists(int first, int range) {
         flushBatch();
+        if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.fail(LegacyDrawRecorder.F_LIST);
         for (int i = 0; i < range; i++) {
             DisplayList list = removeList(first + i);
             if (list != null) list.free();
@@ -1078,7 +1207,7 @@ public final class LegacyGL {
     static final int SUBDIVIDE_MAX = 64;
     private static final BufferBuilder BUILDER = new BufferBuilder(0x200000);
     private static VertexBuffer immediateBuffer;
-    private static GpuMesh immediateMesh;
+    static GpuMesh immediateMesh;
 
     /** display-list geometry: a range of the shared arena (RenderPerf.arena), else its own VertexBuffer */
     private static GpuMesh uploadStatic(BufferBuilder.RenderedBuffer rendered) {
@@ -1550,9 +1679,41 @@ public final class LegacyGL {
 
     private static long profT0;
 
+    /**
+     * port (perf, LegacyDrawRecorder replay): {@code vb} drawn with exactly the inputs of {@code tail}, the draw this
+     * replay added to the pending batch last (same fixed-function state, texture matrix, shader, textures; nothing else
+     * ran in between, the batch still ends with it after {@code tailCount} draws), only the legacy modelview differs:
+     * draw() would take the same fast-path route into the same batch key, so the draw is put there directly (frustum
+     * test and the per-draw values as draw() computes them). False = not that case: use draw().
+     */
+    static boolean appendLikeTail(GpuMesh vb, GpuMesh tail, int tailCount) {
+        if (tail == null || Batch.count != tailCount || Batch.cur == 0 || Batch.meshes[Batch.cur - 1] != tail
+                || Batch.count >= Batch.MAX || selectMode || shader == null || PROJECTION.size() > 1 || beginDepth == 0
+                || !RenderPerf.batch || !LegacyMeshArena.batchable(vb) || LegacyMeshArena.chunkOf(vb) != Batch.kChunk) {
+            return false;
+        }
+        DRAW_CALLS++;
+        if (RenderProfiler.ON) profT0 = System.nanoTime();
+        Matrix4f legacyMv = MODELVIEW.peek();
+        TMP_MV.set(RenderSystem.getModelViewMatrix()).mul(legacyMv);
+        if (RenderPerf.cull && outsideFrustum(vb.bounds())) {
+            CULLED++;
+            return true;
+        }
+        legacyMv.normal(TMP_NORMAL);
+        if (Batch.lastCross) {
+            CROSS_DRAWS++;
+        } else {
+            FAST_DRAWS++;
+        }
+        Batch.append(vb, state, Batch.lastCross);
+        return true;
+    }
+
     static void draw(GpuMesh vb, int meshFlags) {
+        if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.onDraw(vb, meshFlags); // port (perf): a script being recorded
         // the pending batched draws first when this draw applies another fixed-function state (or does not draw)
-        if (Batch.count != 0 && (selectMode || shader == null || !Batch.accepts(state))) Batch.flush();
+        if (Batch.count != 0 && (selectMode || shader == null || (!Batch.accepts(state) && !Batch.grouping(state)))) Batch.flush(0);
         ownGl++;
         try {
             draw0(vb, meshFlags);
@@ -1676,7 +1837,7 @@ public final class LegacyGL {
             RenderSystem.colorMask(true, true, true, true);
             return;
         }
-        flushBatch();
+        flushBatch(7);
         legacyMv.normal(TMP_NORMAL);
         u(U_NORMAL).set(TMP_NORMAL);
         u(U_TEXMAT).set(TEXTURE.peek());
@@ -2056,24 +2217,78 @@ public final class LegacyGL {
     static int ownGl;
     /** > 0 while a pack script that calls OpenGL past the GL11 emulation runs (PartsRenderer#callScript): no batching */
     public static int batchSuppress;
-    public static long BATCHED_DRAWS, BATCH_FLUSHES, BATCH_CALLS;
+    public static long BATCHED_DRAWS, BATCH_FLUSHES, BATCH_CALLS, CARRIED_FLUSHES;
+    /** statistics (instanced fallback of LegacyGL.Batch): calls that drew more than one instance, LegacyBase uploads */
+    public static long INST_MULTI, INST_BASE_SETS;
 
     /**
      * GlStateManagerBatchMixin (every GlStateManager call that may change or read GL state) and the raw GL call sites of
      * RTM: the pending batched draws are drawn first, so they come before that call as they did unbatched
      */
     public static void onExternalGl() {
-        if (Batch.count != 0 && ownGl == 0 && RenderSystem.isOnRenderThread()) Batch.flush();
+        // port (perf, LegacyDrawRecorder): GL use outside LegacyGL's own draw path cannot be replayed
+        if (LegacyDrawRecorder.cap != null && ownGl == 0) LegacyDrawRecorder.fail(LegacyDrawRecorder.F_GL);
+        if (Batch.count != 0 && ownGl == 0 && RenderSystem.isOnRenderThread()) Batch.flush(2);
     }
 
     /** draws the pending batched draws (no-op when there are none) */
     public static void flushBatch() {
-        if (Batch.count != 0) Batch.flush();
+        if (Batch.count != 0) Batch.flush(8);
     }
 
-    /** dev statistics: batching available on this GL (after the first check) */
+    /** flushBatch, counted under {@code why} in {@link #FLUSH_BY} */
+    private static void flushBatch(int why) {
+        if (Batch.count != 0) Batch.flush(why);
+    }
+
+    /**
+     * statistics: batch flushes by cause - 0 next draw's state / shader differs, 1 other arena chunk / textures / full,
+     * 2 GlStateManager or raw GL call, 3 section start, 4 section end, 5 vanilla state restore, 6 block entity pass
+     * start / end, 7 a draw that is not batched, 8 other (shader change, display list, picking, scripts with raw GL ...)
+     */
+    public static final long[] FLUSH_BY = new long[9];
+
+    /** statistics: pending draws parked for draws of another key (RenderPerf.crossgroup) */
+    public static long grouped() {
+        return Batch.GROUPED;
+    }
+
+    public static void groupedReset() {
+        Batch.GROUPED = 0L;
+    }
+
+    /**
+     * which batch path is active on this GL and why (after the first check), with the window / framebuffer size: the
+     * perf / diagnostic logs (RenderProfiler, the benchmark) print it
+     */
     public static String batchStatus() {
-        return Batch.status;
+        return Batch.status() + " | " + displayInfo();
+    }
+
+    /**
+     * the window size (screen coordinates) and the framebuffer size (pixels) - they differ on a Retina / HiDPI display -
+     * with the content scale and the GUI scale
+     */
+    public static String displayInfo() {
+        com.mojang.blaze3d.platform.Window w = Minecraft.getInstance().getWindow();
+        float[] sx = new float[1], sy = new float[1];
+        org.lwjgl.glfw.GLFW.glfwGetWindowContentScale(w.getWindow(), sx, sy);
+        return "window " + w.getScreenWidth() + "x" + w.getScreenHeight() + " (screen coordinates), framebuffer " + w.getWidth() + "x"
+                + w.getHeight() + " (pixels), content scale " + sx[0] + "x" + sy[0] + ", gui scale " + w.getGuiScale();
+    }
+
+    /**
+     * port (perf diagnostics): once when the client has started (ClientLifecycleEvent.CLIENT_STARTED, render thread):
+     * the GL renderer, the window and framebuffer size and the draw batching path this GL gets
+     */
+    public static void logStartup() {
+        try {
+            jp.ngt.ngtlib.io.NGTLog.debug("[LegacyGL] display: " + displayInfo() + "; GL " + GL11.glGetString(GL11.GL_VERSION) + ", "
+                    + GL11.glGetString(GL11.GL_RENDERER) + " (" + GL11.glGetString(GL11.GL_VENDOR) + ")");
+            Batch.checkCaps();
+        } catch (RuntimeException e) {
+            jp.ngt.ngtlib.io.NGTLog.debug("[LegacyGL] display info failed: " + e);
+        }
     }
 
     /**
@@ -2091,31 +2306,143 @@ public final class LegacyGL {
      * ARB_shader_draw_parameters and glProgramUniform (OpenGL 4.1 or ARB_separate_shader_objects) on Minecraft's 3.2 core
      * context; otherwise (and when the twin program does not build) the draws go the fast path as before.
      * {@code -Drtm.perf.batch=false} turns it off.
+     * <p>
+     * port (perf, macOS): instanced fallback, used only where that path is not available (no multi draw indirect / no
+     * ARB_shader_draw_parameters: OpenGL 4.1 on Metal) or its twin program does not build. The same records go into the
+     * same uniform buffer, bound in windows of {@link #perCall} records with glBindBufferRange; a second twin program
+     * reads record {@code LegacyBase + gl_InstanceID} (core GLSL 1.50, no extension) and the draws are made in recorded
+     * order with glDrawArraysInstanced / glDrawElementsInstancedBaseVertex: consecutive draws of the same mesh range
+     * (repeated rail / car parts) are one call with one instance each (instances are drawn in order, as separate draws
+     * would be), every other draw is one call that only sets LegacyBase - no per-draw matrix / light uploads. Needs
+     * glProgramUniform (OpenGL 4.1 or ARB_separate_shader_objects) and glBindBufferRange; rtm.cfg
+     * Render/instancedBatchFallback (default off since the Mac measurement, {@code -Drtm.perf.instanced=true}) turns it on. A twin program that
+     * does not build (or too small uniform blocks) is logged once and that path is not used again: the draws go the fast
+     * path one by one. {@code -Drtm.perf.forceInstanced=true} (dev / diagnostics only) uses it on a GPU that has multi
+     * draw indirect, to compare the two.
      */
     static final class Batch {
         static int count;
-        static String status = "not checked";
         private static final int REC = 128; // std140 LegacyDraw: mat4 + 3 x vec4 + ivec4
         private static final int MAX = 4096;
-        private static int checked;
-        private static ShaderInstance progShader;
-        private static int program, binding, perCall, uboAlign, ubo, indirect;
-        private static com.mojang.blaze3d.shaders.Uniform[] locFor;
-        private static int[] loc = new int[0];
-        private static Object[] uploaded = new Object[0];
+
+        /** a twin program of legacy_gl (one per batch path) and the uniform values it holds */
+        private static final class Twin {
+            final boolean instanced;
+            /** the legacy_gl instance it was built from (null = not built) */
+            ShaderInstance shader;
+            int program;
+            /** the program did not build: this path is not used again (logged once) */
+            boolean broken;
+            String error;
+            com.mojang.blaze3d.shaders.Uniform[] locFor;
+            int[] loc = new int[0];
+            Object[] uploaded = new Object[0];
+            /** instanced: location of LegacyBase and the value the program holds */
+            int baseLoc = -1, base;
+
+            Twin(boolean instanced) {
+                this.instanced = instanced;
+            }
+        }
+
+        private static final Twin MDI = new Twin(false), INST = new Twin(true);
+        private static boolean capsChecked, mdiCaps, instCaps;
+        private static String capsInfo = "";
+        private static int binding, perCall, uboAlign, ubo, indirect;
 
         private static ShaderInstance kShader;
         private static Object kChunk;
         private static boolean kBlend, kDepthTest, kDepthMask, kCull, kPoly, kCR, kCG, kCB, kCA;
         private static int kSrc, kDst, kDepthFunc, kTexN;
         private static float kOffF, kOffU;
-        private static final int[] K_TEX = new int[16];
+        private static int[] K_TEX = new int[16];
+
+        /**
+         * the pending draws of the active key (fixed-function state, shader, arena chunk, textures); {@link #count} is
+         * all pending draws, of every bucket
+         */
+        private static int cur;
+
+        /**
+         * crossbatch grouping (RenderPerf.crossgroup): opaque pending draws of other keys, parked in buckets (one per key)
+         * instead of being drawn when a draw of another key comes; the active key's draws are in the static fields.
+         * {@link #flush} draws every bucket, the one of the latest draw last.
+         */
+        private static final class Bucket {
+            ShaderInstance shader;
+            Object chunk;
+            boolean blend, depthTest, depthMask, cull, poly, cr, cg, cb, ca;
+            int src, dst, depthFunc, texN, n;
+            float offF, offU;
+            int[] tex = new int[16];
+            GpuMesh[] meshes = new GpuMesh[64];
+            float[] mv = new float[16 * 64], nrm = new float[9 * 64];
+            int[] info = new int[6 * 64];
+
+            boolean matches(State s, ShaderInstance sh, Object c, int[] units) {
+                if (shader != sh || chunk != c || blend != s.blend || src != s.blendSrc || dst != s.blendDst || depthTest != s.depthTest
+                        || depthFunc != s.depthFunc || depthMask != s.depthMask || cull != s.cull || poly != s.polygonOffset
+                        || Float.floatToRawIntBits(offF) != Float.floatToRawIntBits(s.offsetFactor)
+                        || Float.floatToRawIntBits(offU) != Float.floatToRawIntBits(s.offsetUnits)
+                        || cr != s.colorR || cg != s.colorG || cb != s.colorB || ca != s.colorA || texN != units.length) {
+                    return false;
+                }
+                for (int j = 0; j < units.length; ++j) {
+                    if ((units[j] >= 0 ? RenderSystem.getShaderTexture(units[j]) : -1) != tex[j]) return false;
+                }
+                return true;
+            }
+
+            /** the active key and draws into this bucket (the statics take this bucket's arrays) */
+            void park() {
+                shader = kShader; chunk = kChunk; blend = kBlend; depthTest = kDepthTest; depthMask = kDepthMask; cull = kCull;
+                poly = kPoly; cr = kCR; cg = kCG; cb = kCB; ca = kCA; src = kSrc; dst = kDst; depthFunc = kDepthFunc; texN = kTexN;
+                offF = kOffF; offU = kOffU; n = cur;
+                swap();
+                cur = 0;
+            }
+
+            /** this bucket's key and draws back into the statics (which must hold no draws) */
+            void unpark() {
+                kShader = shader; kChunk = chunk; kBlend = blend; kDepthTest = depthTest; kDepthMask = depthMask; kCull = cull;
+                kPoly = poly; kCR = cr; kCG = cg; kCB = cb; kCA = ca; kSrc = src; kDst = dst; kDepthFunc = depthFunc; kTexN = texN;
+                kOffF = offF; kOffU = offU; cur = n;
+                swap();
+                n = 0;
+                shader = null;
+                chunk = null;
+            }
+
+            private void swap() {
+                int[] t = tex; tex = K_TEX; K_TEX = t;
+                GpuMesh[] m = meshes; meshes = Batch.meshes; Batch.meshes = m;
+                float[] f = mv; mv = Batch.mv; Batch.mv = f;
+                f = nrm; nrm = Batch.nrm; Batch.nrm = f;
+                int[] i = info; info = Batch.info; Batch.info = i;
+            }
+        }
+
+        /** parked buckets with draws (crossgroup), in the order their keys first came; spare empty buckets */
+        private static final List<Bucket> PARKED = new ArrayList<>(), SPARE = new ArrayList<>();
+        private static final int MAX_BUCKETS = 16;
+        public static long GROUPED;
+
+        /** crossgroup: a draw of another opaque key may park the active draws instead of drawing them */
+        static boolean grouping(State s) {
+            return RenderPerf.crossgroup && crossSection && beginDepth == 1 && canCarry() && opaque()
+                    && !s.blend && s.depthTest && s.depthMask;
+        }
 
         /**
          * fewer pending draws than this are drawn one by one with the legacy_gl program as the fast path draws them
          * (an indirect call costs more than a few single draws)
          */
         static int small = Integer.getInteger("rtm.perf.batch.min", 16);
+        /**
+         * the same for the instanced fallback (its flush costs a few GL calls; each draw one by one costs up to three
+         * uniform uploads and the draw)
+         */
+        static int smallInstanced = Integer.getInteger("rtm.perf.batch.instmin", 4);
         /** uniform block / indirect command data: rings in one buffer each, orphaned when full */
         private static final int URING = 4 << 20, CRING = 1 << 20;
         private static int uHead = URING, cHead = CRING;
@@ -2126,30 +2453,66 @@ public final class LegacyGL {
         private static java.nio.ByteBuffer cbuf = org.lwjgl.BufferUtils.createByteBuffer(20 * 256);
         private static int[] cStart = new int[64], cLen = new int[64], cUbo = new int[64], cCmd = new int[64];
 
+        /** the GL capabilities of the two batch paths, once (logs the path this GL gets) */
+        static void checkCaps() {
+            if (capsChecked) return;
+            capsChecked = true;
+            org.lwjgl.opengl.GLCapabilities caps = org.lwjgl.opengl.GL.getCapabilities();
+            // Minecraft asks for a 3.2 core context (drivers keep GL_VERSION at 3.2): the newer functions come as
+            // extensions of that context; the function pointers must be there too
+            boolean mdi = (caps.OpenGL43 || (caps.GL_ARB_multi_draw_indirect && caps.GL_ARB_draw_indirect))
+                    && caps.glMultiDrawArraysIndirect != 0L && caps.glMultiDrawElementsIndirect != 0L;
+            boolean sso = (caps.OpenGL41 || caps.GL_ARB_separate_shader_objects) && caps.glProgramUniform1iv != 0L
+                    && caps.glProgramUniformMatrix4fv != 0L;
+            boolean range = caps.glBindBufferRange != 0L;
+            boolean inst = caps.glDrawArraysInstanced != 0L && caps.glDrawElementsInstancedBaseVertex != 0L;
+            mdiCaps = mdi && sso && caps.GL_ARB_shader_draw_parameters && range;
+            // instanced fallback: uniform buffers / instanced draws (3.1) and base vertex (3.2) are core in the 3.2 context
+            instCaps = sso && range && inst && caps.glGetUniformBlockIndex != 0L && caps.glUniformBlockBinding != 0L;
+            capsInfo = " [mdi " + mdi + ", sso " + sso + ", sdp " + caps.GL_ARB_shader_draw_parameters + ", ubo range " + range
+                    + ", instanced " + inst + "]";
+            jp.ngt.ngtlib.io.NGTLog.debug("[LegacyGL] draw batching " + status());
+        }
+
+        /** the twin of the batch path to use now; null = none (the draws go the fast path one by one) */
+        private static Twin twin() {
+            checkCaps();
+            if (mdiCaps && !MDI.broken && !RenderPerf.forceInstanced) return MDI;
+            if (instCaps && !INST.broken && RenderPerf.instanced) return INST;
+            return null;
+        }
+
+        /** which batch path is active and why */
+        static String status() {
+            if (!capsChecked) return "not checked";
+            String s;
+            Twin t = RenderPerf.batch ? twin() : null;
+            if (!RenderPerf.batch) {
+                s = "off: turned off (-Drtm.perf.batch=false)";
+            } else if (t == MDI) {
+                s = "on: multi draw indirect" + (MDI.shader != null ? " (" + perCall + " draws per indirect call)" : " (program not built yet)");
+            } else if (t == INST) {
+                String why = mdiCaps && RenderPerf.forceInstanced ? "forced by -Drtm.perf.forceInstanced"
+                        : MDI.broken ? "multi draw indirect program failed: " + MDI.error : "no multi draw indirect / ARB_shader_draw_parameters";
+                s = "on: instanced fallback, " + why + (INST.shader != null ? " (" + perCall + " records per uniform window)" : " (program not built yet)");
+            } else if (INST.broken) {
+                s = "off: instanced fallback program failed: " + INST.error + (MDI.broken ? "; multi draw indirect program failed: " + MDI.error : "");
+            } else if (instCaps && !RenderPerf.instanced) {
+                s = "off: " + (mdiCaps ? "instanced fallback forced but " : "no multi draw indirect and ")
+                        + "the instanced fallback is turned off (rtm.cfg Render/instancedBatchFallback, -Drtm.perf.instanced)";
+            } else if (MDI.broken) {
+                s = "off: multi draw indirect program failed: " + MDI.error;
+            } else {
+                s = "off: needs ARB_multi_draw_indirect + ARB_draw_indirect (or OpenGL 4.3), ARB_shader_draw_parameters and ARB_separate_shader_objects"
+                        + " (or OpenGL 4.1), or for the instanced fallback ARB_separate_shader_objects (or OpenGL 4.1) and glBindBufferRange";
+            }
+            return s + capsInfo;
+        }
+
         private static boolean ready(ShaderInstance sh) {
-            if (checked == 0) {
-                org.lwjgl.opengl.GLCapabilities caps = org.lwjgl.opengl.GL.getCapabilities();
-                // Minecraft asks for a 3.2 core context (drivers keep GL_VERSION at 3.2): the newer functions come as
-                // extensions of that context; the function pointers must be there too
-                boolean mdi = (caps.OpenGL43 || (caps.GL_ARB_multi_draw_indirect && caps.GL_ARB_draw_indirect))
-                        && caps.glMultiDrawArraysIndirect != 0L && caps.glMultiDrawElementsIndirect != 0L;
-                boolean sso = (caps.OpenGL41 || caps.GL_ARB_separate_shader_objects) && caps.glProgramUniform1iv != 0L
-                        && caps.glProgramUniformMatrix4fv != 0L;
-                boolean ok = mdi && sso && caps.GL_ARB_shader_draw_parameters && caps.glBindBufferRange != 0L;
-                checked = ok ? 1 : -1;
-                status = ok ? "available (multi draw indirect, ARB_shader_draw_parameters, separate shader objects)"
-                        : "off: needs ARB_multi_draw_indirect + ARB_draw_indirect (or OpenGL 4.3), ARB_shader_draw_parameters and ARB_separate_shader_objects (or OpenGL 4.1)"
-                        + " [mdi " + mdi + ", sso " + sso + ", sdp " + caps.GL_ARB_shader_draw_parameters + "]";
-                jp.ngt.ngtlib.io.NGTLog.debug("[LegacyGL] draw batching " + status);
-            }
-            if (checked < 0) return false;
-            if (progShader != sh) {
-                if (!build(sh)) {
-                    checked = -1;
-                    return false;
-                }
-            }
-            return true;
+            Twin t = twin();
+            if (t == null) return false;
+            return t.shader == sh || build(t, sh);
         }
 
         private static String text(net.minecraft.resources.ResourceLocation rl) throws java.io.IOException {
@@ -2189,31 +2552,46 @@ public final class LegacyGL {
             return sh;
         }
 
-        /** the twin program of {@code sh} (legacy_gl): see the class comment */
-        private static boolean build(ShaderInstance sh) {
-            if (program != 0) {
-                org.lwjgl.opengl.GL20.glDeleteProgram(program);
-                program = 0;
+        /**
+         * the twin program of {@code sh} (legacy_gl) for the path of {@code t}: see the class comment. On failure the path
+         * is marked broken and logged (once: it is not tried again)
+         */
+        private static boolean build(Twin t, ShaderInstance sh) {
+            if (t.program != 0) {
+                org.lwjgl.opengl.GL20.glDeleteProgram(t.program);
+                t.program = 0;
             }
-            progShader = null;
-            locFor = null;
+            t.shader = null;
+            t.locFor = null;
             try {
                 int maxBlock = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL31.GL_MAX_UNIFORM_BLOCK_SIZE);
+                // instanced: windows of fewer records would hardly beat drawing one by one (GL guarantees 16 KB = 128)
+                if (t.instanced && maxBlock / REC < 16) throw new IllegalStateException("uniform blocks too small (GL_MAX_UNIFORM_BLOCK_SIZE " + maxBlock + ")");
                 perCall = Math.max(1, Math.min(512, maxBlock / REC));
                 uboAlign = Math.max(1, org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT));
                 binding = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL31.GL_MAX_UNIFORM_BUFFER_BINDINGS) - 1;
                 String vsh = text(new net.minecraft.resources.ResourceLocation("rtm", "shaders/core/legacy_gl.vsh")).replace("\r\n", "\n");
                 String fsh = text(new net.minecraft.resources.ResourceLocation("rtm", "shaders/core/legacy_gl.fsh")).replace("\r\n", "\n");
-                vsh = replaceOnce(vsh, "#version 150\n", "#version 150\n#extension GL_ARB_shader_draw_parameters : require\n");
+                // the record of the draw: gl_DrawIDARB in a multi draw indirect call; instanced: the first record of the
+                // call (LegacyBase, within the bound window) + the instance (core GLSL 1.50, no extension)
+                String idx;
+                if (t.instanced) {
+                    idx = "legacyDrawIdx";
+                } else {
+                    vsh = replaceOnce(vsh, "#version 150\n", "#version 150\n#extension GL_ARB_shader_draw_parameters : require\n");
+                    idx = "gl_DrawIDARB";
+                }
                 vsh = replaceOnce(vsh, "uniform mat4 ModelViewMat;\n",
                         "struct LegacyDraw { mat4 mv; vec4 n0; vec4 n1; vec4 n2; ivec4 light; };\n"
-                                + "layout(std140) uniform LegacyDraws { LegacyDraw legacyDraws[" + perCall + "]; };\n");
+                                + "layout(std140) uniform LegacyDraws { LegacyDraw legacyDraws[" + perCall + "]; };\n"
+                                + (t.instanced ? "uniform int LegacyBase;\n" : ""));
                 vsh = replaceOnce(vsh, "uniform mat3 LegacyNormalMat;\n", "");
                 vsh = replaceOnce(vsh, "uniform ivec2 LegacyLightUV;\n", "");
                 vsh = replaceOnce(vsh, "void main() {\n", "void main() {\n"
-                        + "    mat4 ModelViewMat = legacyDraws[gl_DrawIDARB].mv;\n"
-                        + "    mat3 LegacyNormalMat = mat3(legacyDraws[gl_DrawIDARB].n0.xyz, legacyDraws[gl_DrawIDARB].n1.xyz, legacyDraws[gl_DrawIDARB].n2.xyz);\n"
-                        + "    ivec2 LegacyLightUV = legacyDraws[gl_DrawIDARB].light.xy;\n");
+                        + (t.instanced ? "    int legacyDrawIdx = LegacyBase + gl_InstanceID;\n" : "")
+                        + "    mat4 ModelViewMat = legacyDraws[" + idx + "].mv;\n"
+                        + "    mat3 LegacyNormalMat = mat3(legacyDraws[" + idx + "].n0.xyz, legacyDraws[" + idx + "].n1.xyz, legacyDraws[" + idx + "].n2.xyz);\n"
+                        + "    ivec2 LegacyLightUV = legacyDraws[" + idx + "].light.xy;\n");
                 int vs = compile(org.lwjgl.opengl.GL20.GL_VERTEX_SHADER, vsh);
                 int fs;
                 try {
@@ -2244,6 +2622,14 @@ public final class LegacyGL {
                     throw new IllegalStateException("no LegacyDraws block");
                 }
                 org.lwjgl.opengl.GL31.glUniformBlockBinding(p, block, binding);
+                int baseLoc = -1;
+                if (t.instanced) {
+                    baseLoc = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "LegacyBase");
+                    if (baseLoc < 0) {
+                        org.lwjgl.opengl.GL20.glDeleteProgram(p);
+                        throw new IllegalStateException("no LegacyBase uniform");
+                    }
+                }
                 // sampler j on texture unit j, as ShaderInstance#apply binds them
                 List<String> samplers = ((tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor) sh).rtm$getSamplerNames();
                 for (int j = 0; j < samplers.size(); ++j) {
@@ -2254,13 +2640,17 @@ public final class LegacyGL {
                 if (indirect == 0) indirect = org.lwjgl.opengl.GL15.glGenBuffers();
                 uHead = URING;
                 cHead = CRING;
-                program = p;
-                progShader = sh;
-                status = "on (" + perCall + " draws per indirect call)";
+                t.program = p;
+                t.baseLoc = baseLoc;
+                t.base = 0;
+                t.shader = sh;
+                jp.ngt.ngtlib.io.NGTLog.debug("[LegacyGL] draw batching " + status());
                 return true;
             } catch (Throwable e) {
-                status = "off: twin program failed: " + e.getMessage();
-                jp.ngt.ngtlib.io.NGTLog.debug("[LegacyGL] draw batching " + status);
+                t.broken = true;
+                t.error = String.valueOf(e.getMessage());
+                jp.ngt.ngtlib.io.NGTLog.debug("[LegacyGL] draw batching: " + (t.instanced ? "instanced fallback" : "multi draw indirect")
+                        + " twin program failed, not used: " + t.error + "; now " + status());
                 return false;
             }
         }
@@ -2276,10 +2666,37 @@ public final class LegacyGL {
         }
 
         /**
-         * fastDraw: the draw is recorded instead of drawn when it can be; false = draw it now (the caller first draws the
-         * pending ones)
+         * crossbatch: the pending draws were carried past the end of a block entity section (end / restoreVanillaState
+         * did not draw them); the flush puts back the state restoreVanillaState set
          */
-        static boolean tryAppend(GpuMesh vb, State s, ShaderInstance sh) {
+        static boolean carried;
+        /**
+         * crossbatch: some pending draws were added by a section that had not applied the legacy_gl program itself (the
+         * flush binds it before drawing them one by one)
+         */
+        private static boolean unbound;
+
+        /** the pending draws are opaque: no blending, depth test on, depth writes on */
+        static boolean opaque() {
+            return !kBlend && kDepthTest && kDepthMask;
+        }
+
+        /**
+         * crossbatch: a draw of a block entity section before (or without) a full-way draw of its own may go into the
+         * pending batch: outermost block entity section of the block entity pass, opaque, and vanilla still has the
+         * legacy_gl program as the last one applied (any other program applied since went through GlStateManager,
+         * which would have drawn the pending draws first)
+         */
+        static boolean crossAccepts(State s, ShaderInstance sh) {
+            return crossSection && beginDepth == 1 && !s.blend && s.depthTest && s.depthMask && canCarry()
+                    && tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor.rtm$getLastProgramId() == sh.getId();
+        }
+
+        /**
+         * fastDraw: the draw is recorded instead of drawn when it can be; false = draw it now (the caller first draws the
+         * pending ones). {@code cross}: from a section that has not applied the program (crossAccepts)
+         */
+        static boolean tryAppend(GpuMesh vb, State s, ShaderInstance sh, boolean cross) {
             if (!RenderPerf.batch || batchSuppress > 0 || !LegacyMeshArena.batchable(vb) || !ready(sh)) return false;
             // the light directions of the batched draws are uniforms of the twin program: those the legacy_gl program holds
             RenderSystem.setupShaderLights(sh);
@@ -2289,14 +2706,22 @@ public final class LegacyGL {
             }
             Object chunk = LegacyMeshArena.chunkOf(vb);
             int[] units = samplerUnits(sh, (tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor) sh);
-            if (count != 0) {
+            if (cur != 0) {
                 boolean same = chunk == kChunk && count < MAX && units.length == kTexN;
                 for (int j = 0; same && j < units.length; ++j) {
                     if ((units[j] >= 0 ? RenderSystem.getShaderTexture(units[j]) : -1) != K_TEX[j]) same = false;
                 }
-                if (!same) flush();
+                // (draw() has drawn the pending draws when the fixed-function state / shader differs, unless grouping)
+                same = same && accepts(s);
+                if (!same) {
+                    if (count < MAX && grouping(s)) {
+                        switchBucket(s, sh, chunk, units);
+                    } else {
+                        flush(1);
+                    }
+                }
             }
-            if (count == 0) {
+            if (cur == 0) {
                 kShader = sh;
                 kChunk = chunk;
                 kBlend = s.blend;
@@ -2316,7 +2741,22 @@ public final class LegacyGL {
                 kTexN = units.length;
                 for (int j = 0; j < units.length; ++j) K_TEX[j] = units[j] >= 0 ? RenderSystem.getShaderTexture(units[j]) : -1;
             }
-            int n = count;
+            lastCross = cross;
+            append(vb, s, cross);
+            return true;
+        }
+
+        /** whether the last draw tryAppend added came through the cross-section route */
+        static boolean lastCross;
+
+        /** the pending draws (active key) end with a draw of {@code m} */
+        static boolean endsWith(GpuMesh m) {
+            return cur > 0 && meshes[cur - 1] == m;
+        }
+
+        /** the draw (TMP_MV, TMP_NORMAL, the lightmap coordinates of {@code s}) into the active key's pending draws */
+        static void append(GpuMesh vb, State s, boolean cross) {
+            int n = cur;
             if (n * 16 + 16 > mv.length) {
                 mv = java.util.Arrays.copyOf(mv, mv.length * 2);
                 meshes = java.util.Arrays.copyOf(meshes, meshes.length * 2);
@@ -2330,24 +2770,31 @@ public final class LegacyGL {
             info[o] = s.lightU;
             info[o + 1] = s.lightV;
             LegacyMeshArena.batchInfo(vb, info, o + 2);
-            count = n + 1;
+            cur = n + 1;
+            count++;
+            if (cross) unbound = true;
+            // the last pending draw is now one of this section: unbatched, the GL state after it is its own (the flush
+            // leaves that), not what restoreVanillaState set after the earlier section
+            carried = false;
             BATCHED_DRAWS++;
             if (RenderProfiler.ON) {
                 long t = System.nanoTime();
                 RenderProfiler.SUB[5] += t - profT0;
                 profT0 = t;
             }
-            return true;
         }
 
-        private static void syncUniforms(ShaderInstance sh) {
+        private static void syncUniforms(Twin t) {
             com.mojang.blaze3d.shaders.Uniform[] us = UP_U;
-            if (locFor != us || loc.length != us.length) {
-                loc = new int[us.length];
-                uploaded = new Object[us.length];
-                for (int i = 0; i < us.length; ++i) loc[i] = org.lwjgl.opengl.GL20.glGetUniformLocation(program, us[i].getName());
-                locFor = us;
+            int program = t.program;
+            if (t.locFor != us || t.loc.length != us.length) {
+                t.loc = new int[us.length];
+                t.uploaded = new Object[us.length];
+                for (int i = 0; i < us.length; ++i) t.loc[i] = org.lwjgl.opengl.GL20.glGetUniformLocation(program, us[i].getName());
+                t.locFor = us;
             }
+            int[] loc = t.loc;
+            Object[] uploaded = t.uploaded;
             for (int i = 0; i < us.length; ++i) {
                 int l = loc[i];
                 if (l < 0) continue;
@@ -2385,12 +2832,83 @@ public final class LegacyGL {
             return org.lwjgl.BufferUtils.createByteBuffer(Math.max(need, b.capacity() * 2));
         }
 
-        static void flush() {
-            int n = count;
-            if (n == 0) return;
-            count = 0;
+        /** crossgroup: the active draws parked, those of the key of {@code s} (a parked bucket or a new one) made active */
+        private static void switchBucket(State s, ShaderInstance sh, Object chunk, int[] units) {
+            Bucket to = null;
+            for (Bucket b : PARKED) {
+                if (b.matches(s, sh, chunk, units)) {
+                    to = b;
+                    break;
+                }
+            }
+            if (to == null && PARKED.size() >= MAX_BUCKETS) {
+                flush(1);
+                return;
+            }
+            Bucket keep = SPARE.isEmpty() ? new Bucket() : SPARE.remove(SPARE.size() - 1);
+            keep.park();
+            PARKED.add(keep);
+            GROUPED++;
+            if (to != null) {
+                PARKED.remove(to);
+                to.unpark();
+                SPARE.add(to);
+            }
+        }
+
+        /** all pending draws: the parked buckets in the order their keys came, the active one (the latest draw's) last */
+        static void flush(int why) {
+            if (count == 0) return;
+            FLUSH_BY[why]++;
+            if (carried) CARRIED_FLUSHES++;
+            boolean wasCarried = carried, wasUnbound = unbound;
+            carried = false;
+            unbound = false;
             ownGl++;
             long t0 = RenderProfiler.ON ? System.nanoTime() : 0L;
+            try {
+                if (!PARKED.isEmpty()) {
+                    Bucket active = SPARE.isEmpty() ? new Bucket() : SPARE.remove(SPARE.size() - 1);
+                    active.park();
+                    for (Bucket b : PARKED) {
+                        b.unpark();
+                        SPARE.add(b);
+                        flushActive(wasUnbound);
+                    }
+                    PARKED.clear();
+                    active.unpark();
+                    SPARE.add(active);
+                }
+                flushActive(wasUnbound);
+                // carried past a section end: back to what restoreVanillaState left (and no vertex array bound), the
+                // state the following GL calls had unbatched
+                if (wasCarried) vanillaDefaults();
+            } finally {
+                count = 0;
+                cur = 0;
+                if (!PARKED.isEmpty()) {
+                    // an exception part way: drop what is left
+                    for (Bucket b : PARKED) {
+                        java.util.Arrays.fill(b.meshes, null);
+                        b.n = 0;
+                        SPARE.add(b);
+                    }
+                    PARKED.clear();
+                }
+                ownGl--;
+                if (RenderProfiler.ON) {
+                    long dt = System.nanoTime() - t0;
+                    RenderProfiler.SUB[7] += dt;
+                    RenderProfiler.outsideSection(dt); // a flush after the section of its draws: still RTM block entity time
+                }
+            }
+        }
+
+        /** draws the active key's pending draws */
+        private static void flushActive(boolean wasUnbound) {
+            int n = cur;
+            if (n == 0) return;
+            cur = 0;
             try {
                 BATCH_FLUSHES++;
                 ShaderInstance sh = kShader;
@@ -2432,10 +2950,17 @@ public final class LegacyGL {
                 GlStateManager._activeTexture(active);
                 lastSamplerShader = sh;
                 lastSamplerEpoch = texEpoch;
-                if (n < small) {
+                // the twin of the active path, built for this shader (tryAppend built it; else one by one)
+                Twin t = twin();
+                if (t != null && t.shader != sh) t = null;
+                if (t == null || n < (t.instanced ? smallInstanced : small)) {
+                    // crossbatch: draws of a section that did not apply the program: it may not be the current one
+                    if (wasUnbound) org.lwjgl.opengl.GL20.glUseProgram(sh.getId());
                     drawOneByOne(sh, n);
+                } else if (t.instanced) {
+                    drawInstanced(t, sh, n);
                 } else {
-                    drawIndirect(sh, n);
+                    drawIndirect(t, sh, n);
                 }
                 vaoBound = true;
                 // as draw() after each of them
@@ -2446,8 +2971,6 @@ public final class LegacyGL {
                 RenderSystem.colorMask(true, true, true, true);
             } finally {
                 java.util.Arrays.fill(meshes, 0, n, null);
-                ownGl--;
-                if (RenderProfiler.ON) RenderProfiler.SUB[7] += System.nanoTime() - t0;
             }
         }
 
@@ -2479,8 +3002,9 @@ public final class LegacyGL {
             }
         }
 
-        private static void drawIndirect(ShaderInstance sh, int n) {
-                syncUniforms(sh);
+        private static void drawIndirect(Twin t, ShaderInstance sh, int n) {
+                int program = t.program;
+                syncUniforms(t);
 
                 // indirect calls: consecutive draws of the same kind, at most perCall each; uniform block data of a call
                 // starts at an offset aligned for glBindBufferRange
@@ -2567,7 +3091,81 @@ public final class LegacyGL {
                 org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL40.GL_DRAW_INDIRECT_BUFFER, 0);
                 // nothing of ours left on the indexed uniform buffer binding (other renderers may use the same index)
                 org.lwjgl.opengl.GL30.glBindBufferBase(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, binding, 0);
-                LegacyMeshArena.countDraws(n);
+                LegacyMeshArena.countDraws(n, calls);
+        }
+
+        /**
+         * the instanced fallback (see the class comment): the records in windows of {@link #perCall} (each window at an
+         * offset aligned for glBindBufferRange), then per window the draws in recorded order, consecutive draws of the
+         * same range as one instanced call
+         */
+        private static void drawInstanced(Twin t, ShaderInstance sh, int n) {
+            syncUniforms(t);
+            int stride = (perCall * REC + uboAlign - 1) / uboAlign * uboAlign;
+            int windows = (n + perCall - 1) / perCall;
+            int maxIdx = 0;
+            ubuf = room(ubuf, windows * stride);
+            ubuf.clear();
+            for (int i = 0; i < n; ++i) {
+                int o = i * 6;
+                ubuf.position(i / perCall * stride + i % perCall * REC);
+                for (int k = 0; k < 16; ++k) ubuf.putFloat(mv[i * 16 + k]);
+                for (int c = 0; c < 3; ++c) {
+                    ubuf.putFloat(nrm[i * 9 + c * 3]).putFloat(nrm[i * 9 + c * 3 + 1]).putFloat(nrm[i * 9 + c * 3 + 2]).putFloat(0.0F);
+                }
+                ubuf.putInt(info[o]).putInt(info[o + 1]).putInt(0).putInt(0);
+                if (info[o + 3] != 0) maxIdx = Math.max(maxIdx, info[o + 5]);
+            }
+            int end = (windows - 1) * stride + (n - (windows - 1) * perCall) * REC;
+            ubuf.position(0).limit(end);
+            int indexType = maxIdx > 0 ? LegacyMeshArena.quadIndexType(kChunk, maxIdx) : 0;
+            // appended behind the data of the earlier flushes (the GPU may still read those); a full ring is orphaned
+            org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, ubo);
+            int uBase = (uHead + uboAlign - 1) / uboAlign * uboAlign;
+            // room behind the last window for a whole block (each window binds the full block size)
+            if (uBase + end + perCall * REC > URING) {
+                org.lwjgl.opengl.GL15.glBufferData(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, Math.max(URING, end + perCall * REC), org.lwjgl.opengl.GL15.GL_STREAM_DRAW);
+                uBase = 0;
+            }
+            org.lwjgl.opengl.GL15.glBufferSubData(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, uBase, ubuf);
+            uHead = uBase + end;
+            org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, 0);
+            org.lwjgl.opengl.GL20.glUseProgram(t.program);
+            int calls = 0;
+            for (int w = 0; w < windows; ++w) {
+                int from = w * perCall, to = Math.min(n, from + perCall);
+                // the range as large as the declared block; a call reads only the records of its instances
+                org.lwjgl.opengl.GL30.glBindBufferRange(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, binding, ubo, uBase + (long) w * stride, (long) perCall * REC);
+                for (int i = from; i < to; ) {
+                    int o = i * 6;
+                    int mode = info[o + 2], elem = info[o + 3], first = info[o + 4], cnt = info[o + 5];
+                    int j = i + 1;
+                    // the same range again (only the per-draw records differ): one more instance
+                    while (j < to && info[j * 6 + 2] == mode && info[j * 6 + 3] == elem && info[j * 6 + 4] == first && info[j * 6 + 5] == cnt) j++;
+                    int b = i - from;
+                    if (b != t.base) {
+                        org.lwjgl.opengl.GL20.glUniform1i(t.baseLoc, b);
+                        t.base = b;
+                        INST_BASE_SETS++;
+                    }
+                    if (elem != 0) {
+                        // as glDrawElementsBaseVertex(mode, indexCount, type, 0, first), j - i times
+                        org.lwjgl.opengl.GL32.glDrawElementsInstancedBaseVertex(mode, cnt, indexType, 0L, j - i, first);
+                    } else {
+                        // as glDrawArrays(mode, first, count), j - i times
+                        org.lwjgl.opengl.GL31.glDrawArraysInstanced(mode, first, cnt, j - i);
+                    }
+                    if (j - i > 1) INST_MULTI++;
+                    calls++;
+                    i = j;
+                }
+            }
+            BATCH_CALLS += calls;
+            // the legacy_gl program current again (ShaderInstance#lastProgramId still names it)
+            org.lwjgl.opengl.GL20.glUseProgram(sh.getId());
+            // nothing of ours left on the indexed uniform buffer binding (other renderers may use the same index)
+            org.lwjgl.opengl.GL30.glBindBufferBase(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, binding, 0);
+            LegacyMeshArena.countDraws(n, calls);
         }
     }
 
@@ -2598,6 +3196,31 @@ public final class LegacyGL {
     private static final int[] FAST_IDX = new int[5];
     private static final com.mojang.blaze3d.shaders.Uniform[] FAST_U = new com.mojang.blaze3d.shaders.Uniform[5];
     private static ShaderInstance fastIdxShader;
+
+    /**
+     * measurement (RenderProfiler): draws of a block entity section that could not go into the pending batch because
+     * an input differs from the recorded ones - 0 LegacyFlags, 1 light mask, 2 alpha test, 3 shader colour, 4 fog /
+     * glint / game time, 5 window size / matrices
+     */
+    public static final long[] CROSS_MISS = new long[6];
+
+    private static int fastMiss(int flagsV, int maskV, float alphaRefV, int alphaFuncV) {
+        if (flagsV != fastFlags) return 0;
+        if (maskV != fastMask) return 1;
+        if (Float.floatToRawIntBits(alphaRefV) != fastAlphaRef || alphaFuncV != fastAlphaFunc) return 2;
+        float[] c = RenderSystem.getShaderColor();
+        for (int i = 0; i < 4; ++i) if (Float.floatToRawIntBits(c[i]) != FAST_COLOR[i]) return 3;
+        float[] fc = RenderSystem.getShaderFogColor();
+        for (int i = 0; i < 4; ++i) if (Float.floatToRawIntBits(fc[i]) != FAST_FOG_COLOR[i]) return 4;
+        if (Float.floatToRawIntBits(RenderSystem.getShaderGlintAlpha()) != fastGlint
+                || Float.floatToRawIntBits(RenderSystem.getShaderFogStart()) != fastFogStart
+                || Float.floatToRawIntBits(RenderSystem.getShaderFogEnd()) != fastFogEnd
+                || RenderSystem.getShaderFogShape().getIndex() != fastFogShape
+                || Float.floatToRawIntBits(RenderSystem.getShaderGameTime()) != fastGameTime) {
+            return 4;
+        }
+        return 5;
+    }
 
     private static boolean fastInputsEqual(int flagsV, int maskV, float alphaRefV, int alphaFuncV) {
         if (flagsV != fastFlags || maskV != fastMask || Float.floatToRawIntBits(alphaRefV) != fastAlphaRef || alphaFuncV != fastAlphaFunc) {
@@ -2652,11 +3275,16 @@ public final class LegacyGL {
 
     private static boolean fastDraw(GpuMesh vb, State s, Matrix4f legacyMv, int flagsV, int maskV, float alphaRefV, int alphaFuncV) {
         ShaderInstance sh = shader;
-        if (!RenderPerf.fastdraw || sh == null || sh != fastShader || sh != appliedShader || sh != upArraysShader || !appliedInSection
+        if (!RenderPerf.fastdraw || sh == null || sh != fastShader || sh != appliedShader || sh != upArraysShader
                 || !RenderPerf.drawpath || !RenderPerf.uniforms || beginDepth == 0 || PROJECTION.size() > 1 || s.lightGen
-                || (s.pointLights != 0 && s.lighting)
-                || tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor.rtm$getLastProgramId() != sh.getId()
-                || !fastInputsEqual(flagsV, maskV, alphaRefV, alphaFuncV)) {
+                || (s.pointLights != 0 && s.lighting)) {
+            return false;
+        }
+        // the program applied in this section and still current; otherwise (crossbatch) only into the pending batch
+        boolean current = appliedInSection && tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor.rtm$getLastProgramId() == sh.getId();
+        if (!current && !Batch.crossAccepts(s, sh)) return false;
+        if (!fastInputsEqual(flagsV, maskV, alphaRefV, alphaFuncV)) {
+            if (RenderProfiler.ON && !current) CROSS_MISS[fastMiss(flagsV, maskV, alphaRefV, alphaFuncV)]++;
             return false;
         }
         if (fastIdxShader != sh || FAST_U[0] != sh.MODEL_VIEW_MATRIX) {
@@ -2675,12 +3303,17 @@ public final class LegacyGL {
             FAST_U[0] = sh.MODEL_VIEW_MATRIX;
             fastIdxShader = sh;
         }
-        FAST_DRAWS++;
         // the values the full way sets for these five (draw(): normal matrix, lightmap coordinates; drawBound:
         // ModelViewMat, setupShaderLights)
         legacyMv.normal(TMP_NORMAL);
-        if (Batch.tryAppend(vb, s, sh)) return true;
-        flushBatch();
+        if (!current) {
+            if (!Batch.tryAppend(vb, s, sh, true)) return false; // the full way
+            CROSS_DRAWS++;
+            return true;
+        }
+        FAST_DRAWS++;
+        if (Batch.tryAppend(vb, s, sh, false)) return true;
+        flushBatch(7);
         u(U_NORMAL).set(TMP_NORMAL);
         u(U_LIGHTUV).set(s.lightU, s.lightV);
         if (sh.MODEL_VIEW_MATRIX != null) sh.MODEL_VIEW_MATRIX.set(TMP_MV);
@@ -2802,12 +3435,26 @@ public final class LegacyGL {
     }
 
     public static void restoreVanillaState() {
-        flushBatch();
+        if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.fail(LegacyDrawRecorder.F_SECTION);
+        // crossbatch: right after the end of a block entity section that carried its draws they stay pending; the
+        // state below is set now and put back by the flush after drawing them (Batch.flush)
+        boolean carry = Batch.carried && Batch.count != 0 && beginDepth == 0;
+        if (!carry) flushBatch(5);
         LegacyMeshArena.currentVao = -1;
         appliedInSection = false;
-        fastShader = null;
+        if (!keepFastInputs()) fastShader = null;
         irisInSection = false;
         clearIris();
+        if (carry) ownGl++;
+        try {
+            vanillaDefaults();
+        } finally {
+            if (carry) ownGl--;
+        }
+    }
+
+    /** the GL state restoreVanillaState leaves (no vertex array, depth test / writes LEQUAL, cull, no blend / offset) */
+    private static void vanillaDefaults() {
         releaseVao();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(true);
@@ -2828,7 +3475,7 @@ public final class LegacyGL {
      * like GL: when the name stack changes or selection ends, with the min / max window depth as unsigned 32 bit
      * values and in drawing order. Point size and line width do not matter (as in GL selection).
      */
-    private static boolean selectMode;
+    static boolean selectMode;
 
     /** GL_SELECT render mode (picking) */
     public static boolean isSelectMode() {
@@ -2844,6 +3491,7 @@ public final class LegacyGL {
 
     /** glRenderMode(GL_SELECT) + gluPickMatrix(window centre, range, range) */
     public static void startSelect(float rangePx) {
+        if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.fail(LegacyDrawRecorder.F_SELECT);
         flushBatch();
         int w = Math.max(1, Minecraft.getInstance().getWindow().getWidth());
         int h = Math.max(1, Minecraft.getInstance().getWindow().getHeight());

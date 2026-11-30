@@ -1,11 +1,13 @@
 modLoader = "javafml"
 loaderVersion = "[47,)"
 license = "LGPL-3.0-only (original NGTLib / RTM / MCTE code (c) NGT-5479, distributed with permission; see LICENSE.txt)"
+issueTrackerURL = "https://github.com/C-TREC/RealTrainMod-Reborn/issues"
 
 [[mods]]
 modId = "rtm"
 version = "${version}"
 displayName = "RealTrainMod:Reborn"
+displayURL = "https://github.com/C-TREC/RealTrainMod-Reborn"
 authors = "ngt5683 (RTM), Kai-Z-JP (KaizPatchX)"
 description = '''
 Private port of KaizPatchX (RTM 1.7.10) to Minecraft 1.20.1 (Architectury; this is the Forge build), aiming at unchanged 1.7.10 / 1.12.2 add-on pack compatibility.
@@ -45,6 +47,7 @@ side = "BOTH"
 modId = "mcte"
 version = "${version}"
 displayName = "MCTerrainEditor (RealTrainMod:Reborn)"
+displayURL = "https://github.com/C-TREC/RealTrainMod-Reborn"
 description = '''
 MCTerrainEditor, included in RealTrainMod:Reborn.
 '''

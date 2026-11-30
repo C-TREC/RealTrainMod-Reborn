@@ -4,6 +4,7 @@
  *  *
  *  * Original code (c) 2020 anatawa12 and other contributors.
  *  * Modifications (c) 2026 Applepie.
+ *  * Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): ported to Minecraft 1.20.1 (Fabric / Forge).
  *  *
  *  * This file is part of AppleExtended, which is a derivative work of fixRTM.
  *  * Both are licensed under the GNU Lesser General Public License version 3.
@@ -123,7 +124,23 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
      * 形状が変化する部分を描画
      */
     protected void renderRailDynamic(TileEntityLargeRailCore tileEntity, double x, double y, double z, float par8) {
+        // port (perf, user decision 2026-11-30): distant rail cores replay the recorded draws of this script on most
+        // frames (tw.com.c_trec.rtmr.render.RailScriptThrottle; rtm.cfg Render/distantRailScriptThrottle)
+        if (tw.com.c_trec.rtmr.render.RailScriptThrottle.enabled) {
+            tw.com.c_trec.rtmr.render.RailScriptThrottle.renderDynamic(this, tileEntity, this.currentRailIndex, x, y, z, par8);
+            return;
+        }
         this.callScript("renderRailDynamic", null, tileEntity, x, y, z, par8, 0);
+    }
+
+    /**
+     * port (perf): the script's renderRailDynamic as {@link #renderRailDynamic} calls it (errors reported once, the GL
+     * state put back); false when it threw
+     */
+    public boolean runRailDynamicScript(TileEntityLargeRailCore tileEntity, double x, double y, double z, float par8) {
+        this.scriptFailed = false;
+        this.callScript("renderRailDynamic", null, tileEntity, x, y, z, par8, 0);
+        return !this.scriptFailed;
     }
 
     /**

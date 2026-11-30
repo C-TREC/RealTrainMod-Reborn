@@ -76,4 +76,8 @@ public final class RtmPlatformImpl {
     public static net.minecraft.nbt.CompoundTag loaderEntityData(Entity entity) {
         return null; // no loader storage: EntityForgeDataMixin keeps 1.12 getEntityData()
     }
+
+    public static net.minecraft.nbt.CompoundTag loaderBlockEntityData(net.minecraft.world.level.block.entity.BlockEntity blockEntity) {
+        return null; // no loader storage: BlockEntityForgeDataMixin keeps 1.12 getTileData()
+    }
 }

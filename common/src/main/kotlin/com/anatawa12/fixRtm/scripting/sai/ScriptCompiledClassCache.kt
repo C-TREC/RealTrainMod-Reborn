@@ -1,4 +1,5 @@
 /// Copyright (c) 2020 anatawa12 and other contributors
+/// Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): ported to Minecraft 1.20.1 (Fabric / Forge).
 /// This file is part of fixRTM, released under GNU LGPL v3 with few exceptions
 /// See LICENSE at https://github.com/fixrtm/fixRTM for more details
 
@@ -11,6 +12,7 @@ import com.anatawa12.fixRtm.utils.DigestUtils
 import com.anatawa12.sai.CompilerEnvirons
 import com.anatawa12.sai.Context
 import com.anatawa12.sai.Script
+import com.anatawa12.sai.classfile.ClassFileWriter
 import com.anatawa12.sai.optimizer.ClassCompiler
 import com.anatawa12.sai.tools.ToolErrorReporter
 import java.io.IOException
@@ -24,6 +26,8 @@ object ScriptCompiledClassCache {
     private val compilerEnv = CompilerEnvirons()
     private val compiler = ClassCompiler(compilerEnv)
     private val compileds = ConcurrentHashMap<String, ByteArray>()
+    // port: scripts that run interpreted (too large to compile), by class name; compiled once per session
+    private val interpreted = ConcurrentHashMap<String, Script>()
     private val basePackage = "com.anatawa12.fixRtm.scripting.compiled.c_"
 
     init {
@@ -33,13 +37,30 @@ object ScriptCompiledClassCache {
 
     fun compile(source: String, filename: String): Script {
         val className = getClassName(source, filename)
+        interpreted[className]?.let { return it }
         try {
             return Loader.loadClass(className).newInstance() as Script
         } catch (e: ClassNotFoundException) {
         } catch (e: NoClassDefFoundError) {
         } catch (e: ClassCastException) {
         }
-        processCompiled(compiler.compileToClassFiles(source, filename, 1, className)).also {
+        val classFiles = try {
+            compiler.compileToClassFiles(source, filename, 1, className)
+        } catch (e: ClassFileWriter.ClassFileFormatException) {
+            // port: a script too large for one JVM method ("too big jump offset", ...) runs in sai's interpreter, as
+            //  Rhino's own Context.compileString does in that case (1.12: the model set failed); not cached on disk
+            Loggers.getLogger("ScriptCompiledClassCache").info("{}: {}; interpreted (not compiled)", filename, e.message)
+            return usingContext { cx ->
+                val level = cx.optimizationLevel
+                cx.optimizationLevel = -1
+                try {
+                    cx.compileString(source, filename, 1, null).also { interpreted[className] = it }
+                } finally {
+                    cx.optimizationLevel = level
+                }
+            }
+        }
+        processCompiled(classFiles).also {
             compileds.putAll(it)
             for ((name, classFile) in it) {
                 val hashPart = name.replace('.', '/')
@@ -68,13 +89,26 @@ object ScriptCompiledClassCache {
 
     object Loader : ClassLoader(Loader::class.java.classLoader) {
         val invalids = Collections.newSetFromMap<String>(ConcurrentHashMap())
+
+        /**
+         * port (load-time optimization, same result; see ScriptClassLookup): names the parent loader did not find.
+         * importPackage / Packages lookups are mostly misses, and Knot searches every mod jar for each of them.
+         * Compiled script classes are never remembered (they are defined after a first miss).
+         */
+        private val missing = Collections.newSetFromMap<String>(ConcurrentHashMap())
+
         override fun loadClass(name: String?, resolve: Boolean): Class<*> {
-            if (name in invalids)
+            if (name in invalids || name in missing)
                 throw ClassNotFoundException(name)
             // port: 1.7.10 / 1.12.2 class names used by pack scripts (Nashorn gets them from NashornContextMixin). Rhino
             //  resolves Packages.x.y.Z with this loader's loadClass, so the class under its 1.20 name is returned here.
             if (name != null) tw.com.c_trec.rtmr.compat.script.LegacyClassAliases.resolve(name)?.let { return it }
-            val loaded = super.loadClass(name, resolve)
+            val loaded = try {
+                super.loadClass(name, resolve)
+            } catch (e: ClassNotFoundException) {
+                if (name != null && !name.startsWith(basePackage)) missing.add(name)
+                throw e
+            }
             if (loaded.name != name) {
                 invalids.add(name)
                 Loggers.getLogger("ScriptCompiledClassCache.Loader").trace("loaded.name != name: $name")
