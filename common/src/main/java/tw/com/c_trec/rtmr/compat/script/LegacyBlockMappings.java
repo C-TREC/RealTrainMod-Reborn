@@ -78,14 +78,55 @@ final class LegacyBlockMappings {
         // static Block helpers
         staticMethod(Block.class, a -> a[0] instanceof LegacyBlock lb ? lb.id
                 : idOf(a[0]), "func_149682_b", "getIdFromBlock");
-        staticMethod(Block.class, a -> LegacyBlocks.byId(i(a[0])), "func_149729_e", "getBlockById");
+        staticMethod(Block.class, a -> blockById(i(a[0])), "func_149729_e", "getBlockById");
         staticMethod(Block.class, a -> LegacyBlocks.byName(String.valueOf(a[0])), "func_149684_b", "getBlockFromName");
+        // 1.12 Block.getStateId(state) = getIdFromBlock(block) + (getMetaFromState(state) << 12) (SuperRailBuilderX
+        // keeps the metadata of a promoted rail base with it: (getStateId(state) >>> 12) & 15) and its inverse
+        staticMethod(Block.class, a -> stateId((BlockState) a[0]), "func_176210_f", "getStateId");
+        staticMethod(Block.class, a -> stateById(i(a[0])), "func_176220_d", "getStateById");
+    }
+
+    /**
+     * ids of blocks without a pre-flattening id (RTM's own blocks, other mods, blocks added after 1.12): 256 + the
+     * block registry id, below 4096 like a 1.12 block id (getStateId keeps the metadata above bit 12). 1.12 gave such
+     * blocks their registry id too; the number differs from the old world's (it was per world, these are per game:
+     * stable while the mod set stays).
+     */
+    private static final int MODERN_ID_BASE = LegacyBlocks.MODERN_ID_BASE;
+
+    private static int modernId(Block b) {
+        int id = MODERN_ID_BASE + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getId(b);
+        return id < 4096 ? id : -1;
+    }
+
+    /** 1.12 getBlockById: a pre-flattening id -> LegacyBlock, an id of {@link #modernId} -> that block, else null */
+    private static Object blockById(int id) {
+        if (id >= MODERN_ID_BASE && id < 4096) {
+            // a defaulted registry: an unused id gives air, as 1.12 Block.REGISTRY#getObjectById
+            return net.minecraft.core.registries.BuiltInRegistries.BLOCK.byId(id - MODERN_ID_BASE);
+        }
+        return LegacyBlocks.byId(id);
+    }
+
+    private static int stateId(BlockState state) {
+        LegacyBlock lb = LegacyBlocks.blockOf(state);
+        if (lb != null) return lb.id + (LegacyBlocks.metaOf(state) << 12);
+        return modernId(state.getBlock()) + (jp.ngt.ngtlib.block.BlockUtil.getMetadata(state) << 12);
+    }
+
+    private static BlockState stateById(int stateId) {
+        int id = stateId & 4095, meta = (stateId >>> 12) & 15;
+        if (id >= MODERN_ID_BASE) {
+            Object b = blockById(id);
+            return b instanceof Block block ? jp.ngt.ngtlib.block.BlockUtil.getStateFromMeta(block, meta) : Blocks.AIR.defaultBlockState();
+        }
+        return LegacyBlocks.toState(id, meta);
     }
 
     private static int idOf(Object block) {
         if (block instanceof Block b) {
             LegacyBlock lb = LegacyBlocks.blockOf(b.defaultBlockState());
-            return lb != null ? lb.id : -1;
+            return lb != null ? lb.id : modernId(b);
         }
         return -1;
     }

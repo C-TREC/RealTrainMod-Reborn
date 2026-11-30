@@ -4,6 +4,7 @@
  *  *
  *  * Original code (c) 2020 anatawa12 and other contributors.
  *  * Modifications (c) 2026 Applepie.
+ *  * Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): ported to Minecraft 1.20.1 (Fabric / Forge).
  *  *
  *  * This file is part of AppleExtended, which is a derivative work of fixRTM.
  *  * Both are licensed under the GNU Lesser General Public License version 3.
@@ -95,11 +96,20 @@ public class TileEntityCustom extends BlockEntity {
 
     /*NBT******************************************************/
 
-    /** 1.12 TileEntity#readFromNBT (the 1.12 base also read x/y/z into pos; 1.20 positions are final) */
+    /**
+     * 1.12 TileEntity#readFromNBT (the 1.12 base also read x/y/z into pos; 1.20 positions are final): Forge's
+     * "ForgeData" (getTileData, see ForgeTileData) and "ForgeCaps", here through BlockEntity#load, where Forge 1.20 /
+     * the Fabric mixin read them
+     */
     public void readFromNBT(CompoundTag nbt) {
+        super.load(nbt);
     }
 
-    /** 1.12 TileEntity#writeToNBT (base: id, x, y, z) */
+    /**
+     * 1.12 TileEntity#writeToNBT (base: id, x, y, z, then Forge's "ForgeData" / "ForgeCaps" like 1.12 writeInternal,
+     * here through BlockEntity#saveAdditional, where Forge 1.20 / the Fabric mixin write them). So the update tag, which
+     * is this compound, carries getTileData to clients as 1.12 RTM tile entities did.
+     */
     public CompoundTag writeToNBT(CompoundTag nbt) {
         ResourceLocation id = BlockEntityType.getKey(this.getType());
         if (id != null) {
@@ -108,6 +118,7 @@ public class TileEntityCustom extends BlockEntity {
         nbt.putInt("x", this.worldPosition.getX());
         nbt.putInt("y", this.worldPosition.getY());
         nbt.putInt("z", this.worldPosition.getZ());
+        super.saveAdditional(nbt);
         return nbt;
     }
 
@@ -133,16 +144,16 @@ public class TileEntityCustom extends BlockEntity {
         }
     }
 
+    /** BlockEntity#load runs in the base readFromNBT (1.12: TileEntity#readFromNBT read Forge's data) */
     @Override
     public void load(CompoundTag nbt) {
-        super.load(nbt);
         this.readFromNBT(nbt);
         this.legacyCullBox = null; // port: BlockEntityCulling recomputes the culling box from the new data
     }
 
+    /** BlockEntity#saveAdditional runs in the base writeToNBT (1.12: writeInternal wrote Forge's data) */
     @Override
     protected void saveAdditional(CompoundTag nbt) {
-        super.saveAdditional(nbt);
         this.writeToNBT(nbt);
     }
 

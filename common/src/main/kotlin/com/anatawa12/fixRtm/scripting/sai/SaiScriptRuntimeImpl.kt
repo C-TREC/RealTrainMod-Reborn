@@ -1,4 +1,5 @@
 /// Copyright (c) 2020 anatawa12 and other contributors
+/// Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): ported to Minecraft 1.20.1 (Fabric / Forge).
 /// This file is part of fixRTM, released under GNU LGPL v3 with few exceptions
 /// See LICENSE at https://github.com/fixrtm/fixRTM for more details
 
@@ -11,7 +12,6 @@ import com.anatawa12.fixRtm.io.FIXResource
 import com.anatawa12.fixRtm.scripting.ExecutedScript
 import com.anatawa12.fixRtm.scripting.IScriptRuntime
 import com.anatawa12.fixRtm.utils.DigestUtils
-import com.anatawa12.sai.ImporterTopLevel
 import com.anatawa12.sai.Script
 import com.anatawa12.sai.ScriptableObject
 import com.anatawa12.sai.TopLevel
@@ -19,13 +19,25 @@ import jp.ngt.ngtlib.io.ResourceLocationCustom
 import net.minecraft.resources.ResourceLocation
 
 object SaiScriptRuntimeImpl : IScriptRuntime<Script, FIXSaiScriptEngine> {
+    /**
+     * port: fixRTM's cache of the executed scope (top-level code not run again on the next start) is off unless
+     * -Dfixrtm.sai.scopeCache=true: a restored scope skips the script's top-level side effects and keeps only what
+     * serializes, so scripts would not behave as under Nashorn. The compiled classes are cached either way.
+     */
+    private val scopeCache = java.lang.Boolean.getBoolean("fixrtm.sai.scopeCache")
+
     override fun getCachedEngine(
         filePath: ResourceLocation,
         resource: FIXResource,
         dependencies: Map<ResourceLocation, String>,
     ): FIXSaiScriptEngine? {
+        if (!scopeCache) return null
         return getScriptAndDoScriptByCache(filePath, resource.pack, makeDependenciesData(dependencies))
-            ?.let { scope -> FIXSaiScriptEngine().also { it.scope = scope } }
+            ?.let { scope ->
+                // port addition (per-pack KaizPatchX persona): the restored global of a script of this pack
+                tw.com.c_trec.rtmr.compat.script.PackPersona.bind(scope, resource.pack.file.name)
+                FIXSaiScriptEngine().also { it.scope = scope }
+            }
     }
 
     override fun compile(script: String, fileName: String, engine: FIXSaiScriptEngine?): Script = usingContext {
@@ -36,6 +48,8 @@ object SaiScriptRuntimeImpl : IScriptRuntime<Script, FIXSaiScriptEngine> {
         val engine = FIXSaiScriptEngine()
         usingContext { cx ->
             val scope = makeNewScope()
+            // port addition (per-pack KaizPatchX persona): this script's own global, before its top-level code runs
+            tw.com.c_trec.rtmr.compat.script.PackPersona.bind(scope, tw.com.c_trec.rtmr.compat.script.PackPersona.loadingPack())
 
             script.exec(cx, scope)
 
@@ -51,6 +65,7 @@ object SaiScriptRuntimeImpl : IScriptRuntime<Script, FIXSaiScriptEngine> {
         dependencies: Map<ResourceLocation, String>,
         engine: FIXSaiScriptEngine,
     ) {
+        if (!scopeCache) return
         ExecutedScriptCache.add(pack, filePath, makeExecutedScript(makeDependenciesData(dependencies), engine.scope))
     }
 
@@ -60,6 +75,8 @@ object SaiScriptRuntimeImpl : IScriptRuntime<Script, FIXSaiScriptEngine> {
         it.initStandardObjects(scope)
 
         ImportScriptSaiFunctionImpl.init(scope)
+        // port: Nashorn's Java object (Java.type / from / to / extend ...), which pack scripts use (1.12: not defined)
+        tw.com.c_trec.rtmr.compat.script.SaiCompat.defineJava(it, scope)
 
         scope.sealObject()
 
@@ -71,7 +88,8 @@ object SaiScriptRuntimeImpl : IScriptRuntime<Script, FIXSaiScriptEngine> {
     private fun makeNewScope(): ScriptableObject = usingContext {
         ScriptCompiledClassCache.initContext(it)
 
-        val scope = ImporterTopLevel(it, false)
+        // port: mozilla_compat's importPackage / importClass as the Nashorn path has them (SaiCompat.ScriptScope)
+        val scope = tw.com.c_trec.rtmr.compat.script.SaiCompat.ScriptScope(it)
         scope.prototype = baseScope
         return scope
     }

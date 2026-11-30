@@ -18,6 +18,8 @@ public class RTMClient {
 		jp.ngt.rtm.electric.RenderElectricalWiring.init(); // port: wires drawn whenever within the render distance
 		tw.com.c_trec.rtmr.rail.RailBallastInvalidator.init();
 		tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyTranslucentPass.init();
+		// port (perf diagnostics): window / framebuffer size, GL renderer and the draw batching path, once at start-up
+		dev.architectury.event.events.client.ClientLifecycleEvent.CLIENT_STARTED.register(mc -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.logStartup());
 		tw.com.c_trec.rtmr.compat.script.LegacyMappingsClient.init();
 		// port (perf): chunks that may hold conveyor scaffolds (tw.com.c_trec.rtmr.util.EntityPerfIndex)
 		tw.com.c_trec.rtmr.platform.client.ClientChunkEvents.CHUNK_LOAD.register(tw.com.c_trec.rtmr.util.EntityPerfIndex::onChunkLoad);

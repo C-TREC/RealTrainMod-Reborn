@@ -48,6 +48,8 @@ final class LegacyMeshArena {
 
     /** statistics */
     static int ranges, rangeDraws, vaoBinds;
+    /** statistics: GL draw calls that drew arena ranges (one per range draw, one per multi draw indirect / instanced call of LegacyGL.Batch) */
+    static int rangeCalls;
 
     static String stats() {
         return CHUNKS.size() + " chunks, " + ranges + " meshes, " + rangeDraws + " draws, " + vaoBinds + " vertex array binds, "
@@ -63,6 +65,11 @@ final class LegacyMeshArena {
     /** a range of a static arena chunk (not the streaming buffer, whose storage is reused) */
     static boolean batchable(GpuMesh m) {
         return m instanceof Range r && r.chunk != stream;
+    }
+
+    /** a range of the streaming buffer (immediate geometry: its storage is reused for the next immediate draws) */
+    static boolean streamed(GpuMesh m) {
+        return m instanceof Range r && r.chunk == stream;
     }
 
     static Object chunkOf(GpuMesh m) {
@@ -94,8 +101,10 @@ final class LegacyMeshArena {
         return seq.type().asGLType;
     }
 
-    static void countDraws(int n) {
+    /** statistics: {@code n} range draws made by {@code calls} GL draw calls (LegacyGL.Batch) */
+    static void countDraws(int n, int calls) {
         rangeDraws += n;
+        rangeCalls += calls;
     }
 
     private static final class Chunk {
@@ -288,6 +297,7 @@ final class LegacyMeshArena {
         @Override
         public void draw() {
             rangeDraws++;
+            rangeCalls++;
             if (this.mode == VertexFormat.Mode.QUADS) {
                 // vanilla: glDrawElements(GL_TRIANGLES, n / 4 * 6, type, 0) with the shared quad index buffer
                 RenderSystem.AutoStorageIndexBuffer seq = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
@@ -305,6 +315,8 @@ final class LegacyMeshArena {
         @Override
         public void close() {
             if (!this.closed && !this.view) {
+                // pending batched draws may still name this range: drawn before it can be handed out again
+                if (RenderSystem.isOnRenderThread()) LegacyGL.flushBatch();
                 this.closed = true;
                 this.chunk.release(this.first, this.count);
             }
@@ -312,6 +324,13 @@ final class LegacyMeshArena {
 
         /** a {@link #sub} range: draws part of another range, owns nothing */
         boolean view;
+        /** the range a {@link #view} draws part of */
+        Range parent;
+
+        @Override
+        public boolean live() {
+            return !this.closed && (this.parent == null || this.parent.live());
+        }
 
         @Override
         public GpuMesh sub(int first, int count) {
@@ -320,6 +339,7 @@ final class LegacyMeshArena {
             if (prim == 0 || first % prim != 0 || count % prim != 0) return null;
             Range r = new Range(this.chunk, this.first + first, count, prim == 4 ? count / 4 * 6 : count, this.mode, null);
             r.view = true;
+            r.parent = this;
             return r;
         }
 

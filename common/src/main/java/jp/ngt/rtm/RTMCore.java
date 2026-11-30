@@ -1,3 +1,18 @@
+/*
+ *
+ *  * AppleExtended
+ *  *
+ *  * Original code (c) 2020 anatawa12 and other contributors.
+ *  * Modifications (c) 2026 Applepie.
+ *  * Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): ported to Minecraft 1.20.1 (Fabric / Forge).
+ *  *
+ *  * This file is part of AppleExtended, which is a derivative work of fixRTM.
+ *  * Both are licensed under the GNU Lesser General Public License version 3.
+ *  * See LICENSE.txt in the mod root for full license text.
+ *
+ *
+ */
+
 package jp.ngt.rtm;
 
 
@@ -16,6 +31,8 @@ public class RTMCore {
 	public static final String MODID = "rtm";
 	public static final String VERSION = "2.4.24";
 	public static final int BUILD_NO = 43;
+	/** port addition: the RealTrainMod:Reborn version for scripts (VERSION stays the 1.12.2 one; see tw.com.c_trec.rtmr.RTMR) */
+	public static final String RTMR_VERSION = tw.com.c_trec.rtmr.RTMR.VERSION;
 	public static final Logger LOGGER = LoggerFactory.getLogger("RTM");
 
 	// 1.12.2 preInit read these from config/RTM.cfg: RTMConfig (loaded at the start of onInitialize)

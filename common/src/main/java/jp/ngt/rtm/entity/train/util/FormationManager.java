@@ -4,6 +4,7 @@
  *  *
  *  * Original code (c) 2020 anatawa12 and other contributors.
  *  * Modifications (c) 2026 Applepie.
+ *  * Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): ported to Minecraft 1.20.1 (Fabric / Forge).
  *  *
  *  * This file is part of AppleExtended, which is a derivative work of fixRTM.
  *  * Both are licensed under the GNU Lesser General Public License version 3.
@@ -102,8 +103,23 @@ public final class FormationManager {
 		}
 	}*/
 
+    /** port: the last id {@link #getNewFormationId} gave (both sides) */
+    private static final java.util.concurrent.atomic.AtomicLong LAST_NEW_ID = new java.util.concurrent.atomic.AtomicLong();
+
+    /**
+     * 1.12: {@code System.currentTimeMillis()}. port (fix, 2026-11-30): two formations made in the same millisecond (two
+     * trains placed in one tick: traintest, scripts, commands) got the same id, and the second replaced the first in
+     * this map; a car of the first then joined the second when its NBT arrived (readFormationData: setTrain on the
+     * formation of that id), so on the client the other car kept a formation without its entry (E259 render:
+     * formation.getEntry(entity) null every frame), and on the server the saved formation data kept only one of them.
+     * Same as 1.12 otherwise: the current time in milliseconds, or the next id after the last one given / one in use.
+     */
     public long getNewFormationId() {
-        return System.currentTimeMillis();
+        long id = LAST_NEW_ID.accumulateAndGet(System.currentTimeMillis(), (last, now) -> Math.max(now, last + 1));
+        while (this.formationMap.containsKey(id)) {
+            id = LAST_NEW_ID.accumulateAndGet(id + 1, Math::max);
+        }
+        return id;
     }
 
     /**

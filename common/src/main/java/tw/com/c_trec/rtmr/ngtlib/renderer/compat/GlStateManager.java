@@ -43,6 +43,8 @@ public final class GlStateManager {
     public static void disablePolygonOffset() { GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL); }
     public static void doPolygonOffset(float factor, float units) { LegacyGL.polygonOffset(factor, units); }
     public static void setActiveTexture(int texture) { activeTexture = texture; }
+    /** the unit set by setActiveTexture (port: kept here, GL itself is not switched; glGetInteger(GL_ACTIVE_TEXTURE)) */
+    public static int getActiveTexture() { return activeTexture; }
     public static void enableTexture2D() { if (activeTexture == 0x84C0) GL11.glEnable(GL11.GL_TEXTURE_2D); else LegacyGL.setLightmapEnabled(true); }
     public static void disableTexture2D() { if (activeTexture == 0x84C0) GL11.glDisable(GL11.GL_TEXTURE_2D); else LegacyGL.setLightmapEnabled(false); }
     public static void bindTexture(int texture) { if (activeTexture == 0x84C0) LegacyGL.bindTexture(texture); }

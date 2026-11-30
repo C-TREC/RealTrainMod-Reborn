@@ -245,4 +245,18 @@ public final class LegacyBlocks {
         LegacyBlock b = blockOf(state);
         return b != null ? b : state.getBlock();
     }
+
+    /** ids of blocks without a pre-flattening id start here (see {@link #scriptBlockId}) */
+    public static final int MODERN_ID_BASE = 256;
+
+    /**
+     * the numeric block id pack scripts see ({@code Block.getIdFromBlock}): the pre-flattening id when the block has
+     * one, else 256 + the block registry id (below 4096 like a 1.12 id; -1 when beyond)
+     */
+    public static int scriptBlockId(Block block) {
+        LegacyBlock lb = blockOf(block.defaultBlockState());
+        if (lb != null) return lb.id;
+        int id = MODERN_ID_BASE + BuiltInRegistries.BLOCK.getId(block);
+        return id < 4096 ? id : -1;
+    }
 }

@@ -1,4 +1,5 @@
 /// Copyright (c) 2020 anatawa12 and other contributors
+/// Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): ported to Minecraft 1.20.1 (Fabric / Forge).
 /// This file is part of fixRTM, released under GNU LGPL v3 with few exceptions
 /// See LICENSE at https://github.com/fixrtm/fixRTM for more details
 
@@ -64,14 +65,35 @@ object MainConfig {
                 "cache-with-sai      : the fastest mode but not stable. some script may make error.\n" +
                 "better-with-nashorn : same runtime as RTM but a little faster than RTM.\n" +
                 "use-rtm-normal      : same as RTM. this is the slowest mode.\n" +
-                "use-default         : use default mode. currently use-rtm-normal.\n")
+                "use-default         : use default mode. currently use-rtm-normal.\n" +
+                // port: the RTMR notes (restart; what the modes measured in this port, PORTING.md "腳本模式 sai")
+                "cache-with-rhino is another name of cache-with-sai. Takes effect after restarting the game.\n" +
+                "In RTMR: better-with-nashorn and cache-with-sai use less memory and load packs faster than use-rtm-normal;\n" +
+                "cache-with-sai (scripts compiled to Java classes, cached in fixrtm-cache/script-compiled-class) runs\n" +
+                "drawing scripts 2 to 3 times slower than Nashorn. Failing scripts are reported in the log and skipped.\n")
+
+    /**
+     * port: the scriptingMode property for the RTM config screen (a cycle button of these values, restart required);
+     * see [save]
+     */
+    @JvmStatic
+    val scriptingModeProperty: LegacyConfiguration.Property = config.getCategory(categoryModelLoading).get("scriptingMode")!!
+        .setValidValues(arrayOf(ScriptingMode.defaultConfigValue, "use-rtm-normal", "better-with-nashorn", "cache-with-sai"))
+        .setRequiresMcRestart(true)
+
+    /** port: writes config/fix-rtm.cfg (the config screen changed [scriptingModeProperty]) */
+    @JvmStatic
+    fun save() = config.save()
 
     val scriptingMode: ScriptingMode
 
     init {
-        var scriptingMode = ScriptingMode.getByConfigValue(scriptingModeStr.lowercase())
+        // port (dev): -Dfixrtm.scriptingMode=<value> overrides the value for this run (not saved), so A/B runs of the
+        //  script runtimes share one config folder
+        val modeStr = (System.getProperty("fixrtm.scriptingMode") ?: scriptingModeStr).lowercase()
+        var scriptingMode = ScriptingMode.getByConfigValue(modeStr)
         if (scriptingMode == null) {
-            if (scriptingModeStr.lowercase() == ScriptingMode.defaultConfigValue) {
+            if (modeStr == ScriptingMode.defaultConfigValue) {
                 scriptingMode = ScriptingMode.default
             } else {
                 Loggers.getLogger("Config").fatal("your scriptingMode is not valid so we use default.")

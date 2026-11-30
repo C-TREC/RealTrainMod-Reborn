@@ -1,0 +1,327 @@
+package tw.com.c_trec.rtmr.ngtlib.renderer.compat;
+
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.minecraft.client.renderer.ShaderInstance;
+import org.joml.Matrix4d;
+import org.joml.Matrix4f;
+
+/**
+ * port (perf, user decision 2026-11-30, "C" of the switch render work): records what one pack script call draws through
+ * {@link LegacyGL} and draws the same again later without running the script (tw.com.c_trec.rtmr.render.RailScriptThrottle:
+ * the renderRailDynamic script of distant rail cores).
+ * <p>
+ * A record is the sequence of draws the call made, each with the mesh (a display-list / static mesh, never immediate
+ * geometry), its mesh flags, the whole fixed-function state ({@code LegacyGL.State}: colour, lightmap coordinates,
+ * textures, blend / depth / cull / alpha ...), the legacy modelview and the texture matrix it was drawn with; plus the
+ * state, matrices and stack depths before the call and after it. A replay sets that state / modelview before each draw
+ * and calls the same {@code LegacyGL.draw} the display-list replay calls (so the draws take the fast path / batching as
+ * before), then leaves the state the call left. The modelview is replayed as recorded when the camera is the same as when
+ * it was recorded (same start matrix, same block offset: bit for bit the same draws); after a camera move it is the
+ * recorded transform relative to the start matrix (computed in double), under the current start matrix and offset.
+ * <p>
+ * Nothing is recorded (the call is run every time) when the call does anything a record cannot hold: immediate geometry
+ * (glBegin / Tessellator: the streamed storage is reused), a display list compiled or deleted, GL use outside LegacyGL's
+ * draw path (any GlStateManager call that is not LegacyGL's own: vanilla rendering, texture parameters, raw GL calls RTM
+ * reports), a nested legacy section, vanilla state restore, a shader change, GL_SELECT picking, a legacy projection,
+ * point lights / lightmap texgen (eye space, camera dependent), glLineWidth, a pack texture still loading, the stacks or
+ * matrix mode not as before, or an error in the script. A replay is refused (and the caller runs the script) when the
+ * state / stacks before it are not those of the record, a mesh was closed since (pack reload, list recompiled), or the
+ * shader changed. Render thread only.
+ */
+@Environment(EnvType.CLIENT)
+public final class LegacyDrawRecorder {
+    private LegacyDrawRecorder() {
+    }
+
+    /** failure reasons (statistics) */
+    public static final int F_TRANSIENT = 0, F_GL = 1, F_LIST = 2, F_SECTION = 3, F_SELECT = 4, F_STATE = 5, F_STACK = 6,
+            F_ERROR = 7, F_SIZE = 8, F_START = 9;
+    public static final long[] FAILS = new long[10];
+    /** replays refused: 0 state before, 1 stacks / matrix mode / section, 2 mesh closed, 3 shader / epoch */
+    public static final long[] REFUSED = new long[4];
+    public static long RECORDED, REPLAYED, REPLAYED_DRAWS, MOVED_REPLAYS;
+    /** replayed draws put straight into the pending batch behind the previous one (LegacyGL#appendLikeTail) */
+    public static long LANE_DRAWS;
+
+    /** bumped by a shader change (records of an older one are not replayed) */
+    static int epoch;
+    /** the capture in progress, null = none */
+    static Record cap;
+    private static int capFail = -1;
+    private static final int MAX_DRAWS = 16384;
+
+    /** one recorded call */
+    public static final class Record {
+        // before the call
+        private LegacyGL.State in;
+        private final Matrix4f start = new Matrix4f(), texIn = new Matrix4f();
+        private double x, y, z;
+        private int mvDepth, projDepth, texDepth, attribDepth, matrixMode, beginDepth, epochAt;
+        private ShaderInstance shader;
+        // draws
+        private int n;
+        private GpuMesh[] mesh = new GpuMesh[32];
+        private int[] flags = new int[32];
+        private LegacyGL.State[] st = new LegacyGL.State[32];
+        private Matrix4f[] tex = new Matrix4f[32];
+        private float[] mv = new float[16 * 32];
+        /**
+         * JOML properties of each modelview (Matrix4f#properties: which shortcut its own math takes, e.g. the normal
+         * matrix of an orthonormal matrix is its rotation part, otherwise the inverse transpose): put back with it
+         */
+        private int[] props = new int[32];
+        /** the modelview of each draw relative to {@link #start} (double), made on the first replay after a camera move */
+        private double[] rel;
+        // after the call
+        private LegacyGL.State out;
+        private float lastBX, lastBY;
+        private int shadeModel, texEnvMode;
+
+        /** draws in the record */
+        public int draws() {
+            return this.n;
+        }
+    }
+
+    /**
+     * starts recording the draws of a call about to be made with the block offset {@code x, y, z} (camera-relative
+     * position the call gets); false = this call cannot be recorded (then {@link #end} is not called)
+     */
+    public static boolean begin(double x, double y, double z) {
+        if (cap != null) {
+            fail(F_START);
+            return false;
+        }
+        LegacyGL.State s = LegacyGL.state;
+        if (LegacyGL.shader == null || LegacyGL.beginDepth == 0 || LegacyGL.selectMode || LegacyGL.isRecording()
+                || LegacyGL.PROJECTION.size() > 1 || s.lightGen || s.pointLights != 0 || LegacyGL.batchSuppress > 0
+                || (IrisCompat.loaded() && IrisCompat.isShaderPackInUse())) {
+            FAILS[F_START]++;
+            return false;
+        }
+        Record r = new Record();
+        r.in = s.copy();
+        r.start.set(LegacyGL.MODELVIEW.peek());
+        r.texIn.set(LegacyGL.TEXTURE.peek());
+        r.x = x;
+        r.y = y;
+        r.z = z;
+        r.mvDepth = LegacyGL.MODELVIEW.size();
+        r.projDepth = LegacyGL.PROJECTION.size();
+        r.texDepth = LegacyGL.TEXTURE.size();
+        r.attribDepth = LegacyGL.ATTRIB_STACK.size();
+        r.matrixMode = LegacyGL.matrixMode;
+        r.beginDepth = LegacyGL.beginDepth;
+        r.shader = LegacyGL.shader;
+        r.epochAt = epoch;
+        cap = r;
+        capFail = -1;
+        return true;
+    }
+
+    /** ends the recording started by {@link #begin}: the record, or null when the call could not be recorded */
+    public static Record end(boolean callOk) {
+        Record r = cap;
+        cap = null;
+        if (r == null) return null;
+        if (!callOk && capFail < 0) capFail = F_ERROR;
+        if (capFail < 0) {
+            LegacyGL.State s = LegacyGL.state;
+            if (s.lightGen || s.pointLights != 0) {
+                capFail = F_STATE;
+            } else if (LegacyGL.MODELVIEW.size() != r.mvDepth || LegacyGL.PROJECTION.size() != r.projDepth
+                    || LegacyGL.TEXTURE.size() != r.texDepth || LegacyGL.ATTRIB_STACK.size() != r.attribDepth
+                    || LegacyGL.matrixMode != r.matrixMode || LegacyGL.beginDepth != r.beginDepth
+                    || !LegacyGL.MODELVIEW.peek().equals(r.start) || !LegacyGL.TEXTURE.peek().equals(r.texIn)
+                    || r.shader != LegacyGL.shader || r.epochAt != epoch) {
+                capFail = F_STACK;
+            }
+        }
+        if (capFail >= 0) {
+            FAILS[capFail]++;
+            return null;
+        }
+        r.out = LegacyGL.state.copy();
+        r.lastBX = OpenGlHelper.lastBrightnessX;
+        r.lastBY = OpenGlHelper.lastBrightnessY;
+        r.shadeModel = GL11.shadeModel;
+        r.texEnvMode = GL11.texEnvMode;
+        RECORDED++;
+        return r;
+    }
+
+    /** the call being recorded did something a record cannot hold */
+    static void fail(int why) {
+        if (cap != null && capFail < 0) capFail = why;
+    }
+
+    /** LegacyGL#draw while recording: the draw as it is about to be made */
+    static void onDraw(GpuMesh vb, int meshFlags) {
+        Record r = cap;
+        if (capFail >= 0) return;
+        LegacyGL.State s = LegacyGL.state;
+        if (vb == LegacyGL.immediateMesh || LegacyMeshArena.streamed(vb)) {
+            capFail = F_TRANSIENT;
+            return;
+        }
+        if (LegacyGL.beginDepth != r.beginDepth || LegacyGL.selectMode || LegacyGL.PROJECTION.size() > 1) {
+            capFail = F_SECTION;
+            return;
+        }
+        if (s.lightGen || s.pointLights != 0 || (s.texture2D && s.texture == LegacyGL.placeholderTexture && s.texture >= 0)) {
+            capFail = F_STATE;
+            return;
+        }
+        int i = r.n;
+        if (i == MAX_DRAWS) {
+            capFail = F_SIZE;
+            return;
+        }
+        if (i == r.mesh.length) {
+            int m = i * 2;
+            r.mesh = java.util.Arrays.copyOf(r.mesh, m);
+            r.flags = java.util.Arrays.copyOf(r.flags, m);
+            r.st = java.util.Arrays.copyOf(r.st, m);
+            r.tex = java.util.Arrays.copyOf(r.tex, m);
+            r.mv = java.util.Arrays.copyOf(r.mv, m * 16);
+            r.props = java.util.Arrays.copyOf(r.props, m);
+        }
+        r.mesh[i] = vb;
+        r.flags[i] = meshFlags;
+        LegacyGL.State prev = i > 0 ? r.st[i - 1] : null;
+        r.st[i] = prev != null && prev.same(s) ? prev : s.copy();
+        Matrix4f t = LegacyGL.TEXTURE.peek();
+        Matrix4f prevT = i > 0 ? r.tex[i - 1] : r.texIn;
+        r.tex[i] = prevT.equals(t) ? prevT : new Matrix4f(t);
+        Matrix4f m = LegacyGL.MODELVIEW.peek();
+        m.get(r.mv, i * 16);
+        r.props[i] = m.properties();
+        r.n = i + 1;
+    }
+
+    private static final Matrix4f TMP_START = new Matrix4f();
+    private static final Matrix4d TMP_C = new Matrix4d(), TMP_D = new Matrix4d(), TMP_INV = new Matrix4d();
+
+    /**
+     * draws {@code r} again as the recorded call would, with the block offset {@code x, y, z} of now; false (nothing
+     * drawn, nothing changed) when the record does not fit the current state: run the call instead
+     */
+    public static boolean replay(Record r, double x, double y, double z) {
+        if (cap != null) return false;
+        if (r.shader != LegacyGL.shader || r.epochAt != epoch) {
+            REFUSED[3]++;
+            return false;
+        }
+        if (LegacyGL.MODELVIEW.size() != r.mvDepth || LegacyGL.PROJECTION.size() != r.projDepth
+                || LegacyGL.TEXTURE.size() != r.texDepth || LegacyGL.ATTRIB_STACK.size() != r.attribDepth
+                || LegacyGL.matrixMode != r.matrixMode || LegacyGL.beginDepth != r.beginDepth || LegacyGL.selectMode
+                || LegacyGL.isRecording() || LegacyGL.batchSuppress > 0 || !LegacyGL.TEXTURE.peek().equals(r.texIn)) {
+            REFUSED[1]++;
+            return false;
+        }
+        if (!LegacyGL.state.same(r.in)) {
+            REFUSED[0]++;
+            return false;
+        }
+        int n = r.n;
+        for (int i = 0; i < n; ++i) {
+            if (!r.mesh[i].live()) {
+                REFUSED[2]++;
+                return false;
+            }
+        }
+        Matrix4f top = LegacyGL.MODELVIEW.peek();
+        Matrix4f texTop = LegacyGL.TEXTURE.peek();
+        boolean exact = top.equals(r.start) && x == r.x && y == r.y && z == r.z;
+        if (!exact) {
+            if (r.rel == null) relative(r);
+            // C = start(now) * T(offset(now) - offset(recorded)): the recorded transforms are relative to the recorded start
+            TMP_C.set(top).translate(x - r.x, y - r.y, z - r.z);
+            MOVED_REPLAYS++;
+        }
+        TMP_START.set(top);
+        LegacyGL.State live = LegacyGL.state;
+        LegacyGL.State applied = null;
+        Matrix4f appliedTex = r.texIn;
+        // the draw of this replay the pending batch ends with, its state / texture matrix, the batch size after it
+        GpuMesh tail = null;
+        LegacyGL.State tailState = null;
+        Matrix4f tailTex = null;
+        int tailCount = -1;
+        try {
+            for (int i = 0; i < n; ++i) {
+                LegacyGL.State s = r.st[i];
+                Matrix4f t = r.tex[i];
+                boolean likeTail = tail != null && s == tailState && t == tailTex && s == applied && t == appliedTex;
+                if (s != applied) {
+                    live.set(s);
+                    applied = s;
+                }
+                if (t != appliedTex) {
+                    texTop.set(t);
+                    appliedTex = t;
+                }
+                if (exact) {
+                    top.set(r.mv, i * 16).assume(r.props[i]);
+                } else {
+                    TMP_D.set(r.rel, i * 16);
+                    TMP_C.mul(TMP_D, TMP_D);
+                    // (identity / translation-only cannot hold for another camera rotation)
+                    top.set(TMP_D).assume(r.props[i] & ~(org.joml.Matrix4fc.PROPERTY_IDENTITY | org.joml.Matrix4fc.PROPERTY_TRANSLATION));
+                }
+                GpuMesh m = r.mesh[i];
+                if (likeTail && LegacyGL.appendLikeTail(m, tail, tailCount)) {
+                    LANE_DRAWS++;
+                    if (LegacyGL.Batch.count != tailCount) {
+                        tail = m;
+                        tailCount = LegacyGL.Batch.count;
+                    }
+                    continue;
+                }
+                int before = LegacyGL.Batch.count;
+                LegacyGL.draw(m, r.flags[i]);
+                if (LegacyGL.Batch.count == before + 1 && LegacyGL.Batch.endsWith(m)) {
+                    tail = m;
+                    tailState = s;
+                    tailTex = t;
+                    tailCount = before + 1;
+                } else {
+                    tail = null;
+                }
+            }
+        } finally {
+            top.set(TMP_START);
+            texTop.set(r.texIn);
+            live.set(r.out);
+            OpenGlHelper.lastBrightnessX = r.lastBX;
+            OpenGlHelper.lastBrightnessY = r.lastBY;
+            GL11.shadeModel = r.shadeModel;
+            GL11.texEnvMode = r.texEnvMode;
+        }
+        REPLAYED++;
+        REPLAYED_DRAWS += n;
+        return true;
+    }
+
+    /** inverse(start) * modelview of every draw, in double */
+    private static void relative(Record r) {
+        int n = r.n;
+        double[] rel = new double[Math.max(16, n * 16)];
+        TMP_INV.set(r.start).invert();
+        Matrix4f m = new Matrix4f();
+        for (int i = 0; i < n; ++i) {
+            m.set(r.mv, i * 16);
+            TMP_D.set(m);
+            TMP_INV.mul(TMP_D, TMP_D);
+            TMP_D.get(rel, i * 16);
+        }
+        r.rel = rel;
+    }
+
+    public static void resetStats() {
+        java.util.Arrays.fill(FAILS, 0L);
+        java.util.Arrays.fill(REFUSED, 0L);
+        RECORDED = REPLAYED = REPLAYED_DRAWS = MOVED_REPLAYS = LANE_DRAWS = 0L;
+    }
+}

@@ -1,3 +1,17 @@
+/*
+ *
+ *  * KaizPatchX
+ *  *
+ *  * Original code (c) 2021 Kaiz_JP and other contributors.
+ *  * Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): rewritten in Java and ported to Minecraft 1.20.1 (Fabric / Forge).
+ *  *
+ *  * This file is derived from KaizPatchX (RTM 1.7.10), which is licensed under the GNU Lesser General
+ *  * Public License version 3 (with the Original RTM Author Exception).
+ *  * See LICENSE.txt in the mod root for full license text.
+ *
+ *
+ */
+
 package jp.ngt.rtm.network;
 
 import com.anatawa12.fixRtm.ThreadUtil;

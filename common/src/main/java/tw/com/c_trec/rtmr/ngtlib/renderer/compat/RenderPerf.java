@@ -9,6 +9,8 @@ import net.fabricmc.api.Environment;
  * compiled with and without merge / compactlists), and the high-poly benchmark
  * (tw.com.c_trec.rtmr.client.bench.HighPolyBench) flips them at run time ({@link #applyMode}); arena, merge and compactlists
  * are decided when a list is compiled, so they only apply to lists compiled after the switch.
+ * Exception: "railthrottle" (tw.com.c_trec.rtmr.render.RailScriptThrottle, distant rail scripts replayed, an approved
+ * behaviour change) is a bench name only; it, crossbatch and instanced get their values from rtm.cfg (RenderConfig).
  */
 @Environment(EnvType.CLIENT)
 public final class RenderPerf {
@@ -84,13 +86,58 @@ public final class RenderPerf {
      */
     public static boolean batch = prop("batch");
 
-    private static final String[] NAMES = {"arena", "drawpath", "cull", "stream", "uniforms", "merge", "compactlists", "applyonce", "modelcache", "railsamples", "railgeom", "fastdraw", "batch"};
+    /**
+     * LegacyGL, with {@link #batch}: where multi draw indirect / ARB_shader_draw_parameters are missing (macOS: OpenGL
+     * 4.1 on Metal), the batched draws are drawn with instanced draws reading their per-draw records from a uniform
+     * buffer window by gl_InstanceID (LegacyGL.Batch, instanced fallback). Never used where the multi draw indirect path
+     * works. User decision 2026-11-30: an option of rtm.cfg (Render/instancedBatchFallback, RTM config
+     * screen), set by tw.com.c_trec.rtmr.render.RenderConfig; -Drtm.perf.instanced=true/false given at start-up wins.
+     * Default OFF since the Mac measurement of 2026-11-30 (Apple M5, OpenGL 4.1 on Metal, beitun rd 32): 25.4 fps on vs
+     * 29.8 off - the per-draw LegacyBase uniform plus the uniform buffer windows cost more than the saved calls there.
+     * Not in the benchmark "opt" set (opt = the defaults); "opt@instanced" turns it on for a bench run
+     */
+    public static boolean instanced = Boolean.getBoolean("rtm.perf.instanced");
+
+    /**
+     * dev / diagnostics only: the instanced fallback also on a GPU that has multi draw indirect, to compare the two
+     * paths (pixel comparison, call counts) on a capable GPU; -Drtm.perf.forceInstanced=true, or the benchmark mode
+     * suffix "@forceInstanced" ({@link #applyMode}). Not an rtm.cfg option
+     */
+    public static boolean forceInstanced = Boolean.getBoolean("rtm.perf.forceInstanced");
+
+    /**
+     * LegacyGL, with {@link #batch}: opaque batched draws of a block entity stay pending past the end of its legacy
+     * section, so the draws of the following block entities with the same state go into the same indirect calls
+     * (recorded order kept; drawn before anything else touches GL and at the end of the block entity pass).
+     * User decision 2026-11-30: an option of rtm.cfg (Render/crossBlockEntityBatching, default on, RTM config screen),
+     * set by tw.com.c_trec.rtmr.render.RenderConfig; -Drtm.perf.crossbatch=true/false given at start-up wins
+     */
+    public static boolean crossbatch = prop("crossbatch");
+
+    /**
+     * with {@link #crossbatch}: pending opaque draws are grouped by state / textures (one indirect call per group) instead
+     * of drawn whenever the next block entity uses other textures; changes the order between opaque draws of different
+     * groups (only depth ties can differ). Off unless {@code -Drtm.perf.crossgroup=true}
+     */
+    public static boolean crossgroup = Boolean.getBoolean("rtm.perf.crossgroup");
+
+    private static final String[] NAMES = {"arena", "drawpath", "cull", "stream", "uniforms", "merge", "compactlists", "applyonce", "modelcache", "railsamples", "railgeom", "fastdraw", "batch", "crossbatch", "railthrottle"};
 
     /**
      * benchmark mode: "base" = every optimization off (the code path before them), "opt" = all on (defaults),
      * "opt-NAME" = all but NAME, "only-NAME" = only NAME
      */
     public static void applyMode(String mode) {
+        // "MODE@a@b": MODE, then the switches a, b on (also those not in the defaults: crossgroup)
+        String[] extra = mode.split("@");
+        mode = extra[0];
+        crossgroup = false;
+        forceInstanced = Boolean.getBoolean("rtm.perf.forceInstanced");
+        applyBase(mode);
+        for (int i = 1; i < extra.length; ++i) set(extra[i], true);
+    }
+
+    private static void applyBase(String mode) {
         boolean all = !mode.startsWith("base") && !mode.startsWith("only-");
         for (String n : NAMES) set(n, all);
         if (mode.startsWith("opt-")) for (String n : mode.substring(4).split("[+]")) set(n, false);
@@ -114,6 +161,13 @@ public final class RenderPerf {
             case "railgeom" -> tw.com.c_trec.rtmr.render.RailGeometryCache.enabled = on;
             case "fastdraw" -> fastdraw = on;
             case "batch" -> batch = on;
+            case "instanced" -> instanced = on;
+            // dev: the instanced fallback on a GPU with multi draw indirect ("opt@forceInstanced")
+            case "forceInstanced" -> forceInstanced = on;
+            case "crossbatch" -> crossbatch = on;
+            case "crossgroup" -> crossgroup = on;
+            // port (perf, user decision 2026-11-30): distant rail scripts replayed (rtm.cfg Render, -Drtm.perf.railthrottle=false)
+            case "railthrottle" -> tw.com.c_trec.rtmr.render.RailScriptThrottle.enabled = on;
             default -> throw new IllegalArgumentException("unknown optimization " + name);
         }
     }

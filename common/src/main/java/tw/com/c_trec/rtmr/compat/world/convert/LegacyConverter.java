@@ -25,7 +25,8 @@ import java.util.Map;
  * <li>{@link #preChunk}, before vanilla's fixers: every block whose numeric id is not a vanilla block in the world's
  * Forge id table is replaced by air (vanilla would read it with the vanilla table: modded ids below 256 would become
  * wrong vanilla blocks, the others air). RTM blocks, their tile entities and RTM entities are taken out and converted
- * here; other mods' blocks / tile entities / entities are removed (counted, logged once per id). Item stacks left to
+ * here; UpToDate blocks become vanilla ones (LegacyModContent), every other mod's block / tile entity / entity becomes a
+ * placeholder keeping its original data (counted, logged once per id; nothing is deleted). Item stacks left to
  * vanilla get RTM / modded ids by name (see {@link LegacyNbt#preFixStack}).</li>
  * <li>Vanilla upgrades everything vanilla, unchanged.</li>
  * <li>{@link #postChunk}: the RTM block states are written into the new palettes, RTM tile entities and entities are
@@ -105,7 +106,6 @@ public final class LegacyConverter {
 
         // ---- blocks
         Map<Long, int[]> rtmBlocks = new HashMap<>(); // pos -> {section Y, index, id, meta}
-        Map<String, long[]> dropped = new HashMap<>();
         Map<String, long[]> mapped = new HashMap<>();
         Map<String, long[]> placeholders = new HashMap<>();
         java.util.Set<Long> mappedPos = new java.util.HashSet<>();
@@ -137,7 +137,7 @@ public final class LegacyConverter {
                     rtmBlocks.put(BlockPos.asLong(x, y, z), new int[]{sy, i, id, meta});
                     continue;
                 }
-                // another mod's block: LegacyModContent table (e.g. UpToDate), else a placeholder (or removed)
+                // another mod's block: the UpToDate table (LegacyModContent), else a placeholder keeping the original data
                 LegacyModContent.Target t = w.mappedTarget(id, meta);
                 String n = w.blockName(id);
                 if (t != null) {
@@ -156,8 +156,6 @@ public final class LegacyConverter {
                     }
                     if (LegacyModContent.hasTileEntity(n)) mappedPos.add(BlockPos.asLong(cx * 16 + (i & 15), sy * 16 + (i >> 8), cz * 16 + ((i >> 4) & 15)));
                     mapped.computeIfAbsent(n + ":" + meta, x -> new long[1])[0]++;
-                } else if (n != null && w.isRemovedBlock(id)) {
-                    dropped.computeIfAbsent(n, x -> new long[1])[0]++;
                 } else {
                     // kept: a plain placeholder block, the original data per region beside the world
                     String key = n == null ? "#" + id : n;
@@ -175,7 +173,7 @@ public final class LegacyConverter {
                 if (data != null) s.putByteArray("Data", data);
             }
         }
-        dropped.forEach((n, c) -> w.stats.add("dropped block " + n, c[0]));
+
         mapped.forEach((n, c) -> w.stats.add("mapped block " + n, c[0]));
         placeholders.forEach((n, c) -> w.stats.add("placeholder block " + n, c[0]));
 
@@ -250,8 +248,17 @@ public final class LegacyConverter {
                 ents.remove(i);
                 rtmEntity(p, e, ents, w);
             } else if (k ? id.contains(".") : !id.startsWith("minecraft:")) {
+                // another mod's entity: an inert placeholder entity keeping the original NBT (riders included), which
+                // LegacyMappings / registered restorers can turn into an entity later (user decision 2026-11-30: no
+                // other mod's content is deleted by the conversion any more)
                 ents.remove(i);
-                w.stats.inc("dropped entity " + id);
+                try {
+                    p.entities.add(LegacyNbt.placeholderEntity(e, w));
+                    w.stats.inc("placeholder entity " + id);
+                } catch (RuntimeException ex) {
+                    RTMCore.LOGGER.error("[RTM world conversion] entity {}: {}", id, ex.toString());
+                    w.stats.inc("failed entity " + id);
+                }
             } else {
                 detachRtm(p, e, ents, w);
             }
@@ -577,7 +584,7 @@ public final class LegacyConverter {
             default: {
                 LegacyModContent.Target t = w.mappedTarget(id, meta);
                 if (t != null) return t.resolve(meta);
-                return w.isRemovedBlock(id) ? Blocks.AIR.defaultBlockState() : LegacyPlaceholders.OTHER_BLOCK.defaultBlockState();
+                return LegacyPlaceholders.OTHER_BLOCK.defaultBlockState();
             }
         }
     }

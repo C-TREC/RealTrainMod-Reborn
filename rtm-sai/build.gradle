@@ -1,0 +1,38 @@
+// sai 0.0.2 (fixRTM's Rhino fork, MPL 2.0; scripting mode cache-with-sai) with its Nashorn adapter classes pointed at
+// RTM's relocated Nashorn: sai was built for Java 8, whose JDK had jdk.nashorn.api.scripting.JSObject /
+// AbstractJSObject (sai's WrapFactory checks every wrapped Java object against JSObject, and ScriptableMirror, the JS
+// object handed to Java parameters, extends AbstractJSObject). Java 17 has no jdk.nashorn, so sai threw
+// NoClassDefFoundError on the first Java object a script touched. Nashorn 15.4 (rtm-nashorn) has the same two types
+// under jp.ngt.rtm.libs.nashorn.api.scripting. Jar-in-jar of both loaders (Forge: FMLModType GAMELIBRARY, as before).
+plugins {
+	id 'com.github.johnrengelman.shadow'
+}
+
+group = 'com.anatawa12.sai'
+version = '0.0.2'
+
+configurations {
+	sai
+}
+
+dependencies {
+	sai('com.anatawa12.sai:sai:0.0.2') { transitive = false }
+}
+
+jar {
+	enabled = false
+}
+
+shadowJar {
+	configurations = [project.configurations.sai]
+	relocate 'jdk.nashorn.api.scripting', 'jp.ngt.rtm.libs.nashorn.api.scripting'
+	archiveClassifier = ''
+	manifest {
+		attributes('FMLModType': 'GAMELIBRARY', 'Automatic-Module-Name': 'com.anatawa12.sai',
+				'Implementation-Title': 'Sai (Nashorn adapters relocated for RealTrainMod:Reborn)', 'Implementation-Version': '0.0.2')
+	}
+}
+
+tasks.named('assemble') {
+	dependsOn shadowJar
+}

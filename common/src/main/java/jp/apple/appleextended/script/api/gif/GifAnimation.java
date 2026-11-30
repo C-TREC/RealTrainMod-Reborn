@@ -1,3 +1,17 @@
+/*
+ *
+ *  * AppleExtended
+ *  *
+ *  * Original code (c) 2026 Applepie and other contributors.
+ *  * Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): ported to Minecraft 1.20.1 (Fabric / Forge).
+ *  *
+ *  * This file is part of AppleExtended, licensed under the GNU Lesser General Public License version 3
+ *  * (with the Original RTM Author Exception).
+ *  * See LICENSE.txt in the mod root for full license text.
+ *
+ *
+ */
+
 package jp.apple.appleextended.script.api.gif;
 
 import com.mojang.blaze3d.platform.NativeImage;

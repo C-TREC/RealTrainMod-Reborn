@@ -1,3 +1,19 @@
+/*
+ *
+ *  * RealTrainMod
+ *  *
+ *  * Original code (c) NGT-5479 (RealTrainMod), distributed with permission; see LICENSE.txt.
+ *  * Modifications (c) 2021 Kaiz_JP and other contributors (KaizPatchX).
+ *  * Modifications (c) 2026 Applepie and other contributors (AppleExtended).
+ *  * Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): rewritten for Minecraft 1.20.1 (Fabric / Forge).
+ *  *
+ *  * The KaizPatchX, AppleExtended and RealTrainMod:Reborn changes are licensed under the GNU Lesser
+ *  * General Public License version 3 (with the Original RTM Author Exception).
+ *  * See LICENSE.txt in the mod root for full license text.
+ *
+ *
+ */
+
 package jp.ngt.rtm;
 
 import tw.com.c_trec.rtmr.compat.config.LegacyConfiguration;
@@ -38,6 +54,25 @@ public final class RTMConfig {
     public static boolean preloadTextures = false;
     /** port addition (memory, user decision 2026-11-22): construct model sets on first use instead of at load (client; next pack load) */
     public static boolean lazyModelConstruct = false;
+    /**
+     * port addition (perf, user decision 2026-11-30): render options of the client (category Render; take effect at once,
+     * tw.com.c_trec.rtmr.render.RenderConfig): A = batched draws carried across block entities (RenderPerf.crossbatch),
+     * the instanced batch fallback for GPUs without multi draw indirect (RenderPerf.instanced, macOS),
+     * C = distant rail scripts replayed instead of run every frame (RailScriptThrottle), its near distance (blocks),
+     * per-frame time budget (ms) and staleness bound (ms)
+     */
+    public static boolean crossBlockEntityBatching = true;
+    public static boolean instancedBatchFallback = false;
+    public static boolean distantRailScriptThrottle = true;
+    public static int distantRailScriptNear = 64;
+    public static double distantRailScriptBudgetMs = 1.5D;
+    public static int distantRailScriptMaxStaleMs = 1000;
+    /**
+     * port addition (user decision 2026-11-30): pack identifiers (file / folder names, * and ? wildcards) whose scripts
+     * read RTMCore.VERSION as KaizPatchX ("2.4.24 KaizPatchX/1.10.4"), see tw.com.c_trec.rtmr.compat.script.PackPersona;
+     * read when the scripts are set up (next pack load)
+     */
+    public static String kaizPatchXPersonaPacks = tw.com.c_trec.rtmr.compat.script.PackPersona.DEFAULT_PACKS;
     /** port (pack manager): the first syncConfig (start-up) sets the pack load mode without a reload */
     private static boolean synced;
 
@@ -96,9 +131,10 @@ public final class RTMConfig {
             // port addition (async pack textures, user decision 2026-11-14): client side, takes effect at once
             LegacyConfiguration.Property modelPro4 = cfg.get("Model", "preloadTextures", false);
             modelPro4.setComment("Decode and upload every model texture of the add-on packs while the model packs load (the load window stays open until they are ready), so no model is drawn without its texture for a moment the first time it comes into view. Uses video memory for every model texture (at most half the video memory; the rest load on first use). Switching it on in game preloads in the background. Client side. (default:false)");
-            // port addition (pack manager, user decision 2026-11-13): where add-on packs load from; takes effect at once (pack reload)
-            LegacyConfiguration.Property packPro1 = cfg.get("ModelPack", "packLoadMode", "mods");
-            packPro1.setComment("Where RTM add-on packs are loaded from: mods = every pack in mods/ (1.12 behaviour), resourcepacks = the packs enabled in resourcepacks/rtm/ (config/rtm_modelpacks.json; packs in mods/ are ignored). Changing it reloads the packs at once. (default:mods)");
+            // port addition (pack manager, user decision 2026-11-13): where add-on packs load from; takes effect at once (pack reload).
+            // Default resourcepacks since 0.3.0-beta (user decision 2026-11-30; was mods)
+            LegacyConfiguration.Property packPro1 = cfg.get("ModelPack", "packLoadMode", "resourcepacks");
+            packPro1.setComment("Where RTM add-on packs are loaded from: mods = every pack in mods/ (1.12 behaviour), resourcepacks = the packs enabled in resourcepacks/rtm/ (config/rtm_modelpacks.json; packs in mods/ are ignored). Changing it reloads the packs at once. An existing rtm.cfg keeps its value. (default:resourcepacks)");
             packPro1.setValidValues(tw.com.c_trec.rtmr.compat.pack.PackLoadMode.CONFIG_VALUES);
             // port addition (memory, user decision 2026-11-22): lazy model construction; read when the packs load (restart or pack reload)
             LegacyConfiguration.Property packPro2 = cfg.get("ModelPack", "lazyModelConstruct", false);
@@ -117,6 +153,25 @@ public final class RTMConfig {
             // port addition (user decision 2026-11-14): old-world placeholders; server side, takes effect at once
             LegacyConfiguration.Property legacyPro1 = cfg.get("Legacy", "autoRestoreSameName", false);
             legacyPro1.setComment("Converted old worlds: a placeholder of another mod's block / item whose old id is now a registered block / item of the same id (and had no metadata / tile entity / item NBT) becomes that block / item. Mappings in config/rtm_legacy_mappings/ always apply. Server side, takes effect at once. (default:false)");
+
+            // port addition (perf, user decision 2026-11-30): client render options, take effect at once
+            LegacyConfiguration.Property renderPro1 = cfg.get("Render", "crossBlockEntityBatching", true);
+            renderPro1.setComment("Draw the opaque parts of neighbouring RTM block entities (rails, poles, insulators ...) together in fewer GPU calls. Same picture, faster with many block entities. Needs OpenGL multi draw indirect, or without it instancedBatchFallback (off by itself otherwise). Turn off only if something looks wrong with other mods. Client side, takes effect at once. (default:true)");
+            LegacyConfiguration.Property renderPro6 = cfg.get("Render", "instancedBatchFallback", false);
+            renderPro6.setComment("Experimental. Graphics without OpenGL multi draw indirect (macOS and older GPUs): draw RTM models with instanced drawing instead (repeated rail / train parts in one call). Same picture. Not used where multi draw indirect works. Measured SLOWER on an Apple M5 (macOS OpenGL on Metal), so it is off by default; turn it on only to try whether it helps on your GPU. Client side, takes effect at once. (default:false)");
+            LegacyConfiguration.Property renderPro2 = cfg.get("Render", "distantRailScriptThrottle", true);
+            renderPro2.setComment("Turnouts (and other rails whose pack script draws moving parts) farther than distantRailScriptNear blocks do not run their script every frame: what the script drew is drawn again, and the script runs again when the turnout moves, at most distantRailScriptMaxStaleMs later, and in turns within distantRailScriptBudgetMs per frame. Nearer ones run every frame as before. Scripts that cannot be repeated this way run every frame. Not with an Iris shader pack. Client side, takes effect at once. (default:true)");
+            LegacyConfiguration.Property renderPro3 = cfg.get("Render", "distantRailScriptNear", 64);
+            renderPro3.setComment("Blocks from the camera within which rail scripts always run every frame (distantRailScriptThrottle). (default:64)");
+            LegacyConfiguration.Property renderPro4 = cfg.get("Render", "distantRailScriptBudgetMs", 1.5D);
+            renderPro4.setComment("Time (milliseconds) per frame for running the scripts of distant rails in turns (distantRailScriptThrottle); at least one runs every frame. Moving turnouts do not wait for it. (default:1.5)");
+            LegacyConfiguration.Property renderPro5 = cfg.get("Render", "distantRailScriptMaxStaleMs", 1000);
+            renderPro5.setComment("Longest time (milliseconds) a distant rail shows what its script drew before the script runs again (distantRailScriptThrottle): brightness changes and the like show at most this late. (default:1000)");
+
+            // port addition (user decision 2026-11-30): per-pack KaizPatchX persona; read when scripts are set up. Edited on
+            // the "KaizPatchX compatibility" screen (button on this config screen, toggles in the pack manager)
+            LegacyConfiguration.Property scriptPro1 = cfg.get("Script", "kaizPatchXPersonaPacks", tw.com.c_trec.rtmr.compat.script.PackPersona.DEFAULT_PACKS);
+            scriptPro1.setComment("Add-on packs whose scripts are told they run on KaizPatchX: RTMCore.VERSION reads \"2.4.24 KaizPatchX/1.10.4\" for them (their KaizPatchX branches run), \"2.4.24\" for every other pack. Pack file or folder names as in mods/ (or resourcepacks/rtm/), separated by commas; * matches any text, ? one character; case is ignored. A script included from another pack (//include) follows the pack of the script that includes it. On a server the server's list is used by its clients too. Takes effect the next time the packs load (restart or pack reload). (default:" + tw.com.c_trec.rtmr.compat.script.PackPersona.DEFAULT_PACKS + ")");
 
             // read only at start-up / when models are built: marked in the config screen (1.12 did not mark them)
             modelPro1.setRequiresMcRestart(true);
@@ -153,6 +208,17 @@ public final class RTMConfig {
             }
             preloadTextures = preload;
             lazyModelConstruct = packPro2.getBoolean();
+            crossBlockEntityBatching = renderPro1.getBoolean();
+            instancedBatchFallback = renderPro6.getBoolean();
+            distantRailScriptThrottle = renderPro2.getBoolean();
+            distantRailScriptNear = Math.max(0, renderPro3.getInt());
+            distantRailScriptBudgetMs = Math.max(0.0D, renderPro4.getDouble());
+            distantRailScriptMaxStaleMs = Math.max(0, renderPro5.getInt());
+            kaizPatchXPersonaPacks = scriptPro1.getString();
+            tw.com.c_trec.rtmr.compat.script.PackPersona.setPacks(kaizPatchXPersonaPacks);
+            if (Platform.getEnv() == net.fabricmc.api.EnvType.CLIENT) {
+                tw.com.c_trec.rtmr.render.RenderConfig.apply();
+            }
             versionCheck = modPro1.getBoolean();
             RTMCore.connectorSearchRange = blockPro3.getInt();
             tw.com.c_trec.rtmr.ngtlib.renderer.media.MediaLimits.maxBytes = Math.max(1, mediaPro1.getInt()) * 1024L;
@@ -184,5 +250,6 @@ public final class RTMConfig {
     /** port addition: the client left the server; its settings no longer apply */
     public static void clearServerSettings() {
         serverDisableAutoSplit = null;
+        tw.com.c_trec.rtmr.compat.script.PackPersona.setServerPacks(null);
     }
 }

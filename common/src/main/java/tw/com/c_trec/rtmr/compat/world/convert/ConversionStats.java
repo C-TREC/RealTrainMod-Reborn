@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Per-world conversion counters ("block rtm:large_rail_base", "te rtm:terailcore", "entity rtm:electric_car",
- * "dropped block uptodate:stone", "placeholder block RTM:LRLBase", ...), kept in the world record. Chunks are upgraded
+ * "mapped block uptodate:stone:1", "placeholder block chisel:marble:0", "placeholder block RTM:LRLBase", ...), kept in the world record. Chunks are upgraded
  * on background threads. The first occurrence of every dropped / placeholder id is logged.
  */
 public final class ConversionStats {
@@ -32,8 +32,8 @@ public final class ConversionStats {
     }
 
     private static String describe(String key) {
-        if (key.startsWith("dropped")) return "not available in 1.20.4, removed (logged once per id)";
-        if (key.startsWith("placeholder")) return "no 1.20.4 equivalent, kept as an inert rtm:legacy placeholder with the original data (logged once per id)";
+        if (key.startsWith("dropped")) return "removed: RTM test content or data whose block / owner is gone (logged once per id)";
+        if (key.startsWith("placeholder")) return "no 1.20.1 equivalent, kept as an inert rtm:legacy placeholder with the original data, restorable later (logged once per id)";
         return "unknown id (logged once per id)";
     }
 

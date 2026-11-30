@@ -24,6 +24,7 @@ public final class LegacyWorldConversion {
     public static void init() {
         LegacyPlaceholders.init();
         LegacyRestore.init();
+        LegacySrbxRoadbed.init();
         LegacyChiselsAndBits.init();
         dev.architectury.event.events.common.CommandRegistrationEvent.EVENT.register((dispatcher, registryAccess, environment) ->
                 LegacyCommands.register(dispatcher));
@@ -61,11 +62,12 @@ public final class LegacyWorldConversion {
                 String banner = "=".repeat(78);
                 RTMCore.LOGGER.warn(banner);
                 RTMCore.LOGGER.warn("[RTM world conversion] '{}' is a {}.", root(server).getFileName(), w.describe());
-                RTMCore.LOGGER.warn("[RTM world conversion] RTM rails, signals, installed objects and trains are converted to 1.20.4 when");
-                RTMCore.LOGGER.warn("[RTM world conversion] their chunks load; known other-mod blocks (UpToDate) become their vanilla equivalents, other");
-                RTMCore.LOGGER.warn("[RTM world conversion] mods' blocks become placeholders (original data kept in {}), their entities are removed.",
+                RTMCore.LOGGER.warn("[RTM world conversion] RTM rails, signals, installed objects and trains are converted to 1.20.1 when");
+                RTMCore.LOGGER.warn("[RTM world conversion] their chunks load; UpToDate blocks and items become their vanilla equivalents; all other");
+                RTMCore.LOGGER.warn("[RTM world conversion] mods' blocks, items, tile entities and entities are kept as placeholders with their original");
+                RTMCore.LOGGER.warn("[RTM world conversion] data (blocks: {}), restorable later by mappings or the same-name option (Legacy/autoRestoreSameName).",
                         LegacyPlaceholderStore.DIR);
-                RTMCore.LOGGER.warn("[RTM world conversion] Converted chunks are saved in the 1.20.4 format: THIS CANNOT BE UNDONE.");
+                RTMCore.LOGGER.warn("[RTM world conversion] Converted chunks are saved in the 1.20.1 format: THIS CANNOT BE UNDONE.");
                 if (server.isDedicatedServer()) {
                     RTMCore.LOGGER.warn("[RTM world conversion] Dedicated servers make no backup: stop now and copy the world folder if you have none.");
                 }

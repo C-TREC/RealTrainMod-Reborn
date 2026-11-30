@@ -4,6 +4,7 @@
  *  *
  *  * Original code (c) 2020 anatawa12 and other contributors.
  *  * Modifications (c) 2026 Applepie.
+ *  * Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): ported to Minecraft 1.20.1 (Fabric / Forge).
  *  *
  *  * This file is part of AppleExtended, which is a derivative work of fixRTM.
  *  * Both are licensed under the GNU Lesser General Public License version 3.
@@ -19,8 +20,8 @@ import tw.com.c_trec.rtmr.mcte.world.MCTEWorldGen;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import tw.com.c_trec.rtmr.mcte.world.gen.LegacyMapGen;
-import tw.com.c_trec.rtmr.mcte.world.gen.LegacyNoise;
+import tw.com.c_trec.rtmr.mcte.world.gen.LegacyCaveCarver;
+import tw.com.c_trec.rtmr.mcte.world.gen.LegacyTerrainNoise;
 import tw.com.c_trec.rtmr.mcte.world.gen.LegacyPrimer;
 import tw.com.c_trec.rtmr.compat.legacy.LegacyBlocks;
 import net.minecraft.Util;
@@ -114,7 +115,7 @@ public class ChunkProviderPictorialCustom extends ChunkGenerator {
     final String layout;
     private final ChunkManagerPictorialCustom pictorialBiomes;
     private volatile long seed;
-    private volatile LegacyNoise.Perlin stoneNoiseGen;
+    private volatile LegacyTerrainNoise.SimplexOctaves stoneNoiseGen;
     private final Map<Long, LegacyPrimer> primers = new LinkedHashMap<>(64, 0.75F, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<Long, LegacyPrimer> eldest) {
@@ -299,15 +300,15 @@ public class ChunkProviderPictorialCustom extends ChunkGenerator {
         return p;
     }
 
-    private LegacyNoise.Perlin stoneNoise() {
-        LegacyNoise.Perlin p = this.stoneNoiseGen;
+    private LegacyTerrainNoise.SimplexOctaves stoneNoise() {
+        LegacyTerrainNoise.SimplexOctaves p = this.stoneNoiseGen;
         if (p == null) {
             // 1.12 constructor: new Random(seed); noiseOct0 (16), noiseOct1 (16), noiseOct2 (8), noisePer0 (4 simplex)
             Random rand = new Random(this.seed);
-            LegacyNoise.skipOctaves(rand, 16);
-            LegacyNoise.skipOctaves(rand, 16);
-            LegacyNoise.skipOctaves(rand, 8);
-            this.stoneNoiseGen = p = new LegacyNoise.Perlin(rand, 4);
+            LegacyTerrainNoise.consumeOctaveNoise(rand, 16);
+            LegacyTerrainNoise.consumeOctaveNoise(rand, 16);
+            LegacyTerrainNoise.consumeOctaveNoise(rand, 8);
+            this.stoneNoiseGen = p = new LegacyTerrainNoise.SimplexOctaves(rand, 4);
         }
         return p;
     }
@@ -325,9 +326,9 @@ public class ChunkProviderPictorialCustom extends ChunkGenerator {
         this.replaceBlocksForBiome(data, x, z, primer, biomes, rand);
         // 1.12: caves / ravines only with map features; 1.7.10 (KaizPatchX): always
         if (mapFeatures || this.is1710()) {
-            LegacyMapGen gen = new LegacyMapGen(this.seed, this.pictorialBiomes::getLegacyBiome);
-            gen.generateCaves(x, z, primer);
-            gen.generateRavines(x, z, primer);
+            LegacyCaveCarver gen = new LegacyCaveCarver(this.seed, this.pictorialBiomes::getLegacyBiome);
+            gen.carveCaves(x, z, primer);
+            gen.carveRavines(x, z, primer);
         }
         return primer;
     }
@@ -393,7 +394,7 @@ public class ChunkProviderPictorialCustom extends ChunkGenerator {
     /** 岩盤の生成もここで行われる */
     private void replaceBlocksForBiome(WorldData data, int par1, int par2, LegacyPrimer par4, LegacyBiome[] par5, Random rand) {
         double d0 = 0.03125D;
-        double[] stoneNoise = this.stoneNoise().getRegion(null, (double) (par1 * 16), (double) (par2 * 16), 16, 16, d0 * 2.0D, d0 * 2.0D, 1.0D);
+        double[] stoneNoise = this.stoneNoise().region(null, (double) (par1 * 16), (double) (par2 * 16), 16, 16, d0 * 2.0D, d0 * 2.0D, 1.0D);
         for (int k = 0; k < 16; ++k) {
             for (int l = 0; l < 16; ++l) {
                 LegacyBiome biome = par5[l + k * 16];
@@ -424,7 +425,7 @@ public class ChunkProviderPictorialCustom extends ChunkGenerator {
 
                 if (iblockstate2.isAir()) {
                     j = -1;
-                } else if (LegacyMapGen.isStone(iblockstate2)) {
+                } else if (LegacyCaveCarver.isLegacyStone(iblockstate2)) {
                     if (j == -1) {
                         if (k <= 0) {
                             iblockstate = null;
@@ -489,7 +490,7 @@ public class ChunkProviderPictorialCustom extends ChunkGenerator {
                 BlockState block2 = blocks.get(i2);
 
                 if (!block2.isAir()) {
-                    if (LegacyMapGen.sameBlock(block2, base)) {
+                    if (LegacyCaveCarver.sameLegacyBlock(block2, base)) {
                         if (k == -1) {
                             if (l <= 0) {
                                 block = null;
@@ -538,7 +539,7 @@ public class ChunkProviderPictorialCustom extends ChunkGenerator {
     /** 1.7.10 BiomeGenBase#getFloatTemperature(x, y, z) */
     private static float temperature1710(LegacyBiome biome, int x, int y, int z) {
         if (y > 64) {
-            float f = (float) LegacyNoise.TEMPERATURE_NOISE.getValue((double) x * 1.0D / 8.0D, (double) z * 1.0D / 8.0D) * 4.0F;
+            float f = (float) LegacyTerrainNoise.BIOME_TEMPERATURE_NOISE.sample((double) x * 1.0D / 8.0D, (double) z * 1.0D / 8.0D) * 4.0F;
             return biome.temperature - (f + (float) y - 64.0F) * 0.05F / 30.0F;
         }
         return biome.temperature;

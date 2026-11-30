@@ -4,6 +4,7 @@
  *  *
  *  * Original code (c) 2020 anatawa12 and other contributors.
  *  * Modifications (c) 2026 Applepie.
+ *  * Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): ported to Minecraft 1.20.1 (Fabric / Forge).
  *  *
  *  * This file is part of AppleExtended, which is a derivative work of fixRTM.
  *  * Both are licensed under the GNU Lesser General Public License version 3.
@@ -56,12 +57,24 @@ public final class ScriptUtil {
     }
 
     public static ScriptEngine doScript(String s, String fileName) {
+        // port addition (per-pack KaizPatchX persona, PackPersona): the pack the script file was loaded from (fixRTM's
+        // getScriptAndDoScript sets it while it sets a script up, else looked up by the file name)
+        String pack = tw.com.c_trec.rtmr.compat.script.PackPersona.loadingPack();
+        return doScript(s, fileName, pack != null ? pack : tw.com.c_trec.rtmr.compat.script.PackPersona.packOf(fileName));
+    }
+
+    /**
+     * port addition: {@link #doScript(String, String)} for a script of the pack {@code packName} (its file / folder
+     * name; null = none): the engine's global is marked for the per-pack KaizPatchX persona before the script runs
+     */
+    public static ScriptEngine doScript(String s, String fileName, String packName) {
         if (SEM == null) {
             init();
         }
 
         com.anatawa12.fixRtm.ngtlib.io.ScriptUtil.INSTANCE.prepareSystemProperty();
         ScriptEngine se = new NashornScriptEngineFactory().getScriptEngine(new String[]{"-doe", "--language=es6"}, ScriptUtil.class.getClassLoader());
+        tw.com.c_trec.rtmr.compat.script.PackPersona.bindNashorn(se.getBindings(ScriptContext.ENGINE_SCOPE), packName);
 
         try {
             se.eval("load(\"nashorn:mozilla_compat.js\");");

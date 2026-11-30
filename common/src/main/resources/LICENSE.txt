@@ -16,6 +16,11 @@ Otherwise stated:
 - rtm-nashorn/ builds OpenJDK Nashorn (relocated): GNU GPL v2 with the Classpath Exception.
 - Third-party libraries bundled in the mod jars are listed with their licenses in NOTICE.txt.
 
+Modification notices: source files derived from AppleExtended, KaizPatchX or fixRTM that this project
+modified carry the line "Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): ..." in their header.
+The full modification history (what was changed, by whom and when) is in the git history of
+https://github.com/C-TREC/RealTrainMod-Reborn.
+
 ==== Exception 1: Original RTM Author Exception ====
 
 For original RTM author, another license can be applied.

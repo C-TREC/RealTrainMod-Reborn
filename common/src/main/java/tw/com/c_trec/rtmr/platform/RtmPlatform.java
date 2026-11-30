@@ -89,6 +89,16 @@ public final class RtmPlatform {
         throw new AssertionError();
     }
 
+    /**
+     * the loader's own free-form data of a block entity, saved under "ForgeData" (Forge: BlockEntity#getPersistentData,
+     * the 1.20 form of 1.12 TileEntity#getTileData); null where the loader has none (Fabric: BlockEntityForgeDataMixin
+     * keeps it)
+     */
+    @ExpectPlatform
+    public static net.minecraft.nbt.CompoundTag loaderBlockEntityData(net.minecraft.world.level.block.entity.BlockEntity blockEntity) {
+        throw new AssertionError();
+    }
+
     @FunctionalInterface
     public interface DynamicPathNodeType {
         BlockPathTypes getPathNodeType(BlockState state, BlockGetter world, BlockPos pos, boolean neighbor);

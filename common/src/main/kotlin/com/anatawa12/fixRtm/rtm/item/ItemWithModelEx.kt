@@ -1,4 +1,5 @@
 /// Copyright (c) 2022 anatawa12 and other contributors
+/// Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): ported to Minecraft 1.20.1 (Fabric / Forge).
 /// This file is part of fixRTM, released under GNU LGPL v3 with few exceptions
 /// See LICENSE at https://github.com/fixrtm/fixRTM for more details
 

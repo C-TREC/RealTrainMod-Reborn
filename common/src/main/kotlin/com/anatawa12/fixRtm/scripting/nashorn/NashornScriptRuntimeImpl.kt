@@ -1,4 +1,5 @@
 /// Copyright (c) 2020 anatawa12 and other contributors
+/// Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): ported to Minecraft 1.20.1 (Fabric / Forge).
 /// This file is part of fixRTM, released under GNU LGPL v3 with few exceptions
 /// See LICENSE at https://github.com/fixrtm/fixRTM for more details
 
@@ -39,6 +40,8 @@ object NashornScriptRuntimeImpl : IScriptRuntime<CompiledScript, FIXNashornScrip
         val context = SimpleScriptContext()
         val bindings = engine.createBindings()
         context.setBindings(bindings, ScriptContext.ENGINE_SCOPE)
+        // port addition (per-pack KaizPatchX persona): this script's own global, before its top-level code runs
+        tw.com.c_trec.rtmr.compat.script.PackPersona.bindNashorn(bindings, tw.com.c_trec.rtmr.compat.script.PackPersona.loadingPack())
 
         engine.eval("""load("nashorn:mozilla_compat.js");""", context)
 

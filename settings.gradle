@@ -13,5 +13,7 @@ include("fabric")
 include("forge")
 // Nashorn 15.4 relocated for RTM's script engine (rtm-nashorn/build.gradle)
 include("rtm-nashorn")
+// sai 0.0.2 with its Nashorn adapter classes pointed at that copy (rtm-sai/build.gradle; scripting mode cache-with-sai)
+include("rtm-sai")
 
 rootProject.name = 'rtm'

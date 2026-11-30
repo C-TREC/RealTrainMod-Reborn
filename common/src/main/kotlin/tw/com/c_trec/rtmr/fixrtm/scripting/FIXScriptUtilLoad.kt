@@ -1,4 +1,5 @@
 /// Copyright (c) 2020 anatawa12 and other contributors
+/// Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): ported to Minecraft 1.20.1 (Fabric / Forge).
 /// This file is part of fixRTM, released under GNU LGPL v3 with few exceptions
 /// See LICENSE at https://github.com/fixrtm/fixRTM for more details
 
@@ -52,12 +53,20 @@ fun <CompiledScript, Engine : ScriptEngine> getScriptAndDoScript(
     val scriptStr = resource.inputStream.reader().use { it.readText() }
     val dependencies = ScriptImporter.getAllDependenceScripts(filePath, scriptStr)
 
-    runtime.getCachedEngine(filePath, resource, dependencies)?.let { return it }
-
-    // then evalute
-    val script = runtime.compile(filePath, scriptStr, resource.pack)
-
-    val engine = runtime.exec(script)
+    // port addition (per-pack KaizPatchX persona): the runtime marks the script's global for its pack while setting it up
+    val previousPack = tw.com.c_trec.rtmr.compat.script.PackPersona.loading(resource.pack.file.name)
+    val cached: Engine?
+    val engine: Engine
+    try {
+        cached = runtime.getCachedEngine(filePath, resource, dependencies)
+        engine = cached ?: runtime.exec(
+            // then evalute
+            runtime.compile(filePath, scriptStr, resource.pack)
+        )
+    } finally {
+        tw.com.c_trec.rtmr.compat.script.PackPersona.loadingDone(previousPack)
+    }
+    if (cached != null) return cached
     engine.put(SCRIPT_NAME_PROPERTY, fileName)
 
     // add to cache

@@ -39,7 +39,7 @@ public abstract class TileEntitySpecialRenderer<T extends BlockEntity> implement
         if (shouldRenderInPass(te, 0)) {
             RenderProfiler.sectionBegin(); // measurement only (-Drtm.renderprofile=true)
             long profT0 = RenderProfiler.ON ? System.nanoTime() : 0L, profIn = 0L;
-            LegacyGL.begin(base);
+            LegacyGL.begin(base, true); // crossbatch: a block entity section (RenderPerf.crossbatch)
             try {
                 MinecraftForgeClient.setRenderPass(0);
                 GL11.glEnable(GL11.GL_TEXTURE_2D);
@@ -61,7 +61,7 @@ public abstract class TileEntitySpecialRenderer<T extends BlockEntity> implement
                 LegacyGL.end();
                 LegacyGL.restoreVanillaState();
                 RenderProfiler.sectionEnd();
-                if (RenderProfiler.ON) RenderProfiler.byClass(te.getClass(), System.nanoTime() - profT0, profIn);
+                if (RenderProfiler.ON) RenderProfiler.byClass(te.getClass(), System.nanoTime() - profT0, profIn, x * x + y * y + z * z);
             }
         }
         if (shouldRenderInPass(te, 1)) {

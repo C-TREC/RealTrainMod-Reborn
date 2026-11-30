@@ -1,3 +1,17 @@
+/*
+ *
+ *  * AppleExtended
+ *  *
+ *  * Original code (c) 2026 Applepie and other contributors.
+ *  * Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): ported to Minecraft 1.20.1 (Fabric / Forge).
+ *  *
+ *  * This file is part of AppleExtended, licensed under the GNU Lesser General Public License version 3
+ *  * (with the Original RTM Author Exception).
+ *  * See LICENSE.txt in the mod root for full license text.
+ *
+ *
+ */
+
 package jp.apple.appleextended.script.api.gif;
 
 import tw.com.c_trec.rtmr.compat.pack.PackPaths;
@@ -40,17 +54,25 @@ public class ScriptGifRenderer {
     public static void setGif(Object verticesObj, String path) {
         if (verticesObj == null || path == null) return;
         try {
-            ScriptObjectMirror outer = (ScriptObjectMirror) verticesObj;
-            if (!outer.isArray()) return;
-
             float[][] vertices = new float[4][3];
-            for (int i = 0; i < 4; i++) {
-                ScriptObjectMirror inner = (ScriptObjectMirror) outer.getSlot(i);
-                if (inner == null || !inner.isArray()) return;
+            if (verticesObj instanceof java.util.List<?> outerList) {
+                // port: a JS array under the sai runtime (fixRTM cache-with-sai) is a java.util.List, not a mirror
+                for (int i = 0; i < 4; i++) {
+                    if (!(outerList.get(i) instanceof java.util.List<?> inner)) return;
+                    for (int j = 0; j < 3; j++) vertices[i][j] = ((Number) inner.get(j)).floatValue();
+                }
+            } else {
+                ScriptObjectMirror outer = (ScriptObjectMirror) verticesObj;
+                if (!outer.isArray()) return;
 
-                for (int j = 0; j < 3; j++) {
-                    Object val = inner.getSlot(j);
-                    vertices[i][j] = ((Number) val).floatValue();
+                for (int i = 0; i < 4; i++) {
+                    ScriptObjectMirror inner = (ScriptObjectMirror) outer.getSlot(i);
+                    if (inner == null || !inner.isArray()) return;
+
+                    for (int j = 0; j < 3; j++) {
+                        Object val = inner.getSlot(j);
+                        vertices[i][j] = ((Number) val).floatValue();
+                    }
                 }
             }
 

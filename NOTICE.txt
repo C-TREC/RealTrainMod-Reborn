@@ -1,0 +1,37 @@
+==== 外部ライブラリの著作権表示 (Third-party Licenses) ====
+
+このModは以下のライブラリを含んでいます。
+This mod contains the following third-party libraries:
+
+1. OpenJDK Nashorn (org.openjdk.nashorn:nashorn-core 15.4, relocated to jp.ngt.rtm.libs.nashorn)
+   - License: GNU GPL v2 with the Classpath Exception (LICENSE-GPL-2.0-CLASSPATH-EXCEPTION.txt)
+   - (c) Oracle and/or its affiliates
+   - ソースコード / Source code:
+       https://github.com/openjdk/nashorn (tag 15.4)
+       Maven Central: org.openjdk.nashorn:nashorn-core:15.4:sources
+   - 変更点 / Modifications (2026, RealTrainMod:Reborn): パッケージ名を org.openjdk.nashorn から
+     jp.ngt.rtm.libs.nashorn に移しただけです。この移動 (クラス内の文字列とモジュール記述子を含む) は
+     このリポジトリの rtm-nashorn/build.gradle が行います。
+     Only the package name is changed (org.openjdk.nashorn -> jp.ngt.rtm.libs.nashorn). The relocation,
+     including the class name strings and the module descriptor, is done by rtm-nashorn/build.gradle in this
+     repository (https://github.com/C-TREC/RealTrainMod-Reborn).
+
+2. Sai (com.anatawa12.sai:sai 0.0.2), a fork of Mozilla Rhino
+   - License: Mozilla Public License 2.0 (LICENSE.txt in the bundled sai jar)
+   - (c) anatawa12 and the Rhino contributors
+   - ソースコード / Source code:
+       https://github.com/anatawa12/sai
+       Maven Central: com.anatawa12.sai:sai:0.0.2:sources
+   - 変更点 / Modifications (2026, RealTrainMod:Reborn): Nashorn アダプタが参照する jdk.nashorn.api.scripting を
+     jp.ngt.rtm.libs.nashorn.api.scripting に移しただけです (このリポジトリの rtm-sai/build.gradle)。
+     Only the references of its Nashorn adapter classes to jdk.nashorn.api.scripting are relocated to
+     jp.ngt.rtm.libs.nashorn.api.scripting, by rtm-sai/build.gradle in this repository.
+
+Kotlin (stdlib / kotlinx-coroutines, Apache License 2.0, (c) JetBrains s.r.o.) is provided by
+Fabric Language Kotlin and is not bundled.
+
+RealTrainMod:Reborn: the 1.12.2 AppleExtended jar also bundled jbsdiff (fixRTM class patches; unused here)
+and webp-imageio (WebP images; no add-on pack uses WebP). They are not included.
+
+これらのライブラリの多くは fixRTM プロジェクト経由で提供・同梱されたものです。
+Many of these libraries are provided/bundled via the fixRTM project.

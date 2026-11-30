@@ -1,0 +1,42 @@
+package tw.com.c_trec.rtmr.render;
+
+import jp.ngt.rtm.RTMConfig;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderPerf;
+
+/**
+ * port (perf, user decision 2026-11-30): the render options of rtm.cfg (category Render, RTMConfig) into the client's
+ * render switches, after every config sync (start-up, RTM config screen Done). A JVM switch
+ * {@code -Drtm.perf.crossbatch / instanced / railthrottle / railthrottle.near / railthrottle.budget / railthrottle.stale} given at
+ * start-up wins over the file (troubleshooting).
+ */
+@Environment(EnvType.CLIENT)
+public final class RenderConfig {
+    private RenderConfig() {
+    }
+
+    public static void apply() {
+        RenderPerf.crossbatch = bool("rtm.perf.crossbatch", RTMConfig.crossBlockEntityBatching);
+        RenderPerf.instanced = bool("rtm.perf.instanced", RTMConfig.instancedBatchFallback);
+        RailScriptThrottle.enabled = bool("rtm.perf.railthrottle", RTMConfig.distantRailScriptThrottle);
+        RailScriptThrottle.nearBlocks = Math.max(0, Integer.getInteger("rtm.perf.railthrottle.near", RTMConfig.distantRailScriptNear));
+        RailScriptThrottle.budgetMs = Math.max(0.0D, dbl("rtm.perf.railthrottle.budget", RTMConfig.distantRailScriptBudgetMs));
+        RailScriptThrottle.maxStaleMs = Math.max(0, Integer.getInteger("rtm.perf.railthrottle.stale", RTMConfig.distantRailScriptMaxStaleMs));
+    }
+
+    private static boolean bool(String key, boolean config) {
+        String v = System.getProperty(key);
+        return v == null ? config : !"false".equals(v);
+    }
+
+    private static double dbl(String key, double config) {
+        String v = System.getProperty(key);
+        if (v == null) return config;
+        try {
+            return Double.parseDouble(v);
+        } catch (NumberFormatException e) {
+            return config;
+        }
+    }
+}
