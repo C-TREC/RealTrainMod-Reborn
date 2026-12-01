@@ -3418,3 +3418,101 @@ SRBX 在 RTMR 走 AppleExtended 路徑（不給 SRBX KaizPatchX 人格）。在 
   `-PrtmForgeDevLibs="<jcpp-1.4.14-gamelib.jar>"`：Oculus 自己在執行時載入 `META-INF/jars/jcpp`，開發環境不會，需另外放上 classpath，
   且 manifest 要加 `FMLModType: GAMELIBRARY`（否則遊戲層看不到）；run/config/oculus.properties。不是建置的依賴，正式 jar 不含。
 - 未測：其他光影包（BSL 等、`shadowBlockEntities=true` 的包：陰影 pass 也畫方塊實體）、遊戲中切換光影包、多人。
+
+## 大量列車的繪製（使用者決定 2026-12-01：A1＋A3、C1、B2、C2、C3、動畫平滑；B1 不做；A2 未決定）
+### 起因與量測（RD／SD 32，`HighPolyBench`，平坦世界）
+- 朋友實機（診斷版 `diag/perf-log` 的 `logs/rtmr-perf.log`）：北屯機廠＋34 節 Meridian 包中捷（`Taiwan_Taichung_Green_No00`），
+  Haswell 4 執行緒、GTX 1660 SUPER、Sodium＋Iris、4 GB heap：不開光影約 14 fps（RTM 47–53 ms：列車 36–42 ms＝每節約 1.1 ms，
+  道岔 23 個約 8 ms，腳本 41–47 ms／約 420 次呼叫），開光影約 6 fps（列車每節畫 3 次，腳本約 100 ms，合併為 0）。
+- 本機同款 34 節：110 fps、RTM 7.3 ms（每節約 0.2 ms）；朋友那台約慢 5 倍，主因 CPU，不是車款。
+- 本機其他（Sodium）：500系 8 節 RTM 4.1 ms（腳本 4.1 ms／166 次）、32 節 17–23 ms（腳本 18.4 ms）、E001 10 節 0.6 ms；
+  500系＋Iris：腳本 8.0 ms／267 次（陰影 pass 再跑一次）。JFR：列車時間幾乎全在腳本本身的 JS（Nashorn 產生的類別在 JFR 中看不到）、
+  其次腳本寫 DataMap（送封包）與 callList；RTM 的呼叫開銷（`invokeFunction`→`callMember`）不到 render thread 的 1%（→ B1 不做）。
+- 標準中捷包（`Taiwan_TaichungMRT_Green`）：車體有光照漸層（lightmap texgen）的 draw 全部不走快速路徑（每幀約 1800 個），
+  每節車區段結束就 flush（十幾個，不到門檻 16），GL 呼叫＝draw 數（→ C2）。
+
+### A1＋A3：列車車體的錄製重播（`tw.com.c_trec.rtmr.render.VehicleRenderCache`，rtm.cfg `Render/vehicleRenderReplay`，預設開）
+- 單位：`RenderVehicleBase#renderBody` 的一次 `modelObj.renderWithTexture`（一個 RenderPass 的全部材質＝腳本每材質一次）。
+  以 `LegacyDrawRecorder` 錄製（新的「車輛模式」：光照漸層平面與點光源位置是車輛 renderer 依當下相機算好的，不進紀錄，腳本不得改動，
+  重播時沿用當下的值；`State#sameExceptEye`／`setExceptEye`）。腳本的即時幾何（`NGTTessellator`，中捷車內時鐘等）在錄製中改走
+  `RawMeshCache` 的靜態網格（第一次就建；紀錄持有 entry，重播時 `touch`），靜態網格改放共用 arena（可合併）。
+- A1：連續 2 次執行錄到的內容相同（`LegacyDrawRecorder#sameOutput`：網格、旗標、狀態、貼圖矩陣、相對起始矩陣的 modelview〔同起始矩陣時
+  逐 bit，否則 1e-4〕、結束狀態）、簽章不變（模型組、DataMap 版本〔新增 `DataMap#version`，值真的改變才加〕、車門／集電弓／座椅／
+  方向幕／車輪、速度、燈、乘客、顏色）、靜止（速度 0、位置與角度不變、動畫值未變），且上次執行未超過重新確認間隔 → 重播；
+  否則執行並重新比對。腳本執行中改變 DataMap 值（`DataMap#changedWhileCapturing`）的不重播。
+- 重新確認間隔（使用者決定 2026-12-01，朋友 diag2：每幀約 6 次確認、約 5 ms）：從 1 秒（`recheckMs`）開始，每次確認結果仍相同就加倍，
+  最長 8 秒（`maxRecheckMs`，`-Drtm.perf.trainreplay.recheck`／`.maxrecheck`）；確認時輸出不同、或簽章改變，回到 1 秒。
+  簽章改變（車門、燈、資料等）照舊立即重跑，與間隔無關。
+- A3：光影包使用中，同一幀的陰影 pass 與主 pass 共用一次執行（另一個 pass 這一幀錄的紀錄，簽章相同即重播）。
+- 退讓：靜止但一直不穩定（輸出改變或寫 DataMap）連續 4 次 → 5 秒不錄製（500系 這類每幀寫入會變動 DataMap 的腳本：開關前後相同）；
+  錄製失敗連續 3 次 → 10 秒；行駛中且無光影 → 不錄製。
+- 與 1.12 的差異（使用者已接受）：重播中的車不呼叫腳本，腳本自己的狀態（`renderer.setData`、全域變數）更新頻率降低（穩定時最長 8 秒一次）。
+
+### C1：列車區段在實體迴圈內延續（`RenderPerf.vehiclecarry`）
+- `LevelRendererBlockEntityPassMixin` 在 `"entities"` 開始標記實體迴圈（`LegacyGL#beginEntityPass`），迴圈結束（endLastBatch 前、
+  `"blockentities"`、renderLevel 結尾）結束；`RenderVehicleBase` 的主 pass 區段改用 `begin(pose, true)`。迴圈內車輛區段比照方塊實體：
+  光影下延續 Iris 程式（iriscarry），無光影時延續不透明的合併 draw（crossbatch）。任何非 RTM 的 GL 呼叫照舊結束延續。
+
+### C2：光照漸層／點光源的 draw 走快速路徑與合併（`RenderPerf.texgenfast`）
+- 快速路徑記下完整繪製時的漸層表與點光源（`fastLightingEqual`），相同才走；漸層平面是每個 draw 的物件空間值（`Mᵀ·p_eye`），
+  快速路徑自己算並上傳（`FAST_GS／FAST_GT`）。合併紀錄 128 → 160 bytes（多 genS／genT），雙胞胎著色器改由紀錄讀取，
+  逐一畫／MDI／instanced／multi draw 四種畫法與重播的 `appendLikeTail` 都帶上。
+
+### B2：DataMap 的重複送出（`DataMap#set`，client）
+- 有同步旗標的寫入，新值等於本地值、也等於這個 DataMap 上次送出的值時不再送（伺服器已有）。其餘照舊（含送出中尚未回傳、
+  伺服器或其他人改過的情況）。
+
+### C3：空的 display list（`LegacyGL#callList`）直接返回。
+- `Parts.render` 前後的 `glShadeModel` 照舊（1.12 的副作用）。
+
+### 動畫平滑（`tw.com.c_trec.rtmr.render.AnimSmoothing`，rtm.cfg `Render/smoothVehicleAnimation`，預設開；使用者決定）
+- 車門 `doorMoveL/R`、集電弓 `pantograph_F/B`、車輪 `wheelRotationR/L`、座椅 `seatRotation`、方向幕 `rollsignAnimation` 每 tick
+  才前進一步，腳本照原值畫 → 動畫每秒只有 20 格。現在每個 client tick 前記下前一個值（`captureAnimationPrev`），
+  `GameRenderer#render` 期間（含光影的陰影 pass）在 render thread 上依該幀 partial tick 內插；其他執行緒與 tick 中照舊整數。
+- 腳本讀 `entity.doorMoveL` 等時拿到內插值：新增同名 bean getter（Nashorn 優先用 getter 而非同名欄位）；`getSeatRotation`／
+  `getRollsignAnimation` 原本就是 getter，改為內插；`VehiclePartsRenderer#getDoorMovement` 等輔助方法也改用 getter。
+  端點（0／60 等）仍為精確整數；已安裝追加包的腳本只以 `== 0`／`!= 0` 判斷，行為相同（掃描開發環境的 56 個包）。
+  動畫進行中的車視為「行駛中」，不會被 A1 重播。guitest 新增兩項檢查。
+
+### 近距離道岔的錄製重播（`RailScriptThrottle#nearReplay`，rtm.cfg `Render/nearRailScriptReplay`，預設開；使用者決定 2026-12-01）
+- 起因：朋友 diag2（RD 16、換了位置）道岔核心 23 個每幀 13–18 ms，是 RTM 裡最大的一項；`distantRailScriptNear`（64 格）以內的
+  道岔原本每幀執行腳本，不受遠處降頻影響。
+- 64 格以內的核心改比照列車 A1：每次執行都錄製（同 `LegacyDrawRecorder`，與遠處相同的非車輛模式），每條軌道連續
+  `NEAR_STABLE`（2）次輸出相同（`sameOutput`）且分岐狀態不變才重播。分岐轉換或移動（`Point#getMovement`）時當幀立即執行，
+  其餘至少每 `nearRecheckMs`（1000 ms，`-Drtm.perf.railthrottle.nearrecheck`）執行一次。近處的執行不計入遠處的每幀時間預算。
+- 自己會動畫的腳本（輸出一直改變）或執行中寫 DataMap 值的腳本：分岐靜止時連續不同 4 次（×軌道數）→ 5 秒照舊每幀執行，不錄製。
+- 與 1.12 的差異（使用者已接受）：亮度變化等最多晚 1 秒顯示；腳本自己的狀態更新頻率降低。關閉＝之前的行為（近處每幀執行）。
+- 切換：`-Drtm.perf.railnear=false`，RenderPerf 名稱 `railnear`；統計 `RailScriptThrottle#stats` 的 `near(plain/run/replay)`。
+- railtest：近處道岔轉換後仍是當幀顯示（延遲 0 ms）；靜止時重播與每幀執行的截圖比較，道岔本身 0 差異（場景的草地在任兩張截圖間
+  都有 ±1 色階的雜訊，另計）。
+- RenderBench（RD／SD 32，`opt` 對 `opt-railnear`，各 10 秒 × 2 輪，fps 與 RTM CPU ms 兩輪平均）：switch_depot 92.7／4.13 → 106.7／3.34
+  （+15%，近處軌道腳本 2.67 → 1.95 ms）；station_hibiki 65.1／7.63 → 69.8／6.82；其餘 5 個視點在雜訊範圍內。截圖：差異只有 ±1–3 色階、
+  散在路燈光束與遠景（兩種模式交替本來就有），道岔本身相同。
+
+### 光影下列車 draw 的合併（評估後未做，2026-12-01）
+- 構想：不改 Iris 的著色器，重播時把連續、modelview／狀態／貼圖矩陣都相同的 draw 合成一次 multi draw。
+- 量測（Meridian 中捷 34 節，Iris＋Complementary，北屯視點）：每幀約 2850 個列車 draw，其中與前一個 draw 矩陣和狀態都相同、
+  理論上可合併的只有約 276 個（約 10%）；且光影下網格以 Iris 的擴充頂點格式建立，不在共用 arena（各自一個 VAO），
+  要合併還得先讓 arena 收 Iris 格式。效益太小，程式已移除。真正減少 draw 需要每個 draw 的矩陣由著色器讀取（改寫 Iris 產生的程式），
+  或降低每個 Iris draw 的 CPU 成本，另行評估。
+
+### 結果（本機 RTX 3070 Ti、i7-13700K，RD／SD 32，各模式 6 秒 × 2 輪）
+| | 全開 | 關錄製重播 | 關 C1 | 都關（＝0.3.2） |
+|---|---|---|---|---|
+| Meridian 中捷 34 節，Sodium | 395–409 fps／RTM 1.4 ms | 107–111／7.2–7.6 | 372–403／1.4 | — |
+| 同上，Iris＋Complementary | 86.2／3.51 | 54.3／13.4 | 80.4／3.82 | 51.0／14.4 |
+- 列車部分截圖：開關錄製重播 0 差異（只有遠方原版村莊 ±1，同模式兩次也有）。
+- C2（標準中捷 34 節，關重播比較 C2 開／關）：GL 呼叫 1564 → 920–1289，fps 約 +2%（繪製路徑本來就小）。
+- 500系 32 節：錄製重播開關相同（退讓後）；B2 使 RTM 約 −8～10%（與 B2 前的另一次 session 比較）。
+- 一般場景 7 個視點（`RenderBench`，`opt` 對 `opt-trainreplay+vehiclecarry`）：方塊實體部分無退步；yuzumi_train（有列車）
+  RTM 3.55 → 2.96 ms；截圖 5 個視點 0 像素，hibiki 3 px／viaduct 12 px（≤3 級，畫面右緣的既有雜訊）。
+
+## 光影（Iris／Oculus）PBR：追加包貼圖的 `_n`／`_s`（2026-12-01，使用者回報）
+- 原因：(1) Iris 只為「類別完全相同」的 `SimpleTexture`／`TextureAtlas` 載入 PBR，RTM 的追加包貼圖是 `AsyncPackTexture`（非同步載入），
+  而且它的 GL id 在背景上傳完成後才換上，Iris 的 TextureTracker 不知道；(2) `LegacyGL#drawIris` 的快速路徑換貼圖時只重綁單元 0，
+  法線／高光取樣器只有完整 apply 才會換。
+- 修正（`compat.IrisPbr`，反射＋動態代理，不需編譯期依賴）：向 `PBRTextureLoaderRegistry` 登記 `AsyncPackTexture` 的載入器
+  （同 SimplePBRLoader：`<路徑>_n.png`／`_s.png`）；上傳完成時 `TextureTracker#trackTexture`；快速路徑在換貼圖且 pipeline 的
+  current normal／specular 不同時改走完整 apply。`-Drtm.iris.nopbr=true` 回到修正前，`-Drtm.iris.pbrlog=true` 記錄每次查找。
+- 驗證：500系 的 `_s`（`500_exterior_s.png` 等）被 Iris 載入；Complementary seuspbr／labPBR 模式下車體材質隨之改變（seuspbr 把該包
+  B 通道當發光，車體變白——包的貼圖格式與光影設定的問題，不是錯誤）；預設 Integrated PBR+ 不讀資源包 PBR，畫面不變。

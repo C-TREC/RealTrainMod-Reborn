@@ -65,9 +65,19 @@ public final class RawMeshCache {
     private static final HashMap<Key, Entry> MAP = new HashMap<>();
     private static long lastSweep;
     public static long HITS, BUILT, MISSES;
+    /** the entry the last {@link #lookup} found or made (null: not cached), for LegacyDrawRecorder */
+    static Object last;
+
+    /** port (perf, vehicle render replay): entries a replayed record drew are in use */
+    static void touch(java.util.List<Object> entries, long now) {
+        for (Object o : entries) {
+            if (o instanceof Entry e) e.lastUse = now;
+        }
+    }
 
     /** the mesh for this input if cached, or null: then the caller builds it and passes it to {@link #offer} */
     static Object lookup(int glMode, int[] raw, int count, int flags, float nx, float ny, float nz, long now) {
+        last = null;
         if (count * 8 > MAX_RAW) return null;
         int h = glMode * 31 + flags;
         h = h * 31 + count;
@@ -84,10 +94,12 @@ public final class RawMeshCache {
                 Entry ne = new Entry();
                 ne.lastUse = now;
                 MAP.put(new Key(glMode, flags, count, h, nx, ny, nz, Arrays.copyOf(raw, count * 8)), ne);
+                last = ne;
             }
             return null;
         }
         e.lastUse = now;
+        last = e;
         if (e.mesh != null && !e.mesh.isClosed()) {
             HITS++;
             return e.mesh;

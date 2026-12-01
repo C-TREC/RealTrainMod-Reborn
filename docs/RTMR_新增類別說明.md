@@ -1,10 +1,10 @@
 # RTM:Reborn 新增類別說明
 
-RTMR 在原本 RTM（`jp.ngt.*`、`jp.apple.*`）之外新增的類別都放在 `tw.com.c_trec.rtmr.*`，共 492 個檔案，約 7.5 萬行：
+RTMR 在原本 RTM（`jp.ngt.*`、`jp.apple.*`）之外新增的類別都放在 `tw.com.c_trec.rtmr.*`，共 508 個檔案，約 8.1 萬行：
 
 | 模組 | 檔案數 | 內容 |
 |---|---|---|
-| common | 450 | 共通程式碼：遊戲程式 366 個（`common/src/main`，359 個 Java、7 個 Kotlin）；開發用測試與量測工具 84 個（`common/src/dev`，83 個 Java、1 個 Kotlin，不放進正式 jar） |
+| common | 466 | 共通程式碼：遊戲程式 374 個（`common/src/main`，367 個 Java、7 個 Kotlin）；開發用測試與量測工具 92 個（`common/src/dev`，91 個 Java、1 個 Kotlin，不放進正式 jar） |
 | fabric | 14 | Fabric 專用 |
 | forge | 28 | Forge 專用 |
 
@@ -118,7 +118,7 @@ RTMR 在原本 RTM（`jp.ngt.*`、`jp.apple.*`）之外新增的類別都放在 
 
 | 檔案 | 行數 | 內容與功用 |
 |---|---|---|
-| `FontRenderer.java` | 273 | 以 1.20 `Font` 實作 1.12 的 `FontRenderer`：文字依目前舊版 modelview（glTranslate / glScale 有效）立即繪製，深度測試關閉時忽略深度，繪製後與 1.12 一樣留下文字顏色並開啟 alpha 測試；寬度與換行使用 1.12 演算法搭配 1.20 字寬。 |
+| `FontRenderer.java` | 297 | 以 1.20 `Font` 實作 1.12 的 `FontRenderer`：文字依目前舊版 modelview（glTranslate / glScale 有效）立即繪製，深度測試關閉時忽略深度，繪製後與 1.12 一樣留下文字顏色並開啟 alpha 測試；寬度與換行使用 1.12 演算法搭配 1.20 字寬。程式自己的投影生效時（`LegacyGL.customProjection`）改用同一組投影與 legacy modelview（SuperRailBuilderX 工具 GUI 的文字）。 |
 | `Gui.java` | 174 | 1.12 `Gui` 的立即繪製輔助方法，透過舊版 GL 層繪製並套用 1.12 的 GL 狀態變化，讓呼叫之間的狀態殘留行為與 1.12 一致；另提供帶 zLevel 的靜態版本供 `GuiScreen` / `GuiContainer` 共用。 |
 | `GuiButton.java` | 111 | 1.12 `GuiButton`（含 Forge 的 `packedFGColour`），按鈕外觀取自 `LegacyGuiTextures` 提供的 1.12 版面 `widgets.png`。 |
 | `GuiCheckBox.java` | 107 | Forge 的 `GuiCheckBox`：以按鈕貼圖畫出 11 px 的方框，勾選時顯示「x」，標籤在右側，點擊切換狀態。 |
@@ -158,7 +158,7 @@ RTMR 在原本 RTM（`jp.ngt.*`、`jp.apple.*`）之外新增的類別都放在 
 | `ForgeEntityData.java` | 25 | Forge 1.12 的 `Entity#getEntityData()`：每個實體一份自由格式的 compound，以 `"ForgeData"` 鍵隨實體儲存、不同步到客戶端。1.20 沒有這個儲存空間，由 `EntityForgeDataMixin` 加到所有實體上，讓舊存檔中 1.12 寫入的資料（例如 AppleExtended 列車上的 `arse_sound`）能讀回來。 |
 | `ForgeTileData.java` | 35 | Forge 1.12 的 `TileEntity#getTileData()`：每個方塊實體一份自由格式的 compound（第一次使用時建立），以 `"ForgeData"` 鍵隨方塊實體儲存。1.12 沒有自動同步，但它隨方塊實體的 NBT 走：RTM 方塊實體的更新標籤／封包是整份 `writeToNBT`，所以客戶端也有；移植版 `TileEntityCustom#writeToNBT` 同樣寫入。Forge 上用 Forge 自己的 `getPersistentData`，Fabric 上由 `BlockEntityForgeDataMixin` 提供；舊世界的 ForgeData 讀得回來（SuperRailBuilderX 的路基所有權紀錄）。 |
 | `LegacyBlockProperties.java` | 201 | 給追加包腳本用的 1.12 `IBlockState#getProperties()`：依扁平化對照表取得某個 (id, meta) 在 1.12 的狀態，回傳依名稱排序的屬性對照表，值的型別與 1.12 相同（顏色→`DyeColor`、朝向→`Direction`、數字、布林等）。 |
-| `LegacyBlocks.java` | 248 | 扁平化前（1.7.10 / 1.12.2）方塊 ID + metadata 與 1.20 `BlockState` 的雙向轉換，取自原版 datafixer 表，與原版升級舊世界時的轉換完全相同。腳本相容層（`getBlock`、`setBlock`、`Blocks.*` 等）與世界轉換器都使用它。 |
+| `LegacyBlocks.java` | 262 | 扁平化前（1.7.10 / 1.12.2）方塊 ID + metadata 與 1.20 `BlockState` 的雙向轉換，取自原版 datafixer 表，與原版升級舊世界時的轉換完全相同。腳本相容層（`getBlock`、`setBlock`、`Blocks.*` 等）與世界轉換器都使用它。`legacyBlockOrModern` 讓腳本的 `getBlock` 回傳與 `Blocks.xxx` 同一種物件（2026-12-01）。 |
 | `LegacyVanillaFields.java` | 487 | 由 `tools/GenLegacyFields.java` 從 MCP 1.7.10 / 1.12 對照表自動產生的資料表（請勿手動編輯）：列出原版 `Blocks` 與 `Items` 每個欄位的 SRG 名稱及其 1.7.10、1.12.2 名稱，讓腳本中的 `Blocks.xxx` / `Items.xxx` 舊寫法能對應到正確方塊與物品。 |
 
 ## compat/net（common）
@@ -181,7 +181,7 @@ RTM 追加包（模型包）的載入、資源公開、貼圖、語系檔與追�
 
 | 檔案 | 行數 | 內容與功用 |
 |---|---|---|
-| `AsyncPackTexture.java` | 97 | 追加包貼圖的非同步版本：和原本的 `SimpleTexture` 一樣註冊在原版 `TextureManager`，但讀取與解碼在背景執行緒進行，並分多個畫面逐列上傳；完成前 `getId()` 回傳共用的透明佔位貼圖（舊版 GL 在其綁定時不繪製網格），完成後的結果與原本同步載入完全相同。資源重載時會在背景重新解碼，舊貼圖保留到新貼圖完成為止。 |
+| `AsyncPackTexture.java` | 103 | 追加包貼圖的非同步版本：和原本的 `SimpleTexture` 一樣註冊在原版 `TextureManager`，但讀取與解碼在背景執行緒進行，並分多個畫面逐列上傳；完成前 `getId()` 回傳共用的透明佔位貼圖（舊版 GL 在其綁定時不繪製網格），完成後的結果與原本同步載入完全相同。資源重載時會在背景重新解碼，舊貼圖保留到新貼圖完成為止。第一次建立時向 Iris 登記 PBR 貼圖的載入器（`IrisPbr`）。 |
 | `LegacyLang.java` | 59 | 讀取追加包中 1.7.10 / 1.12.2 格式的 `assets/<domain>/lang/<code>.lang`（1.20 只讀 JSON），語系代碼不分大小寫，解析規則同 1.12 `LanguageMap`；沒有它舊追加包的物品與方塊名稱會顯示成翻譯鍵。 |
 | `PackCommands.java` | 126 | `/rtm packs` 指令（權限等級 2）：不帶參數顯示載入摘要；`list`、`enable`、`disable`（resourcepacks 模式，存到 `rtm_modelpacks.json`）與 `reload`，追加包 ID 可用 Tab 補完。 |
 | `PackLoadMode.java` | 49 | 追加包來源設定（`config/rtm.cfg` 的 `ModelPack/packLoadMode`）：`MODS`（預設，與 1.12 / fixRTM 相同，mods 資料夾中所有 zip / jar / 資料夾都是追加包），或 `RESOURCEPACKS`（只載入 `resourcepacks/rtm/` 中於 `rtm_modelpacks.json` 啟用的追加包，依其順序，忽略 mods 中的追加包）。 |
@@ -189,7 +189,7 @@ RTM 追加包（模型包）的載入、資源公開、貼圖、語系檔與追�
 | `PackPaths.java` | 63 | 把追加包裡的原始路徑（大小寫混雜、空白、括號、非 ASCII）轉成 1.20 `ResourceLocation` 接受的字元：合法路徑不變，否則轉小寫並把剩下的非法字元換成 `_uXXXX_`。逐字元轉換，所以前後綴合法時可分段轉換（`sounds.json` 改寫依賴此特性）。 |
 | `PackReloadClient.java` | 165 | `RtmPackManager` 遊戲內重新載入追加包的客戶端部分（提交後重建名稱對照、刪除舊顯示清單、釋放貼圖、觸發資源重載等）。 |
 | `PackSelection.java` | 168 | `RESOURCEPACKS` 模式下的追加包資料夾（`<gameDir>/resourcepacks/rtm/`）與啟用清單 `config/rtm_modelpacks.json`：順序與原版資源包相同，清單第一個優先權最高；兩個追加包（或追加包與 RTM 內建內容）定義同名模型或相同資源路徑時，優先權高的勝出。 |
-| `PackTextures.java` | 570 | 消除追加包貼圖造成的畫面卡頓：1.12 在第一次綁定時於繪製執行緒讀取、解碼並上傳貼圖，8192×8192 的貼圖會讓遊戲凍結數秒。現在改為註冊 `AsyncPackTexture`，由最多 2 條低優先權執行緒解碼，再於每個畫面開頭依時間預算（預設 2 ms）分段上傳；可用 `-Drtm.texture.async=false` 恢復同步載入。 |
+| `PackTextures.java` | 571 | 消除追加包貼圖造成的畫面卡頓：1.12 在第一次綁定時於繪製執行緒讀取、解碼並上傳貼圖，8192×8192 的貼圖會讓遊戲凍結數秒。現在改為註冊 `AsyncPackTexture`，由最多 2 條低優先權執行緒解碼，再於每個畫面開頭依時間預算（預設 2 ms）分段上傳；可用 `-Drtm.texture.async=false` 恢復同步載入。上傳完成換上新 id 時通知 Iris（`IrisPbr.track`），讓光影包找得到 PBR 貼圖。 |
 | `RtmPackManager.java` | 508 | 追加包管理器核心：追加包清單、啟用與排序，以及遊戲內分階段重新載入。重新載入時在背景重新掃描並建構到暫存區，期間所有物件繼續使用目前的模型；建構完成後在安全時機（伺服器或客戶端執行緒）一次切換，之後清理舊顯示清單、貼圖並關閉不再使用的追加包檔案（可刪除或改名）。失敗時保留原本的模型。 |
 | `RTMPackResources.java` | 253 | 把所有 RTM 追加包的資源以一個客戶端資源包的形式提供給 1.20 資源管理器，路徑經 `PackPaths` 轉換後再對回原始 zip 項目（先找到者優先，同 1.12）；合併各追加包同命名空間的 `sounds.json`，且只列出音效檔，避免 1.20 的載入器誤讀 1.12 格式的模型、字型、著色器與語系檔。 |
 | `RTMPackSource.java` | 49 | 把 `RTMPackResources` 註冊為一個永遠啟用的客戶端資源包。 |
@@ -202,7 +202,7 @@ RTM 追加包（模型包）的載入、資源公開、貼圖、語系檔與追�
 |---|---|---|
 | `FailedModelsScreen.java` | 92 | 顯示某個追加包載入失敗的模型及原因（取自 `PackLoadReport`）。 |
 | `PackManagerEntryPoints.java` | 60 | 追加包管理器畫面的入口：暫停選單左上角的按鈕、標題畫面（AppleExtended「ReLoad Packs」下方）的按鈕，以及一個預設未綁定的快捷鍵（RTM 類別）。 |
-| `PackManagerScreen.java` | 572 | 「RTM ModelPackManager」畫面，操作方式與原版資源包畫面相同：左邊可用、右邊已啟用（上方優先權最高），每個追加包有圖示與兩行說明（模型數、紅字顯示失敗模型，滑鼠移上去列出、點擊開啟詳情），底部有開啟資料夾、重新掃描、完成（套用）、取消。mods 模式下 mods 資料夾的追加包唯讀顯示，並提供切換到 resourcepacks 模式的按鈕。 |
+| `PackManagerScreen.java` | 634 | 「RTM ModelPackManager」畫面，操作方式與原版資源包畫面相同：左邊可用、右邊已啟用（上方優先權最高），每個追加包有圖示與兩行說明（模型數、紅字顯示失敗模型，滑鼠移上去列出、點擊開啟詳情），底部有開啟資料夾、重新掃描、完成（套用）、取消。mods 模式下 mods 資料夾的追加包唯讀顯示，並提供切換到 resourcepacks 模式的按鈕。 |
 | `PackReloadProgressScreen.java` | 101 | 追加包重新載入的進度畫面：在繪製執行緒讀取重新載入執行緒發布的狀態，完成後顯示結果，按「完成」回到上一個畫面或回到遊戲。 |
 
 ## compat/patchouli（common）
@@ -240,21 +240,22 @@ RTM 追加包（模型包）的載入、資源公開、貼圖、語系檔與追�
 | 檔案 | 行數 | 內容與功用 |
 |---|---|---|
 | `KaizPatchXPacks.java` | 105 | 找出已安裝追加包中腳本有 KaizPatchX 判斷（字串常值含 "KaizPatch"）的包：zip／jar（檔名非 UTF-8 時以 MS932 再試）／資料夾的 .js，依路徑、大小、時間快取。只有這些包會出現在 KaizPatchX 相容畫面與追加包管理畫面的切換。 |
-| `LegacyBlockMappings.java` | 133 | 給追加包腳本用的扁平化前方塊 API：`Blocks.xxx`、1.7.10 的 `getBlock` / `getBlockMetadata` / `setBlock`、1.12.2 的 `getStateFromMeta` 等。方塊以 `LegacyBlock` 表示，所以即使 1.20 已把彩色玻璃等拆成多個方塊，`world.getBlock(..) == Blocks.stained_glass` 仍然成立。 |
+| `LegacyBlockMappings.java` | 170 | 給追加包腳本用的扁平化前方塊 API：`Blocks.xxx`、1.7.10 的 `getBlock` / `getBlockMetadata` / `setBlock`、1.12.2 的 `getStateFromMeta` 等。方塊以 `LegacyBlock` 表示，所以即使 1.20 已把彩色玻璃等拆成多個方塊，`world.getBlock(..) == Blocks.stained_glass` 仍然成立。2026-12-01：1.12 的 `BlockStairs`／`BlockDoor`／`BlockFenceGate`／`BlockLadder`／`BlockButton`／`BlockDoublePlant` 別名與 `BlockLog` 標記類別（`LegacyInstanceof`）、`World.getBlock`／`IBlockState.getBlock` 回 `LegacyBlock`、Forge 的 `isLeaves`／`canPlaceBlockAt`。 |
 | `LegacyClassAliases.java` | 28 | 把 1.7.10 / 1.12.2 腳本使用的類別名稱（MCP 名稱、LWJGL2）對應到 1.20 上存在的類別，目標一律以類別常值指定，讓 Loom 在正式版重新映射。由 Nashorn `Context#findClass` 的 Mixin 查詢，涵蓋 `Java.type`、`Packages.*` 與 `importPackage`。 |
+| `LegacyInstanceof.java` | 70 | 腳本 `x instanceof 類別` 的 1.12 答案（Nashorn 經 `NashornInstanceofMixin`，sai 經 `SaiCompat.LegacyJavaClass#hasInstance`）：腳本拿到的 1.12 方塊（`LegacyBlock`）以其 1.20 方塊判斷方塊類別或 Minecraft 介面，`Blocks.oak_stairs instanceof BlockStairs`、`Blocks.chest instanceof ITileEntityProvider` 與 1.12 相同；1.12 `BlockLog` 是標記類別，依舊方塊名（log／log2）判斷，因為 1.20 的原木與乾草塊、石英柱、紫珀柱、骨塊同為 RotatedPillarBlock。NGTO Builder 2 依此轉換放置方塊的 metadata（2026-12-01）。 |
 | `LegacyLinkerExporter.java` | 15 | 透過 `META-INF/services` 被 Nashorn 的 dynalink 工廠載入，初始化舊名稱表並提供 `LegacyMemberLinker`。 |
-| `LegacyMappings.java` | 141 | 追加包腳本使用的舊成員名稱第一批（依追加包實際使用次數排序），每筆列出 SRG 與 MCP 名稱，並保持 1.7.10 / 1.12.2 的語意（例如 1.7.10 的 `TileEntity.xCoord` 是 int 欄位）。 |
+| `LegacyMappings.java` | 143 | 追加包腳本使用的舊成員名稱第一批（依追加包實際使用次數排序），每筆列出 SRG 與 MCP 名稱，並保持 1.7.10 / 1.12.2 的語意（例如 1.7.10 的 `TileEntity.xCoord` 是 int 欄位）。 |
 | `LegacyMappingsClient.java` | 196 | 只存在於客戶端的舊成員名稱（專用伺服器上沒有的類別），對應 `LegacyMappings`。 |
 | `LegacyMappingsClientExtra.java` | 68 | 只存在於客戶端的舊成員名稱第二批，對應 `LegacyMappingsExtra`。 |
-| `LegacyMappingsExtra.java` | 460 | 第二批舊成員名稱：1.20 名稱與舊名稱不同的成員（同名的由 Mojang 名稱備援處理），保留 1.7.10 與 1.12.2 的語意差異。已知限制：1.20 的 AABB 不可變，因此 1.7.10 會就地修改的 `expand` / `offset` 改為回傳新物件（已盤點的腳本都使用回傳值，行為相同）。 |
-| `LegacyMappingsReborn.java` | 347 | 第三批舊成員名稱：已安裝追加包中仍未對應的 SRG 名稱（SuperRailBuilderX / hi03 工具函式庫、NGTO Builder、NPCCars、台灣月台門、TR-TIDS 等），保持 1.12 語意。 |
+| `LegacyMappingsExtra.java` | 496 | 第二批舊成員名稱：1.20 名稱與舊名稱不同的成員（同名的由 Mojang 名稱備援處理），保留 1.7.10 與 1.12.2 的語意差異。已知限制：1.20 的 AABB 不可變，因此 1.7.10 會就地修改的 `expand` / `offset` 改為回傳新物件（已盤點的腳本都使用回傳值，行為相同）。腳本的 `java.lang.Class.forName` 先查 `LegacyClassAliases`（SuperRailBuilderX 以 1.12 類別名反射，2026-12-01）。 |
+| `LegacyMappingsReborn.java` | 339 | 第三批舊成員名稱：已安裝追加包中仍未對應的 SRG 名稱（SuperRailBuilderX / hi03 工具函式庫、NGTO Builder、NPCCars、台灣月台門、TR-TIDS 等），保持 1.12 語意。 |
 | `LegacyMappingsRebornClient.java` | 111 | 第三批中只存在於客戶端的舊成員名稱。 |
 | `LegacyMemberLinker.java` | 178 | Nashorn 的 dynalink linker：讓腳本在 1.20 物件上使用舊 SRG / MCP 成員名稱；只回應表中有的名稱，其他存取一律交回 Nashorn 原本的 bean 連結。 |
 | `LegacyMembers.java` | 190 | 1.20 上仍存在之類別的舊成員名稱表，每個存取器都是 lambda 或方法參照，讓 Loom 在正式版重新映射，絕不以字串名稱解析。由 `LegacyMemberLinker` 讀取。 |
 | `MojmapIndex.java` | 140 | 僅正式版使用：1.20.1 成員的 Mojang 名稱到執行期名稱的索引（Fabric 為 intermediary 名稱，Forge 為 SRG `m_` / `f_` 名稱），由 `tools/GenMojmapIndex.java` 產生。讓腳本可以呼叫舊 MCP 名稱恰好與 Mojang 名稱相同的成員（`getFloat`、`getX` 等）；開發環境本來就用 Mojang 名稱，所以索引為空。 |
 | `PackPersona.java` | 254 | 每包 KaizPatchX 人格（使用者決定 2026-11-30）：rtm.cfg `Script/kaizPatchXPersonaPacks` 列出的追加包（檔名／資料夾名，`*`／`?`，預設 `E259-1.7.10*`）的腳本讀 `RTMCore.VERSION` 得到 "2.4.24 KaizPatchX/1.10.4"，其他包與 Java 一律 "2.4.24"。腳本建立時依腳本檔所在的包標記它的 global（Nashorn `Global`、sai scope，弱參照），讀取時依正在執行的腳本的 global 決定；`//include` 的腳本在引入者的 global 中執行，由引入者的包決定。連上伺服器時以伺服器送來的清單為準。開發用 `-Drtm.persona.kpx=true\|false`。 |
 | `ReflectiveCall.java` | 118 | 對透過 `MojmapIndex` 找到的成員做多載選擇與參數轉換：intermediary 名稱讓每個多載各有不同名稱，Nashorn 自己的多載解析無法使用，因此這裡依參數數量與型別相容度挑選，並像 Nashorn 一樣轉換 JS 的數字與字串。 |
-| `SaiCompat.java` | 568 | fixRTM 腳本模式 `cache-with-sai`（sai，Rhino 分支；預設不使用）下與 Nashorn 路徑相同的腳本相容：`WrapFactoryImpl` 把有舊成員名稱的物件／類別包成 `LegacyJavaObject`／`LegacyJavaClass`，舊 SRG／MCP 名稱（正式版另含經 `MojmapIndex` 的 Mojang 名稱）先於物件本身的成員查找，與 `LegacyMemberLinker` 排在 Nashorn bean linker 之前相同；Java 字串、數字、布林以 JS 原始值交給腳本（同 Nashorn）；提供 Nashorn 的 `Java` 物件（`type`／`from`／`to`／`extend`／`isType`／`isJavaObject`／`typeName`）與 mozilla_compat 的 `importPackage`／`importClass`（`ScriptScope`：全域名稱找不到時依匯入順序搜尋，找到的類別留在全域；字串或非套件參數照 Nashorn 接受而不拋出）。舊類別名稱由 sai 的類別載入器依 `LegacyClassAliases` 回答。 |
+| `SaiCompat.java` | 587 | fixRTM 腳本模式 `cache-with-sai`（sai，Rhino 分支；預設不使用）下與 Nashorn 路徑相同的腳本相容：`WrapFactoryImpl` 把有舊成員名稱的物件／類別包成 `LegacyJavaObject`／`LegacyJavaClass`，舊 SRG／MCP 名稱（正式版另含經 `MojmapIndex` 的 Mojang 名稱）先於物件本身的成員查找，與 `LegacyMemberLinker` 排在 Nashorn bean linker 之前相同；Java 字串、數字、布林以 JS 原始值交給腳本（同 Nashorn）；提供 Nashorn 的 `Java` 物件（`type`／`from`／`to`／`extend`／`isType`／`isJavaObject`／`typeName`）與 mozilla_compat 的 `importPackage`／`importClass`（`ScriptScope`：全域名稱找不到時依匯入順序搜尋，找到的類別留在全域；字串或非套件參數照 Nashorn 接受而不拋出）。舊類別名稱由 sai 的類別載入器依 `LegacyClassAliases` 回答。2026-12-01：`LegacyJavaClass#hasInstance` 經 `LegacyInstanceof` 回答 1.12 的 instanceof；舊成員表的 Java 呼叫拋出的受檢例外包成 `WrappedException`。 |
 | `ScriptClassLookup.java` | 58 | 載入時間最佳化（結果不變）：使用 `importPackage` / `JavaImporter` 的腳本會對每個名稱嘗試所有匯入的套件，大部分都找不到，而 Fabric 的類別載入器每次都要對類別名稱加鎖並搜尋所有模組 jar，在多核心平行建構模型時造成大量執行緒阻塞（約 12 秒）。這裡記住找不到的名稱，之後直接拋出相同的 `ClassNotFoundException`。 |
 | `ScriptModuleAccess.java` | 22 | 在第一個腳本執行前，讓 Nashorn 模組可以讀取 Mixin 模組與 RTM 模組（`NashornContextMixin` 注入的程式碼需要）；只有 Forge（Nashorn 是遊戲層的具名模組）需要，Fabric 不做任何事。 |
 
@@ -294,7 +295,7 @@ RTM 追加包（模型包）的載入、資源公開、貼圖、語系檔與追�
 | `LegacyCnbBlob.java` | 381 | 舊版 Chisels & Bits 體素資料（blob）的解碼器，支援 1.12.2 C&B 與 1.7.10 Retro 的有版本與無版本格式。純 Java、不依賴 Minecraft 類別，因此也可由 `tools/CnbBlobCheck.java` 直接檢查舊的區域檔。 |
 | `LegacyCnbStatistics.java` | 177 | 以 C&B 1.20 自己的演算法計算雕刻方塊實體的完整 `statistics`（欄統計、光照、碰撞資料）。若缺少這些資料，C&B 第一次送出的同步封包會帶著空的碰撞表，客戶端會把該方塊當成完整方塊而卡住玩家，直到重開遊戲。 |
 | `LegacyCommands.java` | 393 | `/rtm legacy` 指令（權限等級 2）：`scan` 依原模組列出剩餘佔位物與目前能否還原（完整清單寫到 `scan.tsv`）；`restore [modid]` 先備份區域檔再逐步還原所有區域中有對應規則的佔位物；`redo chiselsandbits` 重新還原舊版還原錯誤的 C&B 方塊；`reload` 重新讀取設定與對應表。 |
-| `LegacyConverter.java` | 601 | 在原版升級流程前後轉換舊區塊與玩家資料中的 RTM 內容：原版修正器執行前，把不屬於原版的數字 ID 方塊換成空氣（否則會被誤讀成錯誤的原版方塊），取出並轉換 RTM 方塊、方塊實體與實體；UpToDate 方塊照對照表轉成原版，其他模組的方塊、方塊實體、實體與物品變成保留原始資料的佔位物（不刪除）；原版升級後再把 RTM 方塊狀態、方塊實體與實體寫回新區塊。沒有對應物的內容變成保留原始資料的佔位物。 |
+| `LegacyConverter.java` | 602 | 在原版升級流程前後轉換舊區塊與玩家資料中的 RTM 內容：原版修正器執行前，把不屬於原版的數字 ID 方塊換成空氣（否則會被誤讀成錯誤的原版方塊），取出並轉換 RTM 方塊、方塊實體與實體；UpToDate 方塊照對照表轉成原版，其他模組的方塊、方塊實體、實體與物品變成保留原始資料的佔位物（不刪除）；原版升級後再把 RTM 方塊狀態、方塊實體與實體寫回新區塊。沒有對應物的內容變成保留原始資料的佔位物。 |
 | `LegacyIds.java` | 257 | 舊 RTM 註冊名稱到 1.20 名稱的對照：1.12.2 為 `rtm:<snake_case>`（與本移植相同），1.7.10 為 `RTM:<camelCase>`（含 KaizPatchX 接受的 `RTM:rtm:<name>`），先對應到 1.12 名稱。null 表示沒有對應物（保留為佔位物），`DROP` 表示刻意丟棄。 |
 | `LegacyMappings.java` | 703 | 其他模組佔位物的可擴充還原規則：舊的 `modid:name[@meta]`（可加方塊實體／NBT 條件）對應到 1.20 方塊狀態、物品或實體，並可附 NBT 轉換規則與 Java 掛鉤。規則來源依序為 Java 還原器、使用者的 `config/rtm_legacy_mappings/*.json`、各模組或資料包的 `data/<ns>/rtm_legacy_mappings/*.json`（RTM 內建 Eki Mod 對照表），以及選用的同名自動還原；目標模組未安裝時規則保留但不生效。 |
 | `LegacyMaps.java` | 60 | 修正舊世界地圖物品資料（`map_<n>.dat`）全部變空白的問題：1.20.3 起原版 `MapIdFix` 會把整個檔案多包一層導致讀不到欄位，這裡改為只把資料 compound 交給修正器；另把 Forge 模組維度或地圖畫工具寫入的非標準維度 ID 轉成 `rtm:legacy/dim<id>`，讓地圖保留原本的圖像且不會被重繪。 |
@@ -393,7 +394,7 @@ RTM GUI 的客戶端註冊、Swing 視窗處理與行車控制面板擴充點。
 | 檔案 | 行數 | 內容與功用 |
 |---|---|---|
 | `RTMGuiClientInit.java` | 53 | 1.12 裝飾方塊與截圖相機的客戶端註冊（原本位於 `ClientProxy#init`、`RTMBlock#initClient`、`RTMEventHandlerClient`）。 |
-| `RTMGuiHandlerClient.java` | 151 | 1.12 `RTMGuiHandler#getClientGuiElement` 的客戶端部分（分支相同），依 GUI ID 建立對應的 RTM 畫面。 |
+| `RTMGuiHandlerClient.java` | 166 | 1.12 `RTMGuiHandler#getClientGuiElement` 的客戶端部分（分支相同），依 GUI ID 建立對應的 RTM 畫面。 |
 | `SwingHelperClient.java` | 252 | 在客戶端無法顯示 AWT 視窗時（macOS 因 AWT 與 GLFW 都需要主執行緒，或其他無頭環境），改在另一個輔助 JVM（`SwingHelperMain`）開啟 1.12 的 Swing 視窗（顏色選擇器、DataMap 編輯器、看板字型清單）。遊戲不會被阻塞，結果在客戶端執行緒套用；每種視窗一個輔助程序，隨遊戲結束；無法啟動時略過該動作並在聊天欄提示。 |
 | `TrainControlPanelTab.java` | 86 | 附加模組擴充點：在行車控制面板（`GuiVehicleControlPanel`）RTM 自己的分頁之後加入附加模組的分頁，面板會把按鈕、繪製、tick 與滑鼠滾輪交給該分頁；附加模組的按鈕 ID 請用 10000 以上。沒有註冊分頁時面板不變。 |
 
@@ -404,7 +405,7 @@ RTM GUI 的客戶端註冊、Swing 視窗處理與行車控制面板擴充點。
 | 檔案 | 行數 | 內容與功用 |
 |---|---|---|
 | `SwingHelperMain.java` | 314 | Swing 輔助程序的主程式：由 `SwingHelperClient` 以相同的 java 執行檔與 RTM jar 啟動，透過 stdin / stdout（UTF-8 行、Base64 字串）與遊戲溝通，只載入不依賴 Minecraft 的類別。讓 macOS 玩家也能使用顏色選擇器、DataMap 編輯器與字型清單。 |
-| `SwingWindows.java` | 121 | 1.12 的顏色選擇器（`GuiSelectModel#openColorChooser`）與看板字型清單（`GuiSignboard`）的不依賴 Minecraft 版本，視窗建構方式與 1.12 完全相同，Windows / Linux 在遊戲程序內使用，macOS 在輔助程序中使用。 |
+| `SwingWindows.java` | 136 | 1.12 的顏色選擇器（`GuiSelectModel#openColorChooser`）與看板字型清單（`GuiSignboard`）的不依賴 Minecraft 版本，視窗建構方式與 1.12 完全相同，Windows / Linux 在遊戲程序內使用，macOS 在輔助程序中使用。 |
 
 ## item/flattening（common）
 
@@ -429,7 +430,7 @@ MCTE GUI 處理中只能在客戶端載入的部分。
 
 | 檔案 | 行數 | 內容與功用 |
 |---|---|---|
-| `MCTEGuiHandlerClient.java` | 54 | 對應 1.12 `MCTEGuiHandler#getClientGuiElement`：依 GUI ID 建立 `GuiEditor`、`GuiGenerator`、`GuiPainter`、`GuiItemMiniature` 等客戶端畫面。獨立成僅限客戶端的類別，`MCTEGuiHandler` 在專用伺服器上才不會連帶載入 GUI 類別而崩潰。 |
+| `MCTEGuiHandlerClient.java` | 55 | 對應 1.12 `MCTEGuiHandler#getClientGuiElement`：依 GUI ID 建立 `GuiEditor`、`GuiGenerator`、`GuiPainter`、`GuiItemMiniature` 等客戶端畫面。獨立成僅限客戶端的類別，`MCTEGuiHandler` 在專用伺服器上才不會連帶載入 GUI 類別而崩潰。 |
 
 ## mcte（common）
 
@@ -459,7 +460,7 @@ MCTE 的世界生成、維度與存檔相容 mixin，讓 1.12 的 Pictorial／Sc
 | `DedicatedServerLevelTypeMixin.java` | 42 | 目標 `DedicatedServerProperties$WorldDimensionData#create`：讓 `server.properties` 的 `level-type=pictorial`／`script`（不分大小寫，同 1.12）建立 MCTE 世界；否則 1.20 會當成不存在的 `minecraft:pictorial` 預設。1.12 用 `generator-settings` 指定設定檔路徑的方式無法沿用，設定改放世界的 `mcte` 資料夾。 |
 | `DimensionTypeStorageMixin.java` | 30 | 目標 `DimensionType#getStorageFolder`：舊世界的 MEGA_CITY（1.12 維度 100）繼續使用 `<world>/DIM100` 資料夾，而不是 1.20 的 `dimensions/mcte/mega_city`，轉換後維度內容才不會像是消失。 |
 | `InventoryArmorSlotMixin.java` | 29 | 目標 `InventoryMenu$1#mayPlace`（玩家防具欄）：重現 Forge 1.12 `SlotArmor` 詢問 `Item#isValidArmor` 的行為，讓 MCTE 迷你模型能放進頭部或胸部欄位；1.20 原本只接受 `Mob#getEquipmentSlotForItem` 指定的單一欄位。 |
-| `LevelRandomAccessor.java` | 15 | 目標 `Level#random`：存取器，替不經建構子產生的 `MiniatureServerLevel` 設定亂數來源。 |
+| `LevelRandomAccessor.java` | 22 | 目標 `Level#random`：存取器，替不經建構子產生的 `MiniatureServerLevel` 設定亂數來源。也用於 `FakeWorldClientLevel`（另設定 `isClientSide`）。 |
 | `LevelStorageSourceGeneratorMixin.java` | 33 | 目標 `LevelStorageSource` 讀取 level.dat 的 lambda（`method_29582`）：舊 level.dat 的 `generatorName` 為 `pictorial`／`script` 時，在交給 `readWorldGenSettings` 前換成 MCTE 生成器（`LegacyWorldGenerators`），舊 MCTE 世界開啟後未生成的區域才會延續原本的地形。 |
 | `PlayerListRespawnMixin.java` | 59 | 目標 `PlayerList#respawn`：重現 1.12 `WorldProviderMegaCity#canRespawnHere`，在 MEGA_CITY 死亡的玩家就在 MEGA_CITY 重生（該維度的床，否則世界出生點 x/z 的地表）。1.20 只有一個重生點，所以原本的重生點會保留，供在其他地方死亡時使用。 |
 | `WorldDimensionsEntryAccessor.java` | 12 | 目標 `WorldDimensions$1Entry#key`：存取器，讓 `WorldDimensionsMixin` 判斷某個維度項目是否為 MEGA_CITY。 |
@@ -521,6 +522,7 @@ RTM 對原版（及 Lithium、內建 Nashorn）類別的共通／伺服器端 mi
 | `LivingEntityStandingMixin.java` | 32 | 目標 `LivingEntity#calculateEntityAnimation`：站在車上時走路動畫依車內移動量，不把被車載著移動當成走路。 |
 | `MobStandingMixin.java` | 28 | 目標 `Mob#serverAiStep` 結尾：站在車上的生物停止尋路與移動輸入（不會自己在車內走動或走出車外），轉頭、攻擊、被推仍正常。 |
 | `NashornContextMixin.java` | 28 | 目標內建 Nashorn 的 `Context#findClass`：讓追加包腳本可以使用舊的 1.7.10／1.12.2／LWJGL2 類別名稱，經 `LegacyClassAliases` 對應到移植版的類別。 |
+| `NashornInstanceofMixin.java` | 22 | 目標 rtm-nashorn 的 `ScriptRuntime#INSTANCEOF`：右邊是 Java 類別時先問 `LegacyInstanceof`，有 1.12 的答案就回傳它，否則照原本的判斷。 |
 | `NGTPlayerEventsMixin.java` | 39 | 目標 `Player#interactOn`／`attack` 開頭：在與 1.12 Forge 相同的位置觸發 `PlayerInteractEvent.EntityInteract` 與 `AttackEntityEvent`，供 NGTLib 保護功能（`NGTEventHandler`）在客戶端與伺服器擋下對受保護實體的互動與攻擊。 |
 | `PlayerDataStorageMixin.java` | 37 | 目標 `PlayerDataStorage#load`：`playerdata/*.dat` 在原版玩家修正前先做 RTM 世界轉換（RTM 物品堆疊、乘坐狀態）。 |
 | `PrimaryLevelDataMixin.java` | 27 | 目標 `PrimaryLevelData#parse`：舊世界 level.dat 中單人主機的 Player 標籤，在原版玩家資料修正前先做與 playerdata 檔相同的 RTM 預轉換（1.20.1 是在這裡才修正 Player 標籤）。 |
@@ -546,7 +548,7 @@ RTM 在客戶端對原版類別的 mixin 與存取器：重現 1.12 的渲染／
 | `ClientPackSourceMixin.java` | 23 | 目標 `BuiltInPackSource#loadPacks`：在原版客戶端資源包旁註冊 RTM 追加包橋接資源包，追加包的材質、聲音等資源才能被 Minecraft 讀到。 |
 | `ConnectScreenMixin.java` | 36 | 目標 `ConnectScreen#startConnecting`：加入伺服器（伺服器列表、直接連線、區網、快速遊玩）前，先等本機 RTM 模型包載入並建構完成，與開啟單人世界時一樣。否則伺服器只送一次的模型組名稱會被全部丟棄，所有模型選擇 GUI 顯示「Can't get list」、放置物變成隱形假模型，直到重新連線。 |
 | `GameRendererFovAccessor.java` | 12 | 目標 `GameRenderer#fov`：NGTLib `ClientProxy#zoom` 調整視野縮放用（1.12 `EntityRenderer.fovModifierHand`）。 |
-| `GameRendererTexturePumpMixin.java` | 16 | 目標 `GameRenderer#render` 開頭：每幀繪製前執行 `PackTextures` 的非同步追加包材質上傳步驟。 |
+| `GameRendererTexturePumpMixin.java` | 25 | 目標 `GameRenderer#render` 開頭與結尾：每幀繪製前執行 `PackTextures` 的非同步追加包材質上傳步驟、遞增 `VehicleRenderCache` 的幀計數（同一幀的陰影與主畫面共用紀錄），並設定 `AnimSmoothing` 的 partial tick（結尾清除）。 |
 | `GameRendererVehiclePickMixin.java` | 33 | 目標 `GameRenderer#pick` 中的 `ProjectileUtil#getEntityHitResult` 呼叫：前後呼叫 `VehiclePick.begin(partialTicks)`／`end()`，標出「準星點選中」，讓 `ProjectileUtilVehiclePickMixin` 只在這段期間作用。 |
 | `GlStateManagerBatchMixin.java` | 36 | 目標 `GlStateManager` 的全部 void 方法（狀態、材質、buffer、framebuffer、shader、uniform、讀回）：開頭先畫掉 `LegacyGL` 累積的合併 draw（`LegacyGL#onExternalGl`），讓它們仍排在這次呼叫之前；`LegacyGL` 自己的呼叫不觸發；沒有累積時沒有作用。 |
 | `GlStateManagerVaoMixin.java` | 37 | 目標 `GlStateManager`（`_glBindVertexArray`、`_bindTexture`、刪除材質）：記錄目前綁定的 VAO 並計算材質綁定變化，讓 `LegacyMeshArena` 只在中途被其他東西綁過時才重綁共用 VAO、`LegacyGL` 只在材質變更後重綁取樣器，減少 GL 呼叫。 |
@@ -556,7 +558,7 @@ RTM 在客戶端對原版類別的 mixin 與存取器：重現 1.12 的渲染／
 | `GunPlayerRenderMixin.java` | 32 | 目標 `PlayerRenderer#render` 結尾：重現 1.12 `RenderPlayerEvent.Post`，以該事件當時的 GL 模型視圖（相機變換）畫出第三人稱的槍口火光。 |
 | `KeyboardInputMixin.java` | 20 | 目標 `KeyboardInput#tick` 結尾：重現 Forge 1.12 `InputUpdateEvent`（讀完移動按鍵後觸發），供 `RTMKeyHandlerClient#onInputUpdateEvent` 處理按鍵輸入；只對本機玩家呼叫。 |
 | `LevelRendererBallastMixin.java` | 17 | 目標 `LevelRenderer#setSectionDirty`：區段被標記重建時通知 `RailBallastInvalidator`，讓 RTM 道碴隨所在區段一起重建（使用者選定的 KaizPatchX 行為）。 |
-| `LevelRendererBlockEntityPassMixin.java` | 48 | 目標 `LevelRenderer#renderLevel`：開頭通知 `RailScriptThrottle` 新的一幀（遠處軌道腳本的排程）；標出方塊實體迴圈（實體迴圈結束的 `endLastBatch` 前——Sodium 在其後的 `checkPoseStack` 畫方塊實體——以及 `"blockentities"` 區段開始，到 `"destroyProgress"`）；只有在這段內 `LegacyGL` 才讓一個方塊實體的合併 draw 留到下一個方塊實體（`RenderPerf.crossbatch`）；結束時（與 `renderLevel` 結尾）畫掉剩下的。 |
+| `LevelRendererBlockEntityPassMixin.java` | 57 | 目標 `LevelRenderer#renderLevel`：開頭通知 `RailScriptThrottle` 新的一幀（遠處軌道腳本的排程）；標出方塊實體迴圈（實體迴圈結束的 `endLastBatch` 前——Sodium 在其後的 `checkPoseStack` 畫方塊實體——以及 `"blockentities"` 區段開始，到 `"destroyProgress"`）；只有在這段內 `LegacyGL` 才讓一個方塊實體的合併 draw 留到下一個方塊實體（`RenderPerf.crossbatch`）；結束時（與 `renderLevel` 結尾）畫掉剩下的。2026-12-01：另標出實體迴圈（`"entities"` 開始到其結束），讓列車區段比照方塊實體延續（`LegacyGL.beginEntityPass`／`endEntityPass`，C1）。 |
 | `LightTextureBenchMixin.java` | 26 | 目標 `LightTexture#tick` 結尾：僅供量測（`-Drtm.bench.noflicker=true`）：把光照貼圖的隨機方塊光閃爍固定為 0，讓同一視角的截圖能逐像素比較渲染路徑；平時不作用。 |
 | `ListenerLegacyAttenuationMixin.java` | 21 | 目標 OpenAL `Listener#setListenerPosition` 結尾：聽者移動時重新計算每個 RTM 聲源的距離增益，重現 1.12 `Library#setListenerPosition` 的行為（見 `LegacyAttenuation`）。 |
 | `LocalPlayerStandingMixin.java` | 19 | 目標 `LocalPlayer#moveTowardsClosestSpace`：站在車上時不被推出世界方塊（車廂會穿過方塊）。 |
@@ -577,7 +579,7 @@ RTM 在客戶端對原版類別的 mixin 與存取器：重現 1.12 的渲染／
 | `TextureAtlasAccessor.java` | 16 | 目標 `TextureAtlas#texturesByName`：取得圖集中已上傳的精靈（1.12 `TextureMap#mapUploadedSprites`），用於裝飾方塊材質清單。 |
 | `UniformAccessor.java` | 15 | 目標 `Uniform#dirty`：`LegacyGL` 快速路徑（`RenderPerf.uniforms`）用，判斷 uniform 是否仍是上次送進程式的值，以省略重複上傳。 |
 | `VehicleChunkRenderMixin.java` | 41 | 目標 `LevelRenderer#renderLevel`：對 RTM 車輛（`EntityVehicleBase`）拿掉「所在區段已編譯」的繪製條件，重現 AppleExtended `WeatherEffectDummy` 的效果：車輛所在區段尚未編譯時也照樣顯示，不會突然消失。 |
-| `WorldOpenFlowsMixin.java` | 73 | 目標 `WorldOpenFlows#doLoadLevel`：開啟 1.7.10／1.12.2 舊 Forge 世界、即將進行 RTM 轉換前，先用原版的備份確認畫面詢問是否備份（原版只在快照升降級時詢問）；按取消則回到上一個畫面。 |
+| `WorldOpenFlowsMixin.java` | 75 | 目標 `WorldOpenFlows#doLoadLevel`：開啟 1.7.10／1.12.2 舊 Forge 世界、即將進行 RTM 轉換前，先用原版的備份確認畫面詢問是否備份（原版只在快照升降級時詢問）；按取消則回到上一個畫面。 |
 
 ## mixin/fixrtm/client（common）
 
@@ -610,7 +612,7 @@ RTMR 新增的封包，以及客戶端→伺服器封包的安全檢查。
 | 檔案 | 行數 | 內容與功用 |
 |---|---|---|
 | `PacketGuard.java` | 81 | 指名方塊或實體的客戶端→伺服器封包共用檢查：`canSee` 要求目標位於傳送者世界的已載入區塊、且在伺服器視距（+1 區塊）內；`inReach` 要求在可操作距離（原版容器距離 8＋2 格）內，用於右鍵開啟的畫面。兩者都先檢查區塊，偽造座標不會載入或生成區塊，藉此擋下惡意客戶端的遠端操作。 |
-| `PacketServerSettings.java` | 45 | 伺服器→用戶端（加入時、設定變更時）：用戶端必須依伺服器的設定，目前是 `Rail/disableAutoSplitByDefault`（新軌道物品預設是否勾選 Disable Auto Split）。 |
+| `PacketServerSettings.java` | 56 | 伺服器→用戶端（加入時、設定變更時）：用戶端必須依伺服器的設定，目前是 `Rail/disableAutoSplitByDefault`（新軌道物品預設是否勾選 Disable Auto Split）。 |
 | `PacketStandingReport.java` | 54 | 用戶端→伺服器：自己的玩家站在哪節車的哪個車內位置（或沒有站在車上）。 |
 | `PacketStandingSync.java` | 75 | 伺服器→附近用戶端：某節車上站著的實體與車內位置（只送有變動者）以及離開的實體。 |
 
@@ -682,23 +684,25 @@ RTM 工作台配方的 1.12 比對規則與資料包格式。
 | `GlStateManager.java` | 82 | 1.12 `GlStateManager`（MCP 名稱）建在舊式 GL 層上，腳本經類別別名使用，SRG 名稱由 `LegacyMappingsClient` 對應。 |
 | `GpuMesh.java` | 125 | `LegacyGL` 繪製的 GPU 幾何介面：可以是原版 `VertexBuffer`（每個網格一個 VAO），或共用 `LegacyMeshArena` 緩衝中的一段（多個網格共用 VAO，連續繪製不必切換）；兩者畫出完全相同的頂點與順序。`live()` 在網格關閉後為 false（其儲存區可能已放了別的幾何），`LegacyDrawRecorder` 的紀錄不會重播已關閉的網格。 |
 | `IrisCompat.java` | 157 | 舊式 GL 層的 Iris 光影支援：啟用光影包時，Iris 會鎖住其他程式的顏色／深度寫入，使 RTM 自己的 `rtm:legacy_gl` 繪製全部消失；此時 `LegacyGL#draw` 改用 Iris 覆寫後的實體著色器畫同樣的頂點緩衝。以著色器類別偵測覆寫，不需編譯期依賴 Iris。 |
-| `Keyboard.java` | 317 | LWJGL2 `org.lwjgl.input.Keyboard` 子集（以 GLFW 輪詢）：提供腳本使用的 LWJGL2 按鍵碼（`KEY_*`，也接受純數字）與 `isKeyDown`；不模擬事件佇列（next／getEventKey）。 |
+| `IrisPbr.java` | 160 | 光影包（Iris／Oculus）下追加包貼圖的 PBR（LabPBR `_n`／`_s`，2026-12-01 使用者回報）：Iris 只為原版 `SimpleTexture`／`TextureAtlas` 類別載入 PBR 貼圖，並以 TextureTracker 由 GL id 找貼圖物件，RTM 的 `AsyncPackTexture` 兩者都沒有。這裡向 `PBRTextureLoaderRegistry` 登記該類別的載入器（與 SimplePBRLoader 相同的 `<路徑>_n.png`／`_s.png`），背景上傳完成時登記 id，並提供 pipeline 目前的法線／高光貼圖，讓 `LegacyGL#drawIris` 的快速路徑在它們改變時完整 apply。反射＋動態代理，不需編譯期依賴；`-Drtm.iris.nopbr=true` 關閉，`-Drtm.iris.pbrlog=true` 記錄每次查找。 |
+| `Keyboard.java` | 329 | LWJGL2 `org.lwjgl.input.Keyboard` 子集（以 GLFW 輪詢）：提供腳本使用的 LWJGL2 按鍵碼（`KEY_*`，也接受純數字）與 `isKeyDown`；不模擬事件佇列（next／getEventKey）。`setSimulatedKey` 讓開發用自我測試模擬按鍵（只影響腳本的輪詢）。 |
 | `LegacyBlockRenderer.java` | 75 | 以 `LegacyGL` 重現 1.12 `BlockRendererDispatcher#renderBlockBrightness`：用即時模式畫出方塊狀態的烘焙模型（Y 軸轉 90 度、亮度為顏色、染色面乘上染色索引 0 的方塊顏色）。限制：箱子這類需方塊實體模型的方塊不在此繪製。 |
-| `LegacyDrawRecorder.java` | 327 | 遠處軌道腳本節流（`RailScriptThrottle`）用：錄下一次腳本呼叫經 `LegacyGL` 畫的每個 draw（顯示清單／靜態網格、mesh flags、完整固定管線狀態、legacy modelview 與其 JOML properties、貼圖矩陣）以及呼叫前後的狀態、堆疊深度；重播時逐一設回狀態與矩陣、呼叫同一個 `LegacyGL.draw`（照樣走快速路徑與合併），最後留下呼叫後的狀態。鏡頭與錄製時相同則矩陣逐位元相同；鏡頭移動後以 double 算「相對起始矩陣」的變換再乘上目前的起始矩陣。立即幾何、顯示清單編譯／刪除、非 LegacyGL 的 GlStateManager 呼叫、巢狀區段、GL_SELECT、點光源／光照 texgen、載入中的材質、堆疊不平衡、腳本錯誤等一律不錄；呼叫前狀態不同、網格已關閉、換 shader 時不重播。 |
+| `LegacyDrawRecorder.java` | 396 | 遠處軌道腳本節流（`RailScriptThrottle`）用：錄下一次腳本呼叫經 `LegacyGL` 畫的每個 draw（顯示清單／靜態網格、mesh flags、完整固定管線狀態、legacy modelview 與其 JOML properties、貼圖矩陣）以及呼叫前後的狀態、堆疊深度；重播時逐一設回狀態與矩陣、呼叫同一個 `LegacyGL.draw`（照樣走快速路徑與合併），最後留下呼叫後的狀態。鏡頭與錄製時相同則矩陣逐位元相同；鏡頭移動後以 double 算「相對起始矩陣」的變換再乘上目前的起始矩陣。立即幾何、顯示清單編譯／刪除、非 LegacyGL 的 GlStateManager 呼叫、巢狀區段、GL_SELECT、點光源／光照 texgen、載入中的材質、堆疊不平衡、腳本錯誤等一律不錄；呼叫前狀態不同、網格已關閉、換 shader 時不重播。2026-12-01 起近距離軌道腳本與列車車體也使用（`RailScriptThrottle` 的 nearReplay、`VehicleRenderCache`）：`sameOutput` 判斷兩筆紀錄是否畫出相同內容；「車輛模式」（`begin(x, y, z, true)`）允許光照漸層與點光源，與鏡頭有關的平面與光源位置不進紀錄、重播時沿用當下的值，即時幾何經 `RawMeshCache` 的靜態網格錄製。光影包使用中也錄製（`RenderPerf.iristhrottle`）。 |
 | `LegacyEntityRenderer.java` | 80 | 在 1.20 `EntityRenderer` 上實作 1.12 `Render<T>`，經 `LegacyGL` 繪製，重現 1.12 傳給 `doRender` 的相機變換、相對座標與內插 yaw。第 0 道在 1.20 渲染呼叫中執行，`shouldRenderInPass(1)` 的半透明第 1 道交給 `LegacyTranslucentPass` 在 1.12 的時機繪製。 |
-| `LegacyGL.java` | 3643 | 舊式渲染相容層的核心：在 1.20 core profile 渲染器上模擬 RTM／NGTLib 與追加包腳本使用的 OpenGL 1.x 固定管線。自行維護模型視圖／材質／投影矩陣堆疊，把顯示清單錄成操作清單並將幾何上傳成 GPU 緩衝（重播成本接近 glCallList），以 `rtm:legacy_gl` 著色器重現材質、顏色、光照、光照貼圖、alpha 測試與霧。只在渲染執行緒使用。也包含不改畫面的繪製快速路徑（皆可由 `RenderPerf` 關閉）：區段開始時省略重複的 `ShaderInstance#apply`（`applyonce`）；與上一次完整 draw 只差模型視圖、法線矩陣、光照貼圖座標與光源方向的 draw 只設定並上傳這些（`fastDraw`）；靜態 arena 網格的快速路徑 draw 依舊式區段記錄，再以 `glMultiDraw*Indirect` 與 `legacy_gl` 的雙胞胎程式依記錄順序一次畫出（`LegacyGL.Batch`，每個 draw 的矩陣與光照貼圖座標放在以 `gl_DrawIDARB` 索引的 uniform block），沒有 multi draw indirect／`ARB_shader_draw_parameters` 的 GL（macOS 的 OpenGL 4.1 on Metal）改用 instanced 備援：同樣的記錄放進同一個 uniform buffer，以 `glBindBufferRange` 分窗綁定，另一個雙胞胎程式以 `LegacyBase + gl_InstanceID` 取記錄（GLSL 1.50 core，不需擴充），依記錄順序以 `glDrawArraysInstanced`／`glDrawElementsInstancedBaseVertex` 畫，連續同一網格範圍的 draw 合成一次呼叫（每個 instance 一個 draw，順序不變），其餘每個 draw 只設 `LegacyBase`（`RenderPerf.instanced`；multi draw indirect 可用時絕不使用，開發用 `-Drtm.perf.forceInstanced=true` 可強制；雙胞胎程式建不起來或 uniform block 太小時記錄一次 log 後該路徑不再使用，照快速路徑逐一畫），以及不透明的合併 draw 在方塊實體迴圈內留給下一個方塊實體（`crossbatch`）；任何其他 GL 使用、狀態或著色器變更前都會先畫掉累積的 draw。`batchStatus()` 說明目前用哪條合併路徑與原因，並附上視窗大小與 framebuffer 大小（Retina 兩者不同）；`logStartup()` 在客戶端啟動時記錄一次 GL renderer、視窗／framebuffer 大小與合併路徑。另提供遠處軌道腳本節流的錄製／重播掛點（`LegacyDrawRecorder`），重播的 draw 與前一個重播 draw 只差模型視圖時由 `appendLikeTail` 直接放進合併批次的末尾。 |
-| `LegacyMeshArena.java` | 351 | 顯示清單幾何的共用 GPU 儲存：高多邊形列車每節車每幀有數百個小部件網格，各用一個 VAO 時切換成本與繪製本身相當；改把它們放進共用一個 VAO 的大緩衝，以 `glDrawArrays`／`glDrawElementsBaseVertex` 繪製，只在需要時綁定。也提供合併 draw（`LegacyGL.Batch`）需要的靜態 range 資訊（模式、起點、數量、quad 索引型別）與 chunk 綁定，range 交還前先畫掉仍指向它的累積 draw；統計 range 的 draw 數與實際的 GL draw 呼叫數（合併後一次呼叫畫多個）。畫面完全相同。 |
+| `LegacyGL.java` | 4318 | 舊式渲染相容層的核心：在 1.20 core profile 渲染器上模擬 RTM／NGTLib 與追加包腳本使用的 OpenGL 1.x 固定管線。自行維護模型視圖／材質／投影矩陣堆疊，把顯示清單錄成操作清單並將幾何上傳成 GPU 緩衝（重播成本接近 glCallList），以 `rtm:legacy_gl` 著色器重現材質、顏色、光照、光照貼圖、alpha 測試與霧。只在渲染執行緒使用。也包含不改畫面的繪製快速路徑（皆可由 `RenderPerf` 關閉）：區段開始時省略重複的 `ShaderInstance#apply`（`applyonce`）；與上一次完整 draw 只差模型視圖、法線矩陣、光照貼圖座標與光源方向的 draw 只設定並上傳這些（`fastDraw`）；靜態 arena 網格的快速路徑 draw 依舊式區段記錄，再以 `glMultiDraw*Indirect` 與 `legacy_gl` 的雙胞胎程式依記錄順序一次畫出（`LegacyGL.Batch`，每個 draw 的矩陣與光照貼圖座標放在以 `gl_DrawIDARB` 索引的 uniform block），沒有 multi draw indirect／`ARB_shader_draw_parameters` 的 GL（macOS 的 OpenGL 4.1 on Metal）改用 instanced 備援：同樣的記錄放進同一個 uniform buffer，以 `glBindBufferRange` 分窗綁定，另一個雙胞胎程式以 `LegacyBase + gl_InstanceID` 取記錄（GLSL 1.50 core，不需擴充），依記錄順序以 `glDrawArraysInstanced`／`glDrawElementsInstancedBaseVertex` 畫，連續同一網格範圍的 draw 合成一次呼叫（每個 instance 一個 draw，順序不變），其餘每個 draw 只設 `LegacyBase`（`RenderPerf.instanced`；multi draw indirect 可用時絕不使用，開發用 `-Drtm.perf.forceInstanced=true` 可強制；雙胞胎程式建不起來或 uniform block 太小時記錄一次 log 後該路徑不再使用，照快速路徑逐一畫），以及不透明的合併 draw 在方塊實體迴圈內留給下一個方塊實體（`crossbatch`）；任何其他 GL 使用、狀態或著色器變更前都會先畫掉累積的 draw。`batchStatus()` 說明目前用哪條合併路徑與原因，並附上視窗大小與 framebuffer 大小（Retina 兩者不同）；`logStartup()` 在客戶端啟動時記錄一次 GL renderer、視窗／framebuffer 大小與合併路徑。另提供遠處軌道腳本節流的錄製／重播掛點（`LegacyDrawRecorder`），重播的 draw 與前一個重播 draw 只差模型視圖時由 `appendLikeTail` 直接放進合併批次的末尾。2026-12-01：沒有 multi draw indirect 時的 multi draw 備援（`drawMulti`：頂點範圍不重疊的不同網格合成一次 `glMultiDrawArrays`／`glMultiDrawElementsBaseVertex`，第三個雙胞胎程式以 `gl_VertexID` 二分搜尋紀錄，第一次使用前以 transform feedback 檢查 `gl_VertexID`；`RenderPerf.multidraw`）；光影包下連續的 RTM 方塊實體與列車之間保留 Iris 程式（`iriscarry`），`drawIris` 快速路徑的 uniform／貼圖快取，PBR 貼圖改變時完整 apply；實體迴圈中的列車區段比照方塊實體延續（`beginEntityPass`，`vehiclecarry`）；光照漸層／點光源的 draw 也走快速路徑與合併（`fastLightingEqual`，每筆紀錄 160 bytes，`texgenfast`）；空的 display list 直接返回；不 push 的自訂投影（`customProjection`）、`glDisable(GL_FOG)`、legacy 貼圖矩陣，以及物品圖示的法線修正（`begin(pose, vanillaNormal)`）。 |
+| `LegacyMeshArena.java` | 515 | 顯示清單幾何的共用 GPU 儲存：高多邊形列車每節車每幀有數百個小部件網格，各用一個 VAO 時切換成本與繪製本身相當；改把它們放進共用一個 VAO 的大緩衝，以 `glDrawArrays`／`glDrawElementsBaseVertex` 繪製，只在需要時綁定。也提供合併 draw（`LegacyGL.Batch`）需要的靜態 range 資訊（模式、起點、數量、quad 索引型別）與 chunk 綁定，range 交還前先畫掉仍指向它的累積 draw；統計 range 的 draw 數與實際的 GL draw 呼叫數（合併後一次呼叫畫多個）。畫面完全相同。2026-12-01：靜態塊滿了就放大（GPU 端複製、同一個 VAO、範圍起點不變，最大 512 MiB，保留 1/16 給副本），所有網格留在同一個 VAO，避免合併在兩塊之間中斷；multi draw 備援在同一次呼叫中重複的網格用其頂點副本（`aliasFirst`，16384 個頂點以下、合計最多 200 萬個頂點，隨網格釋放）。 |
 | `LegacyTranslucentPass.java` | 149 | 把 Forge 1.12 的第 1 道（半透明實體／方塊實體）放回 1.12 在幀中的位置：先排入佇列，在半透明地形與粒子之後、雲與天氣之前，依 GLOBAL→ENTITY→BLOCK_ENTITY 順序以混合開、深度寫入關繪製；GUI／物品預覽時則立即繪製。沒有它，AlphaBlend 部件（如列車的假陰影平面）會遮住之後才畫的軌道等方塊實體；每次呼叫都從乾淨的狀態開始，避免前一個渲染器的狀態外洩。 |
 | `LegacyVanillaBridge.java` | 84 | 讓舊式 GL 層上的程式呼叫 1.20 原版渲染器（PoseStack＋MultiBufferSource）：以目前的舊式模型視圖與光照貼圖座標為姿勢與光照，立即繪製以維持舊式繪製順序，之後還原舊式層預期的渲染狀態。 |
 | `LegacyVertexSink.java` | 21 | 效能（畫面不變）：`LegacyGL` 即時模式幾何的每個 NEW_ENTITY 頂點只呼叫一次（由 `BufferBuilderLegacyVertexMixin` 實作）。元素鏈 `vertex().color()…endVertex()` 對每個頂點的每個元素都要到 ImmutableMap 查格式元素（部分車站的鐵路標誌與電線佔了渲染執行緒一半以上）；這裡一次寫入相同的位元組，顏色仍以呼叫端給的 0–255 整數傳入（原版的批次 `vertex(...)` 收 float，int→float→int 可能改變數值）。 |
-| `ListCompiler.java` | 698 | `LegacyGL` 顯示清單的錄製與編譯最佳化：刪除可證明無效的狀態設定（`compactlists`）、把相同模型視圖下連續的 QUADS／TRIANGLES 繪製合併成一個 arena 網格（`merge`，選用的 `mergebake` 可跨模型視圖操作合併），並編成操作碼陣列重播以免每個操作一個 lambda。畫面不變，只減少高多邊形模型的 CPU 與繪製呼叫。 |
+| `ListCompiler.java` | 699 | `LegacyGL` 顯示清單的錄製與編譯最佳化：刪除可證明無效的狀態設定（`compactlists`）、把相同模型視圖下連續的 QUADS／TRIANGLES 繪製合併成一個 arena 網格（`merge`，選用的 `mergebake` 可跨模型視圖操作合併），並編成操作碼陣列重播以免每個操作一個 lambda。畫面不變，只減少高多邊形模型的 CPU 與繪製呼叫。 |
 | `MinecraftForgeClient.java` | 25 | Forge 1.12 `MinecraftForgeClient#getRenderPass()`：目前的實體渲染道（0 不透明、1 半透明、-1 非實體渲染），由在一次 1.20 渲染呼叫中跑兩道的舊式實體渲染器設定。 |
 | `ModelListCache.java` | 109 | 效能（`RenderPerf.modelcache`，`-Drtm.perf.modelcache=false` 關閉；畫面不變）：在 display list 之外呼叫的 `PolygonModel#renderAll`（電線每段每幀以即時模式畫一次模型：`RenderElectricalWiring`／`WirePartsRenderer#renderWireStraight`，1.12 亦然）第一次錄成 display list（平滑與否各一份），之後重播。模型的 tessellator 輸出每次相同，`LegacyGL` 重播 list 時套用當下的貼圖、顏色、光照貼圖與矩陣，與即時繪製完全一樣。正在編譯 list、GL_SELECT 點選中，或有群組未打包成 `PackedGeometry` 的模型不快取；模型被回收（重新載入追加包）後刪除其 list。 |
 | `Mouse.java` | 120 | LWJGL2 `org.lwjgl.input.Mouse` 子集（GLFW）：座標以影格緩衝像素計、Y 由視窗底部起算；事件存取器描述 1.12 GUI 相容層（`GuiScreen#handleMouseInput`）正在派送的輸入事件，滾輪每格 120（同 Windows 上的 LWJGL2）。 |
 | `OpenGlHelper.java` | 47 | 1.12 `OpenGlHelper`（MCP 名稱）建在舊式 GL 層上供腳本使用。RTMBodyMotion（方向幕繪製前後存回光照貼圖）、NGTOBuilder／SuperRailBuilderX、NPCCarsPack 都會用到；缺了它這些存取全部失敗，每節車每幀丟出好幾個例外。 |
 | `Project.java` | 83 | LWJGL2 `org.lwjgl.util.glu.Project`／`GLU` 子集，作用在舊式矩陣堆疊上，產生的矩陣與 LWJGL2 實作相同。 |
+| `RawMeshCache.java` | 142 | 效能最佳化（`RenderPerf.iriscache`，2026-12-01）：光影包使用中，`NGTTessellator#draw` 的即時幾何（看板、電桿等）每次都要細分、建立 Iris 擴充頂點格式並上傳；輸入（原始頂點資料、屬性旗標、沒有法線時的目前法線）3 秒內第二次相同時把建好的網格留成靜態網格，之後同一輸入直接畫它（同一個 `LegacyGL.draw`）。只出現一次的輸入照舊即時建立，3 秒沒用到的釋放，最多 4096 筆。列車車體錄製中（`VehicleRenderCache`）也經它把即時幾何變成可重播的靜態網格（第一次就建，紀錄持有並在重播時更新使用時間）。只在渲染執行緒。 |
 | `RenderHelper.java` | 47 | 1.12 `RenderHelper`：開啟 GL_LIGHTING 與 1.12 的兩盞「標準物品」光源，光源方向以呼叫當時的模型視圖固定在眼空間，`legacy_gl` 著色器使用相同的 0.4 環境光／0.6 漫射模型。 |
-| `RenderPerf.java` | 171 | 繪製最佳化的開關集合：`arena`、`drawpath`、`cull`、`stream`、`uniforms`、`merge`、`compactlists`、`applyonce`、`modelcache`、`fastdraw`、`batch`、`instanced`、`crossbatch` 都預設開啟且不改變畫面，可用 `-Drtm.perf.<name>=false` 個別關閉（`railsamples`、`railgeom` 也由這裡切換 `RailSampleMemo`／`RailGeometryCache`；`crossbatch`、`instanced` 與基準用的模式名 `railthrottle`（`RailScriptThrottle`，核准的行為變更）的值來自 rtm.cfg Render 類別，經 `RenderConfig` 設定）；`mergebake` 與 `crossgroup` 會改變少數邊緣或深度相同處的像素，預設關閉（`-Drtm.perf.<name>=true` 開啟）；開發／診斷用的 `forceInstanced`（`-Drtm.perf.forceInstanced=true` 或模式後綴 `@forceInstanced`）在有 multi draw indirect 的 GPU 上也改用 instanced 備援，供比較。`applyMode` 提供基準用的模式（`base`＝全關、`opt`＝全開、`opt-NAME`、`only-NAME`、`MODE@a@b`），`ListMergeSelfTest` 與 `HighPolyBench`／`RenderBench` 用它在執行中切換（arena、merge、compactlists 只影響切換後才編譯的 list）。 |
+| `RenderPerf.java` | 224 | 繪製最佳化的開關集合：`arena`、`drawpath`、`cull`、`stream`、`uniforms`、`merge`、`compactlists`、`applyonce`、`modelcache`、`fastdraw`、`batch`、`instanced`、`multidraw`、`crossbatch`、`iriscarry`、`iristhrottle`、`iriscache`、`vehiclecarry`、`texgenfast` 都預設開啟且不改變畫面，可用 `-Drtm.perf.<name>=false` 個別關閉（`railsamples`、`railgeom` 也由這裡切換 `RailSampleMemo`／`RailGeometryCache`；`crossbatch`、`instanced` 與基準用的模式名 `railthrottle`、`railnear`（`RailScriptThrottle`）、`trainreplay`（`VehicleRenderCache`）——這三個是核准的行為變更——的值來自 rtm.cfg Render 類別，經 `RenderConfig` 設定）；`mergebake` 與 `crossgroup` 會改變少數邊緣或深度相同處的像素，預設關閉（`-Drtm.perf.<name>=true` 開啟）；開發／診斷用的 `forceInstanced`（`-Drtm.perf.forceInstanced=true` 或模式後綴 `@forceInstanced`）在有 multi draw indirect 的 GPU 上也改用 instanced 備援，供比較。`applyMode` 提供基準用的模式（`base`＝全關、`opt`＝全開、`opt-NAME`、`only-NAME`、`MODE@a@b`），`ListMergeSelfTest` 與 `HighPolyBench`／`RenderBench` 用它在執行中切換（arena、merge、compactlists 只影響切換後才編譯的 list）。 |
 | `RenderProfiler.java` | 191 | 僅供量測（`-Drtm.renderprofile=true`，基準測試使用）：每幀量測 RTM 舊式渲染區段的 CPU 時間與 GPU 時間（GL timestamp 查詢）及整個世界繪製的 GPU 時間（區段結束後才畫出的合併 draw 也算進 RTM 時間）；每個方塊實體類別的時間（總計與繪製器內）、次數與最遠距離，以及最外層模型腳本呼叫（`PartsRenderer#callScript`）與其 GL 狀態快照的時間；每 2000 幀的記錄附上 range draw 數、實際 GL draw 呼叫數、合併呼叫數與 `LegacyGL.batchStatus()`（合併路徑、視窗／framebuffer 大小）；未啟用時完全不作用。 |
 | `ScriptRawGl.java` | 37 | 合併 draw 用：判斷 pack 腳本（含 //include）是否呼叫 GL11 模擬以外的 OpenGL（GL12 以後、GL11C、ARB／EXT 等、`Java.type("org.lwjgl...")`）；是的話 `PartsRenderer` 在每次呼叫該腳本前先畫掉累積的 draw，執行期間不合併。讀不到腳本也視為是。 |
 | `Tessellator.java` | 23 | 1.12 `Tessellator` 建在舊式 GL 層上，搭配 `BufferBuilder` 使用。 |
@@ -756,6 +760,8 @@ RTM 工作台配方的 1.12 比對規則與資料包格式。
 
 | 檔案 | 行數 | 內容與功用 |
 |---|---|---|
+| `FakeWorldClientLevel.java` | 349 | 縮小方塊等 `NGTWorld` 內方塊實體的客戶端 `Level` 視圖（使用者決定 2026-12-01）：1.12 它們的 `getWorld()` 是假世界本身，移植版原本是真實客戶端世界，鐵軌亮度、號誌底座、電線桿連接都查到世界原點附近（縮小方塊內的鐵軌全黑）。`ClientLevel` 子類別，以 `Unsafe#allocateInstance` 建立（同 `MiniatureServerLevel`）：方塊、方塊實體、光照（1.12 NGTWorld 的規則）與 `isLoaded` 來自假世界，時間、維度、登錄表、光照引擎來自真實世界，聲音、粒子、事件、實體為空；只供繪製器讀取。`NGTWorld#getTileEntityLevel` 在客戶端回傳它。 |
+| `FakeWorldLevel.java` | 17 | 代表一個 `NGTWorld` 的 `Level` 介面（1.12 的 NGTWorld 本身就是 World）：`FakeWorldClientLevel` 實作它；鐵軌亮度的「位置已載入」判斷遇到它時用 1.12 的 `isBlockLoaded`（結構內）。 |
 | `SavedDataFactory.java` | 25 | 在 1.20.1 補出 1.20.2+ 的 `SavedData.Factory`，讓以該 API 撰寫的 RTM saved data 能用在 1.20.1 的 `DimensionDataStorage`（它分開接收讀取器與建構子）。`type` 參數未使用。 |
 
 ## platform/client（common）
@@ -794,7 +800,7 @@ Architectury `@ExpectPlatform` 的共通入口：事件基底、載入器服務�
 | 檔案 | 行數 | 內容與功用 |
 |---|---|---|
 | `PlatformEvent.java` | 29 | 上述載入器事件的共用基底：common 程式碼註冊監聽者，各載入器子專案從自己的掛點、在 1.20.4 Fabric 版的相同時機觸發；觸發中新增的監聽者從下一次起才參與（同 Fabric 的陣列式事件）。 |
-| `RtmPlatform.java` | 96 | 伺服器／共通端載入器服務的 `@ExpectPlatform` 入口：假玩家與假連線、實體類型建立、註冊、追蹤某實體的玩家、動態尋路節點類型、載入器的實體附加資料、模組來源路徑等，由各載入器的 `RtmPlatformImpl` 實作。 |
+| `RtmPlatform.java` | 106 | 伺服器／共通端載入器服務的 `@ExpectPlatform` 入口：假玩家與假連線、實體類型建立、註冊、追蹤某實體的玩家、動態尋路節點類型、載入器的實體附加資料、模組來源路徑等，由各載入器的 `RtmPlatformImpl` 實作。 |
 | `RtmRegistry.java` | 41 | 所有 RTM 註冊項目的入口：依呼叫順序立即註冊（同 1.12 `GameRegistry`），Fabric 與 Forge 都一樣，因為 RTM 初始化時馬上就要用這些項目（配方的物品堆疊、`Block#asItem`）。物件由呼叫端建立並放在追加包腳本會讀的 public static 欄位；`registerBlockItem` 另處理方塊物品對照。 |
 
 ## rail（common）
@@ -811,10 +817,12 @@ Architectury `@ExpectPlatform` 的共通入口：事件基底、載入器服務�
 
 | 檔案 | 行數 | 內容與功用 |
 |---|---|---|
+| `AnimSmoothing.java` | 52 | 車輛動畫的平滑（使用者決定 2026-12-01）：車門、集電弓、車輪、座椅旋轉、方向幕的動畫值每個 tick 才前進一步，原本每秒只有 20 格；繪製一幀的期間（`GameRendererTexturePumpMixin` 設定 partial tick，含光影包的陰影 pass），render thread 上經 `EntityVehicleBase` 的 getter 讀到前後兩個 tick 之間的內插值（車輪角走較短的方向），其他執行緒與 tick 中照舊是整數，端點仍是精確整數。rtm.cfg `Render/smoothVehicleAnimation`（預設開），`-Drtm.perf.animsmooth=false` 關閉。 |
 | `PartsCapture.java` | 57 | 給追加模組的擴充點：設定接收器時，`Parts#render` 不繪製，而是回報每個要畫的部件與當時的模型視圖矩陣，讓追加模組得知模型部件在給定實體數值下的位置（例如哪些部件隨集電弓值移動）。未設定時完全沒有影響。 |
 | `RailGeometryCache.java` | 139 | 效能最佳化（行為相同）：軌道核心的靜態幾何（`RailPartsRendererBase#createRailGeometry`）在輸入不變時沿用；鍵為核心座標、railPositions[0]、minimumSplit／endOffset 與各 RailMap 及其線段、RailPosition 的值；光照未就緒而每幀要求重繪的軌道不再每幀重算。`-Drtm.perf.railgeom=false` 關閉。 |
-| `RailScriptThrottle.java` | 291 | 效能最佳化（使用者核准的行為變更「C」，2026-11-30；1.12 每幀執行）：離鏡頭超過 `distantRailScriptNear`（預設 64 格，量到軌道核心的渲染包圍盒）的軌道核心，`renderRailDynamic` 腳本（分岐器的可動部分）不再每幀執行，而是重畫 `LegacyDrawRecorder` 錄下的內容。遠處在下列情況重新執行並重錄：沒有紀錄或無法重播、分岐器狀態改變／轉換中（各 Point 的 `getMovement`）、紀錄超過 `distantRailScriptMaxStaleMs`（預設 1000 ms）；其餘依「最久沒執行」輪流，每幀在 `distantRailScriptBudgetMs`（預設 1.5 ms，以 nanoTime 量上次的執行時間）內，至少一個。Iris 光影包、pass 1、含原生 GL 的腳本不作用；連續 3 次錄不起來的核心 10 秒內照舊每幀執行。視錐外的核心照舊不畫也不執行。 |
-| `RenderConfig.java` | 42 | 把 rtm.cfg 的 Render 類別（`crossBlockEntityBatching`、`instancedBatchFallback`、`distantRailScript*`）套用到客戶端的繪製開關（`RenderPerf.crossbatch`、`RenderPerf.instanced`、`RailScriptThrottle`）；每次設定同步（啟動、設定畫面 Done）時執行。啟動時給的 `-Drtm.perf.crossbatch`／`instanced`／`railthrottle`／`railthrottle.near`／`.budget`／`.stale` 優先（排查用）。 |
+| `RailScriptThrottle.java` | 362 | 效能最佳化（使用者核准的行為變更「C」，2026-11-30；1.12 每幀執行）：離鏡頭超過 `distantRailScriptNear`（預設 64 格，量到軌道核心的渲染包圍盒）的軌道核心，`renderRailDynamic` 腳本（分岐器的可動部分）不再每幀執行，而是重畫 `LegacyDrawRecorder` 錄下的內容。遠處在下列情況重新執行並重錄：沒有紀錄或無法重播、分岐器狀態改變／轉換中（各 Point 的 `getMovement`）、紀錄超過 `distantRailScriptMaxStaleMs`（預設 1000 ms）；其餘依「最久沒執行」輪流，每幀在 `distantRailScriptBudgetMs`（預設 1.5 ms，以 nanoTime 量上次的執行時間）內，至少一個。pass 1、含原生 GL 的腳本不作用（光影包使用中原本也不作用，2026-12-01 起由 `RenderPerf.iristhrottle` 開啟）；連續 3 次錄不起來的核心 10 秒內照舊每幀執行。視錐外的核心照舊不畫也不執行。2026-12-01：`distantRailScriptNear` 以內的核心在 `nearRailScriptReplay`（預設開，`-Drtm.perf.railnear`）時，比照靜止列車在分岐器靜止且每條軌道連續 2 次畫出相同內容後重播，至少每 `nearRecheckMs`（1000 ms，`-Drtm.perf.railthrottle.nearrecheck`）重新執行一次，分岐器轉換時立即執行；一直變化或寫 DataMap 的腳本 5 秒內照舊每幀執行（核准的行為變更）。 |
+| `RenderConfig.java` | 45 | 把 rtm.cfg 的 Render 類別（`crossBlockEntityBatching`、`instancedBatchFallback`、`vehicleRenderReplay`、`smoothVehicleAnimation`、`distantRailScript*`、`nearRailScriptReplay`）套用到客戶端的繪製開關（`RenderPerf.crossbatch`、`RenderPerf.instanced`、`VehicleRenderCache`、`AnimSmoothing`、`RailScriptThrottle`）；每次設定同步（啟動、設定畫面 Done）時執行。啟動時給的 `-Drtm.perf.crossbatch`／`instanced`／`trainreplay`／`animsmooth`／`railthrottle`／`railthrottle.near`／`.budget`／`.stale`／`railnear` 優先（排查用）。 |
+| `VehicleRenderCache.java` | 232 | 效能最佳化（使用者決定 2026-12-01，大量列車的 A1＋A3；核准的行為差異）：車輛車體（`RenderVehicleBase#renderBody` 的一次 `renderWithTexture`，一個 RenderPass 的全部材質）在畫出相同內容時改為重播 `LegacyDrawRecorder` 的紀錄，不執行追加包腳本。A3：光影包的陰影 pass 與主畫面在同一幀共用一次執行；A1：連續 2 次輸出相同（`LegacyDrawRecorder#sameOutput`）、簽章不變（模型組、`DataMap` 版本、車門／集電弓／座椅／方向幕／車輪、速度、燈、乘客、顏色）且靜止的車體，在重新檢查間隔內重播；間隔從 1 秒起，每次重新檢查仍相同就加倍，最多 8 秒（`-Drtm.perf.trainreplay.recheck`／`.maxrecheck`）。執行中改變 DataMap 值的呼叫不重播；一直變化的車體 5 秒、錄不起來的 10 秒不錄製；行駛中且沒有光影包時不錄製。rtm.cfg `Render/vehicleRenderReplay`（預設開），`-Drtm.perf.trainreplay=false` 關閉。只在渲染執行緒。 |
 
 ## train（common）
 
@@ -874,8 +882,8 @@ fixRTM 腳本執行工具 `FIXScriptUtil`，拆成兩個檔案組成同一個多
 
 | 檔案 | 行數 | 內容與功用 |
 |---|---|---|
-| `FIXScriptUtilBase.kt` | 15 | `FIXScriptUtil` 中沒有依賴的部分：腳本檔名屬性常數 `SCRIPT_NAME_PROPERTY`，以及用來觸發類別初始化的空函式 `loadFIXScriptUtil`。 |
-| `FIXScriptUtilLoad.kt` | 68 | `FIXScriptUtil` 的另一半：依 `MainConfig.scriptingMode` 延遲選定腳本執行環境（Sai 快取、Nashorn 或 RTM 原生），以及 `getScriptAndDoScript`：讀取追加包腳本與其相依腳本，命中快取就重用引擎，否則編譯、執行並快取。延遲初始化讓沒選用的 Sai 環境與快取不會被建立。 |
+| `FIXScriptUtilBase.kt` | 16 | `FIXScriptUtil` 中沒有依賴的部分：腳本檔名屬性常數 `SCRIPT_NAME_PROPERTY`，以及用來觸發類別初始化的空函式 `loadFIXScriptUtil`。 |
+| `FIXScriptUtilLoad.kt` | 77 | `FIXScriptUtil` 的另一半：依 `MainConfig.scriptingMode` 延遲選定腳本執行環境（Sai 快取、Nashorn 或 RTM 原生），以及 `getScriptAndDoScript`：讀取追加包腳本與其相依腳本，命中快取就重用引擎，否則編譯、執行並快取。延遲初始化讓沒選用的 Sai 環境與快取不會被建立。 |
 
 ## fixrtm/utils（common，Kotlin）
 
@@ -883,7 +891,7 @@ Forge 1.12 工具類別的替身，供 fixRTM 的當機報告使用。
 
 | 檔案 | 行數 | 內容與功用 |
 |---|---|---|
-| `ICrashCallable.kt` | 16 | Forge 1.12 `ICrashCallable` 的替身：fixRTM 的 `crashCallable` 由 `CrashReportMixin` 以「標籤: call()」的形式加入當機報告的 System Details。 |
+| `ICrashCallable.kt` | 17 | Forge 1.12 `ICrashCallable` 的替身：fixRTM 的 `crashCallable` 由 `CrashReportMixin` 以「標籤: call()」的形式加入當機報告的 System Details。 |
 | `TextTable.kt` | 93 | Forge 1.12 `TextTable`（LGPL 2.1）中 fixRTM 當機報告用到的子集，產生相同的文字表格。 |
 
 ## client（fabric）
@@ -943,7 +951,7 @@ Fabric 版的模組進入點。
 | 檔案 | 行數 | 內容與功用 |
 |---|---|---|
 | `FabricPlatformEvents.java` | 59 | 從 Fabric API 事件觸發 common 的伺服器／共通平台掛點（事件與時機同 1.20.4 版，RTM 監聽者依註冊順序執行）。 |
-| `RtmPlatformImpl.java` | 79 | `RtmPlatform` 的 Fabric 實作，直接呼叫對應的 Fabric API。 |
+| `RtmPlatformImpl.java` | 83 | `RtmPlatform` 的 Fabric 實作，直接呼叫對應的 Fabric API。 |
 
 ## forge（forge）
 
@@ -990,7 +998,7 @@ Forge 版的模組進入點與 Forge 專用的膠合程式。
 | `MultiPlayerGameModeMixin.java` | 36 | 目標 `MultiPlayerGameMode#destroyBlock`：與 Fabric 版相同，客戶端預測破壞時 NGT／RTM 方塊改呼叫 `removedByPlayer(..., false)`，取代 Forge 的 `BlockState#onDestroyedByPlayer`。 |
 | `ScreenInvoker.java` | 16 | 目標 `Screen#removeWidget`：供 Forge 版 `RtmClientPlatformImpl` 實作 `Screens#getButtons` 的元件移除；`addRenderableWidget` 因註解處理器無法對應泛型方法，另在 `RtmClientPlatformImpl` 處理。 |
 | `ServerEntityCallbacksMixin.java` | 31 | 目標 `ServerLevel$EntityCallbacks`：在 Fabric API 的相同位置觸發 `ServerEntityEvents`（`onTrackingStart` 結尾為 ENTITY_LOAD、`onTrackingEnd` 開頭為 ENTITY_UNLOAD）；Forge 的 `EntityJoinLevelEvent` 太早，實體還不在世界中。 |
-| `ServerGamePacketListenerInteractMixin.java` | 29 | Fabric 同名 mixin 的 Forge 47 版：目標 `handleInteract` 中的 `ServerPlayer#canReach(entity, 3.0)`（實體箱加 pick 半徑、距離 entity reach＋3），不通過時以相同的箱子與距離交給 `VehicleInteractReach#withinLagged`。 |
+| `ServerGamePacketListenerInteractMixin.java` | 49 | Fabric 同名 mixin 的 Forge 版：目標 `handleInteract` 中的 `ServerPlayer#canReach(entity, 3.0)`（Forge 47.3）與 `canReachRaw(entity, 3.0)`（47.4），各一個處理器、都是 `require = 0`，只有執行中的 Forge 有的那一個生效（0.3.0／0.3.1 必須找到 canReach，在 47.4 上無法啟動）；不通過時以相同的箱子（實體箱加 pick 半徑）與距離交給 `VehicleInteractReach#withinLagged`。 |
 | `ServerPlayerGameModeMixin.java` | 39 | 目標 `ServerPlayerGameMode#removeBlock` 中的 `onDestroyedByPlayer`：NGT／RTM 方塊改呼叫自己的 `removedByPlayer`，willHarvest＝非創造且工具正確（與 Fabric 版相同），其他方塊照 Forge 原本的呼叫。 |
 | `WalkNodeEvaluatorMixin.java` | 43 | 目標 `WalkNodeEvaluator#getBlockPathTypeRaw`／`checkNeighbourBlocks`：Forge 版的 `RtmPlatform#registerDynamicPathNodeType`（比照 Fabric API 的 `LandPathNodeMakerMixin`，優先度 999），讀到方塊狀態後若該方塊的提供者回傳非 null 的尋路類型就採用，讓生物尋路正確看待 RTM 方塊。 |
 
@@ -1011,7 +1019,7 @@ Forge 版的模組進入點與 Forge 專用的膠合程式。
 | 檔案 | 行數 | 內容與功用 |
 |---|---|---|
 | `ForgePlatformEvents.java` | 74 | 從最接近的 Forge 事件觸發 common 的伺服器／共通平台掛點：玩家加入（`PlayerLoggedInEvent`）、伺服器區塊載入／卸載（`ChunkEvent`）、右鍵方塊（`PlayerInteractEvent.RightClickBlock`，非 PASS 結果即取消）、破壞方塊前（`BlockEvent.BreakEvent`）。`ServerEntityEvents` 與資料包重新載入事件則由 mixin 在 Fabric 的位置觸發。 |
-| `RtmPlatformImpl.java` | 116 | `RtmPlatform` 的 Forge 實作，結果與 Fabric 版相同。 |
+| `RtmPlatformImpl.java` | 120 | `RtmPlatform` 的 Forge 實作，結果與 Fabric 版相同。 |
 
 # 第二部分：開發用類別（`common/src/dev`，不放進正式 jar）
 
@@ -1048,17 +1056,18 @@ Forge 版的模組進入點與 Forge 專用的膠合程式。
 | `GapsClientSelfTest.java` | 412 | 開發用自我測試：驗證 `RenderUtil` 自訂光源（夜間車內燈）、MCTE 迷你模型穿戴（盔甲欄規則、殭屍與玩家身上的繪製）與 MCTE 用法提示等客戶端缺口已補齊。 |
 | `GuideSelfTest.java` | 605 | 開發用自我測試：驗證 Patchouli 指南書每位玩家只拿到一次、合成配方、轉爐／攪煉爐多方塊在四個方向都通過檢查、各語系每一頁都能開啟；沒裝 Patchouli 時則確認沒有書、沒有配方也沒有錯誤。 |
 | `GuiPortSelfTestSteps.java` | 345 | `GuiRenderSelfTest` 的一組步驟：驗證 RTM 工作台與軌道工作台、NGTLib 配方在原版合成格中的表現、油漆工具、裝飾方塊編輯器、截圖相機與保護鑰匙等 GUI。 |
-| `GuiRenderSelfTest.java` | 1285 | 開發用自我測試：以玩家操作的方式（互動、按鍵、模擬點擊與輸入）開啟各種 1.12 GUI（模型選擇、軌道標記、號誌轉換器、看板編輯、貨車物品欄、行車控制面板、KaizPatchX 設定畫面（含 Render 類別五列與最後一列 fixRTM `scriptingMode`）等），截圖並確認每個操作在伺服器端產生正確效果。 |
+| `GuiRenderSelfTest.java` | 1316 | 開發用自我測試：以玩家操作的方式（互動、按鍵、模擬點擊與輸入）開啟各種 1.12 GUI（模型選擇、軌道標記、號誌轉換器、看板編輯、貨車物品欄、行車控制面板、KaizPatchX 設定畫面（含 Render 類別九列與最後一列 fixRTM `scriptingMode`）等），截圖並確認每個操作在伺服器端產生正確效果。 |
 | `LegacyVertexCheck.java` | 68 | 開發用檢查（隨 clienttest 執行）：以 20000 個隨機與邊界值（顏色 0／255 與超出範圍、超過 ±1 的法線、負光照）比較 `LegacyVertexSink` 與元素鏈寫出的 NEW_ENTITY 位元組（兩者都不寫的 padding 略過），輸出 `[vertexcheck] PASS / FAIL`。 |
 | `ListMergeSelfTest.java` | 277 | 開發用自我測試：驗證顯示清單合併／精簡清單（`RenderPerf#merge` / `compactlists`）開與關時，在各種平移、旋轉、縮放與狀態變化下畫出的畫面完全相同。 |
 | `MacSwingSelfTest.java` | 425 | 開發用自我測試：驗證顏色選擇器、DataMap 編輯器與看板字型清單這些 Swing 視窗，在同程序模式與強制使用 macOS 輔助程序模式下都能把值正確送回遊戲與伺服器，且輔助程序會正常結束、啟動失敗時會退回。 |
 | `MediaRenderSelfTest.java` | 762 | 開發用自我測試：驗證內建媒體機器（圖片螢幕、電子看板等）與 `NGTRenderer` 的地圖、桌面、網址圖片繪製，讀回的貼圖與 1.12 會上傳的影像一致，並檢查 MSIMS。 |
+| `MiniRenderSelfTest.java` | 410 | 開發用自我測試（`-PrtmMinirendertest`，只用內建模型）：把 4×4×4 場景（鐵軌、3color 號誌、電線桿、日光燈、轉轍器、玻璃／金塊／樓梯）做成 0.25 與 1.0 的 MCTE 縮小方塊，放置、展示框、掉落物、雙手、頭／胸穿戴與物品欄截圖；檢查無 NBT 石頭的位置、y 0 以下暗處的光照、縮小方塊內方塊實體的 level 是假世界視圖、鐵軌核心的光照來自假世界。1.12 對照為 AppleExtended 環境的同場景 harness。 |
 | `ModelRenderSelfTest.java` | 427 | 開發用自我測試：驗證內建的 Java 類別模型、NGTO / NGTZ 模型列車、NGTO Builder 物件、BigChest 貨櫃、交叉座椅與缺失模型都能正確繪製。 |
 | `MpSelfTestClient.java` | 757 | 開發用自我測試：以真正的第二個客戶端（區域網路或專用伺服器）驗證多人連線，包括模型清單同步、模型選擇 GUI、標記建軌、放置列車等玩家操作的結果在各客戶端一致。 |
 | `OrnamentRenderSelfTest.java` | 358 | 開發用自我測試：驗證各種裝飾物（電線桿、管線、鷹架與電扶梯、植物、日光燈、標誌、旗子、看板、追加包電線桿、鐵架、旋轉電線桿、油漆）的客戶端模型與繪製器正確。 |
 | `PackManagerSelfTest.java` | 752 | 開發用自我測試：驗證追加包管理器在執行中切換載入模式、啟用／停用／刪除／改名／還原追加包，以及重複套用時沒有資源洩漏。 |
 | `PickSpeedSelfTest.java` | 631 | 開發用自我測試（`-PrtmPickspeedtest -PrtmWorld=<rtmtest 副本>`）：一節 223 在長直線軌道上以 50／100／200 km/h 行駛，每 tick 對 partial tick 0..1 比較轉向架、座位／地板與車體的箱子和該幀描繪的位置，從眼睛對畫出箱子內 27 個點射線，分別以原本的箱子與 `VehiclePick` 點選，並實際呼叫 `GameRenderer#pick`；接著驗證伺服器端 `VehicleInteractReach`：站在 200 km/h 的車上點遠端座位仍被拒絕，站在軌道旁、列車以 100／200 km/h 經過時點擊車體／轉向架／座位會被接受（關閉時被拒），超出容許範圍者仍被拒絕。 |
-| `RailRenderSelfTest.java` | 455 | 開發用自我測試（`-PrtmRailtest`）：以玩家方式（放標記、啟動起點標記）鋪設直線、曲線與道岔軌道，截圖確認繪製正確；並在同一 session 內以 `RailScriptThrottle.enabled` 開關比較遠處軌道腳本的重播：遠景重播與每幀執行 0 px、鏡頭剛移動後的重播、遠處與近處分岐器轉換時畫面每一幀都跟上。 |
+| `RailRenderSelfTest.java` | 492 | 開發用自我測試（`-PrtmRailtest`）：以玩家方式（放標記、啟動起點標記）鋪設直線、曲線與道岔軌道，截圖確認繪製正確；並在同一 session 內以 `RailScriptThrottle.enabled` 開關比較遠處軌道腳本的重播：遠景重播與每幀執行 0 px、鏡頭剛移動後的重播、遠處與近處分岐器轉換時畫面每一幀都跟上。2026-12-01：近距離重播（`nearRailScriptReplay`）與每幀執行的截圖比較。 |
 | `RecipeViewSelfTest.java` | 349 | 開發用自我測試：驗證 JEI、REI 外掛註冊的配方與用途查詢、檢視頁面與工作台畫面正確，並確認兩者都沒裝時 RTM 照樣運作。 |
 | `RenderGapsSelfTest.java` | 354 | 開發用自我測試：驗證三個繪製缺口：1.12 粒子名稱可透過 `MCWrapperClient` 產生、追加包腳本可呼叫 `PartsRenderer#renderItem`、放在箱子／旗幟／告示牌上的號誌會畫出底下原本的方塊實體。 |
 | `RetrackSelfTest.java` | 496 | 開發用自我測試：驗證列車離開玩家追蹤範圍再回來後，模型不會在預設 223 與選定模型之間閃爍，也不會留下「幽靈列車」。 |
@@ -1077,7 +1086,7 @@ Forge 版的模組進入點與 Forge 專用的膠合程式。
 
 | 檔案 | 行數 | 內容與功用 |
 |---|---|---|
-| `HighPolyBench.java` | 411 | 高面數列車繪製效能測試：鋪設多條平行軌道並放上指定模型的列車，在各視點、各繪製模式下記錄畫面時間、RTM 的 CPU／GPU 時間與舊版繪製呼叫次數，輸出 CSV 與每種模式的截圖。 |
+| `HighPolyBench.java` | 422 | 高面數列車繪製效能測試：鋪設多條平行軌道並放上指定模型的列車，在各視點、各繪製模式下記錄畫面時間、RTM 的 CPU／GPU 時間與舊版繪製呼叫次數，輸出 CSV 與每種模式的截圖。預設視距與模擬距離 32（使用者 2026-12-01，`-Drtm.hpbench.sd`）；大量列車的量測（錄製重播、C1）也用它。 |
 | `LoadBench.java` | 250 | 模型包載入效能測試：記錄 JSON 註冊與模型建構完成的時間、各執行緒的 CPU 時間、第一次出現標題畫面的時間，以及載入完成後常駐的堆積記憶體量。 |
 | `SoundProbe.java` | 201 | 音效一致性量測：對最近的 RTM 機器方塊實體以正常 RTM 路徑播放指定音效，把聆聽者沿 X 軸移到各距離，記錄 OpenAL 實際套用的增益，用來與 1.12.2 的同一量測比對音量衰減。 |
 
@@ -1087,13 +1096,17 @@ Forge 版的模組進入點與 Forge 專用的膠合程式。
 
 | 檔案 | 行數 | 內容與功用 |
 |---|---|---|
-| `EntityRenderSelfTest.java` | 265 | 開發用自我測試主程式：依序執行載具、移動機械、貨物、槍械、流體、NPC 各分區，以玩家方式從物品生成實體、操作並截圖，驗證實體移植的行為與繪製。 |
+| `BuilderToolDriver.java` | 360 | 開發用：像玩家一樣操作建造類追加包（SuperRailBuilder3、SuperRailBuilderX、NGTO Builder 1／2）的腳本工具：從物品放置工具車並右鍵成為主機，之後以模擬的 LWJGL2 鍵盤／滑鼠（`Keyboard.setSimulatedKey`、`Mouse.setSimulatedButton`）與 `EntityRenderSelfTest` 的鏡頭對準世界上的點操作；步驟加入共用的步驟清單。 |
+| `EntityRenderSelfTest.java` | 280 | 開發用自我測試主程式：依序執行載具、移動機械、貨物、槍械、流體、NPC 各分區，以玩家方式從物品生成實體、操作並截圖，驗證實體移植的行為與繪製。2026-12-01 起含建造類追加包的段落 srb3／srbx／ngto（`BuilderToolDriver`）。 |
 | `EntityTestCargo.java` | 181 | 實體測試「貨物」分區：驗證 koki100 貨車透過物品欄裝載貨櫃、貨櫃物品欄（含超過 64 的堆疊）、單獨的貨櫃與連結礦車的固定器。 |
 | `EntityTestFirearm.java` | 233 | 實體測試「槍械」分區：驗證手槍射穿玻璃、生存模式的射擊與裝填規則、狙擊鏡與夜視鏡覆蓋層、子彈繪製，以及火砲的放置、裝填、射擊與乘坐 HUD。 |
 | `EntityTestFluid.java` | 100 | 實體測試「流體」分區：驗證從液體桶倒出鋼水、用桶子撈熱生鐵、放置並點燃焦炭。 |
 | `EntityTestMovingMachine.java` | 201 | 實體測試「移動機械」分區：驗證兩個移動機械方塊以撬棍配對、透過 GUI 設定範圍、紅石啟動後方塊以實體移動並在終點放回，以及載具產生器把方塊變成 NGTO 車輛。 |
+| `EntityTestNgtoBuilder.java` | 377 | `-PrtmEntitytest` 的 `ngto` 段落（需要 NGTOBuilder2.3.1 或 NGTO Builder_v1.12，沒有則略過）：手持 NGTO 的ライン設置、プロップ設置（放置後的朝向與旋轉）、プロップ配列、草木／積雪ブラシ、ワイヤー設置、計測、地面設置、山脈生成（都含 Ctrl+Z），ビーム／架線設置只測啟動與選點；v1 的 Liner（MCTE 腳本 API）、Prop、Wire、Measure。檢查伺服器腳本放置與移除的方塊數、電線數。 |
 | `EntityTestNPC.java` | 271 | 實體測試「NPC」分區：驗證從 `item_motorman` 生成各種模型與職業的 NPC、手持物品與盔甲、NPC 與店員 GUI，以及讓司機 NPC 依號誌 AI 與巨集駕駛列車。 |
-| `EntityTestVehicle.java` | 350 | 實體測試「載具」分區：驗證汽車、船、飛機、手推車（原版鐵軌）、升降機從 `ItemVehicle` 生成後，能以玩家的移動鍵乘坐與駕駛。 |
+| `EntityTestSrb3.java` | 146 | `-PrtmEntitytest` 的 `srb3` 段落（需要 SuperRailBuilder3_v1.5，沒有則略過）：直線（兩點＋Enter）、經過中點的曲線、從既有軌道端點延伸、Ctrl＋右鍵分割、從選取的軌道做分岐、Delete 刪除、Q 結束。 |
+| `EntityTestSrbx.java` | 236 | `-PrtmEntitytest` 的 `srbx` 段落（需要 SuperRailBuilderX，沒有則略過）：在 RTMR 的 AppleExtended 路徑上手持軌道操作レール生成A／B、複線コピー、線路分割、レール移動、カント整形、分岐生成、組ホーム、渡り線生成與 Tab 工具輪（都含 Ctrl+Z）；檢查每個請求寫回工具 DataMap 的 `...Result` 與世界上的軌道。 |
+| `EntityTestVehicle.java` | 379 | 實體測試「載具」分區：驗證汽車、船、飛機、手推車（原版鐵軌）、升降機從 `ItemVehicle` 生成後，能以玩家的移動鍵乘坐與駕駛。 |
 
 ## command（common/src/dev）
 
@@ -1141,8 +1154,8 @@ Forge 版的模組進入點與 Forge 專用的膠合程式。
 
 | 檔案 | 行數 | 內容與功用 |
 |---|---|---|
-| `ScriptGapsSelfTest.java` | 336 | 開發用自我測試（traintest 經 `ScriptSelfTest.runClient` 執行）：2026-11-30 補上的 1.12 腳本 API 缺口——`getTileData`（腳本寫入、存檔、更新標籤、讀回、原版方塊實體、1.12 世界轉換保留 ForgeData）、以已安裝的 SuperRailBuilderX 自己的 `SRBXRoadbedOwnership.js` 在 traintest 的實際軌道上做 transfer／release／promotion（之後把世界還原）、`glGetBoolean(int, ByteBuffer)`、LWJGL2 `GL13`、`Block.getStateId`、`ITileEntityProvider`、`TextureUtil`／`DynamicTexture`／`TextureManager`（並從 GL 讀回上傳的像素）、同一毫秒的編成 ID 不重複，以及 E259 的 render／sound 腳本走 1.12 分支（`-Drtm.traintest.model=E259-1` 時）。JS 案例同時在 sai 比對。需要的包沒裝時記 `[selftest] INFO`。 |
-| `ScriptSelfTest.java` | 229 | 開發用自我測試：透過實際的腳本執行路徑驗證舊類別別名與舊成員名稱都能正確解析；同樣的案例（另加幾個執行環境相關的：Java 字串／數字是 JS 原始值、mozilla_compat `importPackage`／`importClass`、`Java.from`／`Java.to`）也在 sai 執行環境（`cache-with-sai`）跑一次，結果文字須與 Nashorn 相同（`[selftest] SAI OK`）。 |
+| `ScriptGapsSelfTest.java` | 472 | 開發用自我測試（traintest 經 `ScriptSelfTest.runClient` 執行）：2026-11-30 補上的 1.12 腳本 API 缺口——`getTileData`（腳本寫入、存檔、更新標籤、讀回、原版方塊實體、1.12 世界轉換保留 ForgeData）、以已安裝的 SuperRailBuilderX 自己的 `SRBXRoadbedOwnership.js` 在 traintest 的實際軌道上做 transfer／release／promotion（之後把世界還原）、`glGetBoolean(int, ByteBuffer)`、LWJGL2 `GL13`、`Block.getStateId`、`ITileEntityProvider`、`TextureUtil`／`DynamicTexture`／`TextureManager`（並從 GL 讀回上傳的像素）、同一毫秒的編成 ID 不重複，以及 E259 的 render／sound 腳本走 1.12 分支（`-Drtm.traintest.model=E259-1` 時）。JS 案例同時在 sai 比對。需要的包沒裝時記 `[selftest] INFO`。 |
+| `ScriptSelfTest.java` | 227 | 開發用自我測試：透過實際的腳本執行路徑驗證舊類別別名與舊成員名稱都能正確解析；同樣的案例（另加幾個執行環境相關的：Java 字串／數字是 JS 原始值、mozilla_compat `importPackage`／`importClass`、`Java.from`／`Java.to`）也在 sai 執行環境（`cache-with-sai`）跑一次，結果文字須與 Nashorn 相同（`[selftest] SAI OK`）。 |
 
 ## compat/world/convert（common/src/dev）
 
@@ -1150,8 +1163,8 @@ Forge 版的模組進入點與 Forge 專用的膠合程式。
 
 | 檔案 | 行數 | 內容與功用 |
 |---|---|---|
-| `FlatteningConversionSelfTest.java` | 103 | 開發用自我測試：驗證世界轉換器寫出扁平化後的新物品 ID（不需要磁碟上的世界）。 |
-| `LegacyModContentSelfTest.java` | 130 | 開發用自我測試：對原始世界掃描出的所有其他模組內容套用 `LegacyModContent`，驗證每個 UpToDate 方塊都對應到非空氣方塊、每個物品都有對應物品、對照表只含 UpToDate（其他模組全部是佔位物），並輸出對照結果表。 |
+| `FlatteningConversionSelfTest.java` | 111 | 開發用自我測試：驗證世界轉換器寫出扁平化後的新物品 ID（不需要磁碟上的世界）。 |
+| `LegacyModContentSelfTest.java` | 146 | 開發用自我測試：對原始世界掃描出的所有其他模組內容套用 `LegacyModContent`，驗證每個 UpToDate 方塊都對應到非空氣方塊、每個物品都有對應物品、對照表只含 UpToDate（其他模組全部是佔位物），並輸出對照結果表。 |
 | `LegacyRestoreSelfTest.java` | 420 | 開發用自我測試（分兩次執行）：驗證區塊載入時自動還原（Eki 內建與資料包規則）、未符合條件者不動、設定檔規則與 `/rtm legacy reload`、同名選項、`scan` 與 `restore`（含備份與未載入區塊）以及 Tab 補完。 |
 | `SrbxRoadbedSelfTest.java` | 190 | 開發用自我測試（專用伺服器，`-PrtmServerArgs="-Drtm.srbxroadbedtest=true"`，執行目錄放一份含 `SRBXRoadbedOwnership_0.dat` 的 1.7.10 KaizPatchX 世界副本）：載入每筆紀錄的區塊，讓 `LegacySrbxRoadbed` 搬移後逐筆比對轉換後 TE 的 ForgeData 與 .dat，再以已安裝 SRBX 自己的 `SRBXRoadbedOwnership.js` 讀升格鏈與借用紀錄；存檔停止。跑第二次確認讀回且不重複搬移。 |
 | `WorldConversionFullTest.java` | 297 | 開發用自我測試：在複製的舊世界中透過正常區塊載入轉換所有維度的每一個區塊，比對佔位方塊數與儲存區的記錄，輸出轉換總計、各模組佔位物數量與耗時。 |
@@ -1165,9 +1178,9 @@ Forge 版的模組進入點與 Forge 專用的膠合程式。
 |---|---|---|
 | `DevExitGuard.java` | 61 | Architectury 開發轉換器會留下兩個非 daemon 執行緒池，導致遊戲停止後 JVM 不結束、gradle 執行與等待它的自我測試卡住；這裡在啟動模組的執行緒與所有伺服器執行緒結束後強制結束 JVM。 |
 | `DevServerChain.java` | 227 | `SelfTestChain` 的專用伺服器端：每個步驟在同一個 JVM 中重新啟動一次專用伺服器，搭配開發用 Mixin 避免模組重複載入，並為各步驟準備對應的測試世界。 |
-| `DevSites.java` | 225 | 開發用：每個 `DevHooks.site` 名稱對應的測試／量測工具登錄，內容是搬出前原本寫在該處的程式；另含分析用的 `-Drtm.devstop.seconds`（伺服器開始 tick 後 N 秒自行停止並每分鐘記錄 tick 時間，`-Drtm.devstop.join` 在玩家加入 40 tick 後執行指令）、`-PrtmJoin` 的客戶端斷線即關閉、clienttest 時的 `LegacyVertexCheck` 與 `-PrtmDepthinfo`。 |
+| `DevSites.java` | 235 | 開發用：每個 `DevHooks.site` 名稱對應的測試／量測工具登錄，內容是搬出前原本寫在該處的程式；另含分析用的 `-Drtm.devstop.seconds`（伺服器開始 tick 後 N 秒自行停止並每分鐘記錄 tick 時間，`-Drtm.devstop.join` 在玩家加入 40 tick 後執行指令）、`-PrtmJoin` 的客戶端斷線即關閉、clienttest 時的 `LegacyVertexCheck` 與 `-PrtmDepthinfo`。 |
 | `SelfTestChain.java` | 272 | 自我測試串接執行器：設定 `-Drtm.chain=a,b,c`（`-PrtmAll` 或同時指定多個測試）時，在一次遊戲啟動中依序執行多個測試驅動程式，每個結束後移除其監聽器再開始下一個；未設定時各測試照原本方式註冊。 |
-| `SelfTestChainClient.java` | 168 | `SelfTestChain` 的客戶端部分：等待標題畫面後依序註冊每個測試、載入其測試世界，測試結束時離開世界、還原選項並繼續下一個，最後一個結束後關閉遊戲。 |
+| `SelfTestChainClient.java` | 180 | `SelfTestChain` 的客戶端部分：等待標題畫面後依序註冊每個測試、載入其測試世界，測試結束時離開世界、還原選項並繼續下一個，最後一個結束後關閉遊戲。 |
 
 ## entitytest（common/src/dev）
 
@@ -1236,5 +1249,5 @@ MCTE 世界生成的開發用自動測試。
 
 | 檔案 | 行數 | 內容與功用 |
 |---|---|---|
-| `BenchProf.java` | 129 | 開發用：在 `RenderBench` 選定的區間（一個基準模式的記錄期間或視點的 settle 階段）彙整 `RenderProfiler` 的數字（SUB 區段時間、各方塊實體類別的時間／次數／最遠距離、腳本呼叫、draw 與 callList 次數、實際 GL draw 呼叫數與 instanced 備援的統計、fast draw、合併 draw 與各種 flush 原因、`RailSampleMemo` 的取樣數），取代 RenderProfiler 自己每 2000 幀的記錄（以反射讀取計數器）；`census` 列出視距內已載入區塊中各 RTM 方塊實體類別的數量與距離分布。 |
+| `BenchProf.java` | 135 | 開發用：在 `RenderBench` 選定的區間（一個基準模式的記錄期間或視點的 settle 階段）彙整 `RenderProfiler` 的數字（SUB 區段時間、各方塊實體類別的時間／次數／最遠距離、腳本呼叫、draw 與 callList 次數、實際 GL draw 呼叫數與 instanced 備援的統計、fast draw、合併 draw 與各種 flush 原因、`RailSampleMemo` 的取樣數），取代 RenderProfiler 自己每 2000 幀的記錄（以反射讀取計數器）；`census` 列出視距內已載入區塊中各 RTM 方塊實體類別的數量與距離分布。 |
 | `RenderBench.java` | 558 | 開發用繪製基準（`-Drtm.bench=true`；`./gradlew runClient -PrtmBench -PrtmWorld=<存檔>`）：與 1.12.2 AppleExtended 對照的 1.20 半邊，兩邊讀同一份視點檔、寫同樣的 CSV 欄位。固定設定（視窗大小、視距、關 vsync 與幀率上限、正午晴天、不生成生物…）並切到旁觀模式，每個視點傳送並固定視角、可用列車物品生成列車、等區塊與區段佇列清空，記錄 `rtm.bench.seconds` 秒的幀間時間；先跑一輪暖機並截圖。`rtm.bench.modes` 可在同一 session 輪流切換 `RenderPerf#applyMode` 的模式做 A/B（`rtm.bench.rounds` 輪、每模式截圖、`rtm.bench.metrics` 錄原版 F3+L 量測），`rtm.bench.mode=prepare` 只做一輪 settle 後存檔結束。 |

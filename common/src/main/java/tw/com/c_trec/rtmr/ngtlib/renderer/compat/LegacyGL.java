@@ -137,7 +137,7 @@ public final class LegacyGL {
         // that draws with a program it binds itself)
         // port (perf, RenderPerf.iriscarry): the Iris program the previous block entity section left applied stays in
         // use for the next one when nothing but RTM ran in between (any other GL call ends the carry, onExternalGl)
-        if (irisCarry && !(crossBatch && beginDepth == 1 && blockEntityPass)) endIrisCarry();
+        if (irisCarry && !(crossBatch && beginDepth == 1 && carryPass())) endIrisCarry();
         if (!irisCarry) irisInSection = false;
         appliedInSection = false;
         if (!keepFastInputs()) fastShader = null;
@@ -213,7 +213,7 @@ public final class LegacyGL {
     private static boolean irisCarry;
 
     private static boolean irisCanCarry() {
-        return RenderPerf.iriscarry && blockEntityPass && blockEntityPassIris && irisApplied != null && irisInSection
+        return RenderPerf.iriscarry && carryPass() && carryPassIris() && irisApplied != null && irisInSection
                 && recording == null && !selectMode && IrisCompat.lastApplied() == irisApplied;
     }
 
@@ -239,8 +239,42 @@ public final class LegacyGL {
 
     /** pending opaque draws may stay pending past a block entity section end */
     private static boolean canCarry() {
-        return RenderPerf.crossbatch && RenderPerf.batch && RenderPerf.fastdraw && blockEntityPass && !blockEntityPassIris
+        return RenderPerf.crossbatch && RenderPerf.batch && RenderPerf.fastdraw && carryPass() && !carryPassIris()
                 && recording == null && !selectMode && batchSuppress == 0;
+    }
+
+    /**
+     * port (perf, user decision 2026-12-01, C1): inside the level's entity loop (profiler "entities" to its end) the
+     * vehicle sections of RTM (RenderVehicleBase, begin(pose, true)) carry like block entity sections: the Iris program
+     * (iriscarry) or the opaque pending batch (crossbatch) stays for the next vehicle; any other GL call ends it as in
+     * the block entity pass (RenderPerf.vehiclecarry)
+     */
+    private static boolean entityPass, entityPassIris;
+
+    /** inside a pass whose sections may carry (block entity loop or entity loop) */
+    private static boolean carryPass() {
+        return blockEntityPass || entityPass;
+    }
+
+    /** the carrying pass draws through an Iris shader pack */
+    private static boolean carryPassIris() {
+        return blockEntityPass ? blockEntityPassIris : entityPassIris;
+    }
+
+    /** LevelRenderer#renderLevel: the entity loop starts (profiler "entities") */
+    public static void beginEntityPass() {
+        if (irisCarry) endIrisCarry();
+        flushBatch(6);
+        entityPass = RenderPerf.vehiclecarry;
+        entityPassIris = IrisCompat.loaded() && IrisCompat.isShaderPackInUse();
+    }
+
+    /** LevelRenderer#renderLevel: the entity loop is over (before its endLastBatch, and renderLevel's end) */
+    public static void endEntityPass() {
+        if (!entityPass) return;
+        if (irisCarry) endIrisCarry();
+        entityPass = false;
+        flushBatch(6);
     }
 
     /** LevelRenderer#renderLevel: the block entity loop starts (profiler "blockentities") */
@@ -493,6 +527,30 @@ public final class LegacyGL {
 
         /** port (perf, LegacyDrawRecorder): every field equal to {@code o}'s (floats bit for bit) */
         boolean same(State o) {
+            return this.sameExceptEye(o) && this.eyeSame(o);
+        }
+
+        /**
+         * port (perf, vehicle render replay): the camera-dependent fields - lightmap texgen planes and point light
+         * positions, stored in eye space - equal to {@code o}'s
+         */
+        boolean eyeSame(State o) {
+            return lightGenS.equals(o.lightGenS) && lightGenT.equals(o.lightGenT) && java.util.Arrays.equals(pointPos, o.pointPos);
+        }
+
+        /** {@link #set} keeping this state's camera-dependent fields (see {@link #eyeSame}) */
+        void setExceptEye(State o) {
+            float sx = lightGenS.x, sy = lightGenS.y, sz = lightGenS.z, sw = lightGenS.w;
+            float tx = lightGenT.x, ty = lightGenT.y, tz = lightGenT.z, tw = lightGenT.w;
+            float[] pp = pointPos.clone();
+            this.set(o);
+            lightGenS.set(sx, sy, sz, sw);
+            lightGenT.set(tx, ty, tz, tw);
+            System.arraycopy(pp, 0, pointPos, 0, 12);
+        }
+
+        /** {@link #same} except the camera-dependent fields (see {@link #eyeSame}) */
+        boolean sameExceptEye(State o) {
             return fe(r, o.r) && fe(g, o.g) && fe(b, o.b) && fe(a, o.a)
                     && texture2D == o.texture2D && lighting == o.lighting && fog == o.fog && blend == o.blend && blendSrc == o.blendSrc
                     && blendDst == o.blendDst && cull == o.cull && alphaTest == o.alphaTest && fe(alphaRef, o.alphaRef)
@@ -501,10 +559,10 @@ public final class LegacyGL {
                     && polygonOffset == o.polygonOffset && fe(offsetFactor, o.offsetFactor) && fe(offsetUnits, o.offsetUnits)
                     && colorR == o.colorR && colorG == o.colorG && colorB == o.colorB && colorA == o.colorA
                     && lightU == o.lightU && lightV == o.lightV && lightmapTex == o.lightmapTex && texture == o.texture
-                    && lightGen == o.lightGen && lightGenS.equals(o.lightGenS) && lightGenT.equals(o.lightGenT)
+                    && lightGen == o.lightGen
                     && lightTableCount == o.lightTableCount && java.util.Arrays.equals(lightTableU, o.lightTableU)
                     && java.util.Arrays.equals(lightTableV, o.lightTableV) && light0 == o.light0 && light1 == o.light1
-                    && pointLights == o.pointLights && java.util.Arrays.equals(pointPos, o.pointPos)
+                    && pointLights == o.pointLights
                     && java.util.Arrays.equals(pointSpec, o.pointSpec) && fe(nx, o.nx) && fe(ny, o.ny) && fe(nz, o.nz);
         }
 
@@ -1116,6 +1174,8 @@ public final class LegacyGL {
         if (recording != null && recordingId == id) return; // self call while compiling
         Variant v = list.merged != null ? list.merged : list.plain; // a list has one of the two
         if (v == null) return;
+        // port (perf, C3): a list with nothing in it (a Parts list of a material the part does not use) does nothing
+        if (v.fallback == null && (v.compact != null ? v.compact.code.length == 0 : v.lambdas != null && v.lambdas.length == 0)) return;
         if (v.fallback != null && matrixMode != GL11.GL_MODELVIEW) {
             // merged across matrix ops that go to another stack in this call
             run(v.fallback);
@@ -1642,11 +1702,16 @@ public final class LegacyGL {
                 return null;
             }
             float[] bounds = GpuMesh.boundsOf(rendered);
-            VertexBuffer vb = new VertexBuffer(VertexBuffer.Usage.STATIC);
-            vb.bind();
-            vb.upload(rendered);
-            VertexBuffer.unbind();
-            return new StaticMesh(new GpuMesh.Vb(vb, bounds), (this.hasColor ? 8 : 0) | (this.hasLight ? 2 : 0),
+            // port (perf): in the shared arena where it fits (one vertex array, batchable), else its own vertex buffer
+            GpuMesh gm = RenderPerf.arena ? LegacyMeshArena.upload(rendered, true) : null;
+            if (gm == null) {
+                VertexBuffer vb = new VertexBuffer(VertexBuffer.Usage.STATIC);
+                vb.bind();
+                vb.upload(rendered);
+                VertexBuffer.unbind();
+                gm = new GpuMesh.Vb(vb, bounds);
+            }
+            return new StaticMesh(gm, (this.hasColor ? 8 : 0) | (this.hasLight ? 2 : 0),
                     this.hasNormal ? new float[]{this.nx, this.ny, this.nz} : null);
         }
     }
@@ -1739,11 +1804,18 @@ public final class LegacyGL {
      */
     public static void drawRaw(int glMode, int[] raw, int vertexCount, boolean hasTexture, boolean hasColor,
                                boolean hasNormals, boolean hasBrightness) {
-        if (RenderPerf.iriscache && recording == null && !selectMode && shader != null && IrisCompat.pick(state.blend) != null) {
+        // port (perf, vehicle render replay): a vehicle body call being recorded draws its immediate geometry as cached
+        // static meshes too (the record keeps them), so that it stays recordable
+        boolean capture = LegacyDrawRecorder.wantsRawMesh();
+        if ((capture || (RenderPerf.iriscache && IrisCompat.pick(state.blend) != null)) && recording == null && !selectMode && shader != null) {
             int attr = (hasTexture ? 1 : 0) | (hasColor ? 2 : 0) | (hasNormals ? 4 : 0) | (hasBrightness ? 8 : 0);
             // a mesh without normals of its own starts from the current normal (Mesh constructor)
             float nx = hasNormals ? 0.0F : state.nx, ny = hasNormals ? 0.0F : state.ny, nz = hasNormals ? 0.0F : state.nz;
-            Object c = RawMeshCache.lookup(glMode, raw, vertexCount, attr, nx, ny, nz, System.nanoTime());
+            long now = System.nanoTime();
+            Object c = RawMeshCache.lookup(glMode, raw, vertexCount, attr, nx, ny, nz, now);
+            // capture: build the static mesh at the first sight already (the second lookup returns the new entry)
+            if (capture && c == null && RawMeshCache.last != null) c = RawMeshCache.lookup(glMode, raw, vertexCount, attr, nx, ny, nz, now);
+            if (capture) LegacyDrawRecorder.keepRaw(RawMeshCache.last);
             if (c instanceof StaticMesh cached) {
                 cached.draw();
                 return;
@@ -1876,6 +1948,15 @@ public final class LegacyGL {
             return true;
         }
         normalMatrix(legacyMv, TMP_NORMAL);
+        // (C2) the texgen planes of this draw, as fastDraw computes them
+        if (state.lightGen) {
+            TMP_GEN_MAT.set(legacyMv).transpose();
+            TMP_GEN_MAT.transform(FAST_GS.set(state.lightGenS));
+            TMP_GEN_MAT.transform(FAST_GT.set(state.lightGenT));
+        } else {
+            FAST_GS.set(0.0F, 0.0F, 0.0F, 0.0F);
+            FAST_GT.set(0.0F, 0.0F, 0.0F, 0.0F);
+        }
         if (Batch.lastCross) {
             CROSS_DRAWS++;
         } else {
@@ -2056,7 +2137,7 @@ public final class LegacyGL {
         } else {
             VertexBuffer.unbind();
         }
-        recordFast(flagsV, maskV, alphaRefV, alphaFuncV);
+        recordFast(s, flagsV, maskV, alphaRefV, alphaFuncV);
 
         RenderSystem.setShaderColor(prevColor[0], prevColor[1], prevColor[2], prevColor[3]);
         if (s.polygonOffset) {
@@ -2085,6 +2166,8 @@ public final class LegacyGL {
     private static final Matrix4f IRIS_LAST_PROJ = new Matrix4f(), IRIS_LAST_TEXMAT = new Matrix4f();
     private static final float[] IRIS_LAST_COLOR = new float[4];
     private static int irisLastTex0 = -1, irisTexEpoch;
+    /** the pipeline's normal / specular texture when the program was last applied in full (IrisPbr#currentPbr) */
+    private static long irisLastPbr;
     private static com.mojang.blaze3d.platform.NativeImage whiteImage;
     private static net.minecraft.client.renderer.texture.DynamicTexture whiteTexture;
 
@@ -2147,8 +2230,10 @@ public final class LegacyGL {
         else if (s.alphaFunc == 0) ref = s.alphaRef;
         else if (s.alphaFunc == 1 || s.alphaFunc == 2) ref = s.alphaRef - 0.5F / 255.0F; // GEQUAL / EQUAL (1.0 = opaque only)
         else ref = Float.NaN;
+        // port (fix, PBR): another albedo texture may come with other normal / specular maps, which only a full apply binds
+        int fastTex0 = RenderSystem.getShaderTexture(0);
         if (irisApplied == sh && irisInSection && Float.compare(ref, irisAppliedRef) == 0
-                && IrisCompat.lastApplied() == sh) {
+                && IrisCompat.lastApplied() == sh && (fastTex0 == irisLastTex0 || IrisPbr.currentPbr() == irisLastPbr)) {
             // program, framebuffer, Iris uniforms / samplers / images still set by the last full apply() of this section:
             // only the per-draw values (ExtendedShader#apply derives ModelViewMatInverse / NormalMat from ModelViewMat)
             IRIS_FAST_DRAWS++;
@@ -2217,6 +2302,7 @@ public final class LegacyGL {
             System.arraycopy(RenderSystem.getShaderColor(), 0, IRIS_LAST_COLOR, 0, 4);
             IRIS_LAST_TEXMAT.set(RenderSystem.getTextureMatrix());
             irisLastTex0 = RenderSystem.getShaderTexture(0);
+            irisLastPbr = IrisPbr.currentPbr();
             irisTexEpoch = texEpoch;
         }
         vb.draw();
@@ -2553,7 +2639,7 @@ public final class LegacyGL {
      */
     static final class Batch {
         static int count;
-        private static final int REC = 128; // std140 LegacyDraw: mat4 + 3 x vec4 + ivec4
+        private static final int REC = 160; // std140 LegacyDraw: mat4 + 3 x vec4 + ivec4 + 2 x vec4 (texgen planes, C2)
         private static final int MAX = 4096;
 
         /** a twin program of legacy_gl (one per batch path) and the uniform values it holds */
@@ -2610,7 +2696,7 @@ public final class LegacyGL {
             float offF, offU;
             int[] tex = new int[16];
             GpuMesh[] meshes = new GpuMesh[64];
-            float[] mv = new float[16 * 64], nrm = new float[9 * 64];
+            float[] mv = new float[16 * 64], nrm = new float[9 * 64], gen = new float[8 * 64];
             int[] info = new int[6 * 64];
 
             boolean matches(State s, ShaderInstance sh, Object c, int[] units) {
@@ -2652,6 +2738,7 @@ public final class LegacyGL {
                 GpuMesh[] m = meshes; meshes = Batch.meshes; Batch.meshes = m;
                 float[] f = mv; mv = Batch.mv; Batch.mv = f;
                 f = nrm; nrm = Batch.nrm; Batch.nrm = f;
+                f = gen; gen = Batch.gen; Batch.gen = f;
                 int[] i = info; info = Batch.info; Batch.info = i;
             }
         }
@@ -2681,7 +2768,7 @@ public final class LegacyGL {
         private static final int URING = 4 << 20, CRING = 1 << 20;
         private static int uHead = URING, cHead = CRING;
         private static GpuMesh[] meshes = new GpuMesh[256];
-        private static float[] mv = new float[16 * 256], nrm = new float[9 * 256];
+        private static float[] mv = new float[16 * 256], nrm = new float[9 * 256], gen = new float[8 * 256];
         private static int[] info = new int[6 * 256]; // lightU, lightV, glMode, elements, first, count / indexCount
         private static java.nio.ByteBuffer ubuf = org.lwjgl.BufferUtils.createByteBuffer(REC * 256);
         private static java.nio.ByteBuffer cbuf = org.lwjgl.BufferUtils.createByteBuffer(20 * 256);
@@ -2830,11 +2917,13 @@ public final class LegacyGL {
                     idx = "gl_DrawIDARB";
                 }
                 vsh = replaceOnce(vsh, "uniform mat4 ModelViewMat;\n",
-                        "struct LegacyDraw { mat4 mv; vec4 n0; vec4 n1; vec4 n2; ivec4 light; };\n"
+                        "struct LegacyDraw { mat4 mv; vec4 n0; vec4 n1; vec4 n2; ivec4 light; vec4 genS; vec4 genT; };\n"
                                 + "layout(std140) uniform LegacyDraws { LegacyDraw legacyDraws[" + perCall + "]; };\n"
                                 + (t.instanced && !t.multi ? "uniform int LegacyBase;\n" : ""));
                 vsh = replaceOnce(vsh, "uniform mat3 LegacyNormalMat;\n", "");
                 vsh = replaceOnce(vsh, "uniform ivec2 LegacyLightUV;\n", "");
+                vsh = replaceOnce(vsh, "uniform vec4 LegacyGenS;\n", "");
+                vsh = replaceOnce(vsh, "uniform vec4 LegacyGenT;\n", "");
                 vsh = replaceOnce(vsh, "void main() {\n", "void main() {\n"
                         // multi draw: the window's records sorted by first vertex, light.z = end vertex of the draw
                         // (exclusive), light.w = records in the window; the draw of this vertex is the first record whose
@@ -2849,7 +2938,9 @@ public final class LegacyGL {
                         : t.instanced ? "    int legacyDrawIdx = LegacyBase + gl_InstanceID;\n" : "")
                         + "    mat4 ModelViewMat = legacyDraws[" + idx + "].mv;\n"
                         + "    mat3 LegacyNormalMat = mat3(legacyDraws[" + idx + "].n0.xyz, legacyDraws[" + idx + "].n1.xyz, legacyDraws[" + idx + "].n2.xyz);\n"
-                        + "    ivec2 LegacyLightUV = legacyDraws[" + idx + "].light.xy;\n");
+                        + "    ivec2 LegacyLightUV = legacyDraws[" + idx + "].light.xy;\n"
+                        + "    vec4 LegacyGenS = legacyDraws[" + idx + "].genS;\n"
+                        + "    vec4 LegacyGenT = legacyDraws[" + idx + "].genT;\n");
                 int vs = compile(org.lwjgl.opengl.GL20.GL_VERTEX_SHADER, vsh);
                 int fs;
                 try {
@@ -3019,11 +3110,14 @@ public final class LegacyGL {
                 mv = java.util.Arrays.copyOf(mv, mv.length * 2);
                 meshes = java.util.Arrays.copyOf(meshes, meshes.length * 2);
                 nrm = java.util.Arrays.copyOf(nrm, nrm.length * 2);
+                gen = java.util.Arrays.copyOf(gen, gen.length * 2);
                 info = java.util.Arrays.copyOf(info, info.length * 2);
             }
             meshes[n] = vb;
             TMP_MV.get(mv, n * 16);
             TMP_NORMAL.get(nrm, n * 9);
+            gen[n * 8] = FAST_GS.x; gen[n * 8 + 1] = FAST_GS.y; gen[n * 8 + 2] = FAST_GS.z; gen[n * 8 + 3] = FAST_GS.w;
+            gen[n * 8 + 4] = FAST_GT.x; gen[n * 8 + 5] = FAST_GT.y; gen[n * 8 + 6] = FAST_GT.z; gen[n * 8 + 7] = FAST_GT.w;
             int o = n * 6;
             info[o] = s.lightU;
             info[o + 1] = s.lightV;
@@ -3248,7 +3342,10 @@ public final class LegacyGL {
                 int q = i * 9;
                 u(U_NORMAL).set(TMP_B_N.set(nrm[q], nrm[q + 1], nrm[q + 2], nrm[q + 3], nrm[q + 4], nrm[q + 5], nrm[q + 6], nrm[q + 7], nrm[q + 8]));
                 u(U_LIGHTUV).set(info[i * 6], info[i * 6 + 1]);
-                for (int k = 0; k < 3; ++k) {
+                u(U_GENS).set(gen[i * 8], gen[i * 8 + 1], gen[i * 8 + 2], gen[i * 8 + 3]);
+                u(U_GENT).set(gen[i * 8 + 4], gen[i * 8 + 5], gen[i * 8 + 6], gen[i * 8 + 7]);
+                for (int k = 0; k < 7; ++k) {
+                    if (k == 3 || k == 4) continue; // light directions: checked equal when recorded
                     int j = FAST_IDX[k];
                     if (j < 0) continue;
                     com.mojang.blaze3d.shaders.Uniform un = UP_U[j];
@@ -3298,6 +3395,7 @@ public final class LegacyGL {
                         ubuf.putFloat(nrm[i * 9 + c * 3]).putFloat(nrm[i * 9 + c * 3 + 1]).putFloat(nrm[i * 9 + c * 3 + 2]).putFloat(0.0F);
                     }
                     ubuf.putInt(info[o]).putInt(info[o + 1]).putInt(0).putInt(0);
+                    for (int g = 0; g < 8; ++g) ubuf.putFloat(gen[i * 8 + g]);
                     uPos += REC;
                     cbuf.position(cPos);
                     if (elem != 0) {
@@ -3374,6 +3472,7 @@ public final class LegacyGL {
                     ubuf.putFloat(nrm[i * 9 + c * 3]).putFloat(nrm[i * 9 + c * 3 + 1]).putFloat(nrm[i * 9 + c * 3 + 2]).putFloat(0.0F);
                 }
                 ubuf.putInt(info[o]).putInt(info[o + 1]).putInt(0).putInt(0);
+                for (int g = 0; g < 8; ++g) ubuf.putFloat(gen[i * 8 + g]);
                 if (info[o + 3] != 0) maxIdx = Math.max(maxIdx, info[o + 5]);
             }
             int end = (windows - 1) * stride + (n - (windows - 1) * perCall) * REC;
@@ -3536,6 +3635,7 @@ public final class LegacyGL {
                 ubuf.putFloat(nrm[d * 9 + c * 3]).putFloat(nrm[d * 9 + c * 3 + 1]).putFloat(nrm[d * 9 + c * 3 + 2]).putFloat(0.0F);
             }
             ubuf.putInt(info[d * 6]).putInt(info[d * 6 + 1]).putInt(end).putInt(records);
+            for (int g = 0; g < 8; ++g) ubuf.putFloat(gen[d * 8 + g]);
         }
 
         /**
@@ -3712,8 +3812,28 @@ public final class LegacyGL {
     private static final Matrix4f FAST_TEXMAT = new Matrix4f(), FAST_PROJ = new Matrix4f(), FAST_RS_TEXMAT = new Matrix4f();
     private static final Matrix3f FAST_IVR = new Matrix3f();
     /** UP_U indices of ModelViewMat, LegacyNormalMat, LegacyLightUV, Light0_Direction, Light1_Direction (-1 = not a Uniform of it) */
-    private static final int[] FAST_IDX = new int[5];
-    private static final com.mojang.blaze3d.shaders.Uniform[] FAST_U = new com.mojang.blaze3d.shaders.Uniform[5];
+    private static final int[] FAST_IDX = new int[7];
+    private static final com.mojang.blaze3d.shaders.Uniform[] FAST_U = new com.mojang.blaze3d.shaders.Uniform[7];
+    /**
+     * port (perf, C2): lightmap texgen / point light inputs of the last full draw (vehicle light gradient, interior
+     * lights): the table and the eye-space point lights must be equal for the fast path; the texgen planes are per draw
+     * (object space of the draw, see draw()) and set by the fast path itself (FAST_GS / FAST_GT)
+     */
+    private static int fastTableCount;
+    private static final float[] FAST_TABLE_U = new float[LIGHT_TABLE_MAX], FAST_TABLE_V = new float[LIGHT_TABLE_MAX];
+    private static final float[] FAST_POINT_POS = new float[12], FAST_POINT_SPEC = new float[12];
+    /** the object-space texgen planes of the current fast draw (zero without texgen) */
+    static final org.joml.Vector4f FAST_GS = new org.joml.Vector4f(), FAST_GT = new org.joml.Vector4f();
+
+    private static boolean fastLightingEqual(State s) {
+        if (!RenderPerf.texgenfast) return !s.lightGen && !(s.pointLights != 0 && s.lighting);
+        if (s.lightGen && (s.lightTableCount != fastTableCount || (s.lightTableCount > 0
+                && (!java.util.Arrays.equals(s.lightTableU, FAST_TABLE_U) || !java.util.Arrays.equals(s.lightTableV, FAST_TABLE_V))))) {
+            return false;
+        }
+        return !(s.pointLights != 0 && s.lighting)
+                || (java.util.Arrays.equals(s.pointPos, FAST_POINT_POS) && java.util.Arrays.equals(s.pointSpec, FAST_POINT_SPEC));
+    }
     private static ShaderInstance fastIdxShader;
 
     /**
@@ -3763,7 +3883,7 @@ public final class LegacyGL {
     }
 
     /** after a full-way draw of the legacy_gl program: its uniform inputs, see {@link #fastDraw} */
-    private static void recordFast(int flagsV, int maskV, float alphaRefV, int alphaFuncV) {
+    private static void recordFast(State s, int flagsV, int maskV, float alphaRefV, int alphaFuncV) {
         if (!RenderPerf.fastdraw || !RenderPerf.drawpath || !RenderPerf.uniforms || shader == null || upArraysShader != shader
                 || appliedShader != shader || !appliedInSection || beginDepth == 0 || customProjection()) {
             fastShader = null;
@@ -3771,6 +3891,11 @@ public final class LegacyGL {
         }
         fastShader = shader;
         fastFlags = flagsV;
+        fastTableCount = s.lightTableCount;
+        System.arraycopy(s.lightTableU, 0, FAST_TABLE_U, 0, LIGHT_TABLE_MAX);
+        System.arraycopy(s.lightTableV, 0, FAST_TABLE_V, 0, LIGHT_TABLE_MAX);
+        System.arraycopy(s.pointPos, 0, FAST_POINT_POS, 0, 12);
+        System.arraycopy(s.pointSpec, 0, FAST_POINT_SPEC, 0, 12);
         fastMask = maskV;
         fastAlphaRef = Float.floatToRawIntBits(alphaRefV);
         fastAlphaFunc = alphaFuncV;
@@ -3795,8 +3920,7 @@ public final class LegacyGL {
     private static boolean fastDraw(GpuMesh vb, State s, Matrix4f legacyMv, int flagsV, int maskV, float alphaRefV, int alphaFuncV) {
         ShaderInstance sh = shader;
         if (!RenderPerf.fastdraw || sh == null || sh != fastShader || sh != appliedShader || sh != upArraysShader
-                || !RenderPerf.drawpath || !RenderPerf.uniforms || beginDepth == 0 || customProjection() || s.lightGen
-                || (s.pointLights != 0 && s.lighting)) {
+                || !RenderPerf.drawpath || !RenderPerf.uniforms || beginDepth == 0 || customProjection() || !fastLightingEqual(s)) {
             return false;
         }
         // the program applied in this section and still current; otherwise (crossbatch) only into the pending batch
@@ -3807,8 +3931,9 @@ public final class LegacyGL {
             return false;
         }
         if (fastIdxShader != sh || FAST_U[0] != sh.MODEL_VIEW_MATRIX) {
-            Object[] targets = {sh.MODEL_VIEW_MATRIX, u(U_NORMAL), u(U_LIGHTUV), sh.getUniform("Light0_Direction"), sh.getUniform("Light1_Direction")};
-            for (int k = 0; k < 5; ++k) {
+            Object[] targets = {sh.MODEL_VIEW_MATRIX, u(U_NORMAL), u(U_LIGHTUV), sh.getUniform("Light0_Direction"), sh.getUniform("Light1_Direction"),
+                    u(U_GENS), u(U_GENT)};
+            for (int k = 0; k < 7; ++k) {
                 FAST_IDX[k] = -1;
                 FAST_U[k] = null;
                 for (int i = 0; i < UP_U.length; ++i) {
@@ -3825,6 +3950,15 @@ public final class LegacyGL {
         // the values the full way sets for these five (draw(): normal matrix, lightmap coordinates; drawBound:
         // ModelViewMat, setupShaderLights)
         normalMatrix(legacyMv, TMP_NORMAL);
+        // (C2) and the texgen planes in the object space of this draw, as draw() sets them
+        if (s.lightGen) {
+            TMP_GEN_MAT.set(legacyMv).transpose();
+            TMP_GEN_MAT.transform(FAST_GS.set(s.lightGenS));
+            TMP_GEN_MAT.transform(FAST_GT.set(s.lightGenT));
+        } else {
+            FAST_GS.set(0.0F, 0.0F, 0.0F, 0.0F);
+            FAST_GT.set(0.0F, 0.0F, 0.0F, 0.0F);
+        }
         if (!current) {
             if (!Batch.tryAppend(vb, s, sh, true)) return false; // the full way
             CROSS_DRAWS++;
@@ -3835,6 +3969,10 @@ public final class LegacyGL {
         flushBatch(7);
         u(U_NORMAL).set(TMP_NORMAL);
         u(U_LIGHTUV).set(s.lightU, s.lightV);
+        if (s.lightGen) {
+            u(U_GENS).set(FAST_GS);
+            u(U_GENT).set(FAST_GT);
+        }
         if (sh.MODEL_VIEW_MATRIX != null) sh.MODEL_VIEW_MATRIX.set(TMP_MV);
         vb.bind();
         if (RenderProfiler.ON) {
@@ -3844,7 +3982,7 @@ public final class LegacyGL {
         }
         RenderSystem.setupShaderLights(sh);
         rebindSamplersIfChanged(sh, (tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor) sh);
-        for (int k = 0; k < 5; ++k) {
+        for (int k = 0; k < 7; ++k) {
             int i = FAST_IDX[k];
             if (i < 0) continue;
             com.mojang.blaze3d.shaders.Uniform un = UP_U[i];
