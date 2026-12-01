@@ -52,7 +52,7 @@ final class LegacyMeshArena {
     static int rangeCalls;
 
     static String stats() {
-        return CHUNKS.size() + " chunks, " + ranges + " meshes, " + rangeDraws + " draws, " + vaoBinds + " vertex array binds, "
+        return CHUNKS.size() + " chunks (" + grows + " grown), " + ranges + " meshes, " + aliasCount + " aliases (" + aliasVertices + " vertices), " + rangeDraws + " draws, " + vaoBinds + " vertex array binds, "
                 + streamDraws + " streamed, " + streamOrphans + " orphans";
     }
 
@@ -101,19 +101,99 @@ final class LegacyMeshArena {
         return seq.type().asGLType;
     }
 
+    // ---- aliases (LegacyGL.Batch multi draw fallback): copies of a range's vertices in the same chunk, so that the same
+    // mesh can be drawn more than once in one glMultiDraw* call with a vertex range of its own each time (the vertex
+    // shader tells the draws apart by gl_VertexID). Same vertex data: same picture.
+
+    /** a mesh with more vertices is not copied */
+    private static final int ALIAS_MAX_VERTICES = 16384;
+    /** all aliases together: at most this many vertices (2M = 72 MiB of NEW_ENTITY vertices) */
+    private static final int ALIAS_BUDGET = 2 << 20;
+    static int aliasVertices, aliasCount;
+
+    /**
+     * the occurrence of {@code m} in the multi draw call {@code call} that this draw would be (0 = first); the caller
+     * {@link #markOccurrence marks} it once the draw is taken into the call
+     */
+    static int occurrence(GpuMesh m, int call) {
+        Range r = (Range) m;
+        return r.stamp == call ? r.occ + 1 : 0;
+    }
+
+    static void markOccurrence(GpuMesh m, int call, int occ) {
+        Range r = (Range) m;
+        r.stamp = call;
+        r.occ = occ;
+    }
+
+    /**
+     * the first vertex of copy {@code occ} (1 = the first copy) of {@code m}'s vertices, made now (GPU-side copy in its
+     * chunk, no growth) when it is not there yet; -1 when it cannot be made (large mesh, budget, chunk full)
+     */
+    static int aliasFirst(GpuMesh m, int occ) {
+        Range r = (Range) m;
+        if (r.aliases != null && occ <= r.aliasN) return r.aliases[occ - 1];
+        if (occ != r.aliasN + 1 || r.count > ALIAS_MAX_VERTICES || aliasVertices + r.count > ALIAS_BUDGET || !r.live()) return -1;
+        int start = r.chunk.alloc(r.count);
+        // a full chunk grows (LegacyGL plans a flush before it draws: its vertex array, bound again by grow, is the
+        // one the flush draws with)
+        if (start < 0 && r.chunk.grow(r.count)) start = r.chunk.alloc(r.count);
+        if (start < 0) return -1;
+        GlStateManager._glBindBuffer(org.lwjgl.opengl.GL31C.GL_COPY_READ_BUFFER, r.chunk.vbo);
+        GlStateManager._glBindBuffer(org.lwjgl.opengl.GL31C.GL_COPY_WRITE_BUFFER, r.chunk.vbo);
+        org.lwjgl.opengl.GL31C.glCopyBufferSubData(org.lwjgl.opengl.GL31C.GL_COPY_READ_BUFFER, org.lwjgl.opengl.GL31C.GL_COPY_WRITE_BUFFER,
+                (long) r.first * STRIDE, (long) start * STRIDE, (long) r.count * STRIDE);
+        GlStateManager._glBindBuffer(org.lwjgl.opengl.GL31C.GL_COPY_READ_BUFFER, 0);
+        GlStateManager._glBindBuffer(org.lwjgl.opengl.GL31C.GL_COPY_WRITE_BUFFER, 0);
+        if (r.aliases == null) {
+            r.aliases = new int[4];
+            // a view's copies go when its range is closed
+            if (r.parent != null) r.parent.aliasedViews().add(r);
+        } else if (r.aliasN == r.aliases.length) {
+            r.aliases = java.util.Arrays.copyOf(r.aliases, r.aliasN * 2);
+        }
+        r.aliases[r.aliasN++] = start;
+        aliasVertices += r.count;
+        aliasCount++;
+        return start;
+    }
+
     /** statistics: {@code n} range draws made by {@code calls} GL draw calls (LegacyGL.Batch) */
     static void countDraws(int n, int calls) {
         rangeDraws += n;
         rangeCalls += calls;
     }
 
+    /**
+     * the most vertices a static chunk grows to (512 MiB of NEW_ENTITY vertices); past that a new chunk is made
+     */
+    private static final int MAX_GROWN_VERTICES = (512 << 20) / STRIDE;
+    /** statistics: static chunk growths */
+    static int grows;
+
     private static final class Chunk {
-        final int vao, vbo;
+        final int vao;
+        int vbo;
         /** free vertex ranges: start -> length */
         final TreeMap<Integer, Integer> free = new TreeMap<>();
         boolean quadIndexBound;
 
-        final int capacity;
+        int capacity;
+        /** vertices handed out (meshes and their copies) */
+        int used;
+
+        /**
+         * vertices of a static chunk that meshes do not take ({@link #allocMesh}): room for copies (aliasFirst) also when
+         * the chunk cannot grow any more
+         */
+        int reserve() {
+            return this == stream ? 0 : Math.min(this.capacity / 16, 1 << 20);
+        }
+
+        /** {@link #alloc} for a mesh: not into the reserve */
+        int allocMesh(int n) {
+            return this.used + n > this.capacity - this.reserve() ? -1 : this.alloc(n);
+        }
 
         Chunk() {
             this(CHUNK_VERTICES, GL15C.GL_STATIC_DRAW);
@@ -138,6 +218,7 @@ final class LegacyMeshArena {
                     int start = e.getKey();
                     this.free.remove(start);
                     if (len > n) this.free.put(start + n, len - n);
+                    this.used += n;
                     return start;
                 }
             }
@@ -145,6 +226,11 @@ final class LegacyMeshArena {
         }
 
         void release(int start, int n) {
+            this.used -= n;
+            this.addFree(start, n);
+        }
+
+        private void addFree(int start, int n) {
             Map.Entry<Integer, Integer> lo = this.free.floorEntry(start);
             if (lo != null && lo.getKey() + lo.getValue() == start) {
                 start = lo.getKey();
@@ -157,6 +243,44 @@ final class LegacyMeshArena {
                 n += hiLen;
             }
             this.free.put(start, n);
+        }
+
+        /**
+         * port (perf, 2026-12-01): a full static chunk is grown rather than a second chunk made: the vertices copied
+         * (on the GPU) into a buffer a quarter larger (at least one chunk size more, enough for {@code n} more
+         * vertices), the vertex array pointed at it; ranges keep their first vertex. All meshes in one vertex array means
+         * LegacyGL.Batch can draw any of them together - with two chunks, scripts whose parts were compiled at different
+         * times (switch rails) alternated between them and every draw ended the batch. False when at its largest
+         */
+        boolean grow(int n) {
+            int tail = 0;
+            Map.Entry<Integer, Integer> last = this.free.lastEntry();
+            if (last != null && last.getKey() + last.getValue() == this.capacity) tail = last.getValue();
+            long want = Math.max((long) this.capacity + Math.max(CHUNK_VERTICES, this.capacity / 4), (long) this.capacity + n - tail + this.reserve());
+            // up to the largest size, if that makes room
+            if (want > MAX_GROWN_VERTICES) want = MAX_GROWN_VERTICES;
+            if (want <= this.capacity || want - this.capacity + tail < n) return false;
+            int newCap = (int) want;
+            int nvbo = GlStateManager._glGenBuffers();
+            GlStateManager._glBindBuffer(org.lwjgl.opengl.GL31C.GL_COPY_WRITE_BUFFER, nvbo);
+            GL15C.glBufferData(org.lwjgl.opengl.GL31C.GL_COPY_WRITE_BUFFER, (long) newCap * STRIDE, GL15C.GL_STATIC_DRAW);
+            GlStateManager._glBindBuffer(org.lwjgl.opengl.GL31C.GL_COPY_READ_BUFFER, this.vbo);
+            org.lwjgl.opengl.GL31C.glCopyBufferSubData(org.lwjgl.opengl.GL31C.GL_COPY_READ_BUFFER, org.lwjgl.opengl.GL31C.GL_COPY_WRITE_BUFFER,
+                    0L, 0L, (long) this.capacity * STRIDE);
+            GlStateManager._glBindBuffer(org.lwjgl.opengl.GL31C.GL_COPY_READ_BUFFER, 0);
+            GlStateManager._glBindBuffer(org.lwjgl.opengl.GL31C.GL_COPY_WRITE_BUFFER, 0);
+            // the vertex array's attribute pointers to the new buffer (the element array binding stays)
+            BufferUploader.invalidate();
+            GlStateManager._glBindVertexArray(this.vao);
+            GlStateManager._glBindBuffer(GL15C.GL_ARRAY_BUFFER, nvbo);
+            FORMAT.setupBufferState();
+            GlStateManager._glDeleteBuffers(this.vbo);
+            this.vbo = nvbo;
+            int old = this.capacity;
+            this.capacity = newCap;
+            this.addFree(old, newCap - old);
+            grows++;
+            return true;
         }
 
         void bind() {
@@ -212,11 +336,17 @@ final class LegacyMeshArena {
         Chunk chunk = null;
         int start = -1;
         for (Chunk c : CHUNKS) {
-            start = c.alloc(n);
+            start = c.allocMesh(n);
             if (start >= 0) {
                 chunk = c;
                 break;
             }
+        }
+        // the last chunk grown when it can (one vertex array for all meshes); a new chunk only past its largest size
+        if (chunk == null && !CHUNKS.isEmpty() && CHUNKS.get(CHUNKS.size() - 1).grow(n)) {
+            chunk = CHUNKS.get(CHUNKS.size() - 1);
+            start = chunk.allocMesh(n);
+            if (start < 0) chunk = null;
         }
         if (chunk == null) {
             chunk = new Chunk();
@@ -312,14 +442,48 @@ final class LegacyMeshArena {
             }
         }
 
+        /** multi draw fallback: the call this range was last taken into and its occurrence there */
+        int stamp = -1, occ;
+        /** first vertices of the copies of this range's vertices (aliasFirst) */
+        int[] aliases;
+        int aliasN;
+        /** views of this range that have copies (freed with this range) */
+        private List<Range> aliased;
+
+        List<Range> aliasedViews() {
+            if (this.aliased == null) this.aliased = new ArrayList<>();
+            return this.aliased;
+        }
+
+        private void releaseAliases() {
+            for (int i = 0; i < this.aliasN; ++i) this.chunk.release(this.aliases[i], this.count);
+            aliasVertices -= this.aliasN * this.count;
+            aliasCount -= this.aliasN;
+            this.aliases = null;
+            this.aliasN = 0;
+        }
+
         @Override
         public void close() {
-            if (!this.closed && !this.view) {
-                // pending batched draws may still name this range: drawn before it can be handed out again
-                if (RenderSystem.isOnRenderThread()) LegacyGL.flushBatch();
-                this.closed = true;
-                this.chunk.release(this.first, this.count);
+            if (this.closed) return;
+            if (this.view) {
+                // a view owns nothing but its copies
+                if (this.aliasN != 0) {
+                    if (RenderSystem.isOnRenderThread()) LegacyGL.flushBatch();
+                    this.releaseAliases();
+                    if (this.parent != null && this.parent.aliased != null) this.parent.aliased.remove(this);
+                }
+                return;
             }
+            // pending batched draws may still name this range: drawn before it can be handed out again
+            if (RenderSystem.isOnRenderThread()) LegacyGL.flushBatch();
+            this.closed = true;
+            if (this.aliased != null) {
+                for (Range v : this.aliased) v.releaseAliases();
+                this.aliased = null;
+            }
+            this.releaseAliases();
+            this.chunk.release(this.first, this.count);
         }
 
         /** a {@link #sub} range: draws part of another range, owns nothing */

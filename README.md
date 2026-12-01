@@ -72,7 +72,7 @@ Forge 版同樣放入 `mods` 資料夾。
 - 世界轉換無法復原，轉換後的世界不能再以 1.7.10 或 1.12.2 開啟。請務必先複製世界。
 - RTM 的設定畫面可從 Mod Menu 或 Forge 模組清單的「設定」開啟，每個選項都附有說明。繪製相關的優化、腳本模式 `scriptingMode`（預設 `use-rtm-normal`）與 KaizPatchX 相容名單都在這裡設定。繪製優化也可以用 JVM 參數關閉，例如 `-Drtm.perf.batch=false`，參數名稱請見 [PORTING.md](PORTING.md)。
 - 本模組直接使用 OpenGL 繪製，因此不支援將 OpenGL 替換為其他繪圖 API 的模組（例如 VulkanMod）。
-- macOS 可以執行，但測試仍不充分。在 OpenGL 4.1 的環境下會自動改用不合併的繪製方式。設定中另有實驗性的 instanced 合併繪製，由於在 Apple M5 上實測反而較慢，預設為關閉。
+- macOS 可以執行，但測試仍不充分。OpenGL 4.1 沒有 multi draw indirect，因此改用另一種合併方式，把多個網格合在一次呼叫裡繪製（設定 `instancedBatchFallback`，預設開啟）。在 Apple M5 上的大型機廠，幀率約為不合併時的 1.5 倍，畫面相同。之前版本的設定檔若存有 `false`，需要在設定畫面中手動打開。
 - 各版本的變更請見 [`docs/RELEASE_*.md`](docs)，移植的細節與設計決策請見 [PORTING.md](PORTING.md)，新增類別的說明請見 [docs/RTMR_新增類別說明.md](docs/RTMR_新增類別說明.md)。
 
 ### 授權
@@ -198,7 +198,7 @@ Forge 版は、`rtmr-forge-1201-<バージョン>.jar`、Architectury API（Forg
 - ワールドの変換は元に戻せず、変換後のワールドは 1.7.10 や 1.12.2 では開けません。必ずコピーを取ってから変換してください。
 - RTM の設定画面は、Mod Menu または Forge の MOD 一覧の「設定」から開けます。各項目には説明が付いています。描画の最適化、スクリプトモード `scriptingMode`（既定は `use-rtm-normal`）、KaizPatchX 互換リストはここで設定します。描画の最適化は `-Drtm.perf.batch=false` のような JVM 引数でも無効にできます。
 - OpenGL を直接使って描画しているため、OpenGL を別の描画 API に置き換える MOD（VulkanMod など）には対応していません。
-- macOS でも動作しますが、まだ十分に検証されていません。OpenGL 4.1 の環境では、描画を結合しない方式に自動で切り替わります。実験的なインスタンス描画による結合も用意していますが、Apple M5 ではかえって遅くなったため、既定ではオフにしています。
+- macOS でも動作しますが、まだ十分に検証されていません。OpenGL 4.1 には multi draw indirect が無いため、複数のメッシュを 1 回の呼び出しにまとめる別の方式で結合します（設定 `instancedBatchFallback`、既定でオン）。Apple M5 の大きな車両基地では、結合しない場合の約 1.5 倍のフレームレートになり、見た目は変わりません。以前のバージョンの設定ファイルに `false` が保存されている場合は、設定画面からオンにしてください。
 - 各バージョンの変更点は [`docs/RELEASE_*.md`](docs)、移植の詳細は [PORTING.md](PORTING.md) にあります（いずれも中国語）。
 
 ### ライセンス
@@ -289,7 +289,7 @@ The following mods are optional and enable the features listed. The versions are
 - World conversion cannot be undone, and a converted world can no longer be opened with 1.7.10 or 1.12.2. Always make a copy first.
 - The RTM config screen opens from Mod Menu or the "Config" button in the Forge mod list, and every option has a description. The rendering optimisations, the script mode `scriptingMode` (default `use-rtm-normal`) and the KaizPatchX compatibility list are set there. The rendering optimisations can also be turned off with JVM options such as `-Drtm.perf.batch=false`.
 - RTMR draws with OpenGL directly, so mods that replace OpenGL with another graphics API (such as VulkanMod) are not supported.
-- RTMR runs on macOS, but it has not been tested much there. On OpenGL 4.1 it switches to drawing without batching. An experimental instanced batching option exists, but it is off by default because it turned out slower on an Apple M5.
+- RTMR runs on macOS, but it has not been tested much there. OpenGL 4.1 has no multi draw indirect, so RTMR batches draws another way there, drawing several meshes in one call (option `instancedBatchFallback`, on by default). At a large rail yard on an Apple M5 this gives about 1.5 times the frame rate of unbatched drawing, with the same picture. If a config file from an earlier version has it set to `false`, turn it on in the config screen.
 - Changes in each version are in [`docs/RELEASE_*.md`](docs), and porting details are in [PORTING.md](PORTING.md) (both in Chinese).
 
 ### License
