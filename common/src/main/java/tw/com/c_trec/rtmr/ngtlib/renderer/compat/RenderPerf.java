@@ -92,11 +92,21 @@ public final class RenderPerf {
      * buffer window by gl_InstanceID (LegacyGL.Batch, instanced fallback). Never used where the multi draw indirect path
      * works. User decision 2026-11-30: an option of rtm.cfg (Render/instancedBatchFallback, RTM config
      * screen), set by tw.com.c_trec.rtmr.render.RenderConfig; -Drtm.perf.instanced=true/false given at start-up wins.
-     * Default OFF since the Mac measurement of 2026-11-30 (Apple M5, OpenGL 4.1 on Metal, beitun rd 32): 25.4 fps on vs
-     * 29.8 off - the per-draw LegacyBase uniform plus the uniform buffer windows cost more than the saved calls there.
-     * Not in the benchmark "opt" set (opt = the defaults); "opt@instanced" turns it on for a bench run
+     * The instanced draws alone measured slower on the Mac (2026-11-30: 25.4 fps on vs 29.8 off); with {@link #multidraw}
+     * (2026-12-01, Apple M5, OpenGL 4.1 on Metal, beitun rd 32) 45.3 fps vs 30.8 off, same picture: default ON again
+     * (user decision 2026-12-01, rtm.cfg default true). Each benchmark mode starts from the start-up value;
+     * "opt-instanced" turns it off for a bench run
      */
-    public static boolean instanced = Boolean.getBoolean("rtm.perf.instanced");
+    public static boolean instanced = prop("instanced");
+
+    /**
+     * with {@link #instanced} on: the fallback draws different meshes in one glMultiDrawArrays /
+     * glMultiDrawElementsBaseVertex call, the vertex shader finding the record of its draw by gl_VertexID (LegacyGL.Batch,
+     * multi draw fallback; runs of one mesh stay instanced calls); off = the instanced fallback as first made (one call
+     * per draw except runs). Needs glMultiDraw* and gl_VertexID with first / base vertex (checked once); otherwise the
+     * instanced fallback. {@code -Drtm.perf.multidraw=false}, bench "opt-multidraw@instanced"
+     */
+    public static boolean multidraw = prop("multidraw");
 
     /**
      * dev / diagnostics only: the instanced fallback also on a GPU that has multi draw indirect, to compare the two
@@ -121,7 +131,26 @@ public final class RenderPerf {
      */
     public static boolean crossgroup = Boolean.getBoolean("rtm.perf.crossgroup");
 
-    private static final String[] NAMES = {"arena", "drawpath", "cull", "stream", "uniforms", "merge", "compactlists", "applyonce", "modelcache", "railsamples", "railgeom", "fastdraw", "batch", "crossbatch", "railthrottle"};
+    /**
+     * Iris shader pack in use: the Iris program applied by the last draw of a block entity section stays applied for the
+     * next block entity section when nothing else touched GL in between (LegacyGL#irisCarry); same draws and uniforms,
+     * one full ExtendedShader apply / clear (framebuffer binds) per run of RTM block entities instead of per block entity
+     */
+    public static boolean iriscarry = prop("iriscarry");
+
+    /**
+     * Iris shader pack in use: distant rail scripts are replayed as without one (tw.com.c_trec.rtmr.render.RailScriptThrottle,
+     * LegacyDrawRecorder; the replayed draws take the Iris programs like the script's own). Was: always run with a pack
+     */
+    public static boolean iristhrottle = prop("iristhrottle");
+
+    /**
+     * Iris shader pack in use: immediate tessellator geometry drawn again with the same input reuses the mesh built for it
+     * (tw.com.c_trec.rtmr.ngtlib.renderer.compat.RawMeshCache) instead of splitting / building / uploading it every frame
+     */
+    public static boolean iriscache = prop("iriscache");
+
+    private static final String[] NAMES = {"arena", "drawpath", "cull", "stream", "uniforms", "merge", "compactlists", "applyonce", "modelcache", "railsamples", "railgeom", "fastdraw", "batch", "multidraw", "crossbatch", "railthrottle", "iriscarry", "iristhrottle", "iriscache"};
 
     /**
      * benchmark mode: "base" = every optimization off (the code path before them), "opt" = all on (defaults),
@@ -133,6 +162,8 @@ public final class RenderPerf {
         mode = extra[0];
         crossgroup = false;
         forceInstanced = Boolean.getBoolean("rtm.perf.forceInstanced");
+        // not in the "opt" set (a -Drtm.perf.instanced=false given at start-up stays): back to the start-up value for each mode
+        instanced = prop("instanced");
         applyBase(mode);
         for (int i = 1; i < extra.length; ++i) set(extra[i], true);
     }
@@ -162,10 +193,14 @@ public final class RenderPerf {
             case "fastdraw" -> fastdraw = on;
             case "batch" -> batch = on;
             case "instanced" -> instanced = on;
+            case "multidraw" -> multidraw = on;
             // dev: the instanced fallback on a GPU with multi draw indirect ("opt@forceInstanced")
             case "forceInstanced" -> forceInstanced = on;
             case "crossbatch" -> crossbatch = on;
             case "crossgroup" -> crossgroup = on;
+            case "iriscarry" -> iriscarry = on;
+            case "iristhrottle" -> iristhrottle = on;
+            case "iriscache" -> iriscache = on;
             // port (perf, user decision 2026-11-30): distant rail scripts replayed (rtm.cfg Render, -Drtm.perf.railthrottle=false)
             case "railthrottle" -> tw.com.c_trec.rtmr.render.RailScriptThrottle.enabled = on;
             default -> throw new IllegalArgumentException("unknown optimization " + name);

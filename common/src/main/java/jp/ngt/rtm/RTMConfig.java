@@ -57,12 +57,13 @@ public final class RTMConfig {
     /**
      * port addition (perf, user decision 2026-11-30): render options of the client (category Render; take effect at once,
      * tw.com.c_trec.rtmr.render.RenderConfig): A = batched draws carried across block entities (RenderPerf.crossbatch),
-     * the instanced batch fallback for GPUs without multi draw indirect (RenderPerf.instanced, macOS),
+     * the batch fallback for GPUs without multi draw indirect (RenderPerf.instanced: multi draw calls, macOS; default on since
+     * the Mac measurement of 2026-12-01),
      * C = distant rail scripts replayed instead of run every frame (RailScriptThrottle), its near distance (blocks),
      * per-frame time budget (ms) and staleness bound (ms)
      */
     public static boolean crossBlockEntityBatching = true;
-    public static boolean instancedBatchFallback = false;
+    public static boolean instancedBatchFallback = true;
     public static boolean distantRailScriptThrottle = true;
     public static int distantRailScriptNear = 64;
     public static double distantRailScriptBudgetMs = 1.5D;
@@ -157,8 +158,8 @@ public final class RTMConfig {
             // port addition (perf, user decision 2026-11-30): client render options, take effect at once
             LegacyConfiguration.Property renderPro1 = cfg.get("Render", "crossBlockEntityBatching", true);
             renderPro1.setComment("Draw the opaque parts of neighbouring RTM block entities (rails, poles, insulators ...) together in fewer GPU calls. Same picture, faster with many block entities. Needs OpenGL multi draw indirect, or without it instancedBatchFallback (off by itself otherwise). Turn off only if something looks wrong with other mods. Client side, takes effect at once. (default:true)");
-            LegacyConfiguration.Property renderPro6 = cfg.get("Render", "instancedBatchFallback", false);
-            renderPro6.setComment("Experimental. Graphics without OpenGL multi draw indirect (macOS and older GPUs): draw RTM models with instanced drawing instead (repeated rail / train parts in one call). Same picture. Not used where multi draw indirect works. Measured SLOWER on an Apple M5 (macOS OpenGL on Metal), so it is off by default; turn it on only to try whether it helps on your GPU. Client side, takes effect at once. (default:false)");
+            LegacyConfiguration.Property renderPro6 = cfg.get("Render", "instancedBatchFallback", true);
+            renderPro6.setComment("Graphics without OpenGL multi draw indirect (macOS and some older GPUs): draw RTM models with fewer GPU calls (several meshes per call). Same picture. Not used where multi draw indirect works. About 1.5 times the frame rate at a large rail yard on an Apple M5. Turn off only if something looks wrong. Client side, takes effect at once. (default:true)");
             LegacyConfiguration.Property renderPro2 = cfg.get("Render", "distantRailScriptThrottle", true);
             renderPro2.setComment("Turnouts (and other rails whose pack script draws moving parts) farther than distantRailScriptNear blocks do not run their script every frame: what the script drew is drawn again, and the script runs again when the turnout moves, at most distantRailScriptMaxStaleMs later, and in turns within distantRailScriptBudgetMs per frame. Nearer ones run every frame as before. Scripts that cannot be repeated this way run every frame. Not with an Iris shader pack. Client side, takes effect at once. (default:true)");
             LegacyConfiguration.Property renderPro3 = cfg.get("Render", "distantRailScriptNear", 64);

@@ -139,6 +139,16 @@ dependencies {
 	modCompileOnly("me.shedaniel:RoughlyEnoughItems-api-forge:${rootProject.rei_version}") { transitive = false }
 	modCompileOnly("me.shedaniel:RoughlyEnoughItems-forge:${rootProject.rei_version}") { transitive = false }
 	modCompileOnly("mezz.jei:jei-${rootProject.minecraft_version}-common-api:${rootProject.jei_version}") { transitive = false }
+
+	// dev runs only: other Forge mod jars (SRG, remapped by Loom) for compatibility tests, e.g. Oculus + Embeddium:
+	// -PrtmForgeDevMods="<jar>;<jar>" (not a dependency of the build; nothing of them goes into the RTMR jar)
+	if (project.hasProperty("rtmForgeDevMods")) {
+		modLocalRuntime files(project.findProperty("rtmForgeDevMods").toString().split(";").findAll { !it.isEmpty() })
+	}
+	// and plain libraries those mods unpack themselves in a game (Oculus: META-INF/jars/jcpp): -PrtmForgeDevLibs="<jar>;..."
+	if (project.hasProperty("rtmForgeDevLibs")) {
+		runtimeOnly files(project.findProperty("rtmForgeDevLibs").toString().split(";").findAll { !it.isEmpty() })
+	}
 }
 
 processResources {

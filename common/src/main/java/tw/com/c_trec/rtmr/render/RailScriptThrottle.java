@@ -31,7 +31,8 @@ import java.util.Comparator;
  *       time budget {@link #budgetMs} holds (measured cost of their last run; at least one per frame), replay the rest;</li>
  *   <li>a script that cannot be recorded (raw GL, immediate geometry, ... see LegacyDrawRecorder) runs every frame; after
  *       three failed recordings in a row it is not tried again for 10 s;</li>
- *   <li>never with an Iris shader pack in use, not in pass 1, not for scripts using raw GL (ScriptRawGl).</li>
+ *   <li>with an Iris shader pack in use as well (the replayed draws go through the Iris programs like the script's own;
+ *       RenderPerf.iristhrottle), not in pass 1, not for scripts using raw GL (ScriptRawGl).</li>
  * </ul>
  * Cores off screen are not rendered at all (as before), so neither run nor replayed; a core coming into view with a
  * record older than the staleness bound runs. Render thread only. Settings: rtm.cfg Render (RTMConfig) with
@@ -113,7 +114,8 @@ public final class RailScriptThrottle {
             k++;
         }
         seenPrev.clear();
-        irisPack = IrisCompat.loaded() && IrisCompat.isShaderPackInUse();
+        // shader pack in use: replayed as well since the Iris draw path (RenderPerf.iristhrottle; was: always run)
+        irisPack = !tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderPerf.iristhrottle && IrisCompat.loaded() && IrisCompat.isShaderPackInUse();
     }
 
     private static long budgetNanos() {

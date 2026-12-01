@@ -10,7 +10,7 @@
   "rtm.config.restart_required.title": "RTM の設定を保存しました",
   "rtm.config.restart_required": "変更した設定の一部はゲームの再起動後に反映されます。",
   "rtm.config.crossBlockEntityBatching.tooltip": "隣り合う RTM ブロックエンティティ（レール、架線柱、碍子など）の不透明な部分をまとめて、少ない GPU 呼び出しで描画します。\n見た目は同じで、ブロックエンティティが多いと速くなります。OpenGL の multi draw indirect か、無い場合は instancedBatchFallback が必要です（どちらも無い場合は自動で使いません）。\n他の MOD と一緒に表示がおかしくなったときだけオフにしてください。クライアント側、すぐに反映されます。",
-  "rtm.config.instancedBatchFallback.tooltip": "実験的機能。OpenGL の multi draw indirect が無い環境（macOS、一部の古い GPU）で、代わりにインスタンス描画で RTM モデルを描画します\n（繰り返されるレールや車両の部品を 1 回で描画）。見た目は同じです。multi draw indirect が使える環境では使いません。\nApple M5 では逆に遅くなったため、既定ではオフです。お使いの GPU で速くなるか試すときだけオンにしてください。クライアント側、すぐに反映されます。",
+  "rtm.config.instancedBatchFallback.tooltip": "OpenGL の multi draw indirect が無い環境（macOS、一部の古い GPU）で、複数のメッシュを 1 回の呼び出しにまとめ、少ない GPU 呼び出しで RTM モデルを描画します。\n見た目は同じです。multi draw indirect が使える環境では使いません。\nApple M5 では大きな車両基地でフレームレートが約 1.5 倍になりました。表示がおかしいときだけオフにしてください。クライアント側、すぐに反映されます。",
   "rtm.config.distantRailScriptThrottle.tooltip": "distantRailScriptNear ブロックより遠い分岐器（可動部分をスクリプトで描くレール）は、毎フレームスクリプトを実行せず前回の描画を使います。\n転換・移動時はすぐ、それ以外も最長 distantRailScriptMaxStaleMs ミリ秒で更新します。近いものは従来どおり毎フレーム実行。\nIris シェーダー使用時は無効。クライアント側、すぐに反映されます。",
   "rtm.config.distantRailScriptNear.tooltip": "カメラからこのブロック数以内のレールのスクリプトは必ず毎フレーム実行します（distantRailScriptThrottle）。初期値 64。",
   "rtm.config.distantRailScriptBudgetMs.tooltip": "遠くのレールのスクリプトを順番に実行するための 1 フレームあたりの時間（ミリ秒、distantRailScriptThrottle）。毎フレーム最低 1 つは実行します。\n転換中の分岐器はこの制限を受けません。初期値 1.5。",
