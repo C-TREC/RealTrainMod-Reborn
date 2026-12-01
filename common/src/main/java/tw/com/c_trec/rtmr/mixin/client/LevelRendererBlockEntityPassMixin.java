@@ -21,6 +21,12 @@ public abstract class LevelRendererBlockEntityPassMixin {
         tw.com.c_trec.rtmr.render.RailScriptThrottle.beginFrame();
     }
 
+    /** port (perf, C1): the entity loop starts (vehicle sections may carry, LegacyGL#beginEntityPass) */
+    @Inject(method = "renderLevel", at = @At(value = "CONSTANT", args = "stringValue=entities", ordinal = 0), require = 0)
+    private void rtm$beginEntities(CallbackInfo ci) {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.beginEntityPass();
+    }
+
     /**
      * right after the entity loop (before its endLastBatch): Sodium draws the block entities at the checkPoseStack call
      * that follows, before the "blockentities" section
@@ -28,11 +34,13 @@ public abstract class LevelRendererBlockEntityPassMixin {
     @Inject(method = "renderLevel", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endLastBatch()V", ordinal = 0), require = 0)
     private void rtm$afterEntityLoop(CallbackInfo ci) {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.endEntityPass();
         tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.beginBlockEntityPass();
     }
 
     @Inject(method = "renderLevel", at = @At(value = "CONSTANT", args = "stringValue=blockentities", ordinal = 0))
     private void rtm$beginBlockEntities(CallbackInfo ci) {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.endEntityPass();
         tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.beginBlockEntityPass();
     }
 
@@ -43,6 +51,7 @@ public abstract class LevelRendererBlockEntityPassMixin {
 
     @Inject(method = "renderLevel", at = @At("RETURN"))
     private void rtm$endLevel(CallbackInfo ci) {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.endEntityPass();
         tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.endBlockEntityPass();
     }
 }

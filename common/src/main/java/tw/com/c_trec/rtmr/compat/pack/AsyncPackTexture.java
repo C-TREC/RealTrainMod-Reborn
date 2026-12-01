@@ -36,9 +36,15 @@ public final class AsyncPackTexture extends AbstractTexture {
     long bytes;
     /** System.nanoTime of the first request of the current load (statistics) */
     long requestedAt;
+    private static boolean pbrRegistered;
 
     public AsyncPackTexture(ResourceLocation location) {
         this.location = location;
+        if (!pbrRegistered) {
+            pbrRegistered = true;
+            // port (fix): the PBR maps (_n / _s) of pack textures under an Iris / Oculus shader pack
+            tw.com.c_trec.rtmr.ngtlib.renderer.compat.IrisPbr.register(AsyncPackTexture.class, t -> ((AsyncPackTexture) t).location);
+        }
     }
 
     public ResourceLocation location() {

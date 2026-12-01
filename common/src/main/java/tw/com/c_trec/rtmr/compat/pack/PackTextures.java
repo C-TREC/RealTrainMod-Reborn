@@ -292,6 +292,7 @@ public final class PackTextures {
         current = null;
         int old = tex.realId;
         tex.realId = currentId;
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.IrisPbr.track(currentId, tex); // port (fix): Iris finds the PBR maps of this id
         currentId = -1;
         if (old != -1) {
             TextureUtil.releaseTextureId(old); // resource reload: the previous image stayed bound until now

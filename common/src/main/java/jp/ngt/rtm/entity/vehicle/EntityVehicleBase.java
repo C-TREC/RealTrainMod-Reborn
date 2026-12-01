@@ -59,6 +59,7 @@ import net.minecraft.world.phys.AABB;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import tw.com.c_trec.rtmr.render.AnimSmoothing;
 
 public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends EntityCustom implements IResourceSelector {
 
@@ -101,6 +102,15 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
 
     @Environment(EnvType.CLIENT)
     public int doorMoveL, doorMoveR;
+    /** port (perf, client render thread only): tw.com.c_trec.rtmr.render.VehicleRenderCache's records of this vehicle */
+    public Object renderCache;
+    /**
+     * port (client, animation smoothing): the animation values of the previous tick (captureAnimationPrev, before
+     * updateAnimation advances them); the getters below interpolate between these and the current ones while the level
+     * renders (tw.com.c_trec.rtmr.render.AnimSmoothing)
+     */
+    private int prevDoorMoveL, prevDoorMoveR, prevPantographF, prevPantographB, prevSeatRotation, prevRollsignAnimation;
+    private float prevWheelRotationR, prevWheelRotationL;
     @Environment(EnvType.CLIENT)
     public int pantograph_F, pantograph_B;
     /**
@@ -278,6 +288,7 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
                 this.soundUpdater.update();
             }
 
+            this.captureAnimationPrev();
             this.updateAnimation();
             this.updatePosAndRotationClient();
         } else {
@@ -692,9 +703,57 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
         }
     }
 
+    /** port (client, animation smoothing): this tick's values become the previous ones (before updateAnimation) */
+    private void captureAnimationPrev() {
+        this.prevDoorMoveL = this.doorMoveL;
+        this.prevDoorMoveR = this.doorMoveR;
+        this.prevPantographF = this.pantograph_F;
+        this.prevPantographB = this.pantograph_B;
+        this.prevSeatRotation = this.seatRotation;
+        this.prevRollsignAnimation = this.rollsignAnimation;
+        this.prevWheelRotationR = this.wheelRotationR;
+        this.prevWheelRotationL = this.wheelRotationL;
+    }
+
+    /** port (animation smoothing): an animation value changed in the last tick (doors, pantographs, seats, rollsign, wheels) */
+    public boolean isAnimating() {
+        return this.prevDoorMoveL != this.doorMoveL || this.prevDoorMoveR != this.doorMoveR || this.prevPantographF != this.pantograph_F
+                || this.prevPantographB != this.pantograph_B || this.prevSeatRotation != this.seatRotation
+                || this.prevRollsignAnimation != this.rollsignAnimation || this.prevWheelRotationR != this.wheelRotationR
+                || this.prevWheelRotationL != this.wheelRotationL;
+    }
+
+    // port (animation smoothing): bean getters of the animation fields - scripts reading entity.doorMoveL & co. get these
+    // (Nashorn prefers a getter to a field of the same name): the tick value, or while the level renders on the render
+    // thread the value between the last two ticks (whole numbers at rest, as before)
+
+    public float getDoorMoveL() {
+        return AnimSmoothing.lerp(this.prevDoorMoveL, this.doorMoveL);
+    }
+
+    public float getDoorMoveR() {
+        return AnimSmoothing.lerp(this.prevDoorMoveR, this.doorMoveR);
+    }
+
+    public float getPantograph_F() {
+        return AnimSmoothing.lerp(this.prevPantographF, this.pantograph_F);
+    }
+
+    public float getPantograph_B() {
+        return AnimSmoothing.lerp(this.prevPantographB, this.pantograph_B);
+    }
+
+    public float getWheelRotationR() {
+        return AnimSmoothing.lerpAngle(this.prevWheelRotationR, this.wheelRotationR);
+    }
+
+    public float getWheelRotationL() {
+        return AnimSmoothing.lerpAngle(this.prevWheelRotationL, this.wheelRotationL);
+    }
+
     @Environment(EnvType.CLIENT)
     public float getRollsignAnimation() {
-        return (float) this.rollsignAnimation / 16.0F;
+        return AnimSmoothing.lerp(this.prevRollsignAnimation, this.rollsignAnimation) / 16.0F;
     }
 
     @Environment(EnvType.CLIENT)
@@ -707,7 +766,7 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
      */
     @Environment(EnvType.CLIENT)
     public float getSeatRotation() {
-        return (float) this.seatRotation / MAX_SEAT_ROTATION;
+        return AnimSmoothing.lerp(this.prevSeatRotation, this.seatRotation) / MAX_SEAT_ROTATION;
     }
 
     protected int[] getPantographMaxHeight() {
