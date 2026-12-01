@@ -10,7 +10,7 @@
   "rtm.config.restart_required.title": "RTM 设置已保存",
   "rtm.config.restart_required": "部分更改的设置需要重新启动游戏才会生效。",
   "rtm.config.crossBlockEntityBatching.tooltip": "把相邻 RTM 方块实体（轨道、电杆、绝缘子…）的不透明部分合在一起，用较少次 GPU 调用画出。\n画面相同，方块实体多时更快。需要显卡支持 OpenGL multi draw indirect，不支持时需要 instancedBatchFallback（都没有时自动不使用）。\n只有在与其他模组一起出现画面异常时才需要关闭。客户端设置，立即生效。",
-  "rtm.config.instancedBatchFallback.tooltip": "实验性功能。显卡不支持 OpenGL multi draw indirect 时（macOS、部分较旧的显卡），改用 instanced 绘制画出 RTM 模型\n（重复的轨道、列车部件一次画完）。画面相同。支持 multi draw indirect 时不会使用。\n在 Apple M5 上实测反而变慢，因此默认关闭；只在想试试你的显卡是否变快时才打开。客户端设置，立即生效。",
+  "rtm.config.instancedBatchFallback.tooltip": "显卡不支持 OpenGL multi draw indirect 时（macOS、部分较旧的显卡），把多个网格合并到一次调用中，用较少次 GPU 调用画出 RTM 模型。\n画面相同。支持 multi draw indirect 时不会使用。\n在 Apple M5 上，大型车辆段的帧率约为原来的 1.5 倍。只有在画面异常时才需要关闭。客户端设置，立即生效。",
   "rtm.config.distantRailScriptThrottle.tooltip": "比 distantRailScriptNear 格远的道岔（以及脚本会画可动部分的轨道）不再每帧执行脚本，改为重画上次的结果；\n转换或移动时立刻更新，其余最晚 distantRailScriptMaxStaleMs 毫秒后更新。比这近的照旧每帧执行。\n使用 Iris 光影时不起作用。客户端设置，立即生效。",
   "rtm.config.distantRailScriptNear.tooltip": "离镜头几格以内的轨道脚本一定每帧运行（distantRailScriptThrottle）。默认 64。",
   "rtm.config.distantRailScriptBudgetMs.tooltip": "每一帧用来轮流运行远处轨道脚本的时间（毫秒，distantRailScriptThrottle）；每帧至少运行一个。\n正在转换的道岔不受此限制。默认 1.5。",

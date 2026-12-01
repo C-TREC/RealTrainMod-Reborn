@@ -2894,7 +2894,61 @@ before = 同一 jar `-Drtm.texture.async=false`（＝原本的同步載入）。
 - 因此 `instancedBatchFallback` 預設改為 **false**（實驗性選項，提示文字註明 M5 上較慢），`RenderPerf.instanced` 只在 `-Drtm.perf.instanced=true`
   或 rtm.cfg 打開時啟用；bench 的 `opt`（＝預設值）不再包含它，要量時用 `opt@instanced`。
 - 要真正減少 Mac 的呼叫次數，下一步是不同網格也合成一次呼叫（`glMultiDrawArrays`／`glMultiDrawElementsBaseVertex`，以 `gl_VertexID`
-  查每筆紀錄），尚未實作，待使用者決定。
+  查每筆紀錄），尚未實作，待使用者決定。（2026-12-01 已實作，見下一節。）
+
+## macOS：multi draw 合併備援與網格存放區（`RenderPerf.multidraw`，2026-12-01，使用者要求）
+### multi draw 備援（`LegacyGL.Batch#drawMulti`）
+- instanced 備援打開時（`RenderPerf.instanced`）改走這條路：一次 flush 的 draw 依記錄順序分成數次呼叫，
+  - 同一網格範圍連續重複：一次 instanced 呼叫（同以前）；
+  - 其他：同種類（陣列／四邊形索引）、頂點範圍互不重疊的連續 draw 合成一次 `glMultiDrawArrays`／`glMultiDrawElementsBaseVertex`
+    （GL 1.4／3.2 core，Mac 有）。multi draw 的各個 draw 依序畫，等同逐一畫。
+- 每次呼叫有自己的 uniform buffer 視窗（`glBindBufferRange`），視窗內的紀錄依起始頂點排序，`light.z` 是該 draw 頂點範圍的結尾、
+  `light.w` 是視窗內的紀錄數；第三個雙胞胎程式在頂點著色器開頭以二分搜尋找出「範圍結尾大於 `gl_VertexID` 的第一筆」，再加
+  `gl_InstanceID`。不再有每個 draw 的 uniform 上傳（舊 instanced 備援在 Mac 上就是輸在每個 draw 一次 `LegacyBase`）。
+- 同一網格在同一次呼叫中再出現（下一個方塊實體的同一部件）時，用它在同一塊存放區裡的頂點副本（`LegacyMeshArena.aliasFirst`，
+  GPU 端 `glCopyBufferSubData`，第一次需要時建立），所以每個 draw 都有自己的頂點範圍；頂點資料相同，畫面相同。只複製 16384 個頂點
+  以下的網格，全部副本合計最多 200 萬個頂點（約 72 MB）；網格（或其 view 的父網格）釋放時副本一起釋放。基準世界整輪跑完共 470 份、
+  93312 個頂點（約 3.4 MB）。
+- `gl_VertexID` 必須包含 first／base vertex（GL 規格如此）：建立程式前以 transform feedback 畫 4 個點實際檢查一次
+  （`vertexIdCheck`）；不符或程式建不起來 → log 一次、改用舊的 instanced 備援。
+- `-Drtm.perf.multidraw=false`（bench `opt-multidraw@instanced`）回到舊的 instanced 備援。啟用條件仍是 `instancedBatchFallback`
+  （rtm.cfg，預設關）；Mac 實測後再決定預設值。
+
+### 網格存放區只用一塊（`LegacyMeshArena.Chunk#grow`，影響所有平台）
+- 以前一塊（32 MiB）滿了就開新的一塊，各塊有自己的 VAO。量到：在同一個 session 先看過其他視點後，機廠道岔與北屯的 draw 幾乎每個
+  都在兩塊之間交替（同一個腳本的部件是不同時間編譯的），`flushBy[1]`（不同塊）每幀 5085／6266 次，等於完全沒合併——連 Windows 的
+  multi draw indirect 也是（switch_depot GL 呼叫 5719／5738 個 draw）。只跑那兩個視點時不會發生，所以以前的量測沒看到。
+- 現在滿了就把那塊放大（新 buffer，GPU 端複製舊內容，VAO 指向新 buffer；範圍的起點不變），每次至少多 32 MiB 或四分之一，
+  最大 512 MiB，超過才開新的一塊。基準世界跑完全部 7 個視點：3 塊（約 1.4 GB 的頂點資料，模型本身就這麼多）。
+- 靜態塊保留 1/16（最多 100 萬個頂點）不給新網格用，留給上面的副本（滿到上限的塊也能建副本）。
+
+### 結果（本機 RTX 3070 Ti，dev 用戶端，tc_1201_prepared 7 個視點依序，1920×1080，視距與模擬距離 32，renderprofile（只 CPU）、noflicker；
+同一 session 各模式 8 秒 × 2 輪；`MD` = `opt@forceInstanced@instanced`，即 Mac 會走的路徑，在本機強制使用）
+| | GL 呼叫：不合併／MD／MDI | RTM CPU ms：不合併／MD／MDI | fps：不合併／MD／MDI |
+|---|---|---|---|
+| beitun_depot | 7607／**774**／784 | 6.84／4.98／4.88 | 79.9／97.0／97.9 |
+| switch_depot | 5739／**368**／287 | 4.55／3.69／3.59 | 109.1／124.3／124.7 |
+| station_hibiki | 2960／**642**／777 | 7.28／6.04／5.93 | 78.0／87.3／88.2 |
+| mrt_viaduct_station | 1142／**330**／420 | 3.62／2.63／2.57 | 119.8／140.3／141.6 |
+| tra_catenary_signal | 1118／574／702 | 4.28／4.20／4.07 | 103.9／105.5／107.6 |
+| station_yuzumi_train | 808／393／526 | 3.59／3.43／3.33 | 105.7／107.8／110.2 |
+- 舊 instanced 備援（同條件、存放區修正前）：beitun 7024、switch_depot 5465 個 GL 呼叫，幾乎沒少。
+- 存放區修正對 MDI 本身：switch_depot GL 呼叫 5719 → 287、beitun 7405 → 784。
+- 畫面：7 個視點，MD／MDI／不合併三者兩兩 **0 像素差異**（修正前後各一次 session）。
+- Mac 上的實際效果待實測（每個呼叫的成本與 NVIDIA 不同）。
+
+### Mac 實測（2026-12-01，ca88828c）
+- 條件同上次（Apple M5，GL 4.1 Metal - 90.5，beitun_rd32，視距 32，Sodium 0.5.13，8G，noflicker，道岔節流開，視窗 1920x921、
+  framebuffer 3840x1842；用電池、低耗電模式，三種模式相同），同一 session 輪流三種模式。
+| | fps（3 輪 × 15 s 平均） | RTM CPU ms（分析器 2 輪） | GL 呼叫 | sub7（flush）ms |
+|---|---|---|---|---|
+| `opt`（不合併，目前 Mac 預設） | 30.82 | 25.89 | 9833 | 13.95（逐一畫） |
+| `opt@instanced`（multi draw 備援） | **45.32（+47%）** | **17.77** | **877** | 9.26 |
+| `opt-multidraw@instanced`（舊 instanced 備援） | 29.56 | 29.63 | 8773 | 18.79 |
+- 三種模式的截圖 md5 相同（逐像素 0 差異）；`gl_VertexID` 檢查通過，沒有程式建立失敗。存放區 1 塊（放大 8 次），副本 466 份、85788 個頂點。
+- 預設值（使用者決定 2026-12-01）：沿用 `instancedBatchFallback` 這個名稱，預設改回 **true**（`RenderPerf.instanced` 也預設開，
+  bench 每個模式從啟動值開始，`opt-instanced` 關閉）；設定說明與四語提示改寫。有 multi draw indirect 的環境不受影響。
+  之前版本寫入 `false` 的設定檔會保留 false（README 註明要在設定畫面打開）。guitest 的設定畫面列 PASS（B=true）。
 
 ## 腳本模式 sai（fixRTM `cache-with-sai`，預設關閉；2026-11-30，wip/sai-scripting）
 ### 原本的狀態
@@ -3320,3 +3374,47 @@ SRBX 在 RTMR 走 AppleExtended 路徑（不給 SRBX KaizPatchX 人格）。在 
   玻璃／金塊／樓梯）做成 0.25 與 1.0 的縮小方塊；放置、展示框、掉落物、雙手、頭／胸、物品欄；截圖 `docs/minirender_*.png`（修正前 `docs/minirender_before/`）。
   檢查：無 NBT 石頭與石頭方塊圖示的平均 RGB 差（< 20；修正後 5.7）、y -63 暗處縮小方塊的遮蔽方塊取得世界光（修正前 15）、無座標假世界仍為 15、縮小方塊內 14 個方塊實體的 level 都是假世界視圖、鐵軌核心的光照來自假世界（非 0）。
 - 1.12.2 對照：RTM_RenderBench 的 AppleExtended perf-baseline 複本（scratchpad）加同場景 harness `MiniRender1122`（`-Drtm.minirender=true`，超平坦新世界）。
+
+## 光影（Iris／Oculus）下的方塊實體繪製（2026-12-01）
+### 量測條件（使用者決定 2026-12-01：之後的效能測試一律視距與模擬距離 32）
+- RenderBench（`RTM_RenderBench/run_1201dev.sh`，`-Drtm.bench.rd` 預設改為 32，新增 `-Drtm.bench.sd`＝模擬距離，預設同視距；HighPolyBench 同）。
+  1920×1080、Complementary Reimagined r5.7.1 預設設定；Fabric：Iris 1.7.6＋Sodium 0.5.13（mc1.20.1）；Forge：Oculus 1.8.0＋Embeddium 0.3.31。
+- 修正前，同條件光影開／關（Fabric）：響站 43 → 135 fps，RTM CPU 18.3 → 5.6 ms。方塊實體的呼叫次數兩邊相同（Complementary 的
+  `shadowBlockEntities=false`，陰影 pass 不畫方塊實體），光影包本身只多約 3 ms；差距在 RTM 走 Iris 程式的繪製路徑。
+- JFR（正式量測區段）：每個方塊實體一次 `ExtendedShader.apply`／`clear`（`glBindFramebuffer` 兩次，單獨約 11%）；`NGTTessellator`
+  的即時幾何每幀細分＋Iris 擴充頂點格式（逐頂點切線）重建與上傳（鐵路標誌每幀 1.5 ms，光影關閉 0.43 ms）。
+### 變更（都可用 `-Drtm.perf.<名稱>=false` 關閉；`RenderPerf`）
+1. `iriscarry`：方塊實體 pass（`LevelRendererBlockEntityPassMixin`）中，一個 RTM 方塊實體區段結束時不 `clear` 它最後用的 Iris 程式
+   （`LegacyGL#irisCarry`），下一個 RTM 方塊實體直接走 `drawIris` 的快速路徑（只上傳逐次的矩陣等）。任何不是 RTM 自己的 GlStateManager
+   呼叫（`GlStateManagerBatchMixin` → `onExternalGl`，在該呼叫執行前）、其他種類的區段開始、下一個 draw 不是 Iris draw、方塊實體 pass
+   結束時照舊 `clear`。`restoreVanillaState` 的原版預設狀態在保留期間以 RTM 自己的呼叫設定（不結束保留）。
+2. `iristhrottle`：遠處軌道腳本降頻（`RailScriptThrottle`／`LegacyDrawRecorder`）在光影下也生效（之前一律每幀執行）。重播呼叫同一個
+   `LegacyGL.draw`，所以同樣走 Iris 程式；陰影 pass 與主畫面的鏡頭矩陣不同時用既有的「鏡頭移動後」相對變換。
+3. `iriscache`（`compat/RawMeshCache`）：光影下 `NGTTessellator#draw` 的輸入（原始頂點資料、屬性旗標、沒有法線時的目前法線）
+   3 秒內第二次相同時，把建好的網格留成靜態網格（`Mesh#endStatic`），之後同一輸入直接畫它（同一個 `LegacyGL.draw`、同樣的 mesh flags、
+   之後設定目前法線，與 `end()` 相同）。只出現一次的輸入（每幀變化的幾何）照舊即時建立；3 秒沒用到的釋放；最多 4096 筆。
+4. `drawIris` 快速路徑：`ModelViewMatInverse`／`NormalMat` 依程式快取（不再每次以名稱查）；投影矩陣、ColorModulator、貼圖矩陣與第 0
+   單元的貼圖和該程式上次的值相同時不再上傳／綁定（完整 apply 時記下；貼圖綁定以 `texEpoch` 判斷其間是否有其他綁定）。
+### 結果（同一 session 交替，各 15 秒 ×2 輪平均；fps，括號內為 RTM CPU ms）
+| 視點 | Fabric＋Iris 修正前 | Fabric＋Iris 修正後 | Forge＋Oculus 三項關閉 | Forge＋Oculus 修正後 |
+|---|---|---|---|---|
+| station_hibiki | 44.7 (17.8) | 77.1 (8.5) | 42.4 (18.5) | 77.9 (8.2) |
+| mrt_viaduct_station | 78.4 (9.2) | 153.5 (3.3) | 76.9 (9.2) | 158.7 (3.2) |
+| switch_depot | 96.3 (7.3) | 113.6 (5.8) | 87.4 (8.1) | 109.9 (5.9) |
+| tra_catenary_signal | 75.8 (9.9) | 135.9 (4.2) | 64.0 (11.6) | 122.4 (4.4) |
+| station_yuzumi | 106.1 (6.2) | 171.6 (2.8) | 90.6 (7.0) | 145.3 (3.1) |
+| station_yuzumi_train | 91.1 (7.4) | 140.2 (3.8) | 86.3 (7.7) | 131.3 (3.8) |
+| beitun_depot | 55.8 (13.8) | 86.4 (7.8) | 52.5 (14.5) | 80.5 (8.2) |
+- Fabric「修正前」＝`opt-iriscarry` 那一輪（`iristhrottle`／`iriscache` 尚未加入）；各項單獨：`iriscarry` 為主要成效；`iristhrottle`
+  只有 beitun_depot +4%（道岔的成本在每幀約 5000 次繪製本身，不在腳本）；`iriscache` tra_catenary_signal +52%、station_yuzumi +20%、
+  station_hibiki +12%（鐵路標誌 1.75 → 0.14 ms）。
+- 畫面：每個 A/B 的兩張截圖逐像素比對，差 > 24 色階的像素 ≤ 0.25%、平均差 0.3–1.0，散佈於整個畫面（原版地形、樹葉；光影每幀的時間性
+  雜訊），沒有集中在 RTM 物件。
+- 剩下的成本：Iris 程式每次 `glDrawElements` 的驅動成本（JFR 約 9%）；光影關閉時同狀態的繪製會合併成少數 indirect 呼叫，Iris 程式不能
+  合併，要再降需減少繪製次數。
+### 測試環境
+- Fabric：Iris／Sodium jar 放進 run/mods（平常不放：`run/_iris_test_jars/` 保存），光影包在 run/shaderpacks，run/config/iris.properties。
+- Forge（新，開發用）：`-PrtmForgeDevMods="<oculus.jar>;<embeddium.jar>"`（Loom 重新映射，`modLocalRuntime`）＋
+  `-PrtmForgeDevLibs="<jcpp-1.4.14-gamelib.jar>"`：Oculus 自己在執行時載入 `META-INF/jars/jcpp`，開發環境不會，需另外放上 classpath，
+  且 manifest 要加 `FMLModType: GAMELIBRARY`（否則遊戲層看不到）；run/config/oculus.properties。不是建置的依賴，正式 jar 不含。
+- 未測：其他光影包（BSL 等、`shadowBlockEntities=true` 的包：陰影 pass 也畫方塊實體）、遊戲中切換光影包、多人。
