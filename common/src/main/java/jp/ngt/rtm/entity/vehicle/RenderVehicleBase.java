@@ -86,7 +86,7 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
 
         if (DEBUG_LIGHT) this.debugLight(vehicle, packedLight, partialTicks);
         tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.sectionBegin();
-        LegacyGL.begin(base);
+        LegacyGL.begin(base, true); // port (perf, C1): carries in the entity loop like a block entity section (LegacyGL#beginEntityPass)
         try {
             MinecraftForgeClient.setRenderPass(0);
             beginLegacyEntityState(packedLight);
@@ -271,7 +271,8 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
 
     private void renderBody(EntityVehicleBase vehicle, ModelSetVehicleBase modelSet, RenderPass pass, float par4) {
         modelSet.modelObj.preRender();
-        modelSet.modelObj.renderWithTexture(vehicle, pass, par4);
+        // port (perf, user decision 2026-12-01): drawn from a record when that draws the same (VehicleRenderCache)
+        tw.com.c_trec.rtmr.render.VehicleRenderCache.render(vehicle, pass, () -> modelSet.modelObj.renderWithTexture(vehicle, pass, par4));
         modelSet.modelObj.postRender();
     }
 

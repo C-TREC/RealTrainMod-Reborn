@@ -60,12 +60,18 @@ public final class RTMConfig {
      * the batch fallback for GPUs without multi draw indirect (RenderPerf.instanced: multi draw calls, macOS; default on since
      * the Mac measurement of 2026-12-01),
      * C = distant rail scripts replayed instead of run every frame (RailScriptThrottle), its near distance (blocks),
-     * per-frame time budget (ms) and staleness bound (ms)
+     * per-frame time budget (ms) and staleness bound (ms); near rail scripts replayed while they draw the same (nearRailScriptReplay)
      */
     public static boolean crossBlockEntityBatching = true;
     public static boolean instancedBatchFallback = true;
     public static boolean distantRailScriptThrottle = true;
+    /** port addition (perf, user decision 2026-12-01, A1 + A3): vehicle bodies drawn from records (VehicleRenderCache) */
+    public static boolean vehicleRenderReplay = true;
+    /** port addition (user decision 2026-12-01): vehicle animations (doors, pantographs, wheels, seats, rollsign) drawn between ticks (AnimSmoothing) */
+    public static boolean smoothVehicleAnimation = true;
     public static int distantRailScriptNear = 64;
+    /** port addition (perf, user decision 2026-12-01): rail scripts within distantRailScriptNear replayed while they draw the same (RailScriptThrottle#nearReplay) */
+    public static boolean nearRailScriptReplay = true;
     public static double distantRailScriptBudgetMs = 1.5D;
     public static int distantRailScriptMaxStaleMs = 1000;
     /**
@@ -160,10 +166,16 @@ public final class RTMConfig {
             renderPro1.setComment("Draw the opaque parts of neighbouring RTM block entities (rails, poles, insulators ...) together in fewer GPU calls. Same picture, faster with many block entities. Needs OpenGL multi draw indirect, or without it instancedBatchFallback (off by itself otherwise). Turn off only if something looks wrong with other mods. Client side, takes effect at once. (default:true)");
             LegacyConfiguration.Property renderPro6 = cfg.get("Render", "instancedBatchFallback", true);
             renderPro6.setComment("Graphics without OpenGL multi draw indirect (macOS and some older GPUs): draw RTM models with fewer GPU calls (several meshes per call). Same picture. Not used where multi draw indirect works. About 1.5 times the frame rate at a large rail yard on an Apple M5. Turn off only if something looks wrong. Client side, takes effect at once. (default:true)");
+            LegacyConfiguration.Property renderPro7 = cfg.get("Render", "vehicleRenderReplay", true);
+            renderPro7.setComment("Standing trains whose model script draws the same as before are drawn again from what it drew instead of running the script every frame (the script runs again after a second, then less often while it keeps drawing the same, at least every 8 seconds, and at once when doors, lights, pantographs, passengers or the train's data change; animated displays keep running every frame). With a shader pack, the shadow and main view of a frame share one script run. Much faster with many trains; the script's own counters update less often. Client side, takes effect at once. (default:true)");
+            LegacyConfiguration.Property renderPro8 = cfg.get("Render", "smoothVehicleAnimation", true);
+            renderPro8.setComment("Draw the animations of trains and other vehicles (doors, pantographs, wheels, seat rotation, rollsign) smoothly between game ticks instead of in the 20 steps per second they advance in; only how they are drawn changes, the train itself works as before. Client side, takes effect at once. (default:true)");
             LegacyConfiguration.Property renderPro2 = cfg.get("Render", "distantRailScriptThrottle", true);
-            renderPro2.setComment("Turnouts (and other rails whose pack script draws moving parts) farther than distantRailScriptNear blocks do not run their script every frame: what the script drew is drawn again, and the script runs again when the turnout moves, at most distantRailScriptMaxStaleMs later, and in turns within distantRailScriptBudgetMs per frame. Nearer ones run every frame as before. Scripts that cannot be repeated this way run every frame. Not with an Iris shader pack. Client side, takes effect at once. (default:true)");
+            renderPro2.setComment("Turnouts (and other rails whose pack script draws moving parts) farther than distantRailScriptNear blocks do not run their script every frame: what the script drew is drawn again, and the script runs again when the turnout moves, at most distantRailScriptMaxStaleMs later, and in turns within distantRailScriptBudgetMs per frame. Nearer ones run every frame as before unless nearRailScriptReplay. Scripts that cannot be repeated this way run every frame. Client side, takes effect at once. (default:true)");
             LegacyConfiguration.Property renderPro3 = cfg.get("Render", "distantRailScriptNear", 64);
-            renderPro3.setComment("Blocks from the camera within which rail scripts always run every frame (distantRailScriptThrottle). (default:64)");
+            renderPro3.setComment("Blocks from the camera within which rail scripts run every frame (distantRailScriptThrottle; see nearRailScriptReplay). (default:64)");
+            LegacyConfiguration.Property renderPro9 = cfg.get("Render", "nearRailScriptReplay", true);
+            renderPro9.setComment("Turnouts (and other rails whose pack script draws moving parts) within distantRailScriptNear blocks: while the script keeps drawing exactly the same with the turnout standing, what it drew is drawn again instead of running the script every frame. The script runs again at once when the turnout switches or moves, and at least once a second (brightness changes and the like show at most a second late). Scripts that animate by themselves keep running every frame. The script's own counters update less often. Client side, takes effect at once. (default:true)");
             LegacyConfiguration.Property renderPro4 = cfg.get("Render", "distantRailScriptBudgetMs", 1.5D);
             renderPro4.setComment("Time (milliseconds) per frame for running the scripts of distant rails in turns (distantRailScriptThrottle); at least one runs every frame. Moving turnouts do not wait for it. (default:1.5)");
             LegacyConfiguration.Property renderPro5 = cfg.get("Render", "distantRailScriptMaxStaleMs", 1000);
@@ -212,7 +224,10 @@ public final class RTMConfig {
             crossBlockEntityBatching = renderPro1.getBoolean();
             instancedBatchFallback = renderPro6.getBoolean();
             distantRailScriptThrottle = renderPro2.getBoolean();
+            vehicleRenderReplay = renderPro7.getBoolean();
+            smoothVehicleAnimation = renderPro8.getBoolean();
             distantRailScriptNear = Math.max(0, renderPro3.getInt());
+            nearRailScriptReplay = renderPro9.getBoolean();
             distantRailScriptBudgetMs = Math.max(0.0D, renderPro4.getDouble());
             distantRailScriptMaxStaleMs = Math.max(0, renderPro5.getInt());
             kaizPatchXPersonaPacks = scriptPro1.getString();

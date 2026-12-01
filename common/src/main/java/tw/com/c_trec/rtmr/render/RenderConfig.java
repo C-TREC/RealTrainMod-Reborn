@@ -8,7 +8,7 @@ import tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderPerf;
 /**
  * port (perf, user decision 2026-11-30): the render options of rtm.cfg (category Render, RTMConfig) into the client's
  * render switches, after every config sync (start-up, RTM config screen Done). A JVM switch
- * {@code -Drtm.perf.crossbatch / instanced / railthrottle / railthrottle.near / railthrottle.budget / railthrottle.stale} given at
+ * {@code -Drtm.perf.crossbatch / instanced / trainreplay / animsmooth / railthrottle / railthrottle.near / railthrottle.budget / railthrottle.stale / railnear} given at
  * start-up wins over the file (troubleshooting).
  */
 @Environment(EnvType.CLIENT)
@@ -20,9 +20,12 @@ public final class RenderConfig {
         RenderPerf.crossbatch = bool("rtm.perf.crossbatch", RTMConfig.crossBlockEntityBatching);
         RenderPerf.instanced = bool("rtm.perf.instanced", RTMConfig.instancedBatchFallback);
         RailScriptThrottle.enabled = bool("rtm.perf.railthrottle", RTMConfig.distantRailScriptThrottle);
+        VehicleRenderCache.enabled = bool("rtm.perf.trainreplay", RTMConfig.vehicleRenderReplay);
+        AnimSmoothing.enabled = bool("rtm.perf.animsmooth", RTMConfig.smoothVehicleAnimation);
         RailScriptThrottle.nearBlocks = Math.max(0, Integer.getInteger("rtm.perf.railthrottle.near", RTMConfig.distantRailScriptNear));
         RailScriptThrottle.budgetMs = Math.max(0.0D, dbl("rtm.perf.railthrottle.budget", RTMConfig.distantRailScriptBudgetMs));
         RailScriptThrottle.maxStaleMs = Math.max(0, Integer.getInteger("rtm.perf.railthrottle.stale", RTMConfig.distantRailScriptMaxStaleMs));
+        RailScriptThrottle.nearReplay = bool("rtm.perf.railnear", RTMConfig.nearRailScriptReplay);
     }
 
     private static boolean bool(String key, boolean config) {

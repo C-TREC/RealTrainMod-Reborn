@@ -77,6 +77,14 @@ public final class LegacyDrawRecorder {
         private LegacyGL.State out;
         private float lastBX, lastBY;
         private int shadeModel, texEnvMode;
+        /**
+         * vehicle mode (tw.com.c_trec.rtmr.render.VehicleRenderCache): the camera-dependent state (lightmap texgen planes,
+         * point light positions, set by the vehicle renderer before the call from the camera of the moment) is not part
+         * of the record - the call must not change it, a replay keeps the live one
+         */
+        private boolean eyeLive;
+        /** RawMeshCache entries of the immediate geometry the call drew (kept alive by replays) */
+        private java.util.ArrayList<Object> raw;
 
         /** draws in the record */
         public int draws() {
@@ -89,18 +97,27 @@ public final class LegacyDrawRecorder {
      * position the call gets); false = this call cannot be recorded (then {@link #end} is not called)
      */
     public static boolean begin(double x, double y, double z) {
+        return begin(x, y, z, false);
+    }
+
+    /**
+     * {@link #begin(double, double, double)}; {@code eyeLive}: vehicle mode (see Record#eyeLive), lightmap texgen and
+     * point lights allowed (immediate tessellator geometry as well, through RawMeshCache)
+     */
+    public static boolean begin(double x, double y, double z, boolean eyeLive) {
         if (cap != null) {
             fail(F_START);
             return false;
         }
         LegacyGL.State s = LegacyGL.state;
         if (LegacyGL.shader == null || LegacyGL.beginDepth == 0 || LegacyGL.selectMode || LegacyGL.isRecording()
-                || LegacyGL.customProjection() || s.lightGen || s.pointLights != 0 || LegacyGL.batchSuppress > 0
+                || LegacyGL.customProjection() || (!eyeLive && (s.lightGen || s.pointLights != 0)) || LegacyGL.batchSuppress > 0
                 || (!RenderPerf.iristhrottle && IrisCompat.loaded() && IrisCompat.isShaderPackInUse())) {
             FAILS[F_START]++;
             return false;
         }
         Record r = new Record();
+        r.eyeLive = eyeLive;
         r.in = s.copy();
         r.start.set(LegacyGL.MODELVIEW.peek());
         r.texIn.set(LegacyGL.TEXTURE.peek());
@@ -128,7 +145,7 @@ public final class LegacyDrawRecorder {
         if (!callOk && capFail < 0) capFail = F_ERROR;
         if (capFail < 0) {
             LegacyGL.State s = LegacyGL.state;
-            if (s.lightGen || s.pointLights != 0) {
+            if (r.eyeLive ? !s.eyeSame(r.in) : (s.lightGen || s.pointLights != 0)) {
                 capFail = F_STATE;
             } else if (LegacyGL.MODELVIEW.size() != r.mvDepth || LegacyGL.PROJECTION.size() != r.projDepth
                     || LegacyGL.TEXTURE.size() != r.texDepth || LegacyGL.ATTRIB_STACK.size() != r.attribDepth
@@ -169,7 +186,8 @@ public final class LegacyDrawRecorder {
             capFail = F_SECTION;
             return;
         }
-        if (s.lightGen || s.pointLights != 0 || (s.texture2D && s.texture == LegacyGL.placeholderTexture && s.texture >= 0)) {
+        if ((r.eyeLive ? !s.eyeSame(r.in) : (s.lightGen || s.pointLights != 0))
+                || (s.texture2D && s.texture == LegacyGL.placeholderTexture && s.texture >= 0)) {
             capFail = F_STATE;
             return;
         }
@@ -220,10 +238,11 @@ public final class LegacyDrawRecorder {
             REFUSED[1]++;
             return false;
         }
-        if (!LegacyGL.state.same(r.in)) {
+        if (r.eyeLive ? !LegacyGL.state.sameExceptEye(r.in) : !LegacyGL.state.same(r.in)) {
             REFUSED[0]++;
             return false;
         }
+        if (r.raw != null) RawMeshCache.touch(r.raw, System.nanoTime());
         int n = r.n;
         for (int i = 0; i < n; ++i) {
             if (!r.mesh[i].live()) {
@@ -255,7 +274,7 @@ public final class LegacyDrawRecorder {
                 Matrix4f t = r.tex[i];
                 boolean likeTail = tail != null && s == tailState && t == tailTex && s == applied && t == appliedTex;
                 if (s != applied) {
-                    live.set(s);
+                    if (r.eyeLive) live.setExceptEye(s); else live.set(s);
                     applied = s;
                 }
                 if (t != appliedTex) {
@@ -293,7 +312,7 @@ public final class LegacyDrawRecorder {
         } finally {
             top.set(TMP_START);
             texTop.set(r.texIn);
-            live.set(r.out);
+            if (r.eyeLive) live.setExceptEye(r.out); else live.set(r.out);
             OpenGlHelper.lastBrightnessX = r.lastBX;
             OpenGlHelper.lastBrightnessY = r.lastBY;
             GL11.shadeModel = r.shadeModel;
@@ -317,6 +336,56 @@ public final class LegacyDrawRecorder {
             TMP_D.get(rel, i * 16);
         }
         r.rel = rel;
+    }
+
+    /**
+     * vehicle mode capture in progress: immediate tessellator geometry is drawn through RawMeshCache's static meshes
+     * (LegacyGL#drawRaw) so that the call stays recordable
+     */
+    static boolean wantsRawMesh() {
+        return cap != null && cap.eyeLive && capFail < 0;
+    }
+
+    /** LegacyGL#drawRaw while capturing: the RawMeshCache entry of the mesh drawn (kept alive by replays) */
+    static void keepRaw(Object entry) {
+        Record r = cap;
+        if (r == null || entry == null) return;
+        if (r.raw == null) r.raw = new java.util.ArrayList<>(2);
+        r.raw.add(entry);
+    }
+
+    private static final double REL_EPS = 1.0E-4D;
+
+    /**
+     * the two records draw the same: the same meshes with the same flags, states, texture matrices and modelviews
+     * relative to their start matrix (bit for bit when both were made with the same start matrix, else within
+     * {@link #REL_EPS}), and leave the same state (vehicle mode: camera-dependent fields not compared)
+     */
+    public static boolean sameOutput(Record a, Record b) {
+        if (a == null || b == null || a.n != b.n || a.eyeLive != b.eyeLive || a.shader != b.shader || a.epochAt != b.epochAt
+                || a.lastBX != b.lastBX || a.lastBY != b.lastBY || a.shadeModel != b.shadeModel || a.texEnvMode != b.texEnvMode
+                || !a.texIn.equals(b.texIn)) {
+            return false;
+        }
+        if (a.eyeLive ? !a.out.sameExceptEye(b.out) || !a.in.sameExceptEye(b.in) : !a.out.same(b.out) || !a.in.same(b.in)) return false;
+        int n = a.n;
+        for (int i = 0; i < n; ++i) {
+            if (a.mesh[i] != b.mesh[i] || a.flags[i] != b.flags[i] || !a.tex[i].equals(b.tex[i])) return false;
+            LegacyGL.State sa = a.st[i], sb = b.st[i];
+            if (sa != sb && (a.eyeLive ? !sa.sameExceptEye(sb) : !sa.same(sb))) return false;
+        }
+        if (a.start.equals(b.start) && a.x == b.x && a.y == b.y && a.z == b.z) {
+            for (int i = 0, m = n * 16; i < m; ++i) {
+                if (Float.floatToRawIntBits(a.mv[i]) != Float.floatToRawIntBits(b.mv[i])) return false;
+            }
+            return true;
+        }
+        if (a.rel == null) relative(a);
+        if (b.rel == null) relative(b);
+        for (int i = 0, m = n * 16; i < m; ++i) {
+            if (Math.abs(a.rel[i] - b.rel[i]) > REL_EPS) return false;
+        }
+        return true;
     }
 
     public static void resetStats() {

@@ -103,12 +103,12 @@ public class VehiclePartsRenderer extends EntityPartsRenderer<ModelSetVehicleBas
             EntityBogie bogie = (EntityBogie) entity;
             EntityTrainBase train = bogie.getTrain();
             if (train != null) {
-                float f0 = (id == 0) ? train.wheelRotationL : train.wheelRotationR;
+                float f0 = (id == 0) ? train.getWheelRotationL() : train.getWheelRotationR(); // port: interpolated while rendering (AnimSmoothing)
                 return f0 * (bogie.getBogieId() == 0 ? 1.0F : -1.0F);
             }
         } else if (entity instanceof EntityVehicleBase) {
             EntityVehicleBase vehicle = (EntityVehicleBase) entity;
-            return (id == 0) ? vehicle.wheelRotationL : vehicle.wheelRotationR;
+            return (id == 0) ? vehicle.getWheelRotationL() : vehicle.getWheelRotationR(); // port: interpolated while rendering
         }
         return 0.0F;
     }
@@ -127,7 +127,7 @@ public class VehiclePartsRenderer extends EntityPartsRenderer<ModelSetVehicleBas
     private float getDoorMovement(Entity entity, int id) {
         if (this.isvehicle && entity instanceof EntityVehicleBase) {
             EntityVehicleBase vehicle = (EntityVehicleBase) entity;
-            float f0 = (id == 0) ? vehicle.doorMoveL : vehicle.doorMoveR;
+            float f0 = (id == 0) ? vehicle.getDoorMoveL() : vehicle.getDoorMoveR(); // port: interpolated while rendering
             return f0 / (float) EntityVehicleBase.MAX_DOOR_MOVE;
         }
         return 0.0F;
@@ -155,7 +155,7 @@ public class VehiclePartsRenderer extends EntityPartsRenderer<ModelSetVehicleBas
                 noteBeyond(id, m);
                 return m;
             }
-            float f0 = (id == 0) ? vehicle.pantograph_F : vehicle.pantograph_B;
+            float f0 = (id == 0) ? vehicle.getPantograph_F() : vehicle.getPantograph_B(); // port: interpolated while rendering
             return f0 / (float) EntityVehicleBase.MAX_PANTOGRAPH_MOVE;
         }
         return 0.0F;

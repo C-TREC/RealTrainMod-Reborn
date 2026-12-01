@@ -150,7 +150,16 @@ public final class RenderPerf {
      */
     public static boolean iriscache = prop("iriscache");
 
-    private static final String[] NAMES = {"arena", "drawpath", "cull", "stream", "uniforms", "merge", "compactlists", "applyonce", "modelcache", "railsamples", "railgeom", "fastdraw", "batch", "multidraw", "crossbatch", "railthrottle", "iriscarry", "iristhrottle", "iriscache"};
+    /**
+     * port (perf, user decision 2026-12-01, C1): vehicle sections in the level's entity loop carry like block entity
+     * sections (Iris program with {@link #iriscarry}, opaque pending batch with {@link #crossbatch}); LegacyGL#beginEntityPass
+     */
+    public static boolean vehiclecarry = prop("vehiclecarry");
+
+    /** port (perf, C2): draws with lightmap texgen (vehicle light gradient) / point lights take the fast path and batching (LegacyGL#fastLightingEqual) */
+    public static boolean texgenfast = prop("texgenfast");
+
+    private static final String[] NAMES = {"arena", "drawpath", "cull", "stream", "uniforms", "merge", "compactlists", "applyonce", "modelcache", "railsamples", "railgeom", "fastdraw", "batch", "multidraw", "crossbatch", "railthrottle", "iriscarry", "iristhrottle", "iriscache", "trainreplay", "vehiclecarry", "texgenfast", "railnear"};
 
     /**
      * benchmark mode: "base" = every optimization off (the code path before them), "opt" = all on (defaults),
@@ -201,8 +210,14 @@ public final class RenderPerf {
             case "iriscarry" -> iriscarry = on;
             case "iristhrottle" -> iristhrottle = on;
             case "iriscache" -> iriscache = on;
+            case "vehiclecarry" -> vehiclecarry = on;
+            case "texgenfast" -> texgenfast = on;
             // port (perf, user decision 2026-11-30): distant rail scripts replayed (rtm.cfg Render, -Drtm.perf.railthrottle=false)
             case "railthrottle" -> tw.com.c_trec.rtmr.render.RailScriptThrottle.enabled = on;
+            // port (perf, user decision 2026-12-01): vehicle bodies drawn from records (VehicleRenderCache, -Drtm.perf.trainreplay=false)
+            case "trainreplay" -> tw.com.c_trec.rtmr.render.VehicleRenderCache.enabled = on;
+            // port (perf, user decision 2026-12-01): near rail scripts replayed while they draw the same (rtm.cfg Render/nearRailScriptReplay)
+            case "railnear" -> tw.com.c_trec.rtmr.render.RailScriptThrottle.nearReplay = on;
             default -> throw new IllegalArgumentException("unknown optimization " + name);
         }
     }

@@ -48,6 +48,17 @@ public final class DataMap {
     private static final Pattern K_VAL_TYPE = Pattern.compile("^\\([a-zA-Z]+(?:<[a-zA-Z]+>)?\\)");
 
     private final Map<String, DataEntry> map = new HashMap<>();
+    /**
+     * port (perf, vehicle render replay): bumped whenever a stored value changes (a write of the value already stored
+     * does not count); the vehicle renderer replays a recorded body only while it is the same
+     */
+    public int version;
+    /**
+     * port (perf, vehicle render replay, render thread): set while a vehicle body call is being recorded; a write that
+     * changes a value (or sends a changed value to the server) during it sets {@link #changedWhileCapturing}: such a
+     * call is not replayed instead of run (the write would be skipped)
+     */
+    public static boolean capturing, changedWhileCapturing;
     private Object entity;
     private DataFormatter dataFormatter = new DataFormatter(null);
 
@@ -200,14 +211,32 @@ public final class DataMap {
 
         boolean flag2 = ((flag & SYNC_FLAG) != 0);
         boolean flag1 = NGTUtil.isServer();
+        DataEntry old = this.map.get(key);
+        boolean changed = old == null || old.getClass() != value.getClass() || !java.util.Objects.equals(old.get(), value.get());
+        if (changed && capturing && !flag1) changedWhileCapturing = true;
         if (flag1 || !flag2 || (this.entity == null)) {
             this.map.put(key, value);
+            if (changed) this.version++;
         }
 
         if (flag2) {
+            // port (perf, B2): a client write (render scripts write their state every frame) of the value the client
+            // already has and last sent itself is not sent again: the server already has it. Any other write is sent
+            // as before (a value of another client / the server that came in since, a send still in flight)
+            if (!flag1 && this.entity != null && !changed) {
+                Object sent = this.lastSent == null ? null : this.lastSent.get(key);
+                if (sent != null && java.util.Objects.equals(sent, value.get())) return;
+            }
             this.sendPacket(key, value, flag1);
+            if (!flag1 && this.entity != null && value.get() != null) {
+                if (this.lastSent == null) this.lastSent = new HashMap<>();
+                this.lastSent.put(key, value.get());
+            }
         }
     }
+
+    /** client: the value this DataMap last sent to the server per key (B2, see set) */
+    private Map<String, Object> lastSent;
 
     /**
      * KaizPatchX behavior (user decision 2026-11-11): K DataMap#setEntry(key, value, flag) (used by PacketDataForm and
