@@ -21,8 +21,9 @@ public final class LegacyClassAliases {
         ALIASES.put(legacyName, target);
     }
 
+    /** a registered alias, else the generated 1.12.2 class name table ({@link LegacySrgLinks#legacyClass}) */
     public static Class<?> resolve(String legacyName) {
         Supplier<Class<?>> s = ALIASES.get(legacyName);
-        return s == null ? null : s.get();
+        return s != null ? s.get() : LegacySrgLinks.legacyClass(legacyName);
     }
 }

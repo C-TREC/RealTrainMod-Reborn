@@ -85,6 +85,10 @@ public final class LegacyDrawRecorder {
         private boolean eyeLive;
         /** RawMeshCache entries of the immediate geometry the call drew (kept alive by replays) */
         private java.util.ArrayList<Object> raw;
+        /** port (perf, RenderPerf.replaybake): the runs of this record baked into single meshes (ReplayBake), null = none */
+        private ReplayBake.Baked baked;
+        private int replays;
+        private boolean bakeTried;
 
         /** draws in the record */
         public int draws() {
@@ -250,6 +254,22 @@ public final class LegacyDrawRecorder {
                 return false;
             }
         }
+        if (RenderPerf.replaybake) {
+            ReplayBake.Baked b = r.baked;
+            if (b != null && !b.live()) {
+                ReplayBake.free(b);
+                r.baked = b = null;
+            }
+            if (b == null && !r.bakeTried && ++r.replays >= ReplayBake.MIN_REPLAYS && ReplayBake.mayBake()) {
+                r.bakeTried = true;
+                if (r.rel == null) relative(r);
+                r.baked = b = ReplayBake.bake(r, r.x, r.y, r.z, n, r.mesh, r.flags, r.st, r.tex, r.rel);
+            }
+            if (b != null) {
+                replayBaked(r, b, x, y, z);
+                return true;
+            }
+        }
         Matrix4f top = LegacyGL.MODELVIEW.peek();
         Matrix4f texTop = LegacyGL.TEXTURE.peek();
         boolean exact = top.equals(r.start) && x == r.x && y == r.y && z == r.z;
@@ -323,6 +343,144 @@ public final class LegacyDrawRecorder {
         return true;
     }
 
+    /** replays drawn from bakes, draws they made (statistics) */
+    public static long BAKED_REPLAYS, BAKED_REPLAY_DRAWS;
+    private static final Matrix4d TMP_BASE = new Matrix4d();
+    private static final Matrix4d TMP_C2 = new Matrix4d();
+
+    /**
+     * {@link #replay} of a record with a bake (state and stacks checked): per op the state / texture matrix as recorded,
+     * a baked run under the start modelview of now (the start matrix, moved by the block offset when the camera moved),
+     * a recorded draw under its own modelview as {@link #replay} sets it
+     */
+    private static void replayBaked(Record r, ReplayBake.Baked b, double x, double y, double z) {
+        Matrix4f top = LegacyGL.MODELVIEW.peek();
+        Matrix4f texTop = LegacyGL.TEXTURE.peek();
+        boolean exact = top.equals(r.start) && x == r.x && y == r.y && z == r.z;
+        if (!exact) {
+            if (r.rel == null) relative(r);
+            TMP_C.set(top).translate(x - r.x, y - r.y, z - r.z);
+            MOVED_REPLAYS++;
+        }
+        TMP_START.set(top);
+        // baked runs: their vertices are relative to the start of the record they were baked from (offset b.ox ..)
+        TMP_C2.set(top);
+        if (x != b.ox || y != b.oy || z != b.oz) TMP_C2.translate(x - b.ox, y - b.oy, z - b.oz);
+        LegacyGL.State live = LegacyGL.state;
+        LegacyGL.State applied = null;
+        Matrix4f appliedTex = r.texIn;
+        try {
+            for (int k = 0, ops = b.ops; k < ops; ++k) {
+                LegacyGL.State s = b.st[k];
+                Matrix4f t = b.tex[k];
+                if (s != applied) {
+                    if (r.eyeLive) live.setExceptEye(s); else live.set(s);
+                    applied = s;
+                }
+                if (t != appliedTex) {
+                    texTop.set(t);
+                    appliedTex = t;
+                }
+                int i = b.orig[k];
+                if (i < 0) {
+                    double[] bs = b.base;
+                    int o = k * 9;
+                    TMP_BASE.set(bs[o], bs[o + 1], bs[o + 2], 0.0D, bs[o + 3], bs[o + 4], bs[o + 5], 0.0D, bs[o + 6], bs[o + 7], bs[o + 8], 0.0D, 0.0D, 0.0D, 0.0D, 1.0D);
+                    TMP_C2.mul(TMP_BASE, TMP_D);
+                    top.set(TMP_D);
+                } else if (exact) {
+                    top.set(r.mv, i * 16).assume(r.props[i]);
+                } else {
+                    TMP_D.set(r.rel, i * 16);
+                    TMP_C.mul(TMP_D, TMP_D);
+                    top.set(TMP_D).assume(r.props[i] & ~(org.joml.Matrix4fc.PROPERTY_IDENTITY | org.joml.Matrix4fc.PROPERTY_TRANSLATION));
+                }
+                LegacyGL.draw(b.mesh[k], b.flags[k]);
+            }
+        } finally {
+            top.set(TMP_START);
+            texTop.set(r.texIn);
+            if (r.eyeLive) live.setExceptEye(r.out); else live.set(r.out);
+            OpenGlHelper.lastBrightnessX = r.lastBX;
+            OpenGlHelper.lastBrightnessY = r.lastBY;
+            GL11.shadeModel = r.shadeModel;
+            GL11.texEnvMode = r.texEnvMode;
+        }
+        REPLAYED++;
+        REPLAYED_DRAWS += r.n;
+        BAKED_REPLAYS++;
+        BAKED_REPLAY_DRAWS += b.ops;
+    }
+
+    /**
+     * {@code next} replaces {@code prev} (the caller keeps only {@code next}): when both draw the same ({@code sameOut},
+     * {@link #sameOutput}) the bake of {@code prev} serves {@code next}, otherwise it is freed
+     */
+    public static void supersede(Record prev, Record next, boolean sameOut) {
+        supersede(prev, next, sameOut, 0);
+    }
+
+    /** {@code kind}: statistics only (0 rails, 1 vehicles) */
+    public static void supersede(Record prev, Record next, boolean sameOut, int kind) {
+        int sk = kind * 4;
+        if (prev == null || prev == next) return;
+        ReplayBake.Baked b = prev.baked;
+        if (b == null) {
+            // a record found not bakeable: the equal one that replaces it is not planned again
+            if (prev.bakeTried && sameOut && next != null) next.bakeTried = true;
+            SUPERSEDED[sk]++;
+            return;
+        }
+        prev.baked = null;
+        if (next != null && next.baked == null && b.live() && prev.shader == next.shader && prev.epochAt == next.epochAt
+                && prev.eyeLive == next.eyeLive && sameBakeInput(b, next)) {
+            next.baked = b;
+            next.bakeTried = true;
+            ReplayBake.own(next, b);
+            SUPERSEDED[sk + 1]++;
+        } else {
+            ReplayBake.free(b);
+            SUPERSEDED[sk + (sameOut ? 3 : 2)]++;
+        }
+    }
+
+    /** baked runs stay within this of the recorded modelviews relative to the start (blocks; matrix elements) */
+    private static final double BAKE_REL_EPS = 1.0E-4D;
+
+    /**
+     * {@code r} draws what bake {@code b} was made from: the same meshes, mesh flags, states and texture matrices, and
+     * modelviews relative to the start within {@link #BAKE_REL_EPS} once the block offset is taken out (a rail script
+     * translates by the camera-relative offset it gets first, so its relative modelviews move with the camera; replays
+     * put the offset of now in front: Record#x .., Baked#ox ..). The states before / after the call do not matter (a
+     * replay takes them from its own record).
+     */
+    private static boolean sameBakeInput(ReplayBake.Baked b, Record r) {
+        int n = b.srcN;
+        if (r.n != n) return false;
+        for (int i = 0; i < n; ++i) {
+            if (r.mesh[i] != b.srcMesh[i] || r.flags[i] != b.srcFlags[i] || !r.tex[i].equals(b.srcTex[i])) return false;
+            LegacyGL.State sa = b.srcSt[i], sb = r.st[i];
+            if (sa != sb && (r.eyeLive ? !sa.sameExceptEye(sb) : !sa.same(sb))) return false;
+        }
+        if (r.rel == null) relative(r);
+        double[] a = b.srcRel, c = r.rel;
+        double dx = r.x - b.ox, dy = r.y - b.oy, dz = r.z - b.oz;
+        for (int i = 0; i < n; ++i) {
+            int o = i * 16;
+            for (int k = 0; k < 12; ++k) {
+                if (Math.abs(a[o + k] - c[o + k]) > BAKE_REL_EPS) return false;
+            }
+            if (Math.abs(a[o + 12] + dx - c[o + 12]) > BAKE_REL_EPS || Math.abs(a[o + 13] + dy - c[o + 13]) > BAKE_REL_EPS
+                    || Math.abs(a[o + 14] + dz - c[o + 14]) > BAKE_REL_EPS || Math.abs(a[o + 15] - c[o + 15]) > BAKE_REL_EPS) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** supersede statistics: 0 no bake, 1 bake taken over, 2 bake freed (other output), 3 bake freed (other cause) */
+    public static final long[] SUPERSEDED = new long[8];
+
     /** inverse(start) * modelview of every draw, in double */
     private static void relative(Record r) {
         int n = r.n;
@@ -386,6 +544,17 @@ public final class LegacyDrawRecorder {
             if (Math.abs(a.rel[i] - b.rel[i]) > REL_EPS) return false;
         }
         return true;
+    }
+
+    /** bake statistics per frame over {@code n} frames (benchmark / diagnostics log) */
+    public static String bakeStats(double n) {
+        return String.format(java.util.Locale.ROOT, "on=%s replays=%.1f draws=%.1f bakes=%d bakeMs=%.2f runDraws=%d skipped=%d MB=%.1f superseded=%s",
+                RenderPerf.replaybake, BAKED_REPLAYS / n, BAKED_REPLAY_DRAWS / n, ReplayBake.BAKES, ReplayBake.BAKE_NANOS / 1.0E6D,
+                ReplayBake.BAKED_RUN_DRAWS, ReplayBake.BAKE_SKIPPED, ReplayBake.bytes / 1048576.0D, java.util.Arrays.toString(SUPERSEDED));
+    }
+
+    public static void resetBakeStats() {
+        BAKED_REPLAYS = BAKED_REPLAY_DRAWS = 0L;
     }
 
     public static void resetStats() {

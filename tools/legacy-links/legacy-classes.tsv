@@ -1,0 +1,5 @@
+# Hand links for legacy (1.12.2 MCP) class names; they win over the generated ones. "-" keeps a name unlinked.
+# Classes that need a shim (a class of RTMR that behaves like the legacy one) are registered in Java with
+# LegacyClassAliases.register instead, which is consulted first.
+#
+# legacy class	1.20.1 Mojang class or -

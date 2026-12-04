@@ -35,6 +35,9 @@ dependencies {
 	api project(path: ":rtm-nashorn", configuration: "shadowRuntimeElements")
 	// fixRTM scripting mode "cache-with-sai" (Rhino fork sai 0.0.2, MPL 2.0; Nashorn adapters relocated: rtm-sai)
 	api project(path: ":rtm-sai", configuration: "shadowRuntimeElements")
+	// Groovy runtime (Apache-2.0): GroovyClassLoader for pack JS that compiles Groovy classes (CR400AF); LWJGL GL classes
+	// mapped to the legacy GL layer by LegacyGroovyClassLoader; .groovy model scripts stay unsupported
+	api "org.apache.groovy:groovy:4.0.27"
 	// Kotlin (fixRTM); provided at run time by fabric-language-kotlin (Fabric) / Kotlin for Forge
 	compileOnly "org.jetbrains.kotlin:kotlin-stdlib:1.9.22"
 

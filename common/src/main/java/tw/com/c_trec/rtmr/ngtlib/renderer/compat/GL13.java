@@ -36,6 +36,7 @@ public final class GL13 {
         GlStateManager.setActiveTexture(texture);
     }
 
+    /** the unit {@link GL11#glTexCoordPointer} / GL_TEXTURE_COORD_ARRAY apply to (only unit 0's array is drawn) */
     public static void glClientActiveTexture(int texture) {
         OpenGlHelper.setClientActiveTexture(texture);
     }

@@ -1,0 +1,18 @@
+# Hand links for SRG members the generator cannot follow (the id did not survive into 1.16.5, or the member was
+# renamed or moved after it). Read by tools/GenLegacyLinks.java; the generator fails when a target is not in 1.20.1.
+#
+# srg	1.20.1 Mojang owner	1.20.1 Mojang name (- = no 1.20.1 member: scripts get a default value)	m = a legacy field read through a getter method
+#
+# Members that need conversion code (argument / return types changed) are not listed here but written as Java
+# adapters in common/src/main/java/tw/com/c_trec/rtmr/compat/script/LegacyMappings*.java; the generator marks
+# them ADAPTER.
+
+# net.minecraft.util.math.RayTraceResult#typeOfHit: the enum constants MISS / BLOCK / ENTITY kept their names
+field_72313_a	net.minecraft.world.phys.HitResult	getType	m
+# net.minecraft.block.material.MapColor#colorValue
+field_76291_p	net.minecraft.world.level.material.MapColor	col
+# net.minecraft.world.biome.Biome#canRain
+func_76738_d	net.minecraft.world.level.biome.Biome	hasPrecipitation
+# light values are computed by the light engine since 1.14; nothing can write them
+func_175653_a	net.minecraft.world.level.Level	-
+func_177431_a	net.minecraft.world.level.chunk.LevelChunk	-

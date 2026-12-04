@@ -156,13 +156,16 @@ public final class LegacyMembers {
     public static final Object NOT_FOUND = new Object();
 
     /**
-     * NGTUtil#getField with names from pack scripts (1.12 ReflectionHelper style: MCP / SRG names): the legacy table
+     * NGTUtil#getField with names from pack scripts (1.12 ReflectionHelper style: MCP / SRG names): the legacy table,
+     * the SRG links (LegacySrgLinks)
      * first, then (production) the Mojang-name index. NOT_FOUND when neither knows the name.
      */
     public static Object reflectGet(Class<?> cls, Object instance, String name) {
         Field f = findField(cls, name);
         if (f == null && instance != null) f = findField(instance.getClass(), name);
         if (f != null) return f.getter().apply(instance);
+        java.lang.reflect.Field srg = LegacySrgLinks.reflectField(instance != null ? instance.getClass() : cls, name);
+        if (srg != null) return ReflectiveCall.get(srg, instance);
         if (MojmapIndex.isMinecraftClass(cls)) {
             java.lang.reflect.Field fl = MojmapIndex.field(cls, name);
             if (fl != null) return ReflectiveCall.get(fl, instance);
@@ -176,6 +179,11 @@ public final class LegacyMembers {
         if (f == null && instance != null) f = findField(instance.getClass(), name);
         if (f != null && f.setter() != null) {
             f.setter().accept(instance, value);
+            return true;
+        }
+        java.lang.reflect.Field srg = LegacySrgLinks.reflectField(instance != null ? instance.getClass() : cls, name);
+        if (srg != null && !java.lang.reflect.Modifier.isFinal(srg.getModifiers())) {
+            ReflectiveCall.set(srg, instance, value);
             return true;
         }
         if (MojmapIndex.isMinecraftClass(cls)) {

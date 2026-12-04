@@ -97,6 +97,9 @@ public final class ModelLoader {
         } else if (FileType.NPM.match(name)) {
             EncryptedModel em = EncryptedModel.getInstance(is[0], (byte[]) args[1]);
             return em.getModel(name, par1, args);
+        } else if (FileType.BBMODEL.match(name)) {
+            // port (bbmodel support): args[2] = the json bbmodelRotation (ModelPackManager#loadModel0), null = default
+            return new tw.com.c_trec.rtmr.ngtlib.renderer.model.BBModel(is, name, par1, args.length > 2 && args[2] instanceof float[] r ? r : null);
         }
         return null;
     }

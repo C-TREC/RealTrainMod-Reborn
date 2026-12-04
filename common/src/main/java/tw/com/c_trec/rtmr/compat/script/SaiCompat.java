@@ -67,23 +67,33 @@ public final class SaiCompat {
     private static final ClassValue<Boolean> INSTANCE_CAPABLE = new ClassValue<>() {
         @Override
         protected Boolean computeValue(Class<?> c) {
-            return LegacyMembers.hasAnyFor(c) || (MojmapIndex.active() && (MojmapIndex.isMinecraftClass(c) || LegacyMemberLinker.isMinecraftSubclass(c)));
+            return LegacyMembers.hasAnyFor(c) || srgCapable(c) || (MojmapIndex.active() && (MojmapIndex.isMinecraftClass(c) || LegacyMemberLinker.isMinecraftSubclass(c)));
         }
     };
     private static final ClassValue<Boolean> STATIC_CAPABLE = new ClassValue<>() {
         @Override
         protected Boolean computeValue(Class<?> c) {
-            return LegacyMembers.hasAnyStaticFor(c) || (MojmapIndex.active() && MojmapIndex.isMinecraftClass(c));
+            return LegacyMembers.hasAnyStaticFor(c) || srgCapable(c) || (MojmapIndex.active() && MojmapIndex.isMinecraftClass(c));
         }
     };
 
-    /** same order as LegacyMemberLinker: the legacy table, then (production, Minecraft classes) the Mojang-name index */
+    /** classes a script can use SRG names on (LegacySrgLinks): Minecraft's, and RTM's / RTMR's (the legacy shims) */
+    private static boolean srgCapable(Class<?> c) {
+        String n = c.getName();
+        return MojmapIndex.isMinecraftClass(c) || LegacyMemberLinker.isMinecraftSubclass(c) || n.startsWith("tw.com.c_trec.rtmr.") || n.startsWith("jp.ngt.");
+    }
+
+    /** same order as LegacyMemberLinker: the legacy table, the SRG links, then (production, Minecraft classes) the Mojang-name index */
     static Object instanceMember(Class<?> cls, String name) {
         Map<String, Object> m = INSTANCE.get(cls);
         Object r = m.get(name);
         if (r == null) {
             LegacyMembers.Field f = LegacyMembers.findField(cls, name);
             LegacyMembers.Method mt = LegacyMembers.findMethod(cls, name);
+            if (f == null && mt == null && LegacySrgLinks.isSrgName(name)) {
+                f = LegacySrgLinks.field(cls, name);
+                mt = LegacySrgLinks.method(cls, name);
+            }
             if (f == null && mt == null && MojmapIndex.active() && (MojmapIndex.isMinecraftClass(cls) || LegacyMemberLinker.isMinecraftSubclass(cls))) {
                 f = LegacyMemberLinker.mojmapField(cls, name);
                 mt = LegacyMemberLinker.mojmapMethod(cls, name);
@@ -102,6 +112,10 @@ public final class SaiCompat {
         if (r == null) {
             Supplier<Object> sf = LegacyMembers.findStaticField(cls, name);
             LegacyMembers.StaticInvoker sm = LegacyMembers.findStaticMethod(cls, name);
+            if (sf == null && sm == null && LegacySrgLinks.isSrgName(name)) {
+                sf = LegacySrgLinks.staticField(cls, name);
+                sm = LegacySrgLinks.staticMethod(cls, name);
+            }
             if (sf == null && sm == null && MojmapIndex.active() && MojmapIndex.isMinecraftClass(cls)) {
                 java.lang.reflect.Method[] ms = MojmapIndex.methods(cls, name, true);
                 java.lang.reflect.Field fl = MojmapIndex.field(cls, name);

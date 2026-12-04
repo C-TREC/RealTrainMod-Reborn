@@ -101,6 +101,10 @@ public final class LegacyMappings {
         LegacyClassAliases.register("org.lwjgl.opengl.GL11", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11.class);
         // LWJGL3's own GL13 has no glMultiTexCoord* in the core profile: calling it aborted the JVM (SuperRailBuilderX GUI)
         LegacyClassAliases.register("org.lwjgl.opengl.GL13", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL13.class);
+        // GL15 buffer objects as CPU-side stores for the emulated client arrays (CR400AF-2001 JS 26.11.14)
+        LegacyClassAliases.register("org.lwjgl.opengl.GL15", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL15.class);
+        // Groovy source compiled by a script resolves these same aliases (LWJGL2 GL -> the legacy GL layer)
+        LegacyClassAliases.register("groovy.lang.GroovyClassLoader", () -> LegacyGroovyClassLoader.class);
         LegacyClassAliases.register("org.lwjgl.util.vector.Vector3f", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.Vector3f.class);
         LegacyClassAliases.register("org.lwjgl.input.Mouse", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.Mouse.class);
         LegacyClassAliases.register("org.lwjgl.input.Keyboard", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.Keyboard.class);

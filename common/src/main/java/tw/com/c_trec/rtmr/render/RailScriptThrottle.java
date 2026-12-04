@@ -211,6 +211,7 @@ public final class RailScriptThrottle {
                 c.nearPlainUntil = frameNanos + 5_000_000_000L;
             }
         }
+        LegacyDrawRecorder.supersede(prev, rec, sameOut);
         c.recs[index] = rec;
         c.recSw[index] = c.curSw;
         c.recMoves[index] = c.curMoves == null ? null : c.curMoves.clone();
