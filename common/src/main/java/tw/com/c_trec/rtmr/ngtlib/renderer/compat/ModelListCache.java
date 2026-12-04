@@ -97,6 +97,16 @@ public final class ModelListCache {
         return true;
     }
 
+    /** deletes every list (render thread): compiled again on the next render of each model (mesh format change) */
+    public static void clear() {
+        for (Ref r : REFS) {
+            if (r.lists.flat != 0) LegacyGL.deleteLists(r.lists.flat, 1);
+            if (r.lists.smooth != 0) LegacyGL.deleteLists(r.lists.smooth, 1);
+            r.lists.flat = 0;
+            r.lists.smooth = 0;
+        }
+    }
+
     /** deletes the lists of collected models (render thread) */
     private static void purge() {
         Ref r;

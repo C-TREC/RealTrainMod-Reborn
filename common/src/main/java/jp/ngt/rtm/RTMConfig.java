@@ -74,6 +74,17 @@ public final class RTMConfig {
     public static boolean nearRailScriptReplay = true;
     public static double distantRailScriptBudgetMs = 1.5D;
     public static int distantRailScriptMaxStaleMs = 1000;
+    /** port addition (perf, user decision 2026-12-02): frustum test under shader pack programs, main pass only (RenderPerf.iriscull) */
+    public static boolean shaderPackViewCulling = true;
+    /** port addition (perf, user decision 2026-12-02): replayed records draw baked runs (RenderPerf.replaybake, ReplayBake) */
+    public static boolean bakeReplayedDraws = true;
+    /**
+     * port addition (user decision 2026-12-02): the switches that only a JVM argument turned on before, as options (default
+     * off as before): RenderPerf.mergebake (display lists merged across transforms, a few edge pixels differ) and
+     * RenderPerf.crossgroup (opaque cross-block-entity draws grouped by state, depth ties can differ)
+     */
+    public static boolean mergeTransformedListDraws = false;
+    public static boolean groupBlockEntityDrawsByState = false;
     /**
      * port addition (user decision 2026-11-30): pack identifiers (file / folder names, * and ? wildcards) whose scripts
      * read RTMCore.VERSION as KaizPatchX ("2.4.24 KaizPatchX/1.10.4"), see tw.com.c_trec.rtmr.compat.script.PackPersona;
@@ -180,6 +191,14 @@ public final class RTMConfig {
             renderPro4.setComment("Time (milliseconds) per frame for running the scripts of distant rails in turns (distantRailScriptThrottle); at least one runs every frame. Moving turnouts do not wait for it. (default:1.5)");
             LegacyConfiguration.Property renderPro5 = cfg.get("Render", "distantRailScriptMaxStaleMs", 1000);
             renderPro5.setComment("Longest time (milliseconds) a distant rail shows what its script drew before the script runs again (distantRailScriptThrottle): brightness changes and the like show at most this late. (default:1000)");
+            LegacyConfiguration.Property renderPro10 = cfg.get("Render", "shaderPackViewCulling", true);
+            renderPro10.setComment("With a shader pack: RTM models outside the camera's view are not drawn in the main view (they never show there). The shadow pass still draws everything, so shadows of models behind the camera stay. Turn off only if something looks wrong with a shader pack that moves geometry a lot. Client side, takes effect at once. (default:true)");
+            LegacyConfiguration.Property renderPro11 = cfg.get("Render", "bakeReplayedDraws", true);
+            renderPro11.setComment("Turnouts and standing trains drawn again from what their script drew (distantRailScriptThrottle, nearRailScriptReplay, vehicleRenderReplay): the many small parts drawn with the same settings are combined into one model once, so they are drawn with far fewer GPU calls, most of all with a shader pack. Uses some more video memory. Positions are rounded differently, so a few edge pixels can differ. Client side, takes effect at once. (default:true)");
+            LegacyConfiguration.Property renderPro12 = cfg.get("Render", "mergeTransformedListDraws", false);
+            renderPro12.setComment("When RTM models are prepared, also combine parts that are moved, turned or mirrored inside a model, so they draw with fewer GPU calls. Positions are rounded differently, so a few edge pixels can differ. Models are prepared again when this changes. Client side. (default:false)");
+            LegacyConfiguration.Property renderPro13 = cfg.get("Render", "groupBlockEntityDrawsByState", false);
+            renderPro13.setComment("With crossBlockEntityBatching: draw the opaque parts of neighbouring RTM block entities grouped by their render settings, with fewer GPU calls. The drawing order between groups changes, so surfaces at exactly the same depth can show the other one. Client side, takes effect at once. (default:false)");
 
             // port addition (user decision 2026-11-30): per-pack KaizPatchX persona; read when scripts are set up. Edited on
             // the "KaizPatchX compatibility" screen (button on this config screen, toggles in the pack manager)
@@ -230,6 +249,10 @@ public final class RTMConfig {
             nearRailScriptReplay = renderPro9.getBoolean();
             distantRailScriptBudgetMs = Math.max(0.0D, renderPro4.getDouble());
             distantRailScriptMaxStaleMs = Math.max(0, renderPro5.getInt());
+            shaderPackViewCulling = renderPro10.getBoolean();
+            bakeReplayedDraws = renderPro11.getBoolean();
+            mergeTransformedListDraws = renderPro12.getBoolean();
+            groupBlockEntityDrawsByState = renderPro13.getBoolean();
             kaizPatchXPersonaPacks = scriptPro1.getString();
             tw.com.c_trec.rtmr.compat.script.PackPersona.setPacks(kaizPatchXPersonaPacks);
             if (Platform.getEnv() == net.fabricmc.api.EnvType.CLIENT) {

@@ -50,7 +50,7 @@ loom {
 // below the game layer: not transformed by mixins, game classes not visible), served from a local repository as
 // <group>:<name>-gamelib:<version> (jar-in-jar needs maven coordinates)
 // (sai is built by rtm-sai with its Nashorn adapters relocated and the GAMELIBRARY manifest; see below)
-def rtmGameLibs = []
+def rtmGameLibs = ["org.apache.groovy:groovy:4.0.27"]
 def rtmGameLibRepo = layout.buildDirectory.dir("gamelib-repo").get().asFile
 
 repositories {

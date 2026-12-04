@@ -122,6 +122,25 @@ JAVA_HOME = JDK 17，`./gradlew build`。Architectury Loom 1.6.422 / Gradle 8.8�
   BlockPos.distManhattan/above()/above(int) 全部正確。
 - 因此手寫的 `LegacyMappings` 只需要涵蓋「改名或語意改變」的成員。
 
+## SRG 名稱對照表（2026-12-05，使用者決定：全部 SRG 名稱都要能用、版本移植要好維護）
+- 目的：模型包腳本裡的 1.7.10 / 1.12.2 SRG 名稱（`func_xxx` / `field_xxx`）不必再逐一手寫，全部由產生的對照表處理。
+- 產生方式：`tools/gen-legacy-links.sh`（`tools/GenLegacyLinks.java`），輸入全是 Gradle 快取裡已有的檔案，不需下載。
+  MCPConfig 從 1.12.2 到 1.16.5 沿用了仍存在成員的 SRG 編號，而 1.16.5 是第一個有 Mojang 官方對照的版本，
+  所以「SRG 編號 → 1.16.5 Mojang 名 → 1.20.1（含繼承）」可以自動對上。1.7.10 / 1.12.2 的 obf jar 用來找成員最早宣告的類別與欄位型別。
+- 產出（要 commit）：`rtm/legacy-srg-links.tsv`（24044 個名稱，狀態 AUTO / SIG / RENAMED / ADAPTER / UNMAPPED）、
+  `rtm/legacy-class-links.tsv`（1.12.2 類別名 → 1.20.1 類別，含 Fabric intermediary 名）。
+- 人工資料只有 `tools/legacy-links/` 三個 TSV：`renames.tsv`（編號沒延續或之後改名的成員；目標寫錯時產生器直接失敗）、
+  `classes.tsv`（1.16.5→1.20.1 改名的類別）、`legacy-classes.tsv`（類別名例外）。需要轉換程式的成員照舊寫在 `LegacyMappings*.java`，
+  產生器會自動標成 ADAPTER。
+- 執行期 `LegacySrgLinks`（Nashorn 連結器、sai、`NGTUtil.getField` 共用），順序：手寫轉接 → 對照表（MC 類別用 1.20.1 Mojang 名，
+  正式環境經 `MojmapIndex`）→ RTMR 的舊 API 替身類別（compat Tessellator 等）上的 MCP 名 → 都找不到時回傳舊型別的預設值
+  （null / 0 / false），寫入忽略，日誌每個名稱記一次「does not support yet」，腳本繼續執行（使用者選 B）。
+- 類別名只自動對應 1.12.2 的名稱：有腳本靠「1.7.10 專有類別是否存在」判斷版本，對應了會走錯分支。繪圖類別
+  （舊 `net.minecraft.client.renderer.*`、Mojang `com.mojang.blaze3d.*`）只走手寫別名，腳本一律經舊 GL 模擬層繪製。
+- 盤點的 298 包實際用到的 SRG 名稱：271/295 個名稱、1998/2098 次使用可解析（其餘多為 `Blocks.*` 舊方塊欄位，由 LegacyBlocks 處理，及已不存在的成員）。
+- **升級 MC 版本時**：把 `gen-legacy-links.sh` 的最後兩個輸入（新版 Loom mappings.tiny 與 merged jar）換掉重跑，
+  產生器報出的缺口補進 `tools/legacy-links/`，再重新產生 `GenMojmapIndex` 的索引。
+
 ## 第 1 階段：註冊骨架（2026-11-11）
 - 方塊 44、物品 84、BlockEntity 型別 44、創造分頁 3（名稱與 1.12 相同，modid rtm）。meta → `meta` IntegerProperty，
   完整對照見 `docs/block-meta-map.md`；所有 RTM 方塊實作 `ILegacyMetaBlock`（1.12 getStateFromMeta）供轉換器使用。
@@ -654,8 +673,32 @@ modelpack 殘餘、rtm/ngtlib 根目錄殘餘，以及 useServerModelPack。指�
 來源：`jp.apple.appleextended.script.*`（GroovyScriptEngine / GroovyScriptExecuter / GroovyScriptUtil / ScriptLoader）、
 `script.api.gif.*`（GifAnimation / ScriptGifRenderer）、`reloader.*`（PackReloader / ReloadGuiHandler）。
 
-### Groovy —— 已移除（使用者決定 2026-11-28）
-AE 的 Groovy 腳本支援已移除：`.groovy` 腳本在載入時回報「Groovy scripts are not supported」並略過（`ScriptLoader`），JS 腳本不受影響。原實作紀錄見 git 歷史。
+### Groovy —— `.groovy` 腳本已移除（2026-11-28），執行環境恢復供 JS 使用（使用者決定 2026-12-05）
+AE 的 Groovy 腳本支援已移除：`.groovy` 腳本在載入時回報「Groovy scripts are not supported」並略過（`ScriptLoader`），原實作紀錄見 git 歷史。
+完整的 AppleExtended Groovy（`.groovy` 模型腳本）之後可能再做。
+
+Groovy 4.0.27 執行環境（只有 `org.apache.groovy:groovy`，不含 groovy-jsr223）在 2026-12-05 放回：舊版 CR400AF-2001 JS 包（26.11.14）的
+`cr400af2001_animated.js` 以 `new (Java.type('groovy.lang.GroovyClassLoader'))(Vertex.class.getClassLoader()).parseClass(src)` 編譯三個 Groovy 類別
+（風擋變形與集電弓的頂點運算；`Cr400af2001RenderBatches`：風擋、下部管線、集電弓網格與 LED 捲動字幕，以 LWJGL2 client array、VBO＋element buffer、
+display list 繪製）。沒有 Groovy 時 init 失敗，車體不畫、只剩轉向架。
+- `groovy.lang.GroovyClassLoader` 是類別別名 → `tw.com.c_trec.rtmr.compat.script.LegacyGroovyClassLoader`（Nashorn `Context#findClass` mixin 與 sai 的類別載入都查
+  `LegacyClassAliases`）。它的每個編譯單元（所有 `parseClass` 多載都經過 `createCompilationUnit`）換上一個 `ClassNodeResolver`，先回答
+  `LegacyClassAliases` 的名稱（類別節點由別名目標類別本身建立，不讀 class 檔）：`org.lwjgl.opengl.GL11`／`GL13`／`GL15` 解析成舊 GL 層的類別，
+  編譯出的 bytecode 直接呼叫它們（CR400 的三個類別編譯後沒有任何 `org/lwjgl/opengl` 參照）。LWJGL3 本身的舊 GL（glVertexPointer、glPushClientAttrib、
+  glNewList…）在 1.20.1 core profile 沒有函式，呼叫會讓 JVM 中止。編譯錯誤照一般腳本錯誤丟回呼叫的腳本（只記錄一次，遊戲繼續）。
+- 舊 GL 層新增 client array／buffer object 模擬（`LegacyClientArrays`）：`GL11` 的 `gl{Vertex,Normal,TexCoord,Color}Pointer`（LWJGL2 的
+  `(size, stride, FloatBuffer)` 等、LWJGL3 的 `(size, type, stride, Buffer)` 與綁定 buffer 時的 `(…, long offset)`）、`glEnable/DisableClientState`、
+  `glPush/PopClientAttrib`、`glDrawArrays`、`glDrawElements`（Int/Short/ByteBuffer 與 element buffer 偏移）、`glGetInteger` 的兩個 buffer 綁定與
+  `GL_CLIENT_ACTIVE_TEXTURE`；`GL13.glClientActiveTexture`；新的 `GL15`（別名 `org.lwjgl.opengl.GL15`，JS 也用）：buffer 是 CPU 端的位元組儲存
+  （不是 GL buffer：綁定真的 element buffer 會改到 Minecraft 綁著的 VAO）。繪製時把啟用的陣列讀成一個 `LegacyGL.Mesh`（同 glBegin／glEnd），
+  因此 display list 編譯、GL_SELECT 點選、半透明 pass 與 Iris 照常；停用的陣列用目前的顏色／法線／貼圖座標；貼圖座標只讀 unit 0（光照貼圖 unit 的陣列忽略，
+  用目前的光照）。讀到資料外（指標超出 buffer、buffer 已刪除、沒有綁定 buffer 的原始位址）在開始畫之前丟出例外（腳本錯誤）。
+- 同一個包另外用到兩個 SRG 名稱，補進舊名稱對應：`Entity.func_70068_e`（getDistanceSqToEntity → `distanceToSqr(Entity)`）與
+  `GlStateManager.func_179117_G`（resetColor）。
+- 測試（Fabric dev client，只載 CR400 包；2026-12-05）：舊包 8 個車型 init 都成功（Groovy 編譯、`math=native`、`moving=indexed-vbo`、`scroll=native-buffer`），
+  車體、兩車之間的風擋（連結後）、LED 捲動字幕、6 號車集電弓（升起＝原模型；降下＝Groovy 變形網格，動作中逐格變形）都有畫，log 沒有 CR400 的腳本錯誤、
+  JVM 沒有中止。改前（同一場景）只有轉向架，log 為 `ClassNotFoundException: groovy.lang.GroovyClassLoader`。新版包（26.12.4，不用 Groovy）改前改後
+  畫面相同（三個鏡頭逐位元組相同，連結處鏡頭只差風擋擺動的 23 個像素）。3 號車的集電弓在包內設定為不動（`enabled:false`），畫的是原模型。
 
 ### GIF 腳本 API（`ScriptGifRenderer.setGif([[x,y,z]×4], "path.gif")`）
 - 只接受 JS 陣列（`ScriptObjectMirror`，standalone Nashorn 版），同 AE：Groovy 的 List 傳進去會被吞掉例外而不畫（AE 相同）。
@@ -3516,3 +3559,106 @@ SRBX 在 RTMR 走 AppleExtended 路徑（不給 SRBX KaizPatchX 人格）。在 
   current normal／specular 不同時改走完整 apply。`-Drtm.iris.nopbr=true` 回到修正前，`-Drtm.iris.pbrlog=true` 記錄每次查找。
 - 驗證：500系 的 `_s`（`500_exterior_s.png` 等）被 Iris 載入；Complementary seuspbr／labPBR 模式下車體材質隨之改變（seuspbr 把該包
   B 通道當發光，車體變白——包的貼圖格式與光影設定的問題，不是錯誤）；預設 Integrated PBR+ 不讀資源包 PBR，畫面不變。
+
+## 追加包管理畫面：搜尋框、標籤與捲軸（2026-12-02，使用者要求）
+- 搜尋框（`PackManagerScreen#search`）：在四個按鈕正上方，左右邊緣與按鈕列對齊（EditBox 的外框畫在邊界外 1 px）；
+  同時過濾左右清單（顯示名稱或檔名，不分大小寫），重新 init 時保留內容。清單高度因此少一列（1080p 自動縮放：5 → 4 列）。
+- 搜尋中上下移動：越過被過濾掉的包，移到相鄰可見包的另一側（`shownNeighbor`），被過濾的包彼此順序不變。
+- `[1.12]`／`[KaizPatchX]` 標籤與包名的右端改在捲軸左方 2 px（`PackList#textRight`，沒有捲軸時也保留），點擊範圍同步。
+- 語系鍵 `rtm.packmgr.search`（四語）。`-PrtmPackmgrtest` 59 PASS／0 FAIL。
+
+## 鏡頭移動時道岔重播全部被拒絕（2026-12-02，朋友 diag4 紀錄）
+- 現象：近處道岔的重播（`nearRailScriptReplay`）在鏡頭移動時幾乎全部被拒絕（REFUSED[0]，重播前狀態不同），每幀退回執行腳本；
+  本機沒有列車的場景重現不了。diag4 的欄位差異幾乎只有 `eye`（以眼座標存的光照資料），少數另有 `lightTable`。
+- 原因：列車繪製留下的、已經不起作用的眼座標資料被帶進後面的方塊實體：
+  1. 車內燈（`RenderUtil#enableCustomLighting`）關掉後，點光源位置 `pointPos` 仍留在 `LegacyGL.state`；
+  2. 列車光照漸層結束後，texgen 平面 `lightGenS/T` 與資料表仍留著。
+  兩者都以眼座標存放，鏡頭一動就變，道岔重播比對的「重播前狀態」永遠不相等。
+- 修正（根本原因）：
+  - `LegacyGL.begin`（beginDepth 1，點光源全部重設為關閉之處）把 `pointPos`／`pointSpec` 清為 0。所有呼叫者都先設位置再開燈。
+  - `LegacyGL.endLightmapTexGen`：光照漸層結束（非 GLHelper 暫停）時關 texgen 並清平面與資料表；只有 RTM 的列車繪製會打開 texgen，
+    且一定經過 `lightmapTexGenTable`／`lightmapTexGenPlane` 重設。`RenderVehicleBase`（兩處）、`LegacyTranslucentPass` 改用它。
+- 重現與量測（`RenderBench` 新增 `-Drtm.bench.sway=<格>` 鏡頭左右擺動，視點新增 `trainsnear <模型> <半徑> <數量>` 在附近直線軌道上放車）：
+  北屯機廠道岔區、23 節 Taiwan_Taichung_Green_No00、擺動 6 格、RD／SD 32：拒絕 19177 → 13（整段），每幀道岔重播 44 → 112，
+  RTM CPU 5.37 → 3.88 ms，86 → 103 fps。只清漸層平面時拒絕數不變（主因是點光源位置）。
+- 自我測試：traintest／signaltest 無 FAIL、docs 截圖逐位元組不變；railtest 的「far view … replayed vs run」兩項 FAIL 在修正前
+  同樣出現（像素數每次不同，既有問題，與本修正無關）。
+
+## 光影效能：主畫面剔除、重播烘焙、光影切換後網格重建（2026-12-02，朋友 diag5 紀錄，使用者決定）
+- 背景：diag5 確認道岔重播拒絕已修好（走動時 0 次），無光影 24 → 39 fps；有光影 14 → 15 fps，瓶頸是 Iris 逐筆繪製
+  （每幀約 1.3 萬次，每次上傳 ModelViewMat／逆矩陣／NormalMat 再 draw），道岔約 17–19 ms。
+- **光影切換後網格格式（修正）**：Iris 使用光影包且要求擴充格式時，BufferBuilder 把 NEW_ENTITY 換成 `IrisVertexFormats.ENTITY`
+  （切線、mc_midTexCoord、實體 ID；`MixinBufferBuilder#iris$extendFormat`）。RTM 的靜態網格保留建立當時的格式：開光影進遊戲後關掉，
+  網格仍是 Iris 格式，arena 不收（`LegacyMeshArena.upload` 只收 NEW_ENTITY）→ 不能合併繪製（朋友紀錄 45 → 21–30 fps，arena 繪製
+  12500 → 68）；反之關光影進遊戲後打開，網格缺光影包要的屬性（切線，法線／PBR 貼圖）。
+  `LegacyGL#checkMeshFormat`（每個 level pass 開始，beginEntityPass／beginBlockEntityPass）比對 `IrisCompat#extendsEntityFormat`
+  （isShaderPackInUse ＋ WorldRenderingSettings.shouldUseExtendedVertexFormat，反射），改變時與資源重載相同：`GLHelper.initGLList`
+  （NGT 顯示清單、軌道、腳本清單重建）、`ModelListCache.clear`、`RawMeshCache.clear`、錄製 epoch++、`ReplayBake.freeAll`。
+- **光影主畫面剔除**（`RenderPerf.iriscull`，rtm.cfg `Render/shaderPackViewCulling`，預設開）：原本視錐剔除只用在 legacy_gl。
+  現在 Iris 程式也在主（gbuffers）pass 用同一個測試（drawIris 上傳的 ProjMat × TMP_MV），邊界放寬 5 %（光影包的 TAA 抖動）；
+  影子 pass 照舊全畫（影子圖範圍與鏡頭方向無關，且光影包在影子頂點著色器扭曲座標），所以鏡頭後方物件的影子不會消失。
+  被剔除的繪製不 clearIris（Iris 程式保持 apply 狀態）。Iris 格式網格原本沒有 bounds（`GpuMesh.boundsOf` 只認 NEW_ENTITY），
+  改為接受第一個元素是 ELEMENT_POSITION 的格式。
+- **重播烘焙**（`ReplayBake`，`RenderPerf.replaybake`，rtm.cfg `Render/bakeReplayedDraws`，預設開；使用者決定）：
+  重播的紀錄（遠近道岔、停放列車）在第 2 次重播時，把「狀態／貼圖矩陣／mesh flags／頂點格式／圖元相同的連續繪製」合成一個網格：
+  從 GPU 讀回各網格頂點（`GpuMesh#readVertices`：arena 範圍、Vb 用 `VertexBufferAccessor` 取 VBO），依各繪製相對起點的 modelview
+  轉換位置；整段以「起點 × 第一筆的旋轉 B」畫，旋轉與 B 相同的繪製法線／切線位元組原封不動（光照不變），旋轉不同才轉換後重新量化。
+  只烘焙剛體變換（正交、行列式 +1），其他照錄製畫。NEW_ENTITY 進 arena（可合併繪製），Iris 格式放自己的 VAO／VBO（`ReplayBake.OwnVb`）。
+  - 沿用：紀錄被替換時（`LegacyDrawRecorder#supersede`，RailScriptThrottle／VehicleRenderCache），新紀錄的網格、flags、狀態、貼圖矩陣
+    相同且相對 modelview 扣掉區塊偏移後在 1e-4 內就沿用烘焙（`sameBakeInput`，與烘焙當時的資料比，不會累積誤差）；否則釋放。
+    軌道腳本先平移鏡頭相對偏移，相對 modelview 隨鏡頭移動（擺動 6 格時差到 7），所以烘焙記住自己的偏移（`Baked#ox`），
+    重播時以「起點 × T(現在偏移 − 烘焙偏移) × B」畫。沒扣偏移前每秒重烘約 27 次、每幀多 2.5 ms，光影下反而變慢（76.8 → 67.8 fps）。
+  - 每個 pass 烘焙時間上限 2 ms（`-Drtm.perf.replaybake.budgetMs`），總量上限 256 MB（`-Drtm.perf.replaybake.maxMB`）；
+    被丟棄的紀錄由 WeakReference 佇列回收其網格。
+  - 畫面：位置預先算好，捨入與 GPU 不同，railtest 近處道岔特寫有 2 個邊緣像素不同（最大 33 階）；與 `mergebake` 同類，使用者決定仍預設開。
+    railtest 的「差一階」像素（數千～數萬）在關閉烘焙時同樣出現（草地光照，測試本身不穩定），與本功能無關。
+- 量測（本機 RTX 3070 Ti，tcbench 北屯機廠 depot_sway，23 節列車，鏡頭擺動 6 格，RD／SD 32，`RenderBench` 模式）：
+
+  | | 皆關 | 只剔除 | 只烘焙 | 皆開 |
+  |---|---|---|---|---|
+  | Complementary r5.7.1 fps | 70.5 | 78.5 | 77.0 | 99.4 |
+  | RTM CPU (ms) | 8.82 | 7.88 | 5.87 | 4.97 |
+  | Iris 繪製／幀 | 7200 | 6485 | 2639 | 2160 |
+
+  無光影（無 Sodium）：烘焙 85.0 → 93.1 fps，arena 繪製 5984 → 2259／幀。開光影進遊戲後關掉：arena 繪製 2240／幀（與未開時相同）。
+- `RenderBench` 新增：模式字尾 `#shaders`／`#noshaders`（IrisApi 設定切換光影，切換後等 8 s）、`-Drtm.bench.daytime`；
+  BenchProf 記 irisCulled、meshFormatChanges、bake 統計（含 supersede 分類）。
+- 自我測試：traintest、signaltest、culltest 全通過，docs 截圖逐位元組不變；railtest 見上。
+
+## 設定開關：原本只能用 JVM 參數開的效能選項（2026-12-02，使用者要求）
+- rtm.cfg Render 新增（RTM 設定畫面，四語說明）：`mergeTransformedListDraws`（`RenderPerf.mergebake`，預設關）、
+  `groupBlockEntityDrawsByState`（`RenderPerf.crossgroup`，預設關）、`shaderPackViewCulling`（iriscull，預設開）、
+  `bakeReplayedDraws`（replaybake，預設開）。`RenderConfig.apply` 套用；啟動時給的 `-Drtm.perf.*` 仍優先。
+- mergebake 在清單編譯時決定，變更時 `LegacyGL#requestMeshRebuild`（下個 pass 開始重建，同光影切換）；
+  replaybake 關閉時釋放所有烘焙。forceInstanced、rtm.iris.nopbr 等開發／除錯開關不放進設定。
+
+## Blockbench 模型（.bbmodel）直接讀取（2026-12-04，使用者決定規格）
+- 範圍（使用者決定）：v1 只做幾何與旋轉中心；動畫之後再說（已決定的只有「由 JS 逐部件套用」）；不做 bbmodel → OBJ 轉換工具。
+  使用說明寫在 `docs/BBModel.md`。
+- 載入：`modelFile` 為 `.bbmodel` 時走原本的 `ModelPackManager#loadModel0` → `ModelLoader`，產生
+  `tw.com.c_trec.rtmr.ngtlib.renderer.model.BBModel`（PolygonModel），之後的 `PackedGeometry.pack`、批次、烘焙、剔除照舊套用。
+  fixRTM 的 `CachedPolygonModel` 不處理 bbmodel（直接解析，檔案本身就是 JSON）。
+- 語意依 Blockbench 5.2.4 原始碼（app.asar 的 bundle.js）實作，不憑記憶：
+  - 旋轉 ZYX（Rz·Ry·Rx），java_block 與 image 以外的格式群組變換逐層相乘（bone_rig）；
+  - 方塊角點、膨脹、零厚度軸 +0.001、面角點表與 UV 旋轉、Box UV 版面（mirror 交換東西面，modded_entity 以外尺寸取整）、
+    面向內縮 1/64 px（Blockbench 自己的繪製），`texture: null` 的面不畫；
+  - 網格四邊形依 `getSortedVertices` 的順序切三角形，五點以上的面略過；
+  - 單貼圖格式（modded_entity、skin、bedrock、bedrock_old）一律用預設貼圖，逐貼圖 uv_width／uv_height 只用於 free、
+    optifine_entity、image；舊版格式的升級（< 4.5 的 shade:false → mirror、< 3.2 的群組 z 反向、無 model_format）。
+- 部件：最內層群組名，根元素用自己的名字，同名群組合併；export 關閉的群組／元素、定位點、空物件略過。
+- 方向：預設繞 Y 轉 180 度（Blockbench −Z 正面 → RTM +Z），16 px = 1 格，java_block 先水平移 −8；`ModelSource#bbmodelRotation`
+  可覆寫（寫了就不自動轉）。不同旋轉是不同模型：快取鍵為 `檔名#bbrot:x,y,z`（`BBModel#loadKey`），`ModelPackManager` 拆開。
+- 貼圖（`BBModelTextures`）：內嵌 PNG 以 SHA-1 註冊成 `rtm:bbmodel/<sha1>`，第一次 bind（`PackTextures#bindId`）時做成
+  DynamicTexture；相同圖片共用。json `textures` 以貼圖名（可省 `.png`）或 `default` 覆寫，路徑留空只套用選項。
+  沒有任何來源的貼圖若有面使用就警告一次，改用 `rtm:bbmodel/missing`（黑紫格子，不再讓 MC 去讀 `minecraft:` 目錄）；
+  單貼圖格式裡沒有面使用的其他貼圖不警告。
+- JS（使用者決定：不必宣告，直接用 renderer）：`PartsRenderer#getPivot(群組名)` 傳回換算後的旋轉中心（同名取第一個），
+  `PartsRenderer#rotate(角度, 軸, 群組名)` 以它為中心呼叫原本的 `rotate(角度, 軸, x, y, z)`；找不到時 null／不轉動並警告一次，
+  不丟例外。實作在 `tw.com.c_trec.rtmr.api.model.BBModels`（`pivot(renderer|model, 群組名)`、`isBBModel`，其他模組也可用）。
+- 測試（`-PrtmBbmodeltest`，開發用 `BBModelRenderSelfTest`，測試包 `tools/testpacks/RTM_BBModelTest`；最小執行目錄 run_bb）：
+  - 自製模型 bbtest.bbmodel（逐面／Box／鏡像 UV、UV 旋轉、旋轉與膨脹方塊、巢狀旋轉群組、交叉順序的網格四邊形、定位點、
+    export 關閉、無貼圖面、兩張內嵌貼圖）：13 項檢查全通過（群組、同名合併、旋轉中心與 Blockbench 讀出的值、內嵌／json 貼圖）。
+  - 遊戲內多邊形（`bbmodeltest_*.txt`）與 Blockbench 匯出的 OBJ 逐面比對（位置、UV、繞行方向）：bbtest 原方向與預設方向
+    皆 52/52；MTR 4.0.5 內建模型（modded_entity＋Box UV）sp1900 1758/1758、r211 1560/1560、bogie_1 24/24、minecart 30/30。
+    MTR 模型只放在 run_bb 的暫存包，不進 repo。
+  - `-PrtmBbmodelExtra=名稱,...` 可再放其他 Light 裝置並各拍一張、各輸出多邊形。

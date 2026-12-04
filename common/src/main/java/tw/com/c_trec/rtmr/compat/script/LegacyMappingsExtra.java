@@ -25,6 +25,20 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
+import tw.com.c_trec.rtmr.mixin.BiomeAccessor;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.List;
 
 import static tw.com.c_trec.rtmr.compat.script.LegacyMembers.field;
 import static tw.com.c_trec.rtmr.compat.script.LegacyMembers.method;
@@ -62,6 +76,61 @@ final class LegacyMappingsExtra {
         nbt();
         hitResult();
         classForName();
+        srgGaps();
+    }
+
+    // ------------------------------------------------------------------ SRG names the link table cannot follow
+
+    /**
+     * Members whose 1.20.1 counterpart needs conversion code, found unresolved in packs by LegacySrgLinks (Shanghai Metro
+     * SHM_05C02: rain shield, light ray tracing, CCTV). Where the 1.12 MCP name is also a 1.20.1 Mojang method with
+     * another result (Level#getBiome returns a Holder), only the SRG name is registered.
+     */
+    private static void srgGaps() {
+        // 1.12 IBlockState#getMaterial: materials are gone; the shim answers isLiquid / isSolid / blocksMovement ...
+        method(BlockState.class, (s, a) -> new LegacyMaterial(s), "func_185904_a", "getMaterial");
+        method(Level.class, (w, a) -> w.getBiome((BlockPos) a[0]).value(), "func_180494_b");
+        // 1.12 getPrecipitationHeight: the first block above the ground that blocks motion or holds fluid
+        method(Level.class, (w, a) -> w.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, (BlockPos) a[0]), "func_175725_q", "getPrecipitationHeight");
+        method(LevelChunk.class, (c, a) -> c.getLevel().getBrightness((LightLayer) a[0], (BlockPos) a[1]), "func_177413_a", "getLightFor");
+        // 1.12 loadedEntityList (a live list; scripts iterate it): a snapshot of the level's entities
+        field(ServerLevel.class, w -> {
+            List<Entity> l = new ArrayList<>();
+            w.getAllEntities().forEach(l::add);
+            return l;
+        }, null, "field_72996_f", "loadedEntityList");
+        // 1.12 Biome#getEnableSnow: the snowy biomes are the ones too cold for rain (vanilla's 0.15 threshold)
+        method(Biome.class, (b, a) -> b.getBaseTemperature() < 0.15F, "func_76746_c", "getEnableSnow");
+        method(Biome.class, (b, a) -> ((BiomeAccessor) (Object) b).rtm$getTemperature((BlockPos) a[0]), "func_180626_a", "getTemperature");
+        // ICommandSender#sendMessage(ITextComponent): a component, or any value as its text
+        method(Entity.class, (e, a) -> {
+            e.sendSystemMessage(component(a[0]));
+            return null;
+        }, "func_145747_a", "sendMessage", "addChatMessage");
+        method(MinecraftServer.class, (s, a) -> {
+            s.sendSystemMessage(component(a[0]));
+            return null;
+        }, "func_145747_a", "sendMessage", "addChatMessage");
+        // 1.7.10 isRainingAt(x, y, z) (1.20 has isRainingAt(BlockPos) under the same name)
+        method(Level.class, (w, a) -> w.isRainingAt(new BlockPos(i(a[0]), i(a[1]), i(a[2]))), "func_72951_B");
+        resources();
+    }
+
+    /** 1.12 IResourceManager#getAllResources / IResource#getInputStream (10010型, AR1000, BR2000: reading pack files) */
+    private static void resources() {
+        method(ResourceManager.class, (rm, a) -> rm.getResourceStack(a[0] instanceof ResourceLocation r ? r : new ResourceLocation(String.valueOf(a[0]))),
+                "func_135056_b", "getAllResources");
+        method(Resource.class, (r, a) -> {
+            try {
+                return r.open();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }, "func_110527_b", "getInputStream");
+    }
+
+    private static Component component(Object o) {
+        return o instanceof Component c ? c : Component.literal(String.valueOf(o));
     }
 
     // ------------------------------------------------------------------ Class.forName
@@ -251,6 +320,8 @@ final class LegacyMappingsExtra {
         method(Entity.class, (e, a) -> e.distanceTo((Entity) a[0]), "func_70032_d", "getDistanceToEntity");
         method(Entity.class, (e, a) -> a.length == 1 ? e.distanceToSqr((Entity) a[0]) : e.distanceToSqr(d(a[0]), d(a[1]), d(a[2])),
                 "func_70092_e", "getDistanceSq");
+        // 1.12 getDistanceSq(Entity) / 1.7.10 getDistanceSqToEntity (CR400AF-2001 JS: control button picking range)
+        method(Entity.class, (e, a) -> e.distanceToSqr((Entity) a[0]), "func_70068_e", "getDistanceSqToEntity");
         method(Entity.class, (e, a) -> e.getUUID(), "func_110124_au", "getUniqueID");
         method(Entity.class, (e, a) -> e.isPassenger(), "func_70115_ae", "isRiding");
         method(Entity.class, (e, a) -> e.isVehicle(), "func_184207_aI", "isBeingRidden");

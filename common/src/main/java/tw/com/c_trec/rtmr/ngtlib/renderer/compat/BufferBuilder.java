@@ -4,7 +4,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
 /**
- * 1.12 {@code BufferBuilder} subset (begin / pos / tex / color / normal / lightmap / endVertex) feeding a
+ * 1.12 {@code BufferBuilder} subset (begin / pos / tex / color / normal / lightmap / endVertex / setTranslation) feeding a
  * {@link LegacyGL.Mesh}; elements the vertex format does not have are not passed, so the GL "current" values apply as
  * in 1.12 (e.g. glColor for POSITION_TEX).
  */
@@ -13,6 +13,7 @@ public class BufferBuilder {
     private LegacyGL.Mesh mesh;
     private DefaultVertexFormats.Format format;
     private double x, y, z;
+    private double xOffset, yOffset, zOffset;
     private boolean drawing;
 
     public void begin(int glMode, Object format) {
@@ -21,14 +22,21 @@ public class BufferBuilder {
         }
         this.drawing = true;
         this.format = format instanceof DefaultVertexFormats.Format f ? f : DefaultVertexFormats.POSITION_TEX_COLOR_NORMAL;
-        this.mesh = LegacyGL.begin(glMode);
+        this.mesh = LegacyGL.beginImmediate(glMode); // ended by draw(): drawn now
     }
 
     public BufferBuilder pos(double x, double y, double z) {
-        this.x = x;
-        this.y = y;
-        this.z = z;
+        this.x = x + this.xOffset;
+        this.y = y + this.yOffset;
+        this.z = z + this.zOffset;
         return this;
+    }
+
+    /** 1.12: added to every following pos() until changed (kept across draws, like the shared 1.12 buffer) */
+    public void setTranslation(double x, double y, double z) {
+        this.xOffset = x;
+        this.yOffset = y;
+        this.zOffset = z;
     }
 
     public BufferBuilder tex(double u, double v) {

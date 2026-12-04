@@ -121,6 +121,11 @@ public abstract class ModelConfig extends ResourceConfig {
         public String[][] textures;
 
         public String rendererPath;
+        /**
+         * port (bbmodel support): rotation of a .bbmodel in degrees about x, y, z (x first), instead of the default
+         * {0, 180, 0} that turns the Blockbench front (-Z) to the RTM front (+Z)
+         */
+        public float[] bbmodelRotation;
         public String vertexShaderPath;
         public String fragmentShaderPath;
     }

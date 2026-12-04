@@ -18,6 +18,10 @@
   "rtm.config.nearRailScriptReplay.tooltip": "distantRailScriptNear 格以內的分岐器（以及腳本會畫可動部分的軌道）在靜止且腳本畫出的內容完全相同時，也改為重畫上次的結果。\n轉換或移動時立刻重新執行腳本，其餘至少每秒執行一次（亮度變化最多晚 1 秒顯示）；自己會動畫的腳本仍然每幀執行。\n腳本內部的計數更新頻率會降低。客戶端設定，立即生效。",
   "rtm.config.distantRailScriptBudgetMs.tooltip": "每一幀用來輪流執行遠處軌道腳本的時間（毫秒，distantRailScriptThrottle）；每幀至少執行一個。\n正在轉換的分岐器不受此限制。預設 1.5。",
   "rtm.config.distantRailScriptMaxStaleMs.tooltip": "遠處軌道沿用上次腳本畫面的最長時間（毫秒，distantRailScriptThrottle），超過就重新執行腳本：\n亮度變化等最晚這麼久後才會顯示。預設 1000。",
+  "rtm.config.shaderPackViewCulling.tooltip": "使用光影包時：鏡頭視野外的 RTM 模型不在主畫面繪製（反正不會出現在畫面上）。\n影子那一遍仍然全部繪製，所以鏡頭後方模型的影子會保留。\n只有在會大幅移動頂點的光影包出現畫面異常時才需要關閉。客戶端設定，立即生效。",
+  "rtm.config.bakeReplayedDraws.tooltip": "沿用腳本上次畫面的分岐器和停放中的列車：把用相同設定畫的許多小零件一次合併成一個模型，\n大幅減少 GPU 呼叫（使用光影包時效果最明顯）。會多用一些顯示記憶體。\n位置的捨入方式不同，邊緣可能有少數像素不同。客戶端設定，立即生效。",
+  "rtm.config.mergeTransformedListDraws.tooltip": "準備 RTM 模型時，連模型內經過移動、旋轉或鏡像的零件也合併在一起，減少 GPU 呼叫。\n位置的捨入方式不同，邊緣可能有少數像素不同。變更後會重新準備模型。客戶端設定。",
+  "rtm.config.groupBlockEntityDrawsByState.tooltip": "搭配 crossBlockEntityBatching：相鄰 RTM 方塊實體的不透明部分依繪製設定分組畫出，減少 GPU 呼叫。\n分組之間的繪製順序會改變，深度完全相同的面可能顯示成另一面。客戶端設定，立即生效。",
   "rtm.config.kaizPatchXPersonaPacks.tooltip": "讓指定追加包的腳本以為自己在 KaizPatchX 上執行（RTMCore.VERSION 讀到「2.4.24 KaizPatchX/1.10.4」，走包內的 KaizPatchX 分支）；其他包照舊是「2.4.24」。\n按按鈕開啟「KaizPatchX 相容」畫面，只列出腳本裡有 KaizPatchX 判斷的已安裝追加包。\n下次載入追加包時生效（重新啟動或重新載入追加包）。在伺服器上以伺服器的設定為準。",
   "rtm.kpx.open": "設定…",
   "rtm.kpx.title": "KaizPatchX 相容",
@@ -44,6 +48,7 @@
   ,"rtm.packmgr.enabled": "已啟用（越上面越優先）"
   ,"rtm.packmgr.open_folder": "開啟資料夾"
   ,"rtm.packmgr.rescan": "重新掃描"
+  ,"rtm.packmgr.search": "搜尋追加包"
   ,"rtm.packmgr.switch_mode": "在這裡管理追加包（resourcepacks 模式）"
   ,"rtm.packmgr.switch_mode.confirm": "要把 packLoadMode 切換為 resourcepacks 嗎？之後只從 resourcepacks/rtm/ 載入追加包（mods 內的追加包不再載入），並立即重新載入。"
   ,"rtm.packmgr.mods_mode_note": "模式：mods － mods 資料夾內的追加包（唯讀）"

@@ -35,6 +35,12 @@ RealTrainMod:Reborn（RTMR）是將 NGT-5479 的 RealTrainMod（RTM）移植到 
 - 同時移植了 MCTerrainEditor（MCTE）。
 - 可搭配 Mod Menu（設定畫面）、JEI／REI（配方）、Patchouli（遊戲內說明書）使用，並與 Sodium、Iris（光影）相容。
 
+### 追加包製作
+
+給追加包作者的說明文件：
+
+- [Blockbench 模型（.bbmodel）](docs/BBModel.md#繁體中文)：不經轉換直接使用 Blockbench 模型，以及在腳本中以群組的旋轉中心轉動部件的方法。
+
 ### 安裝
 
 Fabric 版請將下列模組放入 `mods` 資料夾，需要 Fabric Loader 0.15 以上與 Java 17 以上。
@@ -175,6 +181,12 @@ Fabric と Forge 47 に対応しており、NeoForge 1.20.1 でも Forge 版を�
 - MCTerrainEditor（MCTE）も移植しています。
 - Mod Menu（設定画面）、JEI／REI（レシピ）、Patchouli（ゲーム内ガイド）と連携でき、Sodium と Iris（シェーダー）にも対応しています。
 
+### アドオン制作
+
+アドオン制作者向けのドキュメント：
+
+- [Blockbench モデル（.bbmodel）](docs/BBModel.md#日本語)：Blockbench のモデルを変換せずに使う方法と、スクリプトでグループの回転の中心を軸に部品を回転させる方法。
+
 ### 導入
 
 Fabric 版は、`rtmr-fabric-1201-<バージョン>.jar`、Fabric API 0.92.3+1.20.1 以降、Architectury API（Fabric）9.2.14 以降、Fabric Language Kotlin 1.10.17+kotlin.1.9.22 以降を `mods` フォルダーに入れてください。Fabric Loader 0.15 以降と Java 17 以降が必要です。
@@ -265,6 +277,12 @@ Also:
 - `RTMCore.VERSION` keeps its 1.12.2 value. Scripts that need to know they are running on RTMR can read `tw.com.c_trec.rtmr.RTMR.VERSION`.
 - MCTerrainEditor (MCTE) is ported as well.
 - Works with Mod Menu (config screen), JEI / REI (recipes) and Patchouli (in-game guide), and is compatible with Sodium and Iris (shaders).
+
+### For pack authors
+
+Documentation for add-on pack authors:
+
+- [Blockbench models (.bbmodel)](docs/BBModel.md#english): using Blockbench models without conversion, and rotating parts about group pivots in scripts.
 
 ### Installation
 

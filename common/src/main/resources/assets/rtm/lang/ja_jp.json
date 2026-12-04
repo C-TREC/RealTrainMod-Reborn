@@ -18,6 +18,10 @@
   "rtm.config.nearRailScriptReplay.tooltip": "distantRailScriptNear ブロック以内の分岐器（可動部分をスクリプトで描くレール）も、静止中にスクリプトの描画内容がまったく同じであれば、前回の描画を使います。\n転換・移動時はすぐ、それ以外も少なくとも 1 秒に 1 回スクリプトを実行します（明るさの変化は最大 1 秒遅れます）。自らアニメーションするスクリプトは毎フレーム実行。\nスクリプト内部のカウンターの更新頻度は下がります。クライアント側、すぐに反映されます。",
   "rtm.config.distantRailScriptBudgetMs.tooltip": "遠くのレールのスクリプトを順番に実行するための 1 フレームあたりの時間（ミリ秒、distantRailScriptThrottle）。毎フレーム最低 1 つは実行します。\n転換中の分岐器はこの制限を受けません。初期値 1.5。",
   "rtm.config.distantRailScriptMaxStaleMs.tooltip": "遠くのレールが前回のスクリプトの描画を使い続ける最長時間（ミリ秒、distantRailScriptThrottle）。これを過ぎるとスクリプトを実行し直します：\n明るさの変化などは最長でこれだけ遅れて表示されます。初期値 1000。",
+  "rtm.config.shaderPackViewCulling.tooltip": "シェーダーパック使用時：カメラの視野外にある RTM モデルはメイン画面で描画しません（そこには映らないため）。\n影のパスでは今まで通りすべて描画するので、カメラの後ろにあるモデルの影も残ります。\n頂点を大きく動かすシェーダーパックで表示がおかしいときだけオフにしてください。クライアント側、すぐに反映されます。",
+  "rtm.config.bakeReplayedDraws.tooltip": "スクリプトの前回の描画を使い回す分岐器と停車中の列車：同じ設定で描く多数の小さな部品を一度だけ 1 つのモデルにまとめ、\nGPU 呼び出しを大幅に減らします（特にシェーダーパック使用時）。ビデオメモリを少し多く使います。\n位置の丸め方が変わるため、縁のピクセルがわずかに異なることがあります。クライアント側、すぐに反映されます。",
+  "rtm.config.mergeTransformedListDraws.tooltip": "RTM モデルの準備時に、モデル内で移動・回転・反転された部品もまとめ、GPU 呼び出しを減らします。\n位置の丸め方が変わるため、縁のピクセルがわずかに異なることがあります。変更するとモデルを準備し直します。クライアント側。",
+  "rtm.config.groupBlockEntityDrawsByState.tooltip": "crossBlockEntityBatching 使用時：隣り合う RTM ブロックエンティティの不透明部分を描画設定ごとにまとめ、GPU 呼び出しを減らします。\nグループ間の描画順が変わるため、まったく同じ深さの面は別の面が見えることがあります。クライアント側、すぐに反映されます。",
   "rtm.config.kaizPatchXPersonaPacks.tooltip": "指定したアドオンパックのスクリプトには KaizPatchX 上で動いているように見せます（RTMCore.VERSION が「2.4.24 KaizPatchX/1.10.4」になり、パック内の KaizPatchX 用の分岐が動きます）。ほかのパックは今まで通り「2.4.24」です。\nボタンで「KaizPatchX 互換」画面を開きます。スクリプトに KaizPatchX の判定があるインストール済みパックだけが表示されます。\n次にパックを読み込んだときに反映されます（再起動またはパックの再読み込み）。サーバーではサーバーの設定が使われます。",
   "rtm.kpx.open": "設定…",
   "rtm.kpx.title": "KaizPatchX 互換",
@@ -44,6 +48,7 @@
   ,"rtm.packmgr.enabled": "有効（上ほど優先）"
   ,"rtm.packmgr.open_folder": "フォルダを開く"
   ,"rtm.packmgr.rescan": "再スキャン"
+  ,"rtm.packmgr.search": "パックを検索"
   ,"rtm.packmgr.switch_mode": "ここでパックを管理する（resourcepacks モード）"
   ,"rtm.packmgr.switch_mode.confirm": "packLoadMode を resourcepacks に切り替えますか？以後 resourcepacks/rtm/ のパックだけを読み込み（mods 内のパックは読み込みません）、すぐに再読み込みします。"
   ,"rtm.packmgr.mods_mode_note": "モード：mods － mods フォルダ内のパック（読み取り専用）"

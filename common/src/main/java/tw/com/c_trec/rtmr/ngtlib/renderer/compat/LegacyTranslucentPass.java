@@ -26,6 +26,14 @@ import java.util.List;
  * and weather = the 1.12 position), in the 1.12 group order {@link Group#GLOBAL}, {@link Group#ENTITY},
  * {@link Group#BLOCK_ENTITY}; outside level rendering (GUI / item previews) it runs immediately.
  * <p>
+ * Clouds: 1.12 EntityRenderer#renderWorldPass drew them right after the sky, before the terrain, while the camera was
+ * below them (eye y &lt; the cloud height), and after pass 1 only from above. 1.20 always draws them after the
+ * translucent terrain, so pass-1 glass (no depth writes) let clouds drawn later show through windows untinted, over the
+ * car's interior. While the camera is below the clouds, the queue is therefore drawn right after the vanilla clouds
+ * ({@link #afterClouds}, before rain / snow, as 1.12 drew weather after pass 1). Not with a shader pack (the pack draws
+ * its own clouds / phases) or Fabulous graphics (clouds go to their own target, composited by depth), and not when no
+ * clouds are drawn: those keep the AFTER_TRANSLUCENT position.
+ * <p>
  * Each queued call starts from the 1.12 pass-1 state with its own camera pose, lightmap coordinates and white colour
  * (port: 1.12 only reset the lightmap / colour (and the TESR item lighting) between pass-1 calls, so state left behind
  * by one renderer, e.g. depth writes switched back on by a light effect, leaked into the following ones; every call
@@ -50,6 +58,13 @@ public final class LegacyTranslucentPass {
     private static final List<Entry>[] QUEUES = new List[]{new ArrayList<>(), new ArrayList<>(), new ArrayList<>()};
     /** true between the start of level rendering and the pass-1 flush: pass-1 work is queued */
     private static boolean deferring;
+    /** the queue waits for the vanilla clouds ({@link #afterClouds}): the camera is below them this frame */
+    private static boolean afterCloudsPending;
+    /** the RenderSystem model-view matrix and fog at AFTER_TRANSLUCENT, for the queue drawn after the clouds */
+    private static final Matrix4f SAVED_MODEL_VIEW = new Matrix4f();
+    private static float savedFogStart, savedFogEnd;
+    private static final float[] SAVED_FOG_COLOR = new float[4];
+    private static com.mojang.blaze3d.shaders.FogShape savedFogShape;
     /** LegacyGL#DRAW_CALLS at the start of the level pass (LegacyGL#LAST_FRAME_DRAWS) */
     private static int frameDrawStart;
 
@@ -61,8 +76,20 @@ public final class LegacyTranslucentPass {
             clear();
             frameDrawStart = LegacyGL.DRAW_CALLS;
             deferring = true;
+            afterCloudsPending = false;
         });
-        WorldRenderEvents.AFTER_TRANSLUCENT.register(ctx -> flush());
+        WorldRenderEvents.AFTER_TRANSLUCENT.register(ctx -> {
+            if (cloudsBeforePass1(ctx)) {
+                afterCloudsPending = true;
+                SAVED_MODEL_VIEW.set(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix());
+                savedFogStart = com.mojang.blaze3d.systems.RenderSystem.getShaderFogStart();
+                savedFogEnd = com.mojang.blaze3d.systems.RenderSystem.getShaderFogEnd();
+                System.arraycopy(com.mojang.blaze3d.systems.RenderSystem.getShaderFogColor(), 0, SAVED_FOG_COLOR, 0, 4);
+                savedFogShape = com.mojang.blaze3d.systems.RenderSystem.getShaderFogShape();
+            } else {
+                flush();
+            }
+        });
         // safety net: a frame that did not reach AFTER_TRANSLUCENT still draws its pass 1 (end of the level pass)
         WorldRenderEvents.END.register(ctx -> {
             flush();
@@ -87,7 +114,53 @@ public final class LegacyTranslucentPass {
         }
     }
 
+    /** LevelRenderer#renderLevel right after renderClouds: the queue that waited for the clouds */
+    public static void afterClouds() {
+        if (!afterCloudsPending) {
+            return;
+        }
+        // renderLevel pushed the camera rotation onto the RenderSystem model-view stack before the clouds (popped after
+        // the weather), and the cloud renderer may leave its own fog: the queue was recorded for the state at
+        // AFTER_TRANSLUCENT (its entries carry the full camera pose), so it is drawn with that state and the vanilla
+        // state is put back afterwards
+        com.mojang.blaze3d.vertex.PoseStack mvStack = com.mojang.blaze3d.systems.RenderSystem.getModelViewStack();
+        float fogStart = com.mojang.blaze3d.systems.RenderSystem.getShaderFogStart();
+        float fogEnd = com.mojang.blaze3d.systems.RenderSystem.getShaderFogEnd();
+        float[] fogColor = com.mojang.blaze3d.systems.RenderSystem.getShaderFogColor().clone();
+        com.mojang.blaze3d.shaders.FogShape fogShape = com.mojang.blaze3d.systems.RenderSystem.getShaderFogShape();
+        mvStack.pushPose();
+        try {
+            mvStack.last().pose().set(SAVED_MODEL_VIEW);
+            com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
+            com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(savedFogStart);
+            com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(savedFogEnd);
+            com.mojang.blaze3d.systems.RenderSystem.setShaderFogColor(SAVED_FOG_COLOR[0], SAVED_FOG_COLOR[1], SAVED_FOG_COLOR[2], SAVED_FOG_COLOR[3]);
+            if (savedFogShape != null) com.mojang.blaze3d.systems.RenderSystem.setShaderFogShape(savedFogShape);
+            flush();
+        } finally {
+            mvStack.popPose();
+            com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
+            com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(fogStart);
+            com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(fogEnd);
+            com.mojang.blaze3d.systems.RenderSystem.setShaderFogColor(fogColor[0], fogColor[1], fogColor[2], fogColor[3]);
+            com.mojang.blaze3d.systems.RenderSystem.setShaderFogShape(fogShape);
+        }
+    }
+
+    /** the 1.12 order puts the clouds before pass 1 this frame and 1.20 draws them into the main target after it */
+    private static boolean cloudsBeforePass1(tw.com.c_trec.rtmr.platform.client.WorldRenderContext ctx) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (ctx.world() == null || ctx.camera() == null || IrisCompat.isShaderPackInUse()
+                || net.minecraft.client.Minecraft.useShaderTransparency()
+                || mc.options.getCloudsType() == net.minecraft.client.CloudStatus.OFF) {
+            return false;
+        }
+        float cloudHeight = ctx.world().effects().getCloudHeight();
+        return !Float.isNaN(cloudHeight) && ctx.camera().getPosition().y < (double) cloudHeight;
+    }
+
     private static void flush() {
+        afterCloudsPending = false;
         if (!deferring) {
             return;
         }
@@ -117,7 +190,7 @@ public final class LegacyTranslucentPass {
             GL11.glDepthMask(true);
             // a light gradient left on by a pass-1 script must not reach the next entry
             jp.ngt.ngtlib.renderer.GLHelper.endLightGradientState();
-            LegacyGL.lightmapTexGen(false);
+            LegacyGL.endLightmapTexGen();
             LegacyGL.end();
         }
     }

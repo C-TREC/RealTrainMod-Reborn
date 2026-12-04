@@ -1,0 +1,4 @@
+# 1.16.5 Mojang class -> 1.20.1 Mojang class, for classes Mojang renamed or moved between the two versions.
+# Read by tools/GenLegacyLinks.java (members of a renamed class are looked up in the new class).
+#
+# 1.16.5 Mojang class	1.20.1 Mojang class

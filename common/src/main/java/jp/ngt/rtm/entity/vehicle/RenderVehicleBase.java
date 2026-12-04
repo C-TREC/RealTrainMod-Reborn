@@ -95,7 +95,7 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
             MinecraftForgeClient.setRenderPass(-1);
             // a light gradient left on by an exception in a model script must not reach the next renderer
             GLHelper.endLightGradientState();
-            LegacyGL.lightmapTexGen(false);
+            LegacyGL.endLightmapTexGen();
             LegacyGL.end();
             LegacyGL.restoreVanillaState();
             tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.sectionEnd();
@@ -272,7 +272,7 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
     private void renderBody(EntityVehicleBase vehicle, ModelSetVehicleBase modelSet, RenderPass pass, float par4) {
         modelSet.modelObj.preRender();
         // port (perf, user decision 2026-12-01): drawn from a record when that draws the same (VehicleRenderCache)
-        tw.com.c_trec.rtmr.render.VehicleRenderCache.render(vehicle, pass, () -> modelSet.modelObj.renderWithTexture(vehicle, pass, par4));
+        tw.com.c_trec.rtmr.render.VehicleRenderCache.render(vehicle, modelSet.modelObj.renderer, pass, () -> modelSet.modelObj.renderWithTexture(vehicle, pass, par4));
         modelSet.modelObj.postRender();
     }
 
@@ -560,7 +560,7 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
 
     private void endLightGradient() {
         GLHelper.endLightGradientState();
-        LegacyGL.lightmapTexGen(false);
+        LegacyGL.endLightmapTexGen();
     }
 
     private void renderLightEffect(EntityVehicleBase vehicle, ModelSetVehicleBase modelset) {

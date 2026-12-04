@@ -511,5 +511,28 @@ final class LegacyMeshArena {
         public float[] bounds() {
             return this.bounds;
         }
+
+        @Override
+        public VertexFormat bakeFormat() {
+            return this.chunk != stream && this.live()
+                    && (this.mode == VertexFormat.Mode.QUADS || this.mode == VertexFormat.Mode.TRIANGLES) ? FORMAT : null;
+        }
+
+        @Override
+        public VertexFormat.Mode bakeMode() {
+            return this.mode;
+        }
+
+        @Override
+        public int bakeCount() {
+            return this.count;
+        }
+
+        @Override
+        public void readVertices(ByteBuffer dst) {
+            ByteBuffer d = dst.slice();
+            d.limit(this.count * STRIDE);
+            GpuMesh.readBuffer(this.chunk.vbo, (long) this.first * STRIDE, d);
+        }
     }
 }

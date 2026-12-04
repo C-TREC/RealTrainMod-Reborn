@@ -16,6 +16,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ConfirmScreen;
@@ -68,6 +69,9 @@ public class PackManagerScreen extends Screen {
     private String personaList = tw.com.c_trec.rtmr.compat.script.PackPersona.packs();
     private PackList availableList;
     private PackList enabledList;
+    /** port addition: filters both lists by pack name / file name (kept across re-inits such as a window resize) */
+    private EditBox search;
+    private String query = "";
 
     public PackManagerScreen(Screen parent) {
         super(Component.translatable("rtm.packmgr.title"));
@@ -112,19 +116,29 @@ public class PackManagerScreen extends Screen {
         this.closed = false;
         int listW = Math.min(LIST_WIDTH, this.width / 2 - 12);
         int top = 46; // title, folder note and the list headers above the lists
-        // whole rows only (the list scrolls for more): no row cut by the bottom edge
-        int listH = Math.max(ITEM_HEIGHT + 4, (this.height - top - 36 - 4) / ITEM_HEIGHT * ITEM_HEIGHT + 4);
+        // whole rows only (the list scrolls for more): no row cut by the bottom edge; below: search box and buttons
+        int listH = Math.max(ITEM_HEIGHT + 4, (this.height - top - 60 - 4) / ITEM_HEIGHT * ITEM_HEIGHT + 4);
         this.availableList = new PackList(listW, listH, top, Component.translatable("rtm.packmgr.available"), false);
         this.availableList.setLeftPos(this.width / 2 - 4 - listW);
         this.enabledList = new PackList(listW, listH, top, Component.translatable("rtm.packmgr.enabled"), true);
         this.enabledList.setLeftPos(this.width / 2 + 4);
         this.addRenderableWidget(this.availableList);
         this.addRenderableWidget(this.enabledList);
-        this.fillLists(null);
 
         int y = this.height - 28;
         int w = 76;
-        int x = this.width / 2 - (w * 4 + 4 * 3) / 2;
+        int rowW = w * 4 + 4 * 3;
+        int x = this.width / 2 - rowW / 2;
+        // the search box spans the button row exactly (its border is drawn 1 px outside its bounds)
+        this.search = new EditBox(this.font, x + 1, y - 24 + 1, rowW - 2, 18, Component.translatable("rtm.packmgr.search"));
+        this.search.setHint(Component.translatable("rtm.packmgr.search").withStyle(ChatFormatting.ITALIC, ChatFormatting.GRAY));
+        this.search.setValue(this.query);
+        this.search.setResponder(s -> {
+            this.query = s;
+            this.fillLists(null);
+        });
+        this.addRenderableWidget(this.search);
+        this.fillLists(null);
         if (this.modsMode) {
             this.addRenderableWidget(Button.builder(Component.translatable("rtm.packmgr.switch_mode"), b -> this.switchMode())
                     .bounds(x, y, w * 2 + 4, 20).build());
@@ -142,8 +156,35 @@ public class PackManagerScreen extends Screen {
     }
 
     private void fillLists(String select) {
-        this.availableList.set(this.availableIds(), select);
-        this.enabledList.set(this.enabledIds(), select);
+        this.availableList.set(this.filtered(this.availableIds()), select);
+        this.enabledList.set(this.filtered(this.enabledIds()), select);
+    }
+
+    private List<String> filtered(List<String> ids) {
+        if (this.query.isBlank()) return ids;
+        List<String> out = new ArrayList<>();
+        for (String id : ids) {
+            if (this.matches(id)) out.add(id);
+        }
+        return out;
+    }
+
+    /** the search: the shown pack name or the file name contains the text, ignoring case */
+    boolean matches(String id) {
+        String q = this.query.strip().toLowerCase(Locale.ROOT);
+        if (q.isEmpty()) return true;
+        RtmPackManager.PackInfo info = this.infos.get(id);
+        String name = info != null && info.builtin() ? Component.translatable("rtm.packmgr.builtin").getString()
+                : info == null ? id : info.displayName();
+        return name.toLowerCase(Locale.ROOT).contains(q) || id.toLowerCase(Locale.ROOT).contains(q);
+    }
+
+    /** the index in the enabled list of the nearest shown pack above (dir -1) / below (dir 1), -1 = none */
+    int shownNeighbor(String id, int dir) {
+        for (int j = this.enabled.indexOf(id) + dir; j >= 0 && j < this.enabled.size(); j += dir) {
+            if (this.matches(this.enabled.get(j))) return j;
+        }
+        return -1;
     }
 
     /** enable (to the top, like vanilla's select) or disable a pack */
@@ -157,12 +198,16 @@ public class PackManagerScreen extends Screen {
         this.fillLists(id);
     }
 
+    /**
+     * moves the pack past the next shown pack in that direction (without a search: its neighbour); packs hidden by the
+     * search keep their order relative to the others
+     */
     void order(String id, int dir) {
         int i = this.enabled.indexOf(id);
-        int j = i + dir;
-        if (i < 0 || j < 0 || j >= this.enabled.size()) return;
-        this.enabled.set(i, this.enabled.get(j));
-        this.enabled.set(j, id);
+        int j = this.shownNeighbor(id, dir);
+        if (i < 0 || j < 0) return;
+        this.enabled.remove(i);
+        this.enabled.add(j, id); // up: before the neighbour (still at j); down: after it (now at j - 1)
         this.fillLists(id);
     }
 
@@ -390,6 +435,11 @@ public class PackManagerScreen extends Screen {
             return this.getRowTop(this.children().indexOf(e));
         }
 
+        /** right end of a row's text: left of the scrollbar (kept free also when the list does not scroll) */
+        int textRight() {
+            return this.getScrollbarPosition() - 2;
+        }
+
         @Override
         public boolean keyPressed(int key, int scan, int mods) {
             PackEntry sel = this.getSelected();
@@ -425,12 +475,11 @@ public class PackManagerScreen extends Screen {
         }
 
         boolean canMoveUp() {
-            return this.canUnselect() && PackManagerScreen.this.enabled.indexOf(this.id) > 0;
+            return this.canUnselect() && PackManagerScreen.this.shownNeighbor(this.id, -1) >= 0;
         }
 
         boolean canMoveDown() {
-            int i = PackManagerScreen.this.enabled.indexOf(this.id);
-            return this.canUnselect() && i >= 0 && i < PackManagerScreen.this.enabled.size() - 1;
+            return this.canUnselect() && PackManagerScreen.this.shownNeighbor(this.id, 1) >= 0;
         }
 
         @Override
@@ -483,12 +532,13 @@ public class PackManagerScreen extends Screen {
             String name = this.builtin ? Component.translatable("rtm.packmgr.builtin").getString()
                     : this.info == null ? this.id : this.info.displayName();
             int textX = left + 32 + 2;
-            int textW = width - 32 - 8;
+            int right = this.list.textRight();
+            int textW = right - textX;
             // port addition (KaizPatchX compatibility): a "1.12 / KaizPatchX" toggle on packs whose scripts check for it
             Component kpx = this.personaLabel();
             if (kpx != null) {
                 int kw = font.width(kpx);
-                int kx = left + width - 6 - kw;
+                int kx = right - kw;
                 g.drawString(font, kpx, kx, top + 1, 0xFFFFFF);
                 textW = Math.max(10, kx - 4 - textX);
                 if (mouseX >= kx && mouseX < kx + kw && mouseY >= top && mouseY < top + 10) {
@@ -530,7 +580,8 @@ public class PackManagerScreen extends Screen {
             double x = mouseX - this.list.getRowLeft();
             double y = mouseY - this.list.rowTop(this);
             Component kpx = this.personaLabel();
-            if (kpx != null && y < 10.0D && x >= this.list.getRowWidth() - 6 - PackManagerScreen.this.font.width(kpx)) {
+            int kx = this.list.textRight() - (kpx == null ? 0 : PackManagerScreen.this.font.width(kpx));
+            if (kpx != null && y < 10.0D && mouseX >= kx && mouseX < this.list.textRight()) {
                 this.togglePersona();
                 return true;
             }
@@ -617,7 +668,7 @@ public class PackManagerScreen extends Screen {
                 if (!fileName.equals(e.personaFile())) continue;
                 l.setScrollAmount(l.children().indexOf(e) * (double) ITEM_HEIGHT); // the row in view, as a player scrolls to it
                 Component kpx = e.personaLabel();
-                double x = l.getRowLeft() + l.getRowWidth() - 6 - this.font.width(kpx) / 2.0D;
+                double x = l.textRight() - this.font.width(kpx) / 2.0D;
                 return l.mouseClicked(x, l.rowTop(e) + 4, 0);
             }
         }

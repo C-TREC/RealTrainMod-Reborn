@@ -18,6 +18,10 @@
   "rtm.config.nearRailScriptReplay.tooltip": "Turnouts (and other rails whose script draws moving parts) within distantRailScriptNear blocks reuse their last drawing while the script keeps drawing exactly the same with the turnout standing.\nThey run the script again at once when they switch or move, and at least once a second (brightness changes show at most a second late); scripts that animate by themselves run every frame.\nThe script's own counters update less often. Client side, takes effect at once.",
   "rtm.config.distantRailScriptBudgetMs.tooltip": "Time (milliseconds) per frame for running the scripts of distant rails in turns (distantRailScriptThrottle); at least one runs every frame.\nSwitching turnouts do not wait for it. Default 1.5.",
   "rtm.config.distantRailScriptMaxStaleMs.tooltip": "Longest time (milliseconds) a distant rail keeps showing what its script drew last before the script runs again (distantRailScriptThrottle):\nbrightness changes and the like show at most this late. Default 1000.",
+  "rtm.config.shaderPackViewCulling.tooltip": "With a shader pack: RTM models outside the camera's view are not drawn in the main view (they never show there).\nThe shadow pass still draws everything, so shadows of models behind the camera stay.\nTurn off only if something looks wrong with a shader pack that moves geometry a lot. Client side, takes effect at once.",
+  "rtm.config.bakeReplayedDraws.tooltip": "Turnouts and standing trains drawn again from what their script drew: the many small parts drawn with the same settings are combined into one model once,\nso they are drawn with far fewer GPU calls, most of all with a shader pack. Uses some more video memory.\nPositions are rounded differently, so a few edge pixels can differ. Client side, takes effect at once.",
+  "rtm.config.mergeTransformedListDraws.tooltip": "When RTM models are prepared, also combine parts that are moved, turned or mirrored inside a model, so they draw with fewer GPU calls.\nPositions are rounded differently, so a few edge pixels can differ. Models are prepared again when this changes. Client side.",
+  "rtm.config.groupBlockEntityDrawsByState.tooltip": "With crossBlockEntityBatching: draw the opaque parts of neighbouring RTM block entities grouped by their render settings, with fewer GPU calls.\nThe drawing order between groups changes, so surfaces at exactly the same depth can show the other one. Client side, takes effect at once.",
   "rtm.config.kaizPatchXPersonaPacks.tooltip": "The scripts of the chosen add-on packs are told they run on KaizPatchX (RTMCore.VERSION reads \"2.4.24 KaizPatchX/1.10.4\", their KaizPatchX branches run); every other pack still reads \"2.4.24\".\nThe button opens the \"KaizPatchX compatibility\" screen, which lists only installed packs whose scripts check for KaizPatchX.\nTakes effect the next time the packs load (restart or pack reload). On a server the server's setting is used.",
   "rtm.kpx.open": "Configure…",
   "rtm.kpx.title": "KaizPatchX compatibility",
@@ -44,6 +48,7 @@
   ,"rtm.packmgr.enabled": "Enabled (top = highest priority)"
   ,"rtm.packmgr.open_folder": "Open folder"
   ,"rtm.packmgr.rescan": "Rescan"
+  ,"rtm.packmgr.search": "Search packs"
   ,"rtm.packmgr.switch_mode": "Manage packs here (resourcepacks mode)"
   ,"rtm.packmgr.switch_mode.confirm": "Switch packLoadMode to resourcepacks? Packs are then loaded only from resourcepacks/rtm/ (packs in mods are no longer loaded) and reloaded now."
   ,"rtm.packmgr.mods_mode_note": "Mode: mods – packs in the mods folder (read only)"
