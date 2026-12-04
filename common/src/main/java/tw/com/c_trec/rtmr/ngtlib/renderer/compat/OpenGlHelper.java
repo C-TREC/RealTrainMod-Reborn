@@ -30,7 +30,9 @@ public final class OpenGlHelper {
         GlStateManager.setActiveTexture(texture);
     }
 
+    /** the client-array texture unit (LegacyClientArrays: only unit 0's coordinate array is drawn) */
     public static void setClientActiveTexture(int texture) {
+        LegacyClientArrays.clientActiveTexture(texture);
     }
 
     /** 1.12: glMultiTexCoord2f(target, x, y); only the lightmap unit has a meaning here */

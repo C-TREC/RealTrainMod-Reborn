@@ -50,15 +50,51 @@ interface GpuMesh {
         return null;
     }
 
+    /**
+     * port (perf, ReplayBake): the vertex format of a mesh whose vertices {@link #readVertices} can copy (sequential
+     * QUADS / TRIANGLES); null = cannot
+     */
+    default VertexFormat bakeFormat() {
+        return null;
+    }
+
+    default VertexFormat.Mode bakeMode() {
+        return null;
+    }
+
+    /** vertices {@link #readVertices} copies */
+    default int bakeCount() {
+        return 0;
+    }
+
+    /** copies the {@link #bakeCount} vertices into {@code dst} from its position (render thread) */
+    default void readVertices(ByteBuffer dst) {
+        throw new UnsupportedOperationException();
+    }
+
+    /** glGetBufferSubData of {@code dst.remaining()} bytes of {@code vbo} from {@code offset} */
+    static void readBuffer(int vbo, long offset, ByteBuffer dst) {
+        com.mojang.blaze3d.platform.GlStateManager._glBindBuffer(org.lwjgl.opengl.GL31C.GL_COPY_READ_BUFFER, vbo);
+        org.lwjgl.opengl.GL15C.glGetBufferSubData(org.lwjgl.opengl.GL31C.GL_COPY_READ_BUFFER, offset, dst);
+        com.mojang.blaze3d.platform.GlStateManager._glBindBuffer(org.lwjgl.opengl.GL31C.GL_COPY_READ_BUFFER, 0);
+    }
+
     /** {@link #bounds()} of the vertices of {@code rendered} (call before uploading / releasing it) */
     static float[] boundsOf(BufferBuilder.RenderedBuffer rendered) {
         BufferBuilder.DrawState ds = rendered.drawState();
         VertexFormat.Mode mode = ds.mode();
-        if (ds.format() != DefaultVertexFormat.NEW_ENTITY || ds.indexOnly() || (mode != VertexFormat.Mode.TRIANGLES
+        // NEW_ENTITY, or Iris' extension of it (IrisVertexFormats.ENTITY: the same elements first, position at 0)
+        if (!positionFirst(ds.format()) || ds.indexOnly() || (mode != VertexFormat.Mode.TRIANGLES
                 && mode != VertexFormat.Mode.QUADS && mode != VertexFormat.Mode.TRIANGLE_STRIP && mode != VertexFormat.Mode.TRIANGLE_FAN)) {
             return null;
         }
         return boundsOf(rendered.vertexBuffer(), ds.vertexCount(), ds.format().getVertexSize());
+    }
+
+    /** the format starts with NEW_ENTITY's position element (3 floats at offset 0) */
+    static boolean positionFirst(VertexFormat f) {
+        if (f == DefaultVertexFormat.NEW_ENTITY) return true;
+        return !f.getElements().isEmpty() && f.getElements().get(0) == DefaultVertexFormat.ELEMENT_POSITION;
     }
 
     /** {@link #bounds()} of {@code n} NEW_ENTITY vertices of {@code stride} bytes from the position of {@code data} */
@@ -84,14 +120,46 @@ interface GpuMesh {
     final class Vb implements GpuMesh {
         final VertexBuffer vb;
         private final float[] bounds;
+        /** what the vertices are (ReplayBake), null format = not readable (indexed, strips, lines ...) */
+        private final VertexFormat format;
+        private final VertexFormat.Mode mode;
+        private final int count;
 
         Vb(VertexBuffer vb) {
-            this(vb, null);
+            this(vb, null, null);
         }
 
-        Vb(VertexBuffer vb, float[] bounds) {
+        Vb(VertexBuffer vb, float[] bounds, BufferBuilder.DrawState ds) {
             this.vb = vb;
             this.bounds = bounds;
+            boolean readable = ds != null && !ds.indexOnly() && ds.sequentialIndex() && positionFirst(ds.format())
+                    && (ds.mode() == VertexFormat.Mode.QUADS || ds.mode() == VertexFormat.Mode.TRIANGLES) && ds.vertexCount() > 0;
+            this.format = readable ? ds.format() : null;
+            this.mode = readable ? ds.mode() : null;
+            this.count = readable ? ds.vertexCount() : 0;
+        }
+
+        @Override
+        public VertexFormat bakeFormat() {
+            return this.closed ? null : this.format;
+        }
+
+        @Override
+        public VertexFormat.Mode bakeMode() {
+            return this.mode;
+        }
+
+        @Override
+        public int bakeCount() {
+            return this.count;
+        }
+
+        @Override
+        public void readVertices(ByteBuffer dst) {
+            int id = ((tw.com.c_trec.rtmr.mixin.client.VertexBufferAccessor) this.vb).rtm$getVertexBufferId();
+            ByteBuffer d = dst.slice();
+            d.limit(this.count * this.format.getVertexSize());
+            readBuffer(id, 0L, d);
         }
 
         @Override

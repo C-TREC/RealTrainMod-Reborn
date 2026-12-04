@@ -59,16 +59,20 @@ public class ModelObject {
 
     public ModelObject(ModelSource par1, ModelSetBase par2, PartsRenderer par3, Object... args) {
         String s = par1.modelFile;
-        this.model = ModelPackManager.INSTANCE.loadModel(s, 4, true, par2.getConfig(), par2.md5);
+        // port (bbmodel support): a .bbmodel with a json rotation is its own model (BBModel#loadKey)
+        this.model = ModelPackManager.INSTANCE.loadModel(tw.com.c_trec.rtmr.ngtlib.renderer.model.BBModel.loadKey(s, par1.bbmodelRotation), 4, true, par2.getConfig(), par2.md5);
+        // port (bbmodel support): one texture entry per Blockbench texture, the embedded images unless the json names others
+        String[][] textureDefs = this.model instanceof tw.com.c_trec.rtmr.ngtlib.renderer.model.BBModel bb
+                ? tw.com.c_trec.rtmr.ngtlib.renderer.model.BBModelTextures.resolve(bb, par1.textures, s) : par1.textures;
         boolean objMtlCompatibilityMode = FileType.OBJ.match(s) && !s.equals(s.toLowerCase(Locale.ROOT));
-        Material[] amaterial = this.getMaterials(this.getTextureMap(par1.textures), objMtlCompatibilityMode);
+        Material[] amaterial = this.getMaterials(this.getTextureMap(textureDefs), objMtlCompatibilityMode);
         this.textures = new TextureSet[amaterial.length];
         boolean useLight = false;
         boolean useAlpha = false;
-        int i = amaterial.length != par1.textures.length ? 1 : amaterial.length;
+        int i = amaterial.length != textureDefs.length ? 1 : amaterial.length;
         for (int j = 0; j < i; ++j) {
             Material mat = amaterial[j];
-            String[] sa = par1.textures[i == 1 ? 0 : mat.id];
+            String[] sa = textureDefs[i == 1 ? 0 : mat.id];
             String texOption = (sa.length >= 3) ? sa[2] : "";
             boolean flagLight = texOption.contains("Light");
             boolean flagAlpha = texOption.contains("AlphaBlend");

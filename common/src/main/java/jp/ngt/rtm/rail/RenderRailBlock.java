@@ -232,6 +232,7 @@ public final class RenderRailBlock {
             v = maxV - icon.getV0();
 
             renderer.setColor(204, 204, 204, 255);
+            renderer.setNormal(0.0F, 0.0F, 1.0F); // port (fix, shader packs): face normals, see below
             //renderer.setColorOpaque_F(0.8F, 0.8F, 0.8F);
             renderer.addVertexWithUV(x + 0.0F, y + y0, z + 1.0F, minU, maxV - (v * this.getV(y0)));
             renderer.addVertexWithUV(x + 0.0F, y + 0.0F, z + 1.0F, minU, maxV);
@@ -248,6 +249,7 @@ public final class RenderRailBlock {
             v = maxV - icon.getV0();
 
             renderer.setColor(153, 153, 153, 255);
+            renderer.setNormal(1.0F, 0.0F, 0.0F);
             //renderer.setColorOpaque_F(0.6F, 0.6F, 0.6F);
             renderer.addVertexWithUV(x + 1.0F, y + y1, z + 1.0F, minU, maxV - (v * this.getV(y1)));
             renderer.addVertexWithUV(x + 1.0F, y + 0.0F, z + 1.0F, minU, maxV);
@@ -264,6 +266,7 @@ public final class RenderRailBlock {
             v = maxV - icon.getV0();
 
             renderer.setColor(204, 204, 204, 255);
+            renderer.setNormal(0.0F, 0.0F, -1.0F);
             //renderer.setColorOpaque_F(0.8F, 0.8F, 0.8F);
             renderer.addVertexWithUV(x + 1.0F, y + y2, z + 0.0F, minU, maxV - (v * this.getV(y2)));
             renderer.addVertexWithUV(x + 1.0F, y + 0.0F, z + 0.0F, minU, maxV);
@@ -280,6 +283,7 @@ public final class RenderRailBlock {
             v = maxV - icon.getV0();
 
             renderer.setColor(153, 153, 153, 255);
+            renderer.setNormal(-1.0F, 0.0F, 0.0F);
             //renderer.setColorOpaque_F(0.6F, 0.6F, 0.6F);
             renderer.addVertexWithUV(x + 0.0F, y + y3, z + 0.0F, minU, maxV - (v * this.getV(y3)));
             renderer.addVertexWithUV(x + 0.0F, y + 0.0F, z + 0.0F, minU, maxV);
@@ -296,6 +300,7 @@ public final class RenderRailBlock {
             v = maxV - icon.getV0();
 
             renderer.setColor(255, 255, 255, 255);
+            topNormal(renderer, y0, y1, y2, y3);
             //renderer.setColorOpaque_F(1.0F, 1.0F, 1.0F);
             renderer.addVertexWithUV(x + 0.0F, y + y0, z + 1.0F, minU, maxV - v);
             renderer.addVertexWithUV(x + 1.0F, y + y1, z + 1.0F, minU, maxV);
@@ -313,6 +318,7 @@ public final class RenderRailBlock {
             v = maxV - icon.getV0();
 
             renderer.setColor(127, 127, 127, 255);
+            renderer.setNormal(0.0F, -1.0F, 0.0F);
             //renderer.setColorOpaque_F(0.5F, 0.5F, 0.5F);
             renderer.addVertexWithUV(x + 0.0F, y, z + 0.0F, minU, maxV - v);
             renderer.addVertexWithUV(x + 1.0F, y, z + 0.0F, minU, maxV);
@@ -333,29 +339,35 @@ public final class RenderRailBlock {
         renderer.setBrightness(LevelRenderer.getLightColor((net.minecraft.world.level.BlockAndTintGetter) world, new BlockPos(x, y, z).above()));
         float x0 = x, x1 = x + 1.0F, y0 = y, y1 = y + 1.0F, z0 = z, z1 = z + 1.0F;
         renderer.setColor(255, 255, 255, 255);//上面
+        renderer.setNormal(0.0F, 1.0F, 0.0F);
         renderer.addVertexWithUV(x0, y1, z1, u0, v1);
         renderer.addVertexWithUV(x1, y1, z1, u1, v1);
         renderer.addVertexWithUV(x1, y1, z0, u1, v0);
         renderer.addVertexWithUV(x0, y1, z0, u0, v0);
         renderer.setColor(127, 127, 127, 255);//下面
+        renderer.setNormal(0.0F, -1.0F, 0.0F);
         renderer.addVertexWithUV(x0, y0, z0, u0, v0);
         renderer.addVertexWithUV(x1, y0, z0, u1, v0);
         renderer.addVertexWithUV(x1, y0, z1, u1, v1);
         renderer.addVertexWithUV(x0, y0, z1, u0, v1);
         renderer.setColor(204, 204, 204, 255);//z
+        renderer.setNormal(0.0F, 0.0F, 1.0F);
         renderer.addVertexWithUV(x0, y1, z1, u0, v0);
         renderer.addVertexWithUV(x0, y0, z1, u0, v1);
         renderer.addVertexWithUV(x1, y0, z1, u1, v1);
         renderer.addVertexWithUV(x1, y1, z1, u1, v0);
+        renderer.setNormal(0.0F, 0.0F, -1.0F);
         renderer.addVertexWithUV(x1, y1, z0, u0, v0);
         renderer.addVertexWithUV(x1, y0, z0, u0, v1);
         renderer.addVertexWithUV(x0, y0, z0, u1, v1);
         renderer.addVertexWithUV(x0, y1, z0, u1, v0);
         renderer.setColor(153, 153, 153, 255);//x
+        renderer.setNormal(1.0F, 0.0F, 0.0F);
         renderer.addVertexWithUV(x1, y1, z1, u0, v0);
         renderer.addVertexWithUV(x1, y0, z1, u0, v1);
         renderer.addVertexWithUV(x1, y0, z0, u1, v1);
         renderer.addVertexWithUV(x1, y1, z0, u1, v0);
+        renderer.setNormal(-1.0F, 0.0F, 0.0F);
         renderer.addVertexWithUV(x0, y1, z0, u0, v0);
         renderer.addVertexWithUV(x0, y0, z0, u0, v1);
         renderer.addVertexWithUV(x0, y0, z1, u1, v1);
@@ -371,6 +383,25 @@ public final class RenderRailBlock {
     /** port: the ballast state (vanilla 1.12 names resolve through the flattening table) */
     private TextureAtlasSprite getIcon(ResourceStateRail prop, int side) {
         return Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getParticleIcon(prop.getBlockState());
+    }
+
+    /**
+     * port (fix, 2026-12-02, user report): the ballast faces carry their own normals. 1.12 drew them without (lighting is
+     * off for them, the side shading is in the vertex colours), so every face took whatever normal was current; with a
+     * shader pack, which lights and shadows by the vertex normal (shadow lookup offset along it), the side faces got the
+     * light and shadow of an upward face, shadows on them shifted away from where they meet the ground. Without a shader
+     * pack nothing changes (lighting off).
+     * The top face is sloped when its corner heights differ: the normal of its plane (corners 0 (x, z+1), 1 (x+1, z+1),
+     * 2 (x+1, z), 3 (x, z)).
+     */
+    private static void topNormal(IRenderer renderer, float y0, float y1, float y2, float y3) {
+        // diagonals d1 = c2 - c0 = (1, y2 - y0, -1), d2 = c3 - c1 = (-1, y3 - y1, -1); n = d2 x d1 (upward)
+        float ax = -1.0F, ay = y3 - y1, az = -1.0F, bx = 1.0F, by = y2 - y0, bz = -1.0F;
+        float nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+        float l = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+        if (ny < 0.0F) l = -l;
+        if (Math.abs(l) < 1.0E-6F) renderer.setNormal(0.0F, 1.0F, 0.0F);
+        else renderer.setNormal(nx / l, ny / l, nz / l);
     }
 
     private float getV(float par1) {

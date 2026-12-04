@@ -3,6 +3,7 @@ package tw.com.c_trec.rtmr.render;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import jp.ngt.rtm.modelpack.state.DataMap;
+import jp.ngt.rtm.render.PartsRenderer;
 import jp.ngt.rtm.render.RenderPass;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -19,7 +20,8 @@ import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder;
  *   <li>A1: a "stable" record - the last runs of the script for this vehicle and RenderPass drew exactly the same
  *       ({@link LegacyDrawRecorder#sameOutput}) {@link #STABLE} times in a row, nothing the script reads from the
  *       vehicle changed since ({@link #signature}: model set, DataMap version - the train states live there -, door /
- *       pantograph / seat / rollsign / wheel animation values, speed, passengers, colour, control power), the vehicle is
+ *       pantograph / seat / rollsign / wheel animation values, speed, passengers, colour, control power, the aimed
+ *       ActionParts outline), the vehicle is
  *       not moving, and the last run is less than the body's recheck interval old ({@link #recheckMs}, doubled after
  *       every recheck that drew the same again, up to {@link #maxRecheckMs}; back to {@link #recheckMs} when it differed).
  *       Then the script runs again (and is compared
@@ -30,7 +32,8 @@ import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder;
  * The approved difference from 1.12: while a body is replayed its script is not called, so state the script keeps
  * for itself (renderer.setData, script globals) is updated only when it runs (at least every {@link #maxRecheckMs}).
  * A record is replayed through the same LegacyGL draw path (fast path / batching); the camera-dependent lightmap
- * gradient / point lights are the ones the renderer set for this frame. Render thread only.
+ * gradient / point lights are the ones the renderer set for this frame. The NORMAL pass of a model with ActionParts
+ * is never recorded: it runs their picking pass (camera, mouse, the script's click / drag handlers). Render thread only.
  */
 @Environment(EnvType.CLIENT)
 public final class VehicleRenderCache {
@@ -82,8 +85,17 @@ public final class VehicleRenderCache {
      * draws the body of {@code vehicle} for {@code pass}: {@code body} runs the model's renderWithTexture (the pack
      * script); see the class comment
      */
-    public static void render(EntityVehicleBase vehicle, RenderPass pass, Runnable body) {
+    public static void render(EntityVehicleBase vehicle, PartsRenderer<?, ?> renderer, RenderPass pass, Runnable body) {
         if (!enabled || vehicle == null) {
+            body.run();
+            return;
+        }
+        if (pass == RenderPass.NORMAL && renderer != null && renderer.hasActionParts()) {
+            // the NORMAL pass of a model with ActionParts runs their picking pass first (PartsRenderer#render): it reads
+            // the camera and the mouse and calls the script's onRightClick / onRightDrag, so it must run every frame. A
+            // record made while picking was skipped (a screen open) replayed the body without it: after the screen closed,
+            // no part could be aimed at / dragged until the next recheck (up to maxRecheckMs)
+            RUNS[0]++;
             body.run();
             return;
         }
@@ -93,7 +105,7 @@ public final class VehicleRenderCache {
         Entry e = h.entries[idx];
         if (e == null) h.entries[idx] = e = new Entry();
         boolean shadow = IrisCompat.loaded() && IrisCompat.isShadowPass();
-        long sig = signature(vehicle);
+        long sig = signature(vehicle, renderer);
         long now = System.nanoTime();
         boolean moving = isMoving(vehicle);
         if (e.rec != null && e.sig == sig) {
@@ -121,6 +133,7 @@ public final class VehicleRenderCache {
         // moving: only the other pass of this frame could use a record (shader pack)
         if (now < e.noCaptureUntil || (moving && !(IrisCompat.loaded() && IrisCompat.isShaderPackInUse()))) {
             RUNS[0]++;
+            LegacyDrawRecorder.supersede(e.rec, null, false, 1);
             e.rec = null;
             e.rechecking = false;
             e.stable = 0;
@@ -145,6 +158,7 @@ public final class VehicleRenderCache {
         }
         if (r == null) {
             RECORD_FAILS++;
+            LegacyDrawRecorder.supersede(e.rec, null, false, 1);
             e.rec = null;
             e.stable = 0;
             if (++e.failStreak >= 3) {
@@ -170,6 +184,7 @@ public final class VehicleRenderCache {
                 e.unstableStreak = 0;
                 e.noCaptureUntil = now + BACKOFF_NANOS;
             }
+            LegacyDrawRecorder.supersede(e.rec, r, sameOut, 1);
             e.rec = r;
         }
         e.sig = sig;
@@ -188,7 +203,7 @@ public final class VehicleRenderCache {
     }
 
     /** what the body script may read from the vehicle, hashed */
-    private static long signature(EntityVehicleBase v) {
+    private static long signature(EntityVehicleBase v, PartsRenderer<?, ?> renderer) {
         long h = System.identityHashCode(v.getResourceState().getResourceSet());
         DataMap dm = v.getResourceState().getDataMap();
         h = h * 31 + System.identityHashCode(dm);
@@ -211,6 +226,8 @@ public final class VehicleRenderCache {
         h = h * 31 + System.identityHashCode(v.getFirstPassenger());
         h = h * 31 + v.getPassengers().size();
         if (v instanceof EntityTrainBase t) h = h * 31 + Float.floatToRawIntBits(t.getSpeed());
+        // the outline ActionParts draw on the aimed part (LIGHT pass, white / orange while the right button is held)
+        if (renderer != null && renderer.hasActionParts()) h = h * 31 + renderer.outlineState();
         return h;
     }
 

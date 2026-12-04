@@ -600,11 +600,23 @@ public final class ModelPackManager {
         }
 
         VecAccuracy accuracy = (cfg.accuracy == null || cfg.accuracy.equals(VecAccuracy.MEDIUM.toString())) ? VecAccuracy.MEDIUM : VecAccuracy.LOW;
-        String resource = "models/" + modelName;
+        // port (bbmodel support): a .bbmodel loaded with the json bbmodelRotation carries it in its key (BBModel#loadKey)
+        // (the model is cached under the whole key: the same file with another rotation is another model)
+        float[] bbRotation = null;
+        String modelFile = modelName;
+        int rotAt = modelName.indexOf(tw.com.c_trec.rtmr.ngtlib.renderer.model.BBModel.ROTATION_KEY);
+        if (rotAt >= 0) {
+            bbRotation = tw.com.c_trec.rtmr.ngtlib.renderer.model.BBModel.parseRotation(
+                    modelName.substring(rotAt + tw.com.c_trec.rtmr.ngtlib.renderer.model.BBModel.ROTATION_KEY.length()));
+            modelFile = modelName.substring(0, rotAt);
+        }
+        String resource = "models/" + modelFile;
         IModelNGT model = null;
 
         try {
-            if (FileType.CLASS.match(modelName)) {
+            if (FileType.BBMODEL.match(modelFile)) {
+                model = ModelLoader.loadModel(resource, accuracy, new Object[]{drawMode, md5, bbRotation});
+            } else if (FileType.CLASS.match(modelName)) {
                 model = jp.ngt.rtm.modelpack.model.RTMClassModels.getModel(modelName);
             } else if (FileType.NGTO.match(modelName)) {
                 model = new jp.ngt.ngtlib.renderer.model.NGTOModel(new ResourceLocationCustom("minecraft", resource), cfg.scale);
@@ -637,9 +649,10 @@ public final class ModelPackManager {
             (this.loadTarget != null && tw.com.c_trec.rtmr.modelpack.LazyConstruct.constructingGeneration() < 0
                     ? this.stagingFaces : this.liveFaces).addAndGet(faces);
         }
-        if (model instanceof MqoModel || model instanceof com.anatawa12.fixRtm.ngtlib.renderer.model.CachedPolygonModel.CachedModel) {
+        if (model instanceof MqoModel || model instanceof com.anatawa12.fixRtm.ngtlib.renderer.model.CachedPolygonModel.CachedModel
+                || model instanceof tw.com.c_trec.rtmr.ngtlib.renderer.model.BBModel) {
             // port (memory): geometry kept in arrays until something other than rendering reads it (PackedGeometry);
-            // also models read from the fixRTM model cache (MQO or OBJ files)
+            // also models read from the fixRTM model cache (MQO or OBJ files) and Blockbench models
             PackedGeometry.pack((PolygonModel) model);
         }
 

@@ -95,6 +95,10 @@ public final class LegacyMappingsClient {
         LegacyClassAliases.register("net.minecraft.client.renderer.GlStateManager", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.GlStateManager.class);
         LegacyClassAliases.register("net.minecraft.client.renderer.RenderHelper", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderHelper.class);
         LegacyClassAliases.register("net.minecraft.client.renderer.OpenGlHelper", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.OpenGlHelper.class);
+        // the 1.12 tesselator on the legacy GL layer (its SRG names resolve to the MCP names of the shims)
+        LegacyClassAliases.register("net.minecraft.client.renderer.Tessellator", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.Tessellator.class);
+        LegacyClassAliases.register("net.minecraft.client.renderer.BufferBuilder", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.BufferBuilder.class);
+        LegacyClassAliases.register("net.minecraft.client.renderer.vertex.DefaultVertexFormats", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.DefaultVertexFormats.class);
         openGlHelperSrg();
         LegacyClassAliases.register("org.lwjgl.util.glu.Project", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.Project.class);
         LegacyClassAliases.register("org.lwjgl.util.glu.GLU", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.Project.class);
@@ -192,5 +196,6 @@ public final class LegacyMappingsClient {
         staticMethod(gsm, a -> { GlStateManager.alphaFunc(i(a[0]), f(a[1])); return null; }, "func_179092_a");
         staticMethod(gsm, a -> { GlStateManager.pushMatrix(); return null; }, "func_179094_E");
         staticMethod(gsm, a -> { GlStateManager.popMatrix(); return null; }, "func_179121_F");
+        staticMethod(gsm, a -> { GlStateManager.resetColor(); return null; }, "func_179117_G"); // CR400AF-2001 JS: after its LED scroller
     }
 }

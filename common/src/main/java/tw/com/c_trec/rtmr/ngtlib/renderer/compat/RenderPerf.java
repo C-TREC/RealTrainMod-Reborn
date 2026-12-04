@@ -28,7 +28,8 @@ public final class RenderPerf {
 
     /**
      * display-list / static meshes whose bounding box is completely outside the view frustum are not submitted (the GPU
-     * would clip all of their primitives); legacy_gl only, not under Iris shader programs. Scripts still run as before.
+     * would clip all of their primitives); under Iris shader programs only in the main pass ({@link #iriscull}). Scripts
+     * still run as before.
      */
     public static boolean cull = prop("cull");
 
@@ -159,7 +160,19 @@ public final class RenderPerf {
     /** port (perf, C2): draws with lightmap texgen (vehicle light gradient) / point lights take the fast path and batching (LegacyGL#fastLightingEqual) */
     public static boolean texgenfast = prop("texgenfast");
 
-    private static final String[] NAMES = {"arena", "drawpath", "cull", "stream", "uniforms", "merge", "compactlists", "applyonce", "modelcache", "railsamples", "railgeom", "fastdraw", "batch", "multidraw", "crossbatch", "railthrottle", "iriscarry", "iristhrottle", "iriscache", "trainreplay", "vehiclecarry", "texgenfast", "railnear"};
+    /**
+     * port (perf, user decision 2026-12-02): with {@link #cull}, the frustum test also under Iris shader programs, in the
+     * main pass only (LegacyGL#irisMainPassOutside; the shadow pass draws everything)
+     */
+    public static boolean iriscull = prop("iriscull");
+
+    /**
+     * port (perf, user decision 2026-12-02): a replayed record (LegacyDrawRecorder) draws each run of consecutive draws with
+     * the same state from one mesh, the run's vertices baked into the frame of the record's start (ReplayBake)
+     */
+    public static boolean replaybake = prop("replaybake");
+
+    private static final String[] NAMES = {"arena", "drawpath", "cull", "stream", "uniforms", "merge", "compactlists", "applyonce", "modelcache", "railsamples", "railgeom", "fastdraw", "batch", "multidraw", "crossbatch", "railthrottle", "iriscarry", "iristhrottle", "iriscache", "trainreplay", "vehiclecarry", "texgenfast", "railnear", "iriscull", "replaybake"};
 
     /**
      * benchmark mode: "base" = every optimization off (the code path before them), "opt" = all on (defaults),
@@ -212,6 +225,8 @@ public final class RenderPerf {
             case "iriscache" -> iriscache = on;
             case "vehiclecarry" -> vehiclecarry = on;
             case "texgenfast" -> texgenfast = on;
+            case "iriscull" -> iriscull = on;
+            case "replaybake" -> replaybake = on;
             // port (perf, user decision 2026-11-30): distant rail scripts replayed (rtm.cfg Render, -Drtm.perf.railthrottle=false)
             case "railthrottle" -> tw.com.c_trec.rtmr.render.RailScriptThrottle.enabled = on;
             // port (perf, user decision 2026-12-01): vehicle bodies drawn from records (VehicleRenderCache, -Drtm.perf.trainreplay=false)

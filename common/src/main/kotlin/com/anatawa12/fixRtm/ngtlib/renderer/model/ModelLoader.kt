@@ -22,7 +22,9 @@ import java.io.InputStream
 
 
 fun loadModel(resource: ResourceLocation, par1: VecAccuracy, vararg args: Any?): PolygonModel? {
-    if (!MainConfig.cachedPolygonModel)
+    // port (bbmodel support): Blockbench models are not cached (the cache keeps geometry only, not their embedded
+    // textures and group pivots; parsing the json is quick)
+    if (!MainConfig.cachedPolygonModel || FileType.BBMODEL.match(resource.path))
         return ModelLoader.loadModel__NGTLIB(resource, par1, *args)
     val fileName = resource.toString()
     try {

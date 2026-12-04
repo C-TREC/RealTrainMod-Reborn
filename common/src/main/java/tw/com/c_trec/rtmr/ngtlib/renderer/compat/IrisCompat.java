@@ -64,6 +64,41 @@ public final class IrisCompat {
         }
     }
 
+    private static final MethodHandle EXTENDED_FORMAT;
+    private static final Object RENDERING_SETTINGS;
+
+    static {
+        MethodHandle e = null;
+        Object settings = null;
+        if (LOADED) {
+            try {
+                Class<?> c = Class.forName("net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings", false, IrisCompat.class.getClassLoader());
+                settings = c.getField("INSTANCE").get(null);
+                e = MethodHandles.publicLookup().findVirtual(c, "shouldUseExtendedVertexFormat", MethodType.methodType(boolean.class));
+            } catch (Throwable t) {
+                e = null;
+                settings = null;
+            }
+        }
+        EXTENDED_FORMAT = e;
+        RENDERING_SETTINGS = settings;
+    }
+
+    /**
+     * Iris builds NEW_ENTITY vertices in its own extended format (IrisVertexFormats.ENTITY: tangents, mid texture
+     * coordinates, entity ids) right now: a shader pack is in use and asks for the extended format (Iris'
+     * MixinBufferBuilder#iris$extendFormat). Meshes RTM uploads have the format of the moment they were built.
+     */
+    public static boolean extendsEntityFormat() {
+        if (!LOADED || !isShaderPackInUse()) return false;
+        if (EXTENDED_FORMAT == null) return true;
+        try {
+            return (boolean) EXTENDED_FORMAT.invoke(RENDERING_SETTINGS);
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
     public static boolean isShadowPass() {
         if (SHADOW_PASS == null) return false;
         try {

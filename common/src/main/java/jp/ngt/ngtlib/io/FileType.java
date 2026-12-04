@@ -32,6 +32,8 @@ public class FileType {
     public static final FileType JSON = new FileType("json", "JavaScript Object Notation");
     public static final FileType PNG = new FileType("png", "Portable Network Graphics");
     public static final FileType CSV = new FileType("csv", "Comma-Separated Values");
+    /** port (bbmodel support): Blockbench project, read by tw.com.c_trec.rtmr.ngtlib.renderer.model.BBModel */
+    public static final FileType BBMODEL = new FileType("bbmodel", "Blockbench Model");
 
     private final String extension;
     private final String description;

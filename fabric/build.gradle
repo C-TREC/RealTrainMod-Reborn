@@ -50,6 +50,8 @@ dependencies {
 	include project(path: ":rtm-nashorn", configuration: "shadowRuntimeElements")
 	implementation project(path: ":rtm-sai", configuration: "shadowRuntimeElements")
 	include project(path: ":rtm-sai", configuration: "shadowRuntimeElements")
+	implementation "org.apache.groovy:groovy:4.0.27"
+	include "org.apache.groovy:groovy:4.0.27"
 
 	// KaizPatchX config screen in Mod Menu (compile-only, the "modmenu" entrypoint is only loaded with Mod Menu).
 	// transitive = false: Mod Menu's own fabric-api module deps made Loom drop Fabric API's transitive access wideners

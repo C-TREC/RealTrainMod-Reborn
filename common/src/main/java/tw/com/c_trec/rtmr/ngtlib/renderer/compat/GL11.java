@@ -4,8 +4,11 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
+import java.nio.ByteBuffer;
+import java.nio.DoubleBuffer;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
+import java.nio.ShortBuffer;
 
 /**
  * Stand-in for LWJGL2's {@code org.lwjgl.opengl.GL11} as used by 1.7.10 / 1.12.2 code and add-on pack scripts.
@@ -71,13 +74,26 @@ public class GL11 extends org.lwjgl.opengl.GL11 {
         if (!LegacyGL.setCapability(cap, false)) LegacyGL.setOtherCapability(cap, false);
     }
 
-    public static boolean glIsEnabled(int cap) { return LegacyGL.isEnabled(cap); }
+    public static boolean glIsEnabled(int cap) {
+        return LegacyClientArrays.isClientArrayCap(cap) ? LegacyClientArrays.isClientState(cap) : LegacyGL.isEnabled(cap);
+    }
     public static void glBlendFunc(int src, int dst) { LegacyGL.blendFunc(src, dst); }
     public static void glAlphaFunc(int func, float ref) { LegacyGL.alphaFunc(func, ref); }
     public static void glDepthMask(boolean flag) { LegacyGL.depthMask(flag); }
     public static void glDepthFunc(int func) { LegacyGL.depthFunc(func); }
     public static void glColorMask(boolean r, boolean g, boolean b, boolean a) { LegacyGL.colorMask(r, g, b, a); }
     public static void glPolygonOffset(float factor, float units) { LegacyGL.polygonOffset(factor, units); }
+
+    /**
+     * The face culling mode is not part of the emulated state: it goes to GL, after the pending batched legacy draws, and
+     * a vehicle body record that sets it is not replayed (LegacyGL#onExternalGl). Before, the draws made with
+     * GL_FRONT (the outline of the aimed ActionParts) could be drawn batched / replayed after the GL_BACK that follows
+     * them, so the outline's front faces covered the whole part.
+     */
+    public static void glCullFace(int mode) {
+        LegacyGL.onExternalGl();
+        org.lwjgl.opengl.GL11.glCullFace(mode);
+    }
     // smooth shading is always on in the shader; the mode is only kept for glGetInteger(GL_SHADE_MODEL)
     static int shadeModel = org.lwjgl.opengl.GL11.GL_SMOOTH; // port (perf): also read / put back by LegacyDrawRecorder
     public static void glShadeModel(int mode) { shadeModel = mode; }
@@ -114,6 +130,10 @@ public class GL11 extends org.lwjgl.opengl.GL11 {
             case GL_TEXTURE_STACK_DEPTH -> LegacyGL.stackDepth(GL_TEXTURE);
             case GL_ATTRIB_STACK_DEPTH -> LegacyGL.attribStackDepth();
             case GL_SHADE_MODEL -> shadeModel;
+            // client arrays / buffer objects (LegacyClientArrays): emulated, not GL's
+            case 0x8894, 0x8895 -> LegacyClientArrays.binding(pname == 0x8894 ? 0x8892 : 0x8893); // GL15 GL_(ELEMENT_)ARRAY_BUFFER_BINDING
+            case 0x84E1 -> LegacyClientArrays.clientActiveTexture(); // GL13.GL_CLIENT_ACTIVE_TEXTURE
+            case GL_CLIENT_ATTRIB_STACK_DEPTH -> LegacyClientArrays.clientAttribStackDepth();
             default -> org.lwjgl.opengl.GL11.glGetInteger(pname);
         };
     }
@@ -193,7 +213,7 @@ public class GL11 extends org.lwjgl.opengl.GL11 {
     private static LegacyGL.Mesh mesh;
 
     public static void glBegin(int mode) {
-        mesh = LegacyGL.begin(mode);
+        mesh = LegacyGL.beginImmediate(mode); // ended by glEnd: drawn now
         // current lightmap coordinates for vertices before a lightmap change inside this glBegin (only used if one
         // happens, see immediateLightmap)
         mesh.currentLight(((int) OpenGlHelper.lastBrightnessY << 16) | ((int) OpenGlHelper.lastBrightnessX & 0xFFFF));
@@ -236,6 +256,93 @@ public class GL11 extends org.lwjgl.opengl.GL11 {
     public static void glEndList() { LegacyGL.endList(); }
     public static void glCallList(int list) { LegacyGL.callList(list); }
     public static void glDeleteLists(int list, int range) { LegacyGL.deleteLists(list, range); }
+
+    // ---- client vertex arrays (LegacyClientArrays): LWJGL2 forms (size, stride, typed buffer), LWJGL3 forms
+    // (size, type, stride, buffer) and the buffer-object offset forms; every overload of the real class is declared
+    // here (the compatibility-profile functions behind them would abort the JVM in the core profile)
+    public static void glEnableClientState(int cap) { LegacyClientArrays.clientState(cap, true); }
+    public static void glDisableClientState(int cap) { LegacyClientArrays.clientState(cap, false); }
+    public static void glPushClientAttrib(int mask) { LegacyClientArrays.pushClientAttrib(mask); }
+    public static void glPopClientAttrib() { LegacyClientArrays.popClientAttrib(); }
+
+    public static void glVertexPointer(int size, int stride, FloatBuffer p) { vp(size, GL_FLOAT, stride, p); }
+    public static void glVertexPointer(int size, int stride, DoubleBuffer p) { vp(size, GL_DOUBLE, stride, p); }
+    public static void glVertexPointer(int size, int stride, IntBuffer p) { vp(size, GL_INT, stride, p); }
+    public static void glVertexPointer(int size, int stride, ShortBuffer p) { vp(size, GL_SHORT, stride, p); }
+    public static void glVertexPointer(int size, int type, int stride, ByteBuffer p) { vp(size, type, stride, p); }
+    public static void glVertexPointer(int size, int type, int stride, ShortBuffer p) { vp(size, type, stride, p); }
+    public static void glVertexPointer(int size, int type, int stride, IntBuffer p) { vp(size, type, stride, p); }
+    public static void glVertexPointer(int size, int type, int stride, FloatBuffer p) { vp(size, type, stride, p); }
+    public static void glVertexPointer(int size, int type, int stride, long offset) {
+        LegacyClientArrays.pointer(LegacyClientArrays.VERTEX, size, type, stride, offset);
+    }
+
+    private static void vp(int size, int type, int stride, java.nio.Buffer p) {
+        LegacyClientArrays.pointer(LegacyClientArrays.VERTEX, size, type, stride, p);
+    }
+
+    public static void glNormalPointer(int stride, FloatBuffer p) { np(GL_FLOAT, stride, p); }
+    public static void glNormalPointer(int stride, DoubleBuffer p) { np(GL_DOUBLE, stride, p); }
+    public static void glNormalPointer(int stride, IntBuffer p) { np(GL_INT, stride, p); }
+    public static void glNormalPointer(int stride, ByteBuffer p) { np(GL_BYTE, stride, p); }
+    public static void glNormalPointer(int type, int stride, ByteBuffer p) { np(type, stride, p); }
+    public static void glNormalPointer(int type, int stride, ShortBuffer p) { np(type, stride, p); }
+    public static void glNormalPointer(int type, int stride, IntBuffer p) { np(type, stride, p); }
+    public static void glNormalPointer(int type, int stride, FloatBuffer p) { np(type, stride, p); }
+    public static void glNormalPointer(int type, int stride, long offset) {
+        LegacyClientArrays.pointer(LegacyClientArrays.NORMAL, 3, type, stride, offset);
+    }
+
+    private static void np(int type, int stride, java.nio.Buffer p) {
+        LegacyClientArrays.pointer(LegacyClientArrays.NORMAL, 3, type, stride, p);
+    }
+
+    public static void glTexCoordPointer(int size, int stride, FloatBuffer p) { tp(size, GL_FLOAT, stride, p); }
+    public static void glTexCoordPointer(int size, int stride, DoubleBuffer p) { tp(size, GL_DOUBLE, stride, p); }
+    public static void glTexCoordPointer(int size, int stride, IntBuffer p) { tp(size, GL_INT, stride, p); }
+    public static void glTexCoordPointer(int size, int stride, ShortBuffer p) { tp(size, GL_SHORT, stride, p); }
+    public static void glTexCoordPointer(int size, int type, int stride, ByteBuffer p) { tp(size, type, stride, p); }
+    public static void glTexCoordPointer(int size, int type, int stride, ShortBuffer p) { tp(size, type, stride, p); }
+    public static void glTexCoordPointer(int size, int type, int stride, IntBuffer p) { tp(size, type, stride, p); }
+    public static void glTexCoordPointer(int size, int type, int stride, FloatBuffer p) { tp(size, type, stride, p); }
+    public static void glTexCoordPointer(int size, int type, int stride, long offset) {
+        LegacyClientArrays.pointer(LegacyClientArrays.TEXCOORD, size, type, stride, offset);
+    }
+
+    private static void tp(int size, int type, int stride, java.nio.Buffer p) {
+        LegacyClientArrays.pointer(LegacyClientArrays.TEXCOORD, size, type, stride, p);
+    }
+
+    public static void glColorPointer(int size, int stride, FloatBuffer p) { cp(size, GL_FLOAT, stride, p); }
+    public static void glColorPointer(int size, int stride, DoubleBuffer p) { cp(size, GL_DOUBLE, stride, p); }
+    /** LWJGL2: {@code unsigned} picks GL_UNSIGNED_BYTE / GL_BYTE */
+    public static void glColorPointer(int size, boolean unsigned, int stride, ByteBuffer p) { cp(size, unsigned ? GL_UNSIGNED_BYTE : GL_BYTE, stride, p); }
+    public static void glColorPointer(int size, int type, int stride, ByteBuffer p) { cp(size, type, stride, p); }
+    public static void glColorPointer(int size, int type, int stride, ShortBuffer p) { cp(size, type, stride, p); }
+    public static void glColorPointer(int size, int type, int stride, IntBuffer p) { cp(size, type, stride, p); }
+    public static void glColorPointer(int size, int type, int stride, FloatBuffer p) { cp(size, type, stride, p); }
+    public static void glColorPointer(int size, int type, int stride, long offset) {
+        LegacyClientArrays.pointer(LegacyClientArrays.COLOR, size, type, stride, offset);
+    }
+
+    private static void cp(int size, int type, int stride, java.nio.Buffer p) {
+        LegacyClientArrays.pointer(LegacyClientArrays.COLOR, size, type, stride, p);
+    }
+
+    public static void glDrawArrays(int mode, int first, int count) { LegacyClientArrays.drawArrays(mode, first, count); }
+    /** the remaining indices of the buffer (unsigned) */
+    public static void glDrawElements(int mode, IntBuffer indices) { LegacyClientArrays.drawElements(mode, indices); }
+    public static void glDrawElements(int mode, ShortBuffer indices) { LegacyClientArrays.drawElements(mode, indices); }
+    public static void glDrawElements(int mode, ByteBuffer indices) { LegacyClientArrays.drawElements(mode, indices); }
+    /** LWJGL3: the remaining bytes of {@code indices} as indices of {@code type} */
+    public static void glDrawElements(int mode, int type, ByteBuffer indices) {
+        int size = type == GL_UNSIGNED_INT ? 4 : type == GL_UNSIGNED_SHORT ? 2 : 1;
+        LegacyClientArrays.drawElements(mode, indices.remaining() / size, type, indices);
+    }
+    /** LWJGL2: {@code count} indices of {@code type} from the buffer's position */
+    public static void glDrawElements(int mode, int count, int type, ByteBuffer indices) { LegacyClientArrays.drawElements(mode, count, type, indices); }
+    /** an offset into the buffer bound to GL_ELEMENT_ARRAY_BUFFER ({@link GL15}) */
+    public static void glDrawElements(int mode, int count, int type, long offset) { LegacyClientArrays.drawElements(mode, count, type, offset); }
 
     // ---- constants
     // Nashorn (dynalink) exposes only the static members a class declares itself: without these, a script's

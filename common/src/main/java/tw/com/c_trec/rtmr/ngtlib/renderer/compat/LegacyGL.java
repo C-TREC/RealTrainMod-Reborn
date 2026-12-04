@@ -151,6 +151,12 @@ public final class LegacyGL {
             state.light0 = true;
             state.light1 = true;
             state.pointLights = 0;
+            // port (perf, fix): their positions / colours as well - every caller sets them again before it turns a
+            // light on (RenderUtil#enableCustomLighting); left over, the positions (stored in eye space, a car's
+            // interior lights) made the GL state of every later renderer depend on the camera, so the rail script
+            // replay saw a different state before each frame while the camera moved and refused every replay
+            java.util.Arrays.fill(state.pointPos, 0.0F);
+            java.util.Arrays.fill(state.pointSpec, 0.0F);
             // 1.12: vanilla turned the fog on again for every world pass (EntityRenderer#setupFog); a glDisable(GL_FOG)
             // of 1.12 code (SuperRailBuilderX's tool GUI drawn from its entity renderer) lasts until then
             state.fog = true;
@@ -261,8 +267,46 @@ public final class LegacyGL {
         return blockEntityPass ? blockEntityPassIris : entityPassIris;
     }
 
+    /**
+     * port (fix, 2026-12-02): the vertex format Iris gives NEW_ENTITY meshes when they are built (IrisCompat#extendsEntityFormat),
+     * 0 vanilla / 1 Iris extended. Static meshes keep the format of the moment they were built: after a shader pack was
+     * turned off in game the meshes built with it stayed in the Iris format (not arena eligible: no batching, every draw on
+     * its own, 45 -> 21-30 fps in a friend's log), after one was turned on the vanilla ones lack the attributes the pack
+     * reads (tangents for normal / PBR maps). A change rebuilds them as a resource reload does.
+     */
+    private static int meshFormat;
+    public static int MESH_FORMAT_CHANGES;
+
+    /** everything built is rebuilt at the start of the next level pass (an option decided at list compilation changed) */
+    public static void requestMeshRebuild() {
+        meshFormat = -1;
+    }
+
+    /** the bakes of replayed records are freed (RenderPerf.replaybake turned off); render thread */
+    public static void freeReplayBakes() {
+        if (RenderSystem.isOnRenderThread()) ReplayBake.freeAll();
+    }
+
+    /** start of a level pass: everything built with the other vertex format is rebuilt on its next use */
+    private static void checkMeshFormat() {
+        ReplayBake.beginPass();
+        int now = IrisCompat.extendsEntityFormat() ? 1 : 0;
+        if (now == meshFormat) return;
+        meshFormat = now;
+        MESH_FORMAT_CHANGES++;
+        flushBatch();
+        ReplayBake.freeAll();
+        // NGT display lists (models, rails, script lists): marked for recompilation as on a resource reload
+        jp.ngt.ngtlib.renderer.GLHelper.initGLList();
+        ModelListCache.clear();
+        RawMeshCache.clear();
+        // records name meshes of the old format: not replayed, made again
+        LegacyDrawRecorder.epoch++;
+    }
+
     /** LevelRenderer#renderLevel: the entity loop starts (profiler "entities") */
     public static void beginEntityPass() {
+        checkMeshFormat();
         if (irisCarry) endIrisCarry();
         flushBatch(6);
         entityPass = RenderPerf.vehiclecarry;
@@ -279,6 +323,7 @@ public final class LegacyGL {
 
     /** LevelRenderer#renderLevel: the block entity loop starts (profiler "blockentities") */
     public static void beginBlockEntityPass() {
+        checkMeshFormat();
         if (irisCarry) endIrisCarry();
         flushBatch(6);
         blockEntityPass = true;
@@ -900,6 +945,23 @@ public final class LegacyGL {
         state.lightGen = on; // the table (if any) stays: GLHelper suspends / resumes the gradient with this
     }
 
+    /**
+     * port (perf, fix): the end of a vehicle light gradient (not a GLHelper suspend): the texgen off and its planes and
+     * table cleared. Nothing reads them again before the next gradient sets new ones (only RTM's vehicle renderer
+     * turns the texgen on, always through {@link #lightmapTexGenTable} / {@link #lightmapTexGenPlane}). Left over, the
+     * planes - stored in eye space - made the GL state of every later renderer depend on the camera, so the rail
+     * script replay saw a different state before each frame while the camera moved and refused every replay.
+     */
+    public static void endLightmapTexGen() {
+        lightmapTexGen(false);
+        if (state.lightGen) return; // recorded into a display list, not applied
+        state.lightGenS.set(0.0F, 0.0F, 0.0F, 0.0F);
+        state.lightGenT.set(0.0F, 0.0F, 0.0F, 0.0F);
+        state.lightTableCount = 0;
+        java.util.Arrays.fill(state.lightTableU, 0.0F);
+        java.util.Arrays.fill(state.lightTableV, 0.0F);
+    }
+
     /** entries of {@link #lightmapTexGenTable} (the size of the LegacyGenTableU / V uniforms) */
     public static final int LIGHT_TABLE_MAX = 16;
 
@@ -1421,11 +1483,12 @@ public final class LegacyGL {
 
     private static GpuMesh uploadVb(BufferBuilder.RenderedBuffer rendered) {
         float[] bounds = GpuMesh.boundsOf(rendered);
+        BufferBuilder.DrawState ds = rendered.drawState();
         VertexBuffer vb = new VertexBuffer(VertexBuffer.Usage.STATIC);
         vb.bind();
         vb.upload(rendered);
         VertexBuffer.unbind();
-        return new GpuMesh.Vb(vb, bounds);
+        return new GpuMesh.Vb(vb, bounds, ds);
     }
 
     /**
@@ -1446,8 +1509,24 @@ public final class LegacyGL {
         private final int glMode;
         /** GL_SELECT: object-space positions instead of a GPU buffer */
         private float[] selVerts;
+        /** large faces are split (see {@link #emitQuad}) */
+        private final boolean subdivide;
 
         Mesh(int glMode) {
+            this(glMode, false);
+        }
+
+        /**
+         * {@code drawNow}: the caller ends the mesh with {@link #end()} (glBegin / glEnd, tessellator draws), so outside
+         * display-list compilation it is drawn once, in the pass that built it. Such a mesh is split only in the Iris
+         * shadow pass: the split is for faces rasterized into the distorted shadow map, the main pass draws the same
+         * picture without it. port (perf, fix 2026-12-05): every immediate face was split while Iris was merely loaded
+         * (shader pack on or off), up to 64 x 64 pieces per face rebuilt every frame: a lit SearchLight01 beam (33
+         * triangles 256 blocks long) became ~400k vertices per light per frame, 4 lights 570 -> 10 fps. Meshes that are
+         * kept (display lists, endStatic) can be drawn in any later pass and are split as before.
+         */
+        Mesh(int glMode, boolean drawNow) {
+            this.subdivide = SUBDIVIDE && (!drawNow || recording != null || IrisCompat.isShadowPass());
             this.mode = toMode(glMode);
             this.glMode = glMode;
             // vertices before / without a normal of their own take the current normal (was a fixed 0, 1, 0: NGTTessellator
@@ -1514,7 +1593,7 @@ public final class LegacyGL {
                 return this;
             }
             this.count++;
-            int prim = SUBDIVIDE ? (this.mode == VertexFormat.Mode.QUADS ? 4 : this.mode == VertexFormat.Mode.TRIANGLES ? 3 : 0) : 0;
+            int prim = this.subdivide ? (this.mode == VertexFormat.Mode.QUADS ? 4 : this.mode == VertexFormat.Mode.TRIANGLES ? 3 : 0) : 0;
             if (prim != 0) {
                 float[] p = this.prim[this.primCount];
                 p[0] = (float) x; p[1] = (float) y; p[2] = (float) z; p[3] = this.u; p[4] = this.v;
@@ -1542,7 +1621,8 @@ public final class LegacyGL {
         // rasterizer interpolates linearly between the distorted vertices, so a long edge (a 20 m car side made of one
         // quad) lands bent and displaced in the shadow map while the receivers look it up at the exactly distorted
         // position: curved shadows detached from the car, light leaking under it. Vanilla geometry is made of block-sized
-        // faces; with Iris loaded, legacy quads / triangles are split into pieces of at most SUBDIVIDE_LEN object units.
+        // faces; with Iris loaded, legacy quads / triangles are split into pieces of at most SUBDIVIDE_LEN object units
+        // (meshes drawn now: in the shadow pass only, see Mesh(int, boolean)).
         private final float[][] prim = new float[4][14];
         private int primCount;
         private static final float[] TMP_C = new float[14], TMP_D = new float[14];
@@ -1705,11 +1785,12 @@ public final class LegacyGL {
             // port (perf): in the shared arena where it fits (one vertex array, batchable), else its own vertex buffer
             GpuMesh gm = RenderPerf.arena ? LegacyMeshArena.upload(rendered, true) : null;
             if (gm == null) {
+                BufferBuilder.DrawState vds = rendered.drawState();
                 VertexBuffer vb = new VertexBuffer(VertexBuffer.Usage.STATIC);
                 vb.bind();
                 vb.upload(rendered);
                 VertexBuffer.unbind();
-                gm = new GpuMesh.Vb(vb, bounds);
+                gm = new GpuMesh.Vb(vb, bounds, vds);
             }
             return new StaticMesh(gm, (this.hasColor ? 8 : 0) | (this.hasLight ? 2 : 0),
                     this.hasNormal ? new float[]{this.nx, this.ny, this.nz} : null);
@@ -1769,7 +1850,13 @@ public final class LegacyGL {
      */
     public static Mesh meshFromRaw(int glMode, int[] raw, int vertexCount, boolean hasTexture, boolean hasColor,
                                    boolean hasNormals, boolean hasBrightness) {
-        Mesh mesh = new Mesh(glMode);
+        return meshFromRaw(glMode, raw, vertexCount, hasTexture, hasColor, hasNormals, hasBrightness, false);
+    }
+
+    /** {@link #meshFromRaw}; {@code drawNow}: the caller ends the mesh with {@link Mesh#end()} (see Mesh(int, boolean)) */
+    public static Mesh meshFromRaw(int glMode, int[] raw, int vertexCount, boolean hasTexture, boolean hasColor,
+                                   boolean hasNormals, boolean hasBrightness, boolean drawNow) {
+        Mesh mesh = new Mesh(glMode, drawNow);
         for (int i = 0; i < vertexCount; i++) {
             int o = i << 3;
             if (hasTexture) {
@@ -1820,7 +1907,7 @@ public final class LegacyGL {
                 cached.draw();
                 return;
             }
-            Mesh mesh = meshFromRaw(glMode, raw, vertexCount, hasTexture, hasColor, hasNormals, hasBrightness);
+            Mesh mesh = meshFromRaw(glMode, raw, vertexCount, hasTexture, hasColor, hasNormals, hasBrightness, c == null);
             if (c != null) {
                 StaticMesh built = mesh.endStatic();
                 if (built != null) {
@@ -1832,11 +1919,16 @@ public final class LegacyGL {
             mesh.end();
             return;
         }
-        meshFromRaw(glMode, raw, vertexCount, hasTexture, hasColor, hasNormals, hasBrightness).end();
+        meshFromRaw(glMode, raw, vertexCount, hasTexture, hasColor, hasNormals, hasBrightness, true).end();
     }
 
     public static Mesh begin(int glMode) {
         return new Mesh(glMode);
+    }
+
+    /** {@link #begin} of a mesh the caller ends with {@link Mesh#end()} (glBegin / glEnd, the 1.12 Tessellator) */
+    public static Mesh beginImmediate(int glMode) {
+        return new Mesh(glMode, true);
     }
 
     private static boolean validCount(VertexFormat.Mode mode, int count) {
@@ -1880,6 +1972,29 @@ public final class LegacyGL {
      * primitives have bounds: lines / points can be wider than their geometry.
      */
     private static boolean outsideFrustum(float[] b) {
+        return outsideFrustum(b, 1.0E-3F);
+    }
+
+    /** draws an Iris program left out as outside the main view (statistics) */
+    public static int IRIS_CULLED;
+    /**
+     * margin of the frustum test under an Iris program, in clip units per |w| (5 % of the half screen beyond each edge):
+     * shader packs move vertices a little in their vertex shaders (temporal anti-aliasing jitter, about one pixel)
+     */
+    private static final float IRIS_CULL_MARGIN = 0.05F;
+
+    /**
+     * port (perf, user decision 2026-12-02): under an Iris program the frustum test is made in the main (gbuffers) pass
+     * only, with the projection / modelview the draw uploads (drawIris: TMP_MV, RenderSystem projection). The shadow pass
+     * draws everything as before: the shadow map covers what lies around the player whatever the camera looks at, and
+     * packs distort its coordinates in their shadow vertex shaders. A mesh outside the camera's view gives no pixel of
+     * its own in the main pass, its shadow comes from the shadow pass.
+     */
+    private static boolean irisMainPassOutside(float[] b) {
+        return b != null && RenderPerf.iriscull && !IrisCompat.isShadowPass() && outsideFrustum(b, IRIS_CULL_MARGIN);
+    }
+
+    private static boolean outsideFrustum(float[] b, float margin) {
         if (b == null) return false;
         Matrix4f m = TMP_MVP.set(RenderSystem.getProjectionMatrix()).mul(TMP_MV);
         int all = depthClamp ? 0x0F : 0x3F;
@@ -1889,7 +2004,7 @@ public final class LegacyGL {
             float cy = m.m01() * x + m.m11() * y + m.m21() * z + m.m31();
             float cz = m.m02() * x + m.m12() * y + m.m22() * z + m.m32();
             float cw = m.m03() * x + m.m13() * y + m.m23() * z + m.m33();
-            float e = 1.0E-3F * (Math.abs(cw) + 1.0F);
+            float e = margin * (Math.abs(cw) + 1.0F);
             int out = (cx + cw < -e ? 1 : 0) | (cx - cw > e ? 2 : 0) | (cy + cw < -e ? 4 : 0) | (cy - cw > e ? 8 : 0)
                     | (cz + cw < -e ? 16 : 0) | (cz - cw > e ? 32 : 0);
             all &= out;
@@ -2050,7 +2165,21 @@ public final class LegacyGL {
         // port (async pack textures): with the placeholder of a pack texture still loading bound, the mesh is left out for
         // those frames, the same way as a culled one
         boolean placeholder = s.texture2D && s.texture == placeholderTexture && placeholderTexture >= 0;
-        if (placeholder || (irisShader == null && RenderPerf.cull && beginDepth > 0 && !customProjection() && outsideFrustum(vb.bounds()))) {
+        boolean culled = !placeholder && RenderPerf.cull && beginDepth > 0 && !customProjection()
+                && (irisShader == null ? outsideFrustum(vb.bounds(), 1.0E-3F) : irisMainPassOutside(vb.bounds()));
+        if (culled && irisShader != null) {
+            // port (perf, 2026-12-02): the Iris program keeps its applied state for the next draw (no clearIris)
+            CULLED++;
+            IRIS_CULLED++;
+            RenderSystem.setShaderColor(prevColor[0], prevColor[1], prevColor[2], prevColor[3]);
+            if (s.polygonOffset) {
+                RenderSystem.polygonOffset(0.0F, 0.0F);
+                RenderSystem.disablePolygonOffset();
+            }
+            RenderSystem.colorMask(true, true, true, true);
+            return;
+        }
+        if (placeholder || culled) {
             // every vertex of the mesh is outside one clip plane: the GPU would clip all of its primitives, so nothing of
             // it reaches the screen; skip the uniform uploads and the draw call (the fixed-function state above is set
             // as for a drawn mesh, and restored below as after one)

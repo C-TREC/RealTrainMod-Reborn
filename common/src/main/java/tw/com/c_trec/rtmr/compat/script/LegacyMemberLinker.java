@@ -86,6 +86,10 @@ public final class LegacyMemberLinker implements GuardingDynamicLinker {
             if (base != StandardOperation.GET) return null;
             Supplier<Object> sf = LegacyMembers.findStaticField(owner, name);
             LegacyMembers.StaticInvoker sm = LegacyMembers.findStaticMethod(owner, name);
+            if (sf == null && sm == null && LegacySrgLinks.isSrgName(name)) {
+                sf = LegacySrgLinks.staticField(owner, name);
+                sm = LegacySrgLinks.staticMethod(owner, name);
+            }
             if (sf == null && sm == null && MojmapIndex.isMinecraftClass(owner)) {
                 java.lang.reflect.Method[] ms = MojmapIndex.methods(owner, name, true);
                 java.lang.reflect.Field fl = MojmapIndex.field(owner, name);
@@ -105,11 +109,17 @@ public final class LegacyMemberLinker implements GuardingDynamicLinker {
 
         Class<?> cls = receiver.getClass();
         boolean mc = MojmapIndex.isMinecraftClass(cls) || isMinecraftSubclass(cls);
-        if (!LegacyMembers.hasAnyFor(cls) && !mc) return null;
+        // SRG names on any Java object (RTMR's legacy shims carry the MCP names); script objects keep their own linking
+        boolean srg = LegacySrgLinks.isSrgName(name) && !cls.getName().startsWith("jp.ngt.rtm.libs.nashorn.");
+        if (!LegacyMembers.hasAnyFor(cls) && !mc && !srg) return null;
         MethodHandle guard = Guards.getClassGuard(cls);
         if (base == StandardOperation.GET) {
             LegacyMembers.Field f = LegacyMembers.findField(cls, name);
             LegacyMembers.Method m = LegacyMembers.findMethod(cls, name);
+            if (f == null && m == null && srg) {
+                f = LegacySrgLinks.field(cls, name);
+                m = LegacySrgLinks.method(cls, name);
+            }
             if (f == null && m == null && mc) {
                 f = mojmapField(cls, name);
                 m = mojmapMethod(cls, name);
@@ -126,6 +136,7 @@ public final class LegacyMemberLinker implements GuardingDynamicLinker {
         }
         if (base == StandardOperation.SET) {
             LegacyMembers.Field f = LegacyMembers.findField(cls, name);
+            if (f == null && srg) f = LegacySrgLinks.field(cls, name);
             if (f == null && mc) f = mojmapField(cls, name);
             if (f == null || f.setter() == null) return null;
             MethodHandle mh = FIELD_SET.bindTo(f);

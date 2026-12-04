@@ -108,6 +108,10 @@ function render(entity, pass, par3)
 		{
 			head_B.render(renderer);
 		}
+		// port: as the KaizPatchX version of this script, the aimed lever / switch gets its outline in the LIGHT pass
+		// (ActionParts draws it there; RTMR has no OUTLINE pass, user decision 2026-11-11)
+		renderController(entity, pass, par3);//輪郭線描画用
+		renderConSw(entity, pass, par3);
 	}
 	else if(pass == RenderPass.OUTLINE.id)
 	{

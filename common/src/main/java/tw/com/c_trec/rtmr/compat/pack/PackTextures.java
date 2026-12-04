@@ -129,6 +129,12 @@ public final class PackTextures {
         AbstractTexture t = tm.getTexture(rl, null);
         if (t == null) {
             if (TRACE != null && TRACE.equals(rl.toString())) RTMCore.LOGGER.info("[textures] first bind of {}", rl, new Throwable("trace"));
+            // bbmodel support: an image embedded in a .bbmodel (rtm:bbmodel/...) is made from its kept PNG
+            AbstractTexture embedded = tw.com.c_trec.rtmr.ngtlib.renderer.model.BBModelTextures.create(rl);
+            if (embedded != null) {
+                tm.register(rl, embedded);
+                return embedded.getId();
+            }
             if (!isAsyncCandidate(rl)) return tm.getTexture(rl).getId();
             t = new AsyncPackTexture(rl);
             tm.register(rl, t);

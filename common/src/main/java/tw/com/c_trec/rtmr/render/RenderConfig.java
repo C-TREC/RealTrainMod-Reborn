@@ -8,7 +8,8 @@ import tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderPerf;
 /**
  * port (perf, user decision 2026-11-30): the render options of rtm.cfg (category Render, RTMConfig) into the client's
  * render switches, after every config sync (start-up, RTM config screen Done). A JVM switch
- * {@code -Drtm.perf.crossbatch / instanced / trainreplay / animsmooth / railthrottle / railthrottle.near / railthrottle.budget / railthrottle.stale / railnear} given at
+ * {@code -Drtm.perf.crossbatch / instanced / trainreplay / animsmooth / railthrottle / railthrottle.near / railthrottle.budget / railthrottle.stale / railnear
+ * / iriscull / replaybake / crossgroup / mergebake} given at
  * start-up wins over the file (troubleshooting).
  */
 @Environment(EnvType.CLIENT)
@@ -26,6 +27,17 @@ public final class RenderConfig {
         RailScriptThrottle.budgetMs = Math.max(0.0D, dbl("rtm.perf.railthrottle.budget", RTMConfig.distantRailScriptBudgetMs));
         RailScriptThrottle.maxStaleMs = Math.max(0, Integer.getInteger("rtm.perf.railthrottle.stale", RTMConfig.distantRailScriptMaxStaleMs));
         RailScriptThrottle.nearReplay = bool("rtm.perf.railnear", RTMConfig.nearRailScriptReplay);
+        RenderPerf.iriscull = bool("rtm.perf.iriscull", RTMConfig.shaderPackViewCulling);
+        boolean bake = bool("rtm.perf.replaybake", RTMConfig.bakeReplayedDraws);
+        if (!bake && RenderPerf.replaybake) tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.freeReplayBakes();
+        RenderPerf.replaybake = bake;
+        RenderPerf.crossgroup = bool("rtm.perf.crossgroup", RTMConfig.groupBlockEntityDrawsByState);
+        // decided when a list is compiled: the lists are compiled again with the new value
+        boolean mergebake = bool("rtm.perf.mergebake", RTMConfig.mergeTransformedListDraws);
+        if (mergebake != RenderPerf.mergebake) {
+            RenderPerf.mergebake = mergebake;
+            tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.requestMeshRebuild();
+        }
     }
 
     private static boolean bool(String key, boolean config) {

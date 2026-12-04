@@ -216,7 +216,11 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     }
 
     public void render(T t, RenderPass pass, float partialTick) {
-        if (t != null && pass == RenderPass.NORMAL && this.currentMatId == 0 && !this.targetsList.isEmpty()) {
+        // port: picking is made from the player's view only; the shadow map pass of an Iris shader pack draws the body
+        // from the sun with its own matrices, where picking hit whatever part was at the centre of the shadow map (and
+        // ran the drag / click handlers a second time per frame)
+        if (t != null && pass == RenderPass.NORMAL && this.currentMatId == 0 && !this.targetsList.isEmpty()
+                && !(tw.com.c_trec.rtmr.ngtlib.renderer.compat.IrisCompat.loaded() && tw.com.c_trec.rtmr.ngtlib.renderer.compat.IrisCompat.isShadowPass())) {
             this.render(t, RenderPass.PICK, partialTick);
         }
 
@@ -252,6 +256,23 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
             this.checkMouseAction(t);
         }
 
+    }
+
+    /**
+     * port (vehicle render replay, tw.com.c_trec.rtmr.render.VehicleRenderCache): the NORMAL pass of this renderer runs
+     * the picking pass of its ActionParts (reads the camera and the mouse, calls the script's onRightClick / onRightDrag)
+     */
+    public boolean hasActionParts() {
+        return !this.targetsList.isEmpty();
+    }
+
+    /**
+     * port (vehicle render replay): what ActionParts#render reads to draw the outline - the aimed part (of hittedEntity)
+     * and the right button (its colour); 0 when no part is aimed at
+     */
+    public int outlineState() {
+        ActionParts parts = this.hittedEntity == null ? null : this.hittedParts.get(this.hittedEntity);
+        return parts == null ? 0 : (parts.id << 1) | (Mouse.isButtonDown(1) ? 1 : 0);
     }
 
     public boolean shouldRenderOutline(Object entity) {
@@ -312,6 +333,26 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
                 break;
         }
         GL11.glTranslatef(-x, -y, -z);
+    }
+
+    /**
+     * port (bbmodel support): the pivot (origin) of a Blockbench group of this renderer's .bbmodel model, in model
+     * coordinates as drawn ({@link tw.com.c_trec.rtmr.api.model.BBModels#pivot}); null and one log line when the model is
+     * no .bbmodel or has no such group.
+     */
+    public float[] getPivot(String group) {
+        return tw.com.c_trec.rtmr.api.model.BBModels.pivot(this, group);
+    }
+
+    /**
+     * port (bbmodel support): {@link #rotate(float, char, float, float, float)} about the pivot of a Blockbench group;
+     * no rotation (and one log line) when the group has no pivot.
+     */
+    public void rotate(float angle, char axis, String group) {
+        float[] p = this.getPivot(group);
+        if (p != null) {
+            this.rotate(angle, axis, p[0], p[1], p[2]);
+        }
     }
 
     public int getMCTime() {
