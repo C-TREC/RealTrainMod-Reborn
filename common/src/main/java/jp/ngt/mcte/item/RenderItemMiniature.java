@@ -40,7 +40,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
-import org.lwjgl.opengl.GL12;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12;
 
 import java.util.HashMap;
 import java.util.Map;

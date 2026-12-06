@@ -28,7 +28,7 @@ import jp.ngt.rtm.modelpack.modelset.ModelSetFirearm;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import org.lwjgl.opengl.GL12;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12;
 
 /**
  * 1.12 RenderArtillery (render pass 0). 1.12 bug kept: the interpolated yaw is passed to the parts renderer as the

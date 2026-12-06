@@ -51,8 +51,8 @@ public final class LegacyTextureUtil {
         int w = image.getWidth(), h = image.getHeight();
         NativeImage pixels = toNativeImage(image);
         // on texture unit 0 (the unit legacy draws take their texture from), whatever unit was active
-        int active = com.mojang.blaze3d.platform.GlStateManager._getActiveTexture();
-        RenderSystem.activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
+        int active = tw.com.c_trec.rtmr.render.gpu.GpuTextures.activeUnit();
+        RenderSystem.activeTexture(tw.com.c_trec.rtmr.render.gpu.GpuTextures.UNIT0);
         TextureUtil.prepareImage(textureId, 0, w, h);
         pixels.upload(0, 0, 0, 0, 0, w, h, false, false, false, true);
         RenderSystem.activeTexture(active);

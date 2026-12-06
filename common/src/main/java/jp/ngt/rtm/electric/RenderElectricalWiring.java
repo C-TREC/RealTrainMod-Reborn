@@ -35,7 +35,7 @@ import tw.com.c_trec.rtmr.ngtlib.renderer.compat.MinecraftForgeClient;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
-import org.lwjgl.opengl.GL12;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12;
 
 @Environment(EnvType.CLIENT)
 public class RenderElectricalWiring extends TileEntitySpecialRenderer<TileEntityConnectorBase> {
@@ -239,8 +239,16 @@ public class RenderElectricalWiring extends TileEntitySpecialRenderer<TileEntity
     @Override
     public void render(TileEntityConnectorBase tileentity, double d0, double d1, double d2, float f, int par9, float alpha) {
         if (tileentity == debugWatch) ++debugRenderCount;
-        this.renderElectricalWiring(tileentity, d0, d1, d2, f);
+        long t0 = System.nanoTime();
+        // port (perf, user decision 2026-12-05): drawn from a record of what it drew while nothing changed
+        tw.com.c_trec.rtmr.render.WiringRenderCache.render(tileentity, MinecraftForgeClient.getRenderPass(), d0, d1, d2, f,
+                () -> this.renderElectricalWiring(tileentity, d0, d1, d2, f));
+        RENDER_NANOS += System.nanoTime() - t0;
+        RENDER_CALLS++;
     }
+
+    /** statistics (diagnostic log, dev tests): time in {@link #render} and its calls */
+    public static long RENDER_NANOS, RENDER_CALLS;
 
     @Override
     public boolean isGlobalRenderer(TileEntityConnectorBase tileentity) {

@@ -24,7 +24,7 @@ import jp.ngt.ngtlib.util.NGTUtilClient;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
-import org.lwjgl.opengl.GL12;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12;
 
 @Environment(EnvType.CLIENT)
 public class RenderSignBoard extends TileEntitySpecialRenderer<TileEntitySignBoard> {

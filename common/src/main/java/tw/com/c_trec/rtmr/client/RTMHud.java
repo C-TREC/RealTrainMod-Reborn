@@ -1,6 +1,7 @@
 package tw.com.c_trec.rtmr.client;
 
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.render.gpu.GpuState;
 import jp.ngt.rtm.RTMCore;
 import tw.com.c_trec.rtmr.compat.gui.LegacyGui;
 import jp.ngt.rtm.gui.GuiIngameCustom;
@@ -28,7 +29,7 @@ public final class RTMHud {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         GuiIngameCustom gui = gui(mc);
-        boolean blend = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_BLEND);
+        boolean blend = GpuState.isEnabled(GL11.GL_BLEND);
         LegacyGui.begin(g);
         try {
             gui.onRenderGui(true);
@@ -49,7 +50,7 @@ public final class RTMHud {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         GuiIngameCustom gui = gui(mc);
-        boolean blend = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_BLEND);
+        boolean blend = GpuState.isEnabled(GL11.GL_BLEND);
         LegacyGui.begin(g);
         try {
             GL11.glEnable(GL11.GL_BLEND);

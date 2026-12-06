@@ -45,6 +45,31 @@ public class TileEntityCustom extends BlockEntity {
     }
 
     /**
+     * port (perf, client, tw.com.c_trec.rtmr.render.retained): raised whenever {@link #load} applied data (update tag /
+     * packet), part of the record signature; and the records of what the renderer drew (RetainedCache.Holder)
+     */
+    public int renderVersion;
+    public Object retainedRender;
+
+    /**
+     * port (perf, retained renderer P3 multi-state): on the client the hash of the whole state after the data was applied
+     * (what it would save), so data that brings it back to a state it had before (a signal back to an aspect) gives the
+     * same value and the record kept for that state is found again; a counter on the server or when it cannot be written
+     */
+    private int renderStateHash() {
+        if (this.level != null && this.level.isClientSide) {
+            try {
+                CompoundTag t = new CompoundTag();
+                this.writeToNBT(t);
+                return t.hashCode();
+            } catch (RuntimeException e) {
+                // (state the client cannot write: counted as new data)
+            }
+        }
+        return this.renderVersion + 1;
+    }
+
+    /**
      * 1.12: moved the tile entity ({@code setPos(new BlockPos(x, y, z))}); subclasses shift their stored coordinates
      * by (x - prevX, ...). 1.20 block entity positions are final: NGTObject code creates the block entity at the new
      * position first, so the base part is a no-op when (x, y, z) is already the position.
@@ -148,6 +173,7 @@ public class TileEntityCustom extends BlockEntity {
     @Override
     public void load(CompoundTag nbt) {
         this.readFromNBT(nbt);
+        this.renderVersion = this.renderStateHash(); // port (perf): new data from the server, the drawing may differ (retained renderer)
         this.legacyCullBox = null; // port: BlockEntityCulling recomputes the culling box from the new data
     }
 

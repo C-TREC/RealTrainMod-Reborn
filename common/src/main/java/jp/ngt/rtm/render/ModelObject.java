@@ -31,7 +31,7 @@ import jp.ngt.rtm.modelpack.modelset.ModelSetBase;
 import net.minecraft.resources.ResourceLocation;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.lwjgl.opengl.ARBShaderObjects;
+import tw.com.c_trec.rtmr.render.gpu.GpuPrograms;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 import java.io.IOException;
@@ -231,14 +231,14 @@ public class ModelObject {
 
         if (this.useShader) {
             tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl(); // port: raw GL after the pending batched legacy draws
-            ARBShaderObjects.glUseProgramObjectARB(this.program);
+            GpuPrograms.use(this.program);
         }
     }
 
     public void postRender() {
         if (this.useShader) {
             tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl(); // port: raw GL after the pending batched legacy draws
-            ARBShaderObjects.glUseProgramObjectARB(0);
+            GpuPrograms.use(0);
         }
     }
 
@@ -271,12 +271,10 @@ public class ModelObject {
                 NGTUtilClient.bindTexture(texture);
 
                 if (this.useShader) {
-                    ARBShaderObjects.glUniform1iARB(
-                            ARBShaderObjects.glGetUniformLocationARB(this.program, "texture"), 0);
+                    GpuPrograms.set1i(GpuPrograms.location(this.program, "texture"), 0);
 
                     int time = (int) (System.currentTimeMillis() % (24000 * 50));
-                    ARBShaderObjects.glUniform1iARB(
-                            ARBShaderObjects.glGetUniformLocationARB(this.program, "time"), time);
+                    GpuPrograms.set1i(GpuPrograms.location(this.program, "time"), time);
                 }
             }
 

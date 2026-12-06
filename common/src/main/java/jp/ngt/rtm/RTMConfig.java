@@ -60,18 +60,14 @@ public final class RTMConfig {
      * the batch fallback for GPUs without multi draw indirect (RenderPerf.instanced: multi draw calls, macOS; default on since
      * the Mac measurement of 2026-12-01),
      * C = distant rail scripts replayed instead of run every frame (RailScriptThrottle), its near distance (blocks),
-     * per-frame time budget (ms) and staleness bound (ms); near rail scripts replayed while they draw the same (nearRailScriptReplay)
+     * per-frame time budget (ms) and staleness bound (ms); near rail scripts replayed while they draw the same (replayUnchangedModels)
      */
     public static boolean crossBlockEntityBatching = true;
     public static boolean instancedBatchFallback = true;
     public static boolean distantRailScriptThrottle = true;
-    /** port addition (perf, user decision 2026-12-01, A1 + A3): vehicle bodies drawn from records (VehicleRenderCache) */
-    public static boolean vehicleRenderReplay = true;
     /** port addition (user decision 2026-12-01): vehicle animations (doors, pantographs, wheels, seats, rollsign) drawn between ticks (AnimSmoothing) */
     public static boolean smoothVehicleAnimation = true;
     public static int distantRailScriptNear = 64;
-    /** port addition (perf, user decision 2026-12-01): rail scripts within distantRailScriptNear replayed while they draw the same (RailScriptThrottle#nearReplay) */
-    public static boolean nearRailScriptReplay = true;
     public static double distantRailScriptBudgetMs = 1.5D;
     public static int distantRailScriptMaxStaleMs = 1000;
     /** port addition (perf, user decision 2026-12-02): frustum test under shader pack programs, main pass only (RenderPerf.iriscull) */
@@ -85,6 +81,21 @@ public final class RTMConfig {
      */
     public static boolean mergeTransformedListDraws = false;
     public static boolean groupBlockEntityDrawsByState = false;
+    /** port addition (perf, user decision 2026-12-05): static rail lists compiled before the rail is first on screen (RailListPrewarm), time per frame (ms) */
+    public static boolean railListPrewarm = true;
+    public static double railListPrewarmBudgetMs = 2.0D;
+    /**
+     * port addition (perf, retained renderer P4, user decision 2026-12-05): one option for every model drawn again from what
+     * it drew while nothing about it changed (standing trains: VehicleRenderCache; near rail scripts: RailScriptThrottle#nearReplay;
+     * insulators and wires: WiringRenderCache; ornaments, railroad signs, machines, signals, rails: retained.BlockEntityKinds),
+     * and one for drawing those together per block region (retained.SectionStore). Replaces vehicleRenderReplay,
+     * nearRailScriptReplay, wireRenderReplay, blockEntityReplay / wireRegionMerge, blockEntityRegionMerge (values not carried
+     * over, keys removed from rtm.cfg: user decision). Each part still has its -Drtm.perf.* switch (RenderConfig)
+     */
+    public static boolean replayUnchangedModels = true;
+    public static boolean replayRegionMerge = true;
+    /** rtm.cfg Render keys of before 2026-12-05 replaced by replayUnchangedModels / replayRegionMerge, removed when the file is read */
+    private static final String[] OLD_RENDER_KEYS = {"vehicleRenderReplay", "nearRailScriptReplay", "wireRenderReplay", "wireRegionMerge", "blockEntityReplay", "blockEntityRegionMerge"};
     /**
      * port addition (user decision 2026-11-30): pack identifiers (file / folder names, * and ? wildcards) whose scripts
      * read RTMCore.VERSION as KaizPatchX ("2.4.24 KaizPatchX/1.10.4"), see tw.com.c_trec.rtmr.compat.script.PackPersona;
@@ -177,16 +188,12 @@ public final class RTMConfig {
             renderPro1.setComment("Draw the opaque parts of neighbouring RTM block entities (rails, poles, insulators ...) together in fewer GPU calls. Same picture, faster with many block entities. Needs OpenGL multi draw indirect, or without it instancedBatchFallback (off by itself otherwise). Turn off only if something looks wrong with other mods. Client side, takes effect at once. (default:true)");
             LegacyConfiguration.Property renderPro6 = cfg.get("Render", "instancedBatchFallback", true);
             renderPro6.setComment("Graphics without OpenGL multi draw indirect (macOS and some older GPUs): draw RTM models with fewer GPU calls (several meshes per call). Same picture. Not used where multi draw indirect works. About 1.5 times the frame rate at a large rail yard on an Apple M5. Turn off only if something looks wrong. Client side, takes effect at once. (default:true)");
-            LegacyConfiguration.Property renderPro7 = cfg.get("Render", "vehicleRenderReplay", true);
-            renderPro7.setComment("Standing trains whose model script draws the same as before are drawn again from what it drew instead of running the script every frame (the script runs again after a second, then less often while it keeps drawing the same, at least every 8 seconds, and at once when doors, lights, pantographs, passengers or the train's data change; animated displays keep running every frame). With a shader pack, the shadow and main view of a frame share one script run. Much faster with many trains; the script's own counters update less often. Client side, takes effect at once. (default:true)");
             LegacyConfiguration.Property renderPro8 = cfg.get("Render", "smoothVehicleAnimation", true);
             renderPro8.setComment("Draw the animations of trains and other vehicles (doors, pantographs, wheels, seat rotation, rollsign) smoothly between game ticks instead of in the 20 steps per second they advance in; only how they are drawn changes, the train itself works as before. Client side, takes effect at once. (default:true)");
             LegacyConfiguration.Property renderPro2 = cfg.get("Render", "distantRailScriptThrottle", true);
-            renderPro2.setComment("Turnouts (and other rails whose pack script draws moving parts) farther than distantRailScriptNear blocks do not run their script every frame: what the script drew is drawn again, and the script runs again when the turnout moves, at most distantRailScriptMaxStaleMs later, and in turns within distantRailScriptBudgetMs per frame. Nearer ones run every frame as before unless nearRailScriptReplay. Scripts that cannot be repeated this way run every frame. Client side, takes effect at once. (default:true)");
+            renderPro2.setComment("Turnouts (and other rails whose pack script draws moving parts) farther than distantRailScriptNear blocks do not run their script every frame: what the script drew is drawn again, and the script runs again when the turnout moves, at most distantRailScriptMaxStaleMs later, and in turns within distantRailScriptBudgetMs per frame. Nearer ones run every frame as before unless replayUnchangedModels. Scripts that cannot be repeated this way run every frame. Client side, takes effect at once. (default:true)");
             LegacyConfiguration.Property renderPro3 = cfg.get("Render", "distantRailScriptNear", 64);
-            renderPro3.setComment("Blocks from the camera within which rail scripts run every frame (distantRailScriptThrottle; see nearRailScriptReplay). (default:64)");
-            LegacyConfiguration.Property renderPro9 = cfg.get("Render", "nearRailScriptReplay", true);
-            renderPro9.setComment("Turnouts (and other rails whose pack script draws moving parts) within distantRailScriptNear blocks: while the script keeps drawing exactly the same with the turnout standing, what it drew is drawn again instead of running the script every frame. The script runs again at once when the turnout switches or moves, and at least once a second (brightness changes and the like show at most a second late). Scripts that animate by themselves keep running every frame. The script's own counters update less often. Client side, takes effect at once. (default:true)");
+            renderPro3.setComment("Blocks from the camera within which rail scripts run every frame (distantRailScriptThrottle; see replayUnchangedModels). (default:64)");
             LegacyConfiguration.Property renderPro4 = cfg.get("Render", "distantRailScriptBudgetMs", 1.5D);
             renderPro4.setComment("Time (milliseconds) per frame for running the scripts of distant rails in turns (distantRailScriptThrottle); at least one runs every frame. Moving turnouts do not wait for it. (default:1.5)");
             LegacyConfiguration.Property renderPro5 = cfg.get("Render", "distantRailScriptMaxStaleMs", 1000);
@@ -194,11 +201,22 @@ public final class RTMConfig {
             LegacyConfiguration.Property renderPro10 = cfg.get("Render", "shaderPackViewCulling", true);
             renderPro10.setComment("With a shader pack: RTM models outside the camera's view are not drawn in the main view (they never show there). The shadow pass still draws everything, so shadows of models behind the camera stay. Turn off only if something looks wrong with a shader pack that moves geometry a lot. Client side, takes effect at once. (default:true)");
             LegacyConfiguration.Property renderPro11 = cfg.get("Render", "bakeReplayedDraws", true);
-            renderPro11.setComment("Turnouts and standing trains drawn again from what their script drew (distantRailScriptThrottle, nearRailScriptReplay, vehicleRenderReplay): the many small parts drawn with the same settings are combined into one model once, so they are drawn with far fewer GPU calls, most of all with a shader pack. Uses some more video memory. Positions are rounded differently, so a few edge pixels can differ. Client side, takes effect at once. (default:true)");
+            renderPro11.setComment("Turnouts and standing trains drawn again from what their script drew (distantRailScriptThrottle, replayUnchangedModels): the many small parts drawn with the same settings are combined into one model once, so they are drawn with far fewer GPU calls, most of all with a shader pack. Uses some more video memory. Positions are rounded differently, so a few edge pixels can differ. Client side, takes effect at once. (default:true)");
             LegacyConfiguration.Property renderPro12 = cfg.get("Render", "mergeTransformedListDraws", false);
             renderPro12.setComment("When RTM models are prepared, also combine parts that are moved, turned or mirrored inside a model, so they draw with fewer GPU calls. Positions are rounded differently, so a few edge pixels can differ. Models are prepared again when this changes. Client side. (default:false)");
             LegacyConfiguration.Property renderPro13 = cfg.get("Render", "groupBlockEntityDrawsByState", false);
             renderPro13.setComment("With crossBlockEntityBatching: draw the opaque parts of neighbouring RTM block entities grouped by their render settings, with fewer GPU calls. The drawing order between groups changes, so surfaces at exactly the same depth can show the other one. Client side, takes effect at once. (default:false)");
+            LegacyConfiguration.Property renderPro14 = cfg.get("Render", "railListPrewarm", true);
+            renderPro14.setComment("Rails that have not been on screen yet are prepared for drawing a little at a time in the background, instead of all in the frame that first shows them (turning around, enabling a shader pack). Removes the stutter when many rails come into view at once; they look the same. Client side, takes effect at once. (default:true)");
+            LegacyConfiguration.Property renderPro15 = cfg.get("Render", "railListPrewarmBudgetMs", 2.0D);
+            renderPro15.setComment("Time (milliseconds) per frame, on average, for preparing rails that have not been on screen yet (railListPrewarm). (default:2.0)");
+            // port addition (perf, retained renderer P4, user decision 2026-12-05): the replay options of the kinds merged
+            // into two; the old keys are dropped from the file (their values are not carried over: user decision)
+            for (String old : OLD_RENDER_KEYS) cfg.getCategory("Render").remove(old);
+            LegacyConfiguration.Property renderPro16 = cfg.get("Render", "replayUnchangedModels", true);
+            renderPro16.setComment("Models that keep drawing exactly the same are drawn again from what they drew instead of running their model scripts every frame: standing trains, turnouts within distantRailScriptNear blocks, insulators and the wires they hold, ornaments, railroad signs, machines, signals and rails. A model is drawn anew at once when something about it changes (model, placement, data from the server, doors, lights, signal, redstone, neighbouring blocks, brightness), and at least every few seconds. Models whose scripts read the time, the camera or a tick counter, or animate by themselves, keep drawing every frame. The scripts' own counters update less often. Much faster with many objects, most of all with a shader pack. Client side, takes effect at once. (default:true)");
+            LegacyConfiguration.Property renderPro17 = cfg.get("Render", "replayRegionMerge", true);
+            renderPro17.setComment("Insulators, ornaments, railroad signs, machines, signals and rails drawn again from what they drew (replayUnchangedModels) are drawn together, one draw per 16 x 16 block area instead of one per object. The picture is the same; with a shader pack it is much faster, since every separate draw is expensive there. An object that changes is drawn on its own at once. Client side, takes effect at once. (default:true)");
 
             // port addition (user decision 2026-11-30): per-pack KaizPatchX persona; read when scripts are set up. Edited on
             // the "KaizPatchX compatibility" screen (button on this config screen, toggles in the pack manager)
@@ -243,16 +261,18 @@ public final class RTMConfig {
             crossBlockEntityBatching = renderPro1.getBoolean();
             instancedBatchFallback = renderPro6.getBoolean();
             distantRailScriptThrottle = renderPro2.getBoolean();
-            vehicleRenderReplay = renderPro7.getBoolean();
             smoothVehicleAnimation = renderPro8.getBoolean();
             distantRailScriptNear = Math.max(0, renderPro3.getInt());
-            nearRailScriptReplay = renderPro9.getBoolean();
             distantRailScriptBudgetMs = Math.max(0.0D, renderPro4.getDouble());
             distantRailScriptMaxStaleMs = Math.max(0, renderPro5.getInt());
             shaderPackViewCulling = renderPro10.getBoolean();
             bakeReplayedDraws = renderPro11.getBoolean();
             mergeTransformedListDraws = renderPro12.getBoolean();
             groupBlockEntityDrawsByState = renderPro13.getBoolean();
+            railListPrewarm = renderPro14.getBoolean();
+            railListPrewarmBudgetMs = Math.max(0.0D, renderPro15.getDouble());
+            replayUnchangedModels = renderPro16.getBoolean();
+            replayRegionMerge = renderPro17.getBoolean();
             kaizPatchXPersonaPacks = scriptPro1.getString();
             tw.com.c_trec.rtmr.compat.script.PackPersona.setPacks(kaizPatchXPersonaPacks);
             if (Platform.getEnv() == net.fabricmc.api.EnvType.CLIENT) {

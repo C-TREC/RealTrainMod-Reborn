@@ -62,6 +62,18 @@ interface GpuMesh {
         return null;
     }
 
+    /**
+     * port (perf, RegionBake): like {@link #bakeFormat} for any triangle mode (TRIANGLE_STRIP / TRIANGLE_FAN as well:
+     * {@link #readVertices} copies the {@link #bakeCount} vertices as drawn, the caller makes triangles of them)
+     */
+    default VertexFormat rawFormat() {
+        return this.bakeFormat();
+    }
+
+    default VertexFormat.Mode rawMode() {
+        return this.bakeMode();
+    }
+
     /** vertices {@link #readVertices} copies */
     default int bakeCount() {
         return 0;
@@ -72,11 +84,61 @@ interface GpuMesh {
         throw new UnsupportedOperationException();
     }
 
+    /**
+     * port (perf, retained renderer P0): CPU copies of mesh vertices for the bakes (ReplayBake, RegionBake). Reading a
+     * vertex buffer back (glGetBufferSubData) waits for the driver (milliseconds with a threaded driver, every time a
+     * region was rebuilt): each mesh is read once and its copy kept while the mesh exists (weak keys); immediate geometry
+     * kept as a static mesh (RawMeshCache) keeps the copy it was uploaded from and is never read back.
+     */
+    final class CpuCopies {
+        private CpuCopies() {
+        }
+
+        private static final java.util.Map<GpuMesh, ByteBuffer> MAP = new java.util.WeakHashMap<>();
+        /** statistics: meshes read back, copies used, copies kept from uploads */
+        public static long READS, HITS, KEPT;
+        private static final int MAX = 16384;
+        /** -Drtm.perf.cpucopy.verify: every copy used is compared with the vertex buffer (MISMATCH counts differences) */
+        static final boolean VERIFY = Boolean.getBoolean("rtm.perf.cpucopy.verify");
+        public static long MISMATCH;
+    }
+
+    /** copies the {@link #bakeCount} vertices of {@code gm} into {@code dst} from its position, read back once only */
+    static void copyVertices(GpuMesh gm, ByteBuffer dst) {
+        int bytes = gm.bakeCount() * gm.rawFormat().getVertexSize();
+        ByteBuffer c = CpuCopies.MAP.get(gm);
+        if (c == null || c.capacity() != bytes) {
+            c = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder());
+            gm.readVertices(c);
+            if (CpuCopies.MAP.size() >= CpuCopies.MAX) CpuCopies.MAP.clear();
+            CpuCopies.MAP.put(gm, c);
+            CpuCopies.READS++;
+        } else {
+            CpuCopies.HITS++;
+            if (CpuCopies.VERIFY) {
+                ByteBuffer g = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder());
+                gm.readVertices(g);
+                if (!g.equals(c.duplicate().position(0).limit(bytes))) CpuCopies.MISMATCH++;
+            }
+        }
+        org.lwjgl.system.MemoryUtil.memCopy(org.lwjgl.system.MemoryUtil.memAddress(c, 0), org.lwjgl.system.MemoryUtil.memAddress(dst), bytes);
+    }
+
+    /** {@code gm} was uploaded from {@code data} (its position to its limit, as {@link #readVertices} would read it) */
+    static void keepVertices(GpuMesh gm, ByteBuffer data) {
+        if (gm == null || gm.rawFormat() == null) return;
+        int bytes = gm.bakeCount() * gm.rawFormat().getVertexSize();
+        if (bytes <= 0 || data.remaining() < bytes) return;
+        ByteBuffer c = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder());
+        org.lwjgl.system.MemoryUtil.memCopy(org.lwjgl.system.MemoryUtil.memAddress(data), org.lwjgl.system.MemoryUtil.memAddress(c, 0), bytes);
+        if (CpuCopies.MAP.size() >= CpuCopies.MAX) CpuCopies.MAP.clear();
+        CpuCopies.MAP.put(gm, c);
+        CpuCopies.KEPT++;
+    }
+
     /** glGetBufferSubData of {@code dst.remaining()} bytes of {@code vbo} from {@code offset} */
     static void readBuffer(int vbo, long offset, ByteBuffer dst) {
-        com.mojang.blaze3d.platform.GlStateManager._glBindBuffer(org.lwjgl.opengl.GL31C.GL_COPY_READ_BUFFER, vbo);
-        org.lwjgl.opengl.GL15C.glGetBufferSubData(org.lwjgl.opengl.GL31C.GL_COPY_READ_BUFFER, offset, dst);
-        com.mojang.blaze3d.platform.GlStateManager._glBindBuffer(org.lwjgl.opengl.GL31C.GL_COPY_READ_BUFFER, 0);
+        tw.com.c_trec.rtmr.render.gpu.GpuBuffers.read(vbo, offset, dst);
     }
 
     /** {@link #bounds()} of the vertices of {@code rendered} (call before uploading / releasing it) */
@@ -132,16 +194,28 @@ interface GpuMesh {
         Vb(VertexBuffer vb, float[] bounds, BufferBuilder.DrawState ds) {
             this.vb = vb;
             this.bounds = bounds;
+            VertexFormat.Mode m = ds != null ? ds.mode() : null;
             boolean readable = ds != null && !ds.indexOnly() && ds.sequentialIndex() && positionFirst(ds.format())
-                    && (ds.mode() == VertexFormat.Mode.QUADS || ds.mode() == VertexFormat.Mode.TRIANGLES) && ds.vertexCount() > 0;
+                    && (m == VertexFormat.Mode.QUADS || m == VertexFormat.Mode.TRIANGLES || m == VertexFormat.Mode.TRIANGLE_STRIP
+                    || m == VertexFormat.Mode.TRIANGLE_FAN) && ds.vertexCount() > 0;
             this.format = readable ? ds.format() : null;
-            this.mode = readable ? ds.mode() : null;
+            this.mode = readable ? m : null;
             this.count = readable ? ds.vertexCount() : 0;
         }
 
         @Override
         public VertexFormat bakeFormat() {
+            return this.closed || (this.mode != VertexFormat.Mode.QUADS && this.mode != VertexFormat.Mode.TRIANGLES) ? null : this.format;
+        }
+
+        @Override
+        public VertexFormat rawFormat() {
             return this.closed ? null : this.format;
+        }
+
+        @Override
+        public VertexFormat.Mode rawMode() {
+            return this.mode;
         }
 
         @Override

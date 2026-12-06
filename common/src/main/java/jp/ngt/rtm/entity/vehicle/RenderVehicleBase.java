@@ -397,7 +397,13 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
         GL11.glAlphaFunc(GL11.GL_LESS, 1.0F);
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        // port (user decision 2026-12-05, differs from 1.12): the car's own translucent parts are drawn with depth
+        // writes, so a part drawn after a window and behind it (material order) stays behind it: CR400AF-2001's cab
+        // labels (material after the 90 % black windscreen) had their semi-transparent edges drawn over the glass,
+        // undimmed, as bright specks. The rest of pass 1 keeps the 1.12 state (no depth writes)
+        GL11.glDepthMask(true);
         this.renderBody(vehicle, modelSet, RenderPass.TRANSPARENT, par4);
+        GL11.glDepthMask(false);
         GL11.glDisable(GL11.GL_BLEND);
         GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
     }

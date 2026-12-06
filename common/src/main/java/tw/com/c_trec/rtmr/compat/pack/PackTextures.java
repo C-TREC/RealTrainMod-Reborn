@@ -1,7 +1,8 @@
 package tw.com.c_trec.rtmr.compat.pack;
 
 import tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads;
-import com.mojang.blaze3d.platform.GlStateManager;
+import tw.com.c_trec.rtmr.render.gpu.GpuState;
+import tw.com.c_trec.rtmr.render.gpu.GpuTextures;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.TextureUtil;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -19,10 +20,6 @@ import net.minecraft.client.resources.metadata.texture.TextureMetadataSection;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
-import org.lwjgl.opengl.GL;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GLCapabilities;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -240,8 +237,8 @@ public final class PackTextures {
         if (current == null && QUEUE.isEmpty()) return;
         long start = System.nanoTime();
         long budget = blockingPreloads > 0 ? PRELOAD_BUDGET_NS : BUDGET_NS;
-        int activeTexture = GlStateManager._getActiveTexture();
-        if (activeTexture != GL13.GL_TEXTURE0) GlStateManager._activeTexture(GL13.GL_TEXTURE0);
+        int activeTexture = GpuTextures.activeUnit();
+        if (activeTexture != GpuTextures.UNIT0) GpuTextures.activeUnit(GpuTextures.UNIT0);
         try {
             do {
                 if (current == null) {
@@ -257,7 +254,7 @@ public final class PackTextures {
                 int h = img.getHeight();
                 int rows = Math.max(1, SLICE_BYTES / (w * img.format().components()));
                 int n = Math.min(rows, h - currentRow);
-                GlStateManager._bindTexture(currentId);
+                GpuTextures.bind(currentId);
                 // = NativeImage#upload(0, 0, 0, 0, 0, w, h, blur, clamp, false, true) of SimpleTexture#doLoad, n rows at a time
                 img.upload(0, 0, currentRow, 0, currentRow, w, n, current.blur, current.clamp, false, false);
                 currentRow += n;
@@ -265,7 +262,7 @@ public final class PackTextures {
                 if (currentRow >= h) finishCurrent();
             } while (System.nanoTime() - start < budget);
         } finally {
-            if (activeTexture != GL13.GL_TEXTURE0) GlStateManager._activeTexture(activeTexture);
+            if (activeTexture != GpuTextures.UNIT0) GpuTextures.activeUnit(activeTexture);
         }
         long took = System.nanoTime() - start;
         if (took > maxPumpNs) maxPumpNs = took;
@@ -314,9 +311,9 @@ public final class PackTextures {
         if (tex.deferredParams != null) {
             int[] p = tex.deferredParams;
             tex.deferredParams = null;
-            GlStateManager._bindTexture(tex.realId);
+            GpuTextures.bind(tex.realId);
             for (int i = 0; i < p.length; i += 2) {
-                GlStateManager._texParameter(GL11.GL_TEXTURE_2D, p[i], p[i + 1]);
+                GpuTextures.parameter(p[i], p[i + 1]);
             }
         }
         COMPLETED.incrementAndGet();
@@ -536,16 +533,8 @@ public final class PackTextures {
             RENDER_TASKS.add(() -> {
                 long b = 2048L << 20;
                 try {
-                    GLCapabilities caps = GL.getCapabilities();
-                    if (caps.GL_NVX_gpu_memory_info) {
-                        b = (GL11.glGetInteger(0x9047) & 0xFFFFFFFFL) * 1024L / 2L; // GPU_MEMORY_INFO_DEDICATED_VIDMEM_NVX (KB)
-                    } else if (caps.GL_ATI_meminfo) {
-                        int[] v = new int[4];
-                        GL11.glGetIntegerv(0x87FC, v); // TEXTURE_FREE_MEMORY_ATI (KB)
-                        b = (v[0] & 0xFFFFFFFFL) * 1024L / 2L;
-                    }
-                    while (GL11.glGetError() != GL11.GL_NO_ERROR) {
-                    }
+                    long kib = GpuState.videoMemoryKiB(); // NVIDIA: dedicated, AMD: free texture memory
+                    if (kib >= 0L) b = kib * 1024L / 2L;
                 } catch (Throwable t) {
                     RTMCore.LOGGER.warn("[texpreload] video memory query failed", t);
                 }

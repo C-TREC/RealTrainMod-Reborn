@@ -24,7 +24,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
-import org.lwjgl.opengl.GL12;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12;
 
 /**
  * 1.12 RenderConverter. 1.12 bound it to TileEntityConverterCore, but its draw method is the pre-1.11

@@ -1,13 +1,11 @@
 package tw.com.c_trec.rtmr.ngtlib.renderer.media;
 
-import com.mojang.blaze3d.platform.GlStateManager;
+import tw.com.c_trec.rtmr.render.gpu.GpuTextures;
 import com.mojang.blaze3d.platform.TextureUtil;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.lwjgl.opengl.GL11C;
-import org.lwjgl.opengl.GL12C;
-import org.lwjgl.opengl.GL13C;
 
 /**
  * port: the three 1.12 {@code net.minecraft.client.renderer.texture.TextureUtil} calls the media classes use, with the
@@ -15,10 +13,6 @@ import org.lwjgl.opengl.GL13C;
  */
 @Environment(EnvType.CLIENT)
 public final class LegacyTextureUtil {
-    /** 1.12 GL_BGRA / GL_UNSIGNED_INT_8_8_8_8_REV: an int[] of ARGB pixels as uploaded by TextureUtil#uploadTextureSub */
-    private static final int FORMAT = GL12C.GL_BGRA;
-    private static final int TYPE = GL12C.GL_UNSIGNED_INT_8_8_8_8_REV;
-
     private LegacyTextureUtil() {
     }
 
@@ -34,10 +28,10 @@ public final class LegacyTextureUtil {
      * glTexImage2D replaces the storage the same way).
      */
     public static void allocateTexture(int id, int width, int height) {
-        int active = GlStateManager._getActiveTexture();
-        GlStateManager._activeTexture(GL13C.GL_TEXTURE0);
+        int active = GpuTextures.activeUnit();
+        GpuTextures.activeUnit(GpuTextures.UNIT0);
         TextureUtil.prepareImage(id, width, height);
-        GlStateManager._activeTexture(active);
+        GpuTextures.activeUnit(active);
         LegacyGL.bindTexture(id);
     }
 
@@ -48,20 +42,20 @@ public final class LegacyTextureUtil {
      * result is the same). The legacy GL state keeps the texture bound, as 1.12 GlStateManager did.
      */
     public static void uploadTexture(int id, int[] data, int width, int height) {
-        int active = GlStateManager._getActiveTexture();
-        GlStateManager._activeTexture(GL13C.GL_TEXTURE0);
-        GlStateManager._bindTexture(id);
-        GlStateManager._texParameter(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_NEAREST);
-        GlStateManager._texParameter(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MAG_FILTER, GL11C.GL_NEAREST);
-        GlStateManager._texParameter(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_REPEAT);
-        GlStateManager._texParameter(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_WRAP_T, GL11C.GL_REPEAT);
+        int active = GpuTextures.activeUnit();
+        GpuTextures.activeUnit(GpuTextures.UNIT0);
+        GpuTextures.bind(id);
+        GpuTextures.parameter(GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+        GpuTextures.parameter(GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+        GpuTextures.parameter(GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
+        GpuTextures.parameter(GL11.GL_TEXTURE_WRAP_T, GL11.GL_REPEAT);
         // 1.20 NativeImage#upload leaves its own unpack row length / skips set: back to the GL defaults 1.12 relied on
-        GlStateManager._pixelStore(GL11C.GL_UNPACK_ROW_LENGTH, 0);
-        GlStateManager._pixelStore(GL11C.GL_UNPACK_SKIP_PIXELS, 0);
-        GlStateManager._pixelStore(GL11C.GL_UNPACK_SKIP_ROWS, 0);
-        GlStateManager._pixelStore(GL11C.GL_UNPACK_ALIGNMENT, 4);
-        GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, 0, 0, 0, width, height, FORMAT, TYPE, data);
-        GlStateManager._activeTexture(active);
+        GpuTextures.pixelStore(GL11.GL_UNPACK_ROW_LENGTH, 0);
+        GpuTextures.pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+        GpuTextures.pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
+        GpuTextures.pixelStore(GL11.GL_UNPACK_ALIGNMENT, 4);
+        GpuTextures.writeArgb(width, height, data); // GL_BGRA / GL_UNSIGNED_INT_8_8_8_8_REV, as 1.12 uploadTextureSub
+        GpuTextures.activeUnit(active);
         LegacyGL.bindTexture(id);
     }
 }

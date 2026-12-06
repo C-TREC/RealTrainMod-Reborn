@@ -32,7 +32,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL12;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12;
 
 /**
  * 1.12 RenderSeat through {@link LegacyGL} (render pass 0, as Entity#shouldRenderInPass): seat types 1 / 3 draw

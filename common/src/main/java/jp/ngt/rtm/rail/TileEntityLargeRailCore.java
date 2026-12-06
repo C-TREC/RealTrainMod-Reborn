@@ -69,6 +69,8 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase im
     public Object railGeometryCache;
     /** port (perf): recorded renderRailDynamic draws and their schedule (client, tw.com.c_trec.rtmr.render.RailScriptThrottle) */
     public Object railScriptThrottle;
+    /** port (perf): tries of tw.com.c_trec.rtmr.render.RailListPrewarm (client) */
+    public int prewarmTries;
     @Environment(EnvType.CLIENT)
     public GLObject railBlocks;
     /** port (pack manager): ModelPackManager#generation the cached render lists were built with */
@@ -202,6 +204,15 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase im
 
     public byte getPacketType() {
         return PacketLargeRailCore.TYPE_NORMAL;
+    }
+
+    // port (perf): a core added to a client level has its static rail lists compiled before it is first on screen
+    @Override
+    public void clearRemoved() {
+        super.clearRemoved();
+        if (this.level != null && this.level.isClientSide) {
+            tw.com.c_trec.rtmr.render.RailListPrewarm.loaded(this);
+        }
     }
 
     // port: 1.12 called onChunkUnload / invalidate; 1.20 calls setRemoved for both (block removed or chunk unloaded)

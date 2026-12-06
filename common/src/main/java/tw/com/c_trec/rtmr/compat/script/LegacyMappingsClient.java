@@ -102,6 +102,8 @@ public final class LegacyMappingsClient {
         openGlHelperSrg();
         LegacyClassAliases.register("org.lwjgl.util.glu.Project", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.Project.class);
         LegacyClassAliases.register("org.lwjgl.util.glu.GLU", () -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.Project.class);
+        // Forge's weather renderer (SHM 05C02 rain shield: its own rain, stopped at the car roofs)
+        LegacyClassAliases.register("net.minecraftforge.client.IRenderHandler", () -> tw.com.c_trec.rtmr.compat.script.shim.LegacyRenderHandler.class);
 
         // Minecraft
         field(Minecraft.class, mc -> FontRenderer.get(), null, "field_71466_p", "fontRenderer", "fontRendererObj");

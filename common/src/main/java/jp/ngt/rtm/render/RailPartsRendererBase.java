@@ -69,6 +69,8 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
     // - errors: script errors are not swallowed (K: "On init script : <name>").
     private static final int BRIGHTNESS_PENDING_RENDER_KEY = Integer.MIN_VALUE;
     private boolean isCompilingStaticRail;
+    /** statistics (diagnostic log, dev tests): static rail display lists compiled, the time spent and the longest one */
+    public static long STATIC_COMPILES, STATIC_COMPILE_NANOS, STATIC_COMPILE_MAX_NANOS;
     private boolean renderedStaticGeometry;
 
     /**
@@ -98,6 +100,43 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
      * 形状固定の部分を描画
      */
     protected void renderRailStatic(TileEntityLargeRailCore tileEntity, double x, double y, double z, float par8) {
+        if (this.updateStaticDisplayList(tileEntity, x, y, z, par8)) {
+            this.renderStaticDisplayList(tileEntity, x, y, z);
+        }
+    }
+
+    /**
+     * port (perf, tw.com.c_trec.rtmr.render.RailListPrewarm): the static display list of rail {@code index} of a core that
+     * is not on screen, compiled (or compiled again) exactly as {@link #renderRailStatic} does before it draws it; nothing
+     * is drawn. True when the list is up to date afterwards (compiled with the final brightness).
+     */
+    public boolean prewarmStaticDisplayList(TileEntityLargeRailCore tileEntity, int index, float par8) {
+        this.currentRailIndex = index;
+        // the brightness of the rail not readable yet (a neighbouring chunk or its light not there): a list compiled now
+        // would be compiled again once it is; try later
+        if (!this.areRailBrightnessPositionsLoaded(tileEntity)) {
+            return false;
+        }
+        Class<?> c = this.getClass();
+        if (c == BasicRailPartsRenderer.class) {
+            // its renderRailStatic is renderStaticParts
+            this.updateStaticPartsList(tileEntity);
+        } else {
+            BlockPos pos = tileEntity.getBlockPos();
+            this.updateStaticDisplayList(tileEntity, pos.getX(), pos.getY(), pos.getZ(), par8);
+        }
+        return GLHelper.isValid(tileEntity.glLists[index]) && !tileEntity.shouldRerenderRail
+                && tileEntity.getStaticRenderKey(index) != BRIGHTNESS_PENDING_RENDER_KEY;
+    }
+
+    /** {@link #prewarmStaticDisplayList} draws nothing and compiles what {@link #renderRailStatic} would: renderers whose renderRailStatic is known */
+    public boolean canPrewarmStaticDisplayList() {
+        Class<?> c = this.getClass();
+        return c == RailPartsRenderer.class || c == BasicRailPartsRenderer.class || c == RailPartsRendererBase.class;
+    }
+
+    /** the compile half of {@link #renderRailStatic}: true when there is a list to draw */
+    private boolean updateStaticDisplayList(TileEntityLargeRailCore tileEntity, double x, double y, double z, float par8) {
         boolean hasGLList = this.prepareStaticDisplayList(tileEntity);
         boolean brightnessReady = true;
         boolean refreshRequested = tileEntity.shouldRerenderRail
@@ -114,10 +153,7 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
             this.compileStaticRailParts(tileEntity, x, y, z, par8);
             hasGLList = GLHelper.isValid(tileEntity.glLists[this.currentRailIndex]);
         }
-
-        if (hasGLList) {
-            this.renderStaticDisplayList(tileEntity, x, y, z);
-        }
+        return hasGLList;
     }
 
     /**
@@ -167,6 +203,13 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
             return;
         }
 
+        if (this.updateStaticPartsList(tileEntity)) {
+            this.renderStaticDisplayList(tileEntity, par2, par4, par6);
+        }
+    }
+
+    /** the compile half of {@link #renderStaticParts} (not while the script's renderRailStatic is compiled): true when there is a list to draw */
+    private boolean updateStaticPartsList(TileEntityLargeRailCore tileEntity) {
         boolean hasGLList = this.prepareStaticDisplayList(tileEntity);
         boolean brightnessReady = true;
         boolean refreshRequested = tileEntity.shouldRerenderRail
@@ -180,17 +223,16 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
         }
 
         if (!hasGLList || (refreshRequested && brightnessReady)) {
+            long t0 = System.nanoTime();
             GLHelper.startCompile(tileEntity.glLists[this.currentRailIndex]);//GL_COMPILE_AND_EXECUTEは画面がチラつく
             try {
                 hasGLList = this.renderStaticPartsGeometry(tileEntity);
             } finally {
                 GLHelper.endCompile();
+                countStaticCompile(t0);
             }
         }
-
-        if (hasGLList) {
-            this.renderStaticDisplayList(tileEntity, par2, par4, par6);
-        }
+        return hasGLList;
     }
 
     private boolean prepareStaticDisplayList(TileEntityLargeRailCore tileEntity) {
@@ -216,6 +258,7 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
     }
 
     private void compileStaticRailParts(TileEntityLargeRailCore tileEntity, double x, double y, double z, float par8) {
+        long t0 = System.nanoTime();
         GLHelper.startCompile(tileEntity.glLists[this.currentRailIndex]);//GL_COMPILE_AND_EXECUTEは画面がチラつく
         this.isCompilingStaticRail = true;
         this.renderedStaticGeometry = false;
@@ -232,7 +275,15 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
             this.renderedStaticGeometry = false;
             this.isCompilingStaticRail = false;
             GLHelper.endCompile();
+            countStaticCompile(t0);
         }
+    }
+
+    private static void countStaticCompile(long t0) {
+        long dt = System.nanoTime() - t0;
+        STATIC_COMPILES++;
+        STATIC_COMPILE_NANOS += dt;
+        if (dt > STATIC_COMPILE_MAX_NANOS) STATIC_COMPILE_MAX_NANOS = dt;
     }
 
     private boolean renderStaticPartsGeometry(TileEntityLargeRailCore tileEntity) {

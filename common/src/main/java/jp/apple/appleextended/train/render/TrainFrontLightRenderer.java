@@ -43,18 +43,19 @@ import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.glfw.GLFW;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL14;
-import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12;
+import tw.com.c_trec.rtmr.render.gpu.GpuBuffers;
+import tw.com.c_trec.rtmr.render.gpu.GpuDraw;
+import tw.com.c_trec.rtmr.render.gpu.GpuPrograms;
+import tw.com.c_trec.rtmr.render.gpu.GpuState;
+import tw.com.c_trec.rtmr.render.gpu.GpuTextures;
+import tw.com.c_trec.rtmr.render.gpu.GpuVertexArrays;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -195,21 +196,21 @@ public final class TrainFrontLightRenderer {
         }
         this.lastLightCount = lights.length;
 
-        int prevProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
-        int prevVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
-        int prevBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
-        int prevActive = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        GlStateManager._activeTexture(GL13.GL_TEXTURE0);
-        int prevTex = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int prevProgram = GpuState.currentProgram();
+        int prevVao = GpuState.boundVertexArray();
+        int prevBuffer = GpuState.boundVertexBuffer();
+        int prevActive = GpuState.activeTextureUnit();
+        GpuTextures.activeUnit(GpuTextures.UNIT0);
+        int prevTex = GpuState.boundTexture();
         try {
             this.drawLightPass(mc, lights);
         } finally {
-            GL20.glUseProgram(prevProgram);
-            GL30.glBindVertexArray(prevVao);
-            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, prevBuffer);
+            GpuPrograms.use(prevProgram);
+            GpuVertexArrays.bind(prevVao);
+            GpuBuffers.bindVertex(prevBuffer);
             BufferUploader.invalidate();
-            GlStateManager._bindTexture(prevTex);
-            GlStateManager._activeTexture(prevActive);
+            GpuTextures.bind(prevTex);
+            GpuTextures.activeUnit(prevActive);
             RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
             RenderSystem.disableBlend();
             RenderSystem.enableCull();
@@ -223,21 +224,20 @@ public final class TrainFrontLightRenderer {
         int h = mc.getMainRenderTarget().height;
 
         if (this.depthTex == 0) {
-            this.depthTex = GlStateManager._genTexture();
+            this.depthTex = GpuTextures.create();
         }
-        GlStateManager._bindTexture(this.depthTex);
+        GpuTextures.bind(this.depthTex);
         if (w != this.texW || h != this.texH) {
-            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL14.GL_DEPTH_COMPONENT24, w, h, 0,
-                    GL11.GL_DEPTH_COMPONENT, GL11.GL_UNSIGNED_INT, (ByteBuffer) null);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+            GpuTextures.allocateDepth24(w, h);
+            GpuTextures.parameter(GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+            GpuTextures.parameter(GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+            GpuTextures.parameter(GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+            GpuTextures.parameter(GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
             this.texW = w;
             this.texH = h;
         }
         // the depth of the bound (main) framebuffer
-        GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+        GpuTextures.copyFromFramebuffer(w, h);
 
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
@@ -245,10 +245,10 @@ public final class TrainFrontLightRenderer {
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE);
 
-        GL20.glUseProgram(this.program);
-        GL20.glUniform1i(this.uDepth, 0);
+        GpuPrograms.use(this.program);
+        GpuPrograms.set1i(this.uDepth, 0);
         this.projBuf.rewind();
-        GL20.glUniformMatrix4fv(this.uProj, false, this.projBuf);
+        GpuPrograms.setMatrix4(this.uProj, this.projBuf);
 
         this.posBuf.clear();
         this.dirBuf.clear();
@@ -263,13 +263,13 @@ public final class TrainFrontLightRenderer {
         this.paramBuf.flip();
         // as 1.12: up to 16 lights are sent to the 8-element arrays; GL ignores the elements past the end and the
         // shader loop stops at MAX_LIGHTS (8), so the 4 nearest cars light up
-        GL20.glUniform3fv(this.uLightPos, this.posBuf);
-        GL20.glUniform3fv(this.uLightDir, this.dirBuf);
-        GL20.glUniform4fv(this.uLightParam, this.paramBuf);
-        GL20.glUniform1i(this.uCount, lights.length);
+        GpuPrograms.set3fv(this.uLightPos, this.posBuf);
+        GpuPrograms.set3fv(this.uLightDir, this.dirBuf);
+        GpuPrograms.set4fv(this.uLightParam, this.paramBuf);
+        GpuPrograms.set1i(this.uCount, lights.length);
 
-        GL30.glBindVertexArray(this.vao);
-        GL11.glDrawArrays(GL11.GL_TRIANGLE_FAN, 0, 4);
+        GpuVertexArrays.bind(this.vao);
+        GpuDraw.arrays(VertexFormat.Mode.TRIANGLE_FAN, 0, 4);
     }
 
     private float[][] collectLights(Minecraft mc, Vec3 cam, float pt) {
@@ -353,40 +353,34 @@ public final class TrainFrontLightRenderer {
 
     private boolean createProgram() {
         try {
-            int vs = compile(GL20.GL_VERTEX_SHADER, loadShader("train_front_light.vsh"));
-            int fs = compile(GL20.GL_FRAGMENT_SHADER, loadShader("train_front_light.fsh"));
-            int p = GL20.glCreateProgram();
-            GL20.glAttachShader(p, vs);
-            GL20.glAttachShader(p, fs);
-            GL20.glBindAttribLocation(p, 0, "Position");
-            GL20.glLinkProgram(p);
-            GL20.glDeleteShader(vs);
-            GL20.glDeleteShader(fs);
-            if (GL20.glGetProgrami(p, GL20.GL_LINK_STATUS) == GL11.GL_FALSE) {
-                NGTLog.debug("[FrontLight] shader link failed: " + GL20.glGetProgramInfoLog(p));
-                GL20.glDeleteProgram(p);
+            int vs = compile(GpuPrograms.VERTEX, loadShader("train_front_light.vsh"));
+            int fs = compile(GpuPrograms.FRAGMENT, loadShader("train_front_light.fsh"));
+            int p;
+            try {
+                p = GpuPrograms.link(vs, fs, new String[]{"Position"}, true, true);
+            } catch (GpuPrograms.LinkException e) {
+                NGTLog.debug("[FrontLight] shader link failed: " + e.getMessage());
                 this.program = -1;
                 return false;
             }
-            this.uDepth = GL20.glGetUniformLocation(p, "uDepth");
-            this.uProj = GL20.glGetUniformLocation(p, "uProj");
-            this.uLightPos = GL20.glGetUniformLocation(p, "uLightPos");
-            this.uLightDir = GL20.glGetUniformLocation(p, "uLightDir");
-            this.uLightParam = GL20.glGetUniformLocation(p, "uLightParam");
-            this.uCount = GL20.glGetUniformLocation(p, "uCount");
+            this.uDepth = GpuPrograms.location(p, "uDepth");
+            this.uProj = GpuPrograms.location(p, "uProj");
+            this.uLightPos = GpuPrograms.location(p, "uLightPos");
+            this.uLightDir = GpuPrograms.location(p, "uLightDir");
+            this.uLightParam = GpuPrograms.location(p, "uLightParam");
+            this.uCount = GpuPrograms.location(p, "uCount");
 
             // full-screen quad (1.12 glBegin(GL_QUADS) of the same four corners)
-            int prevVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
-            int prevBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
-            this.vao = GL30.glGenVertexArrays();
-            this.vbo = GL15.glGenBuffers();
-            GL30.glBindVertexArray(this.vao);
-            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, this.vbo);
-            GL15.glBufferData(GL15.GL_ARRAY_BUFFER, new float[]{-1.0F, -1.0F, 1.0F, -1.0F, 1.0F, 1.0F, -1.0F, 1.0F}, GL15.GL_STATIC_DRAW);
-            GL20.glEnableVertexAttribArray(0);
-            GL20.glVertexAttribPointer(0, 2, GL11.GL_FLOAT, false, 0, 0L);
-            GL30.glBindVertexArray(prevVao);
-            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, prevBuffer);
+            int prevVao = GpuState.boundVertexArray();
+            int prevBuffer = GpuState.boundVertexBuffer();
+            this.vao = GpuVertexArrays.create();
+            this.vbo = GpuBuffers.create();
+            GpuVertexArrays.bind(this.vao);
+            GpuBuffers.bindVertex(this.vbo);
+            GpuBuffers.uploadVertex(new float[]{-1.0F, -1.0F, 1.0F, -1.0F, 1.0F, 1.0F, -1.0F, 1.0F}, GpuBuffers.Usage.STATIC);
+            GpuVertexArrays.floatAttribute(0, 2, 0, 0L);
+            GpuVertexArrays.bind(prevVao);
+            GpuBuffers.bindVertex(prevBuffer);
             BufferUploader.invalidate();
 
             this.program = p;
@@ -400,15 +394,11 @@ public final class TrainFrontLightRenderer {
     }
 
     private static int compile(int type, String source) throws IOException {
-        int s = GL20.glCreateShader(type);
-        GL20.glShaderSource(s, source);
-        GL20.glCompileShader(s);
-        if (GL20.glGetShaderi(s, GL20.GL_COMPILE_STATUS) == GL11.GL_FALSE) {
-            String log = GL20.glGetShaderInfoLog(s);
-            GL20.glDeleteShader(s);
-            throw new IOException("compile failed: " + log);
+        try {
+            return GpuPrograms.compile(type, source);
+        } catch (GpuPrograms.CompileException e) {
+            throw new IOException("compile failed: " + e.getMessage());
         }
-        return s;
     }
 
     private void onKeyInput() {

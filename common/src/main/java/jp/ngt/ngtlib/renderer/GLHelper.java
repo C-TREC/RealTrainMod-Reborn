@@ -17,7 +17,6 @@ package jp.ngt.ngtlib.renderer;
 
 import tw.com.c_trec.rtmr.ngtlib.renderer.PackGLTracker;
 
-import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.ngtlib.math.NGTMath;
@@ -32,8 +31,9 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import org.lwjgl.opengl.GL12;
-import org.lwjgl.opengl.GL30;
+import tw.com.c_trec.rtmr.render.gpu.GpuState;
+import tw.com.c_trec.rtmr.render.gpu.GpuTextures;
+import tw.com.c_trec.rtmr.render.gpu.GpuVertexArrays;
 
 import org.jetbrains.annotations.Nullable;
 import java.nio.ByteBuffer;
@@ -62,7 +62,7 @@ public final class GLHelper {
 
     public static void checkGLError(String par1, boolean par2) {
         // the real GL error flag (compat GL11.glGetError always reports GL_NO_ERROR)
-        int i = org.lwjgl.opengl.GL11.glGetError();
+        int i = GpuState.error();
         if (i != 0) {
             if (par2) {
                 return;
@@ -82,7 +82,7 @@ public final class GLHelper {
             case GL11.GL_STACK_OVERFLOW -> "Stack overflow";
             case GL11.GL_STACK_UNDERFLOW -> "Stack underflow";
             case GL11.GL_OUT_OF_MEMORY -> "Out of memory";
-            case GL30.GL_INVALID_FRAMEBUFFER_OPERATION -> "Invalid framebuffer operation";
+            case 0x0506 -> "Invalid framebuffer operation"; // GL_INVALID_FRAMEBUFFER_OPERATION
             default -> null;
         };
     }
@@ -146,7 +146,7 @@ public final class GLHelper {
     @Deprecated
     public static GLObject generateVAO(int size) {
         LOCKER.lock();
-        GLObject list = new GLObject(GL30.glGenVertexArrays());
+        GLObject list = new GLObject(GpuVertexArrays.create());
         INSTANCE.activeGLLists.add(list);
         LOCKER.unlock();
         return list;
@@ -246,6 +246,19 @@ public final class GLHelper {
         lightGradientSuspended = false;
     }
 
+    /**
+     * port (perf, tw.com.c_trec.rtmr.render.VehicleRenderCache): 1 = a vehicle light gradient is on, 2 = a body script
+     * suspended it (setLightmapMaxBrightness until enableLighting) - an input of the body call and part of what it leaves
+     */
+    public static int lightGradientState() {
+        return (lightGradientActive ? 1 : 0) | (lightGradientSuspended ? 2 : 0);
+    }
+
+    /** port (perf): what a body call replayed instead of run would have left, see {@link #lightGradientState} */
+    public static void setLightGradientSuspended(boolean suspended) {
+        lightGradientSuspended = suspended;
+    }
+
     private static void setLightGradientEnabled(boolean enabled) {
         LegacyGL.lightmapTexGen(enabled);
     }
@@ -305,10 +318,10 @@ public final class GLHelper {
         IntBuffer buffer = byteBuf.asIntBuffer();
         // real GL binding: glGetTexImage reads the texture bound on the active unit
         RenderSystem.assertOnRenderThread();
-        int prev = GlStateManager._getInteger(GL11.GL_TEXTURE_BINDING_2D);
-        GlStateManager._bindTexture(Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getId());
-        org.lwjgl.opengl.GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, buffer);
-        GlStateManager._bindTexture(prev);
+        int prev = GpuTextures.bound();
+        GpuTextures.bind(Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getId());
+        GpuTextures.readArgb(buffer); // GL_BGRA / GL_UNSIGNED_INT_8_8_8_8_REV
+        GpuTextures.bind(prev);
         return buffer;
     }
 

@@ -2,8 +2,7 @@ package tw.com.c_trec.rtmr.ngtlib.renderer.compat;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.lwjgl.opengl.GL15C;
-import org.lwjgl.opengl.GL33C;
+import tw.com.c_trec.rtmr.render.gpu.GpuQueries;
 
 /**
  * Measurement only (-Drtm.renderprofile=true, used by the high-poly benchmark): CPU time and GPU time (GL timestamp
@@ -44,18 +43,18 @@ public final class RenderProfiler {
         int[] q = QUERIES[slot];
         if (q == null) {
             q = QUERIES[slot] = new int[64];
-            GL15C.glGenQueries(q);
+            GpuQueries.create(q);
         }
         int n = USED[slot];
         if (n == q.length) {
             int[] more = new int[q.length * 2];
             System.arraycopy(q, 0, more, 0, q.length);
             int[] fresh = new int[q.length];
-            GL15C.glGenQueries(fresh);
+            GpuQueries.create(fresh);
             System.arraycopy(fresh, 0, more, q.length, fresh.length);
             q = QUERIES[slot] = more;
         }
-        GL33C.glQueryCounter(q[n], GL33C.GL_TIMESTAMP);
+        GpuQueries.timestamp(q[n]);
         USED[slot] = n + 1;
     }
 
@@ -116,6 +115,24 @@ public final class RenderProfiler {
     /** sub-section CPU times (ns) and counts accumulated by callers while ON (rail: 0 ballast, 1 static list, 2 dynamic script, 3 cores); logged every 2000 frames */
     public static final long[] SUB = new long[13];
     private static int subFrames;
+    /**
+     * port (perf, T1): legacy draws under an Iris shader pack (LegacyGL#drawIris), ns / counts: 0 prep (texture, vertex
+     * array, lightmap attribute, uniform values), 1 fast path uniforms (modelview, inverse, normal matrix ...), 2 full
+     * apply, 3 draw submit + restore, 4 fast draws, 5 full applies, 6 draws that took the carried program, 7 draws,
+     * 8 carried programs ended by GL outside the legacy layer (LegacyGL#onExternalGl)
+     */
+    public static final long[] IRIS = new long[9];
+
+    /** {@link #IRIS} per frame over {@code frames} frames, then cleared */
+    public static String irisStats(double frames) {
+        double n = Math.max(1.0D, frames);
+        long[] a = IRIS;
+        String s = String.format(java.util.Locale.ROOT, "iris draws=%.1f fast=%.1f full=%.1f carried=%.1f carryEnds=%.1f ms prep=%.3f uniforms=%.3f apply=%.3f submit=%.3f us/draw=%.2f",
+                a[7] / n, a[4] / n, a[5] / n, a[6] / n, a[8] / n, a[0] / 1e6 / n, a[1] / 1e6 / n, a[2] / 1e6 / n, a[3] / 1e6 / n,
+                a[7] == 0 ? 0.0D : (a[0] + a[1] + a[2] + a[3]) / 1e3 / a[7]);
+        java.util.Arrays.fill(a, 0L);
+        return s;
+    }
 
     /** WorldRenderEvents.START */
     public static void frameBegin() {
@@ -161,6 +178,7 @@ public final class RenderProfiler {
             LegacyGL.CALL_LISTS = 0;
             subFrames = 0;
             sb.append(" | batch ").append(LegacyGL.batchStatus());
+            sb.append(" | ").append(irisStats(2000));
             jp.ngt.ngtlib.io.NGTLog.debug(sb.toString());
             StringBuilder bc = new StringBuilder("[renderprofile] block entities per frame (ms total / ms in render() / count):");
             BY_CLASS.entrySet().stream().sorted((p, q) -> Long.compare(q.getValue()[0], p.getValue()[0])).limit(12).forEach(e -> bc.append(String.format(java.util.Locale.ROOT, " %s=%.3f/%.3f/%d",
@@ -178,11 +196,11 @@ public final class RenderProfiler {
         int[] q = QUERIES[s];
         int n = USED[s];
         if (n < 2) return;
-        long first = GL33C.glGetQueryObjecti64(q[0], GL15C.GL_QUERY_RESULT);
-        long last = GL33C.glGetQueryObjecti64(q[n - 1], GL15C.GL_QUERY_RESULT);
+        long first = GpuQueries.result(q[0]);
+        long last = GpuQueries.result(q[n - 1]);
         long sections = 0L;
         for (int i = 1; i + 1 <= n - 2; i += 2) {
-            sections += GL33C.glGetQueryObjecti64(q[i + 1], GL15C.GL_QUERY_RESULT) - GL33C.glGetQueryObjecti64(q[i], GL15C.GL_QUERY_RESULT);
+            sections += GpuQueries.result(q[i + 1]) - GpuQueries.result(q[i]);
         }
         gpuSectionNanos += sections;
         gpuFrameNanos += last - first;

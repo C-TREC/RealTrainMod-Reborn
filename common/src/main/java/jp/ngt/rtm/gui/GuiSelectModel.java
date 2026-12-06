@@ -507,8 +507,8 @@ public class GuiSelectModel extends GuiScreenCustom {
             return; // port (memory, lazy construct option): constructed on first use, skipped when that failed
         }
         // port: some model scripts leave depth writes / face culling off (seen in render diagnostics); restore the GUI's values
-        boolean prevDepthMask = org.lwjgl.opengl.GL11.glGetBoolean(org.lwjgl.opengl.GL11.GL_DEPTH_WRITEMASK);
-        boolean prevCull = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_CULL_FACE);
+        boolean prevDepthMask = tw.com.c_trec.rtmr.render.gpu.GpuState.getBoolean(GL11.GL_DEPTH_WRITEMASK);
+        boolean prevCull = tw.com.c_trec.rtmr.render.gpu.GpuState.isEnabled(GL11.GL_CULL_FACE);
         // port: the preview's legacy GL state (a script's brightness, lightmap, colour, lighting) does not stay in the GUI
         tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.pushAttrib();
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
@@ -521,11 +521,11 @@ public class GuiSelectModel extends GuiScreenCustom {
         GL11.glLoadIdentity();
         tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderHelper.enableStandardItemLighting();
         GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glEnable(org.lwjgl.opengl.GL12.GL_RESCALE_NORMAL);
+        GL11.glEnable(tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12.GL_RESCALE_NORMAL);
 
         applyPreviewTransform(par1);
         par1.renderModelInGui(par2);
-        GL11.glDisable(org.lwjgl.opengl.GL12.GL_RESCALE_NORMAL);
+        GL11.glDisable(tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12.GL_RESCALE_NORMAL);
         GL11.glDisable(GL11.GL_DEPTH_TEST);
         tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderHelper.disableStandardItemLighting();
         GL11.glMatrixMode(GL11.GL_PROJECTION);

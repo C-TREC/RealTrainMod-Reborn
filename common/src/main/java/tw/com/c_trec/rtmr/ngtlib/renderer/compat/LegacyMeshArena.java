@@ -1,6 +1,5 @@
 package tw.com.c_trec.rtmr.ngtlib.renderer.compat;
 
-import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -8,9 +7,9 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.lwjgl.opengl.GL11C;
-import org.lwjgl.opengl.GL15C;
-import org.lwjgl.opengl.GL32C;
+import tw.com.c_trec.rtmr.render.gpu.GpuBuffers;
+import tw.com.c_trec.rtmr.render.gpu.GpuDraw;
+import tw.com.c_trec.rtmr.render.gpu.GpuVertexArrays;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -139,12 +138,7 @@ final class LegacyMeshArena {
         // one the flush draws with)
         if (start < 0 && r.chunk.grow(r.count)) start = r.chunk.alloc(r.count);
         if (start < 0) return -1;
-        GlStateManager._glBindBuffer(org.lwjgl.opengl.GL31C.GL_COPY_READ_BUFFER, r.chunk.vbo);
-        GlStateManager._glBindBuffer(org.lwjgl.opengl.GL31C.GL_COPY_WRITE_BUFFER, r.chunk.vbo);
-        org.lwjgl.opengl.GL31C.glCopyBufferSubData(org.lwjgl.opengl.GL31C.GL_COPY_READ_BUFFER, org.lwjgl.opengl.GL31C.GL_COPY_WRITE_BUFFER,
-                (long) r.first * STRIDE, (long) start * STRIDE, (long) r.count * STRIDE);
-        GlStateManager._glBindBuffer(org.lwjgl.opengl.GL31C.GL_COPY_READ_BUFFER, 0);
-        GlStateManager._glBindBuffer(org.lwjgl.opengl.GL31C.GL_COPY_WRITE_BUFFER, 0);
+        GpuBuffers.copy(r.chunk.vbo, (long) r.first * STRIDE, r.chunk.vbo, (long) start * STRIDE, (long) r.count * STRIDE);
         if (r.aliases == null) {
             r.aliases = new int[4];
             // a view's copies go when its range is closed
@@ -196,17 +190,17 @@ final class LegacyMeshArena {
         }
 
         Chunk() {
-            this(CHUNK_VERTICES, GL15C.GL_STATIC_DRAW);
+            this(CHUNK_VERTICES, GpuBuffers.Usage.STATIC);
         }
 
-        Chunk(int capacity, int usage) {
+        Chunk(int capacity, GpuBuffers.Usage usage) {
             this.capacity = capacity;
-            this.vao = GlStateManager._glGenVertexArrays();
-            this.vbo = GlStateManager._glGenBuffers();
+            this.vao = GpuVertexArrays.create();
+            this.vbo = GpuBuffers.create();
             BufferUploader.invalidate();
-            GlStateManager._glBindVertexArray(this.vao);
-            GlStateManager._glBindBuffer(GL15C.GL_ARRAY_BUFFER, this.vbo);
-            GL15C.glBufferData(GL15C.GL_ARRAY_BUFFER, (long) capacity * STRIDE, usage);
+            GpuVertexArrays.bind(this.vao);
+            GpuBuffers.bindVertex(this.vbo);
+            GpuBuffers.allocateVertex((long) capacity * STRIDE, usage);
             FORMAT.setupBufferState();
             this.free.put(0, capacity);
         }
@@ -261,20 +255,14 @@ final class LegacyMeshArena {
             if (want > MAX_GROWN_VERTICES) want = MAX_GROWN_VERTICES;
             if (want <= this.capacity || want - this.capacity + tail < n) return false;
             int newCap = (int) want;
-            int nvbo = GlStateManager._glGenBuffers();
-            GlStateManager._glBindBuffer(org.lwjgl.opengl.GL31C.GL_COPY_WRITE_BUFFER, nvbo);
-            GL15C.glBufferData(org.lwjgl.opengl.GL31C.GL_COPY_WRITE_BUFFER, (long) newCap * STRIDE, GL15C.GL_STATIC_DRAW);
-            GlStateManager._glBindBuffer(org.lwjgl.opengl.GL31C.GL_COPY_READ_BUFFER, this.vbo);
-            org.lwjgl.opengl.GL31C.glCopyBufferSubData(org.lwjgl.opengl.GL31C.GL_COPY_READ_BUFFER, org.lwjgl.opengl.GL31C.GL_COPY_WRITE_BUFFER,
-                    0L, 0L, (long) this.capacity * STRIDE);
-            GlStateManager._glBindBuffer(org.lwjgl.opengl.GL31C.GL_COPY_READ_BUFFER, 0);
-            GlStateManager._glBindBuffer(org.lwjgl.opengl.GL31C.GL_COPY_WRITE_BUFFER, 0);
+            int nvbo = GpuBuffers.createSized((long) newCap * STRIDE, GpuBuffers.Usage.STATIC);
+            GpuBuffers.copy(this.vbo, 0L, nvbo, 0L, (long) this.capacity * STRIDE);
             // the vertex array's attribute pointers to the new buffer (the element array binding stays)
             BufferUploader.invalidate();
-            GlStateManager._glBindVertexArray(this.vao);
-            GlStateManager._glBindBuffer(GL15C.GL_ARRAY_BUFFER, nvbo);
+            GpuVertexArrays.bind(this.vao);
+            GpuBuffers.bindVertex(nvbo);
             FORMAT.setupBufferState();
-            GlStateManager._glDeleteBuffers(this.vbo);
+            GpuBuffers.delete(this.vbo);
             this.vbo = nvbo;
             int old = this.capacity;
             this.capacity = newCap;
@@ -287,7 +275,7 @@ final class LegacyMeshArena {
             if (currentVao != this.vao) {
                 BufferUploader.invalidate(); // as VertexBuffer#bind
                 vaoBinds++;
-                GlStateManager._glBindVertexArray(this.vao);
+                GpuVertexArrays.bind(this.vao);
             }
         }
     }
@@ -353,8 +341,8 @@ final class LegacyMeshArena {
             CHUNKS.add(chunk);
             start = chunk.alloc(n);
         }
-        GlStateManager._glBindBuffer(GL15C.GL_ARRAY_BUFFER, chunk.vbo);
-        GL15C.glBufferSubData(GL15C.GL_ARRAY_BUFFER, (long) start * STRIDE, data);
+        GpuBuffers.bindVertex(chunk.vbo);
+        GpuBuffers.updateVertex((long) start * STRIDE, data);
         ranges++;
         return new Range(chunk, start, n, indexCount, mode, bounds);
     }
@@ -386,16 +374,16 @@ final class LegacyMeshArena {
         if (data.remaining() != n * STRIDE) return null;
         float[] bounds = GpuMesh.boundsOf(rendered);
         if (stream == null) {
-            stream = new Chunk(STREAM_VERTICES, GL15C.GL_STREAM_DRAW);
+            stream = new Chunk(STREAM_VERTICES, GpuBuffers.Usage.STREAM);
             streamHead = 0;
         }
-        GlStateManager._glBindBuffer(GL15C.GL_ARRAY_BUFFER, stream.vbo);
+        GpuBuffers.bindVertex(stream.vbo);
         if (streamHead + n > STREAM_VERTICES) {
-            GL15C.glBufferData(GL15C.GL_ARRAY_BUFFER, (long) STREAM_VERTICES * STRIDE, GL15C.GL_STREAM_DRAW); // orphan
+            GpuBuffers.allocateVertex((long) STREAM_VERTICES * STRIDE, GpuBuffers.Usage.STREAM); // orphan
             streamHead = 0;
             streamOrphans++;
         }
-        GL15C.glBufferSubData(GL15C.GL_ARRAY_BUFFER, (long) streamHead * STRIDE, data);
+        GpuBuffers.updateVertex((long) streamHead * STRIDE, data);
         rendered.release();
         Range r = new Range(stream, streamHead, n, ds.indexCount(), mode, bounds);
         streamHead += n;
@@ -435,10 +423,10 @@ final class LegacyMeshArena {
                     seq.bind(this.indexCount); // element array binding of this chunk's vertex array
                     this.chunk.quadIndexBound = true;
                 }
-                GL32C.glDrawElementsBaseVertex(this.mode.asGLMode, this.indexCount, seq.type().asGLType, 0L, this.first);
+                GpuDraw.elementsBaseVertex(this.mode, this.indexCount, seq.type(), 0L, this.first);
             } else {
                 // vanilla: glDrawElements(mode, n, type, 0) with identity indices 0..n-1
-                GL11C.glDrawArrays(this.mode.asGLMode, this.first, this.count);
+                GpuDraw.arrays(this.mode, this.first, this.count);
             }
         }
 
@@ -520,6 +508,17 @@ final class LegacyMeshArena {
 
         @Override
         public VertexFormat.Mode bakeMode() {
+            return this.mode;
+        }
+
+        @Override
+        public VertexFormat rawFormat() {
+            return this.chunk != stream && this.live() && (this.mode == VertexFormat.Mode.QUADS || this.mode == VertexFormat.Mode.TRIANGLES
+                    || this.mode == VertexFormat.Mode.TRIANGLE_STRIP || this.mode == VertexFormat.Mode.TRIANGLE_FAN) ? FORMAT : null;
+        }
+
+        @Override
+        public VertexFormat.Mode rawMode() {
             return this.mode;
         }
 

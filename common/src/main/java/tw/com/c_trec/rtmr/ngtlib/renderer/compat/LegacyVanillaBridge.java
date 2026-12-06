@@ -77,7 +77,7 @@ public final class LegacyVanillaBridge {
             LegacyGL.restoreVanillaState();
             jp.ngt.ngtlib.util.NGTUtilClient.bindTexture(TextureAtlas.LOCATION_BLOCKS);
             GL11.glDisable(GL11.GL_BLEND);
-            GL11.glDisable(org.lwjgl.opengl.GL12.GL_RESCALE_NORMAL);
+            GL11.glDisable(GL12.GL_RESCALE_NORMAL);
             GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
         }
     }

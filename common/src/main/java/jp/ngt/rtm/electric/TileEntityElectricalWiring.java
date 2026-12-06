@@ -57,6 +57,8 @@ public abstract class TileEntityElectricalWiring extends TileEntityPlaceable imp
     private static final Map<Level, Set<TileEntityElectricalWiring>> LOADED = Collections.synchronizedMap(new WeakHashMap<>());
 
     protected List<Connection> connections = new ArrayList<>();
+    /** port (perf): records of what the connector and its wires drew (client, tw.com.c_trec.rtmr.render.WiringRenderCache) */
+    public Object wiringRenderCache;
 
     public boolean isActivated;
     private int signal;

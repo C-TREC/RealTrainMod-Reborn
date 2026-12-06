@@ -75,6 +75,7 @@ public class MachinePartsRenderer extends TileEntityPartsRenderer<ModelSetMachin
     }
 
     public int getTick(BlockEntity par1) {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
         return par1 == null ? 0 : ((TileEntityMachineBase) par1).tick;
     }
 
