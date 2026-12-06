@@ -59,9 +59,10 @@ public class GuiButtonSelectModel extends GuiButton {
     @Override
     public void drawButton(Minecraft mc, int posX, int posY, float ptick) {
         if (this.visible && (this.notCheckPos || (this.y >= -20 && this.y < this.parentGui.height + 20))) {
-            // port (memory, lazy construct option): the set is constructed when its button is first drawn; a set
+            // port (memory, lazy construct option): the set is asked for when its button is first drawn (built in the
+            // background, the button stays blank until then, 0.3.6); a set
             // that fails then is skipped (as a set failing at load is not listed)
-            if (!tw.com.c_trec.rtmr.modelpack.LazyConstruct.ensure(this.modelSet)) {
+            if (!tw.com.c_trec.rtmr.modelpack.LazyConstruct.readyOrRequest(this.modelSet)) {
                 return;
             }
             GL11.glPushMatrix();
@@ -108,7 +109,7 @@ public class GuiButtonSelectModel extends GuiButton {
     }
 
     public void renderButtonNormal(Minecraft mc) {
-        if (!tw.com.c_trec.rtmr.modelpack.LazyConstruct.ensure(this.modelSet)) {
+        if (!tw.com.c_trec.rtmr.modelpack.LazyConstruct.readyOrRequest(this.modelSet)) {
             return; // port (memory, lazy construct option)
         }
         LegacyGui.bindTexture(this.modelSet.buttonTexture);

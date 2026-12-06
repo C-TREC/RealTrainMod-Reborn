@@ -539,8 +539,7 @@ public final class LegacyDrawRecorder {
             }
             if (b == null && !r.bakeTried && !r.regionBound && (r.texOpN == 0 || r.texHoist) && ++r.replays >= ReplayBake.MIN_REPLAYS && ReplayBake.mayBake()) {
                 r.bakeTried = true;
-                if (r.rel == null) relative(r);
-                r.baked = b = ReplayBake.bake(r, r.x, r.y, r.z, n, r.mesh, r.flags, r.st, r.tex, r.rel);
+                r.baked = b = ReplayBake.bake(r, n, r.mesh, r.flags, r.st, r.tex);
             }
             if (b != null) {
                 replayBaked(r, b, x, y, z);
@@ -643,13 +642,11 @@ public final class LegacyDrawRecorder {
 
     /** replays drawn from bakes, draws they made (statistics) */
     public static long BAKED_REPLAYS, BAKED_REPLAY_DRAWS;
-    private static final Matrix4d TMP_BASE = new Matrix4d();
-    private static final Matrix4d TMP_C2 = new Matrix4d();
 
     /**
-     * {@link #replay} of a record with a bake (state and stacks checked): per op the state / texture matrix as recorded,
-     * a baked run under the start modelview of now (the start matrix, moved by the block offset when the camera moved),
-     * a recorded draw under its own modelview as {@link #replay} sets it
+     * {@link #replay} of a record with a bake (state and stacks checked): per op the state / texture matrix as recorded
+     * and the modelview {@link #replay} gives its (first) draw - the same matrix bit for bit, so the run's vertices
+     * (unchanged copies) land where the recorded draws do
      */
     private static void replayBaked(Record r, ReplayBake.Baked b, double x, double y, double z) {
         b.lastUsed = ReplayBake.passNanos;
@@ -662,9 +659,6 @@ public final class LegacyDrawRecorder {
             MOVED_REPLAYS++;
         }
         TMP_START.set(top);
-        // baked runs: their vertices are relative to the start of the record they were baked from (offset b.ox ..)
-        TMP_C2.set(top);
-        if (x != b.ox || y != b.oy || z != b.oz) TMP_C2.translate(x - b.ox, y - b.oy, z - b.oz);
         LegacyGL.State live = LegacyGL.state;
         LegacyGL.State applied = null;
         Matrix4f appliedTex = r.texIn;
@@ -682,14 +676,9 @@ public final class LegacyDrawRecorder {
                     texTop.set(t);
                     appliedTex = t;
                 }
-                int i = b.orig[k];
-                if (i < 0) {
-                    double[] bs = b.base;
-                    int o = k * 9;
-                    TMP_BASE.set(bs[o], bs[o + 1], bs[o + 2], 0.0D, bs[o + 3], bs[o + 4], bs[o + 5], 0.0D, bs[o + 6], bs[o + 7], bs[o + 8], 0.0D, 0.0D, 0.0D, 0.0D, 1.0D);
-                    TMP_C2.mul(TMP_BASE, TMP_D);
-                    top.set(TMP_D);
-                } else if (exact) {
+                // a baked run: the modelview of its first draw, whose draws all had that one (ReplayBake#bake)
+                int i = b.first[k];
+                if (exact) {
                     top.set(r.mv, i * 16).assume(r.props[i]);
                 } else {
                     TMP_D.set(r.rel, i * 16);
@@ -748,15 +737,12 @@ public final class LegacyDrawRecorder {
         }
     }
 
-    /** baked runs stay within this of the recorded modelviews relative to the start (blocks; matrix elements) */
-    private static final double BAKE_REL_EPS = 1.0E-4D;
-
     /**
      * {@code r} draws what bake {@code b} was made from: the same meshes, mesh flags, states and texture matrices, and
-     * modelviews relative to the start within {@link #BAKE_REL_EPS} once the block offset is taken out (a rail script
-     * translates by the camera-relative offset it gets first, so its relative modelviews move with the camera; replays
-     * put the offset of now in front: Record#x .., Baked#ox ..). The states before / after the call do not matter (a
-     * replay takes them from its own record).
+     * the draws of each baked run still under one modelview (it is drawn under the one of its first draw in {@code r},
+     * ReplayBake#bake), not split by its own Record#lightSplit. The modelviews themselves may differ from the baked
+     * record's (the camera moved, a rail script translates by the camera-relative offset): the run's vertices are the
+     * recorded ones, not moved. The states before / after the call do not matter (a replay takes them from its own record).
      */
     private static boolean sameBakeInput(ReplayBake.Baked b, Record r) {
         int n = b.srcN;
@@ -766,17 +752,10 @@ public final class LegacyDrawRecorder {
             LegacyGL.State sa = b.srcSt[i], sb = r.st[i];
             if (sa != sb && (r.eyeLive ? !sa.sameExceptEye(sb) : !sa.same(sb))) return false;
         }
-        if (r.rel == null) relative(r);
-        double[] a = b.srcRel, c = r.rel;
-        double dx = r.x - b.ox, dy = r.y - b.oy, dz = r.z - b.oz;
-        for (int i = 0; i < n; ++i) {
-            int o = i * 16;
-            for (int k = 0; k < 12; ++k) {
-                if (Math.abs(a[o + k] - c[o + k]) > BAKE_REL_EPS) return false;
-            }
-            if (Math.abs(a[o + 12] + dx - c[o + 12]) > BAKE_REL_EPS || Math.abs(a[o + 13] + dy - c[o + 13]) > BAKE_REL_EPS
-                    || Math.abs(a[o + 14] + dz - c[o + 14]) > BAKE_REL_EPS || Math.abs(a[o + 15] - c[o + 15]) > BAKE_REL_EPS) {
-                return false;
+        for (int k = 0; k < b.ops; ++k) {
+            int first = b.first[k];
+            for (int j = first + 1, end = b.end[k]; j < end; ++j) {
+                if (j == r.lightSplit || !ReplayBake.sameModelview(r, first, j)) return false;
             }
         }
         return true;

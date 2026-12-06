@@ -17,7 +17,7 @@
   "rtm.config.distantRailScriptBudgetMs.tooltip": "每一幀用來輪流執行遠處軌道腳本的時間（毫秒，distantRailScriptThrottle）；每幀至少執行一個。\n正在轉換的分岐器不受此限制。預設 1.5。",
   "rtm.config.distantRailScriptMaxStaleMs.tooltip": "遠處軌道沿用上次腳本畫面的最長時間（毫秒，distantRailScriptThrottle），超過就重新執行腳本：\n亮度變化等最晚這麼久後才會顯示。預設 1000。",
   "rtm.config.shaderPackViewCulling.tooltip": "使用光影包時：鏡頭視野外的 RTM 模型不在主畫面繪製（反正不會出現在畫面上）。\n影子那一遍仍然全部繪製，所以鏡頭後方模型的影子會保留。\n只有在會大幅移動頂點的光影包出現畫面異常時才需要關閉。客戶端設定，立即生效。",
-  "rtm.config.bakeReplayedDraws.tooltip": "沿用腳本上次畫面的分岐器和停放中的列車：把用相同設定畫的許多小零件一次合併成一個模型，\n大幅減少 GPU 呼叫（使用光影包時效果最明顯）。會多用一些顯示記憶體。\n位置的捨入方式不同，邊緣可能有少數像素不同。客戶端設定，立即生效。",
+  "rtm.config.bakeReplayedDraws.tooltip": "沿用腳本上次畫面的分岐器和停放中的列車：把用相同設定和相同座標變換畫的許多小零件一次合併成一個模型，\n大幅減少 GPU 呼叫（使用光影包時效果最明顯）。會多用一些顯示記憶體。\n位置的捨入方式不同，邊緣可能有少數像素不同。客戶端設定，立即生效。",
   "rtm.config.mergeTransformedListDraws.tooltip": "準備 RTM 模型時，連模型內經過移動、旋轉或鏡像的零件也合併在一起，減少 GPU 呼叫。\n位置的捨入方式不同，邊緣可能有少數像素不同。變更後會重新準備模型。客戶端設定。",
   "rtm.config.groupBlockEntityDrawsByState.tooltip": "搭配 crossBlockEntityBatching：相鄰 RTM 方塊實體的不透明部分依繪製設定分組畫出，減少 GPU 呼叫。\n分組之間的繪製順序會改變，深度完全相同的面可能顯示成另一面。客戶端設定，立即生效。",
   "rtm.config.railListPrewarm.tooltip": "還沒出現在畫面上的軌道，在背景一點一點先做好繪製準備，\n而不是在第一次出現的那一幀一次全部處理（轉身、開啟光影包時）。\n消除大量軌道同時進入視野時的卡頓，外觀不變。客戶端設定，立即生效。",
@@ -41,7 +41,7 @@
   "rtm.config.dismountInPlace.tooltip": "玩家下車（駕駛座或座位）時留在原本坐的位置，由列車地板接住。\n該位置卡在方塊內時改用 1.12 的車旁位置。關閉 = 1.12：一律移到車旁。\n生物與 NPC 一律在車旁下車。伺服器端設定，立即生效。",
   "rtm.config.packLoadMode.tooltip": "追加包的載入位置（立即生效：會重新載入追加包）。\nmods：mods 資料夾內的所有追加包（同 1.12）。\nresourcepacks：只載入 resourcepacks/rtm/ 中已啟用的追加包（config/rtm_modelpacks.json），依其順序；\nmods 內的追加包不載入。RTM 內建內容一律載入。"
   ,"rtm.config.preloadTextures.tooltip": "在載入模型包時先解碼並上傳追加包的所有模型貼圖（載入視窗會等到全部完成才關閉），模型第一次進入畫面時就不會短暫缺少貼圖。\n關閉時貼圖在第一次使用時才於背景載入，載入期間使用它的部分暫時不畫（一瞬間，非常大的貼圖會久一點）。\n每張模型貼圖都會佔用顯示記憶體（最多一半，其餘第一次使用時才載入）。在遊戲中開啟會在背景預先載入。用戶端設定。"
-  ,"rtm.config.lazyModelConstruct.tooltip": "節省記憶體：追加包的模型在第一次需要時（放置、顯示、選擇）才建立，而不是在載入追加包時全部建立。載入較快、記憶體用量較少；第一次使用某個模型時遊戲會停頓一下。下次載入追加包時生效（重新啟動或重新載入追加包）。"
+  ,"rtm.config.lazyModelConstruct.tooltip": "節省記憶體：追加包的模型在第一次需要時（放置、顯示、選擇）才建立，而不是在載入追加包時全部建立。載入較快、記憶體用量較少；模型第一次出現時於背景建立，會晚一點才顯示（遊戲不會停頓）。下次載入追加包時生效（重新啟動或重新載入追加包）。"
   ,"rtm.texpreload.over_budget": "§e[RTM] 預先載入貼圖：模型貼圖需要 %1$s MB 顯示記憶體，超過預先載入上限 %2$s MB；有 %3$s 張貼圖會在第一次使用時才載入。"
   ,"rtm.packmgr.button": "RTM 追加包"
   ,"key.rtm.packmanager": "RTM 追加包管理"
@@ -122,4 +122,12 @@
   ,"rtm.config.maxDownloadKB.tooltip": "圖片和 EBB 螢幕從網址下載時，可接受的最大檔案大小（KB），超過就不顯示。客戶端設定。"
   ,"rtm.config.maxImageSize.tooltip": "圖片和 EBB 螢幕從網址載入的圖片（或 GIF 每一格）最大寬高（像素），超過就不顯示。客戶端設定。"
   ,"rtm.config.autoRestoreSameName.tooltip": "轉換過的舊世界：其他模組的佔位方塊或物品，如果原本的 ID 現在有同名的方塊或物品（且沒有額外資料），就直接還原。config/rtm_legacy_mappings/ 的對照一律套用。伺服器端，立即生效。"
+  ,"rtm.config.notchRepeatInterval.tooltip": "按住 A／D 鍵連續切換主控制器段數時，每隔幾 tick 切換一段（1～20）。數字越小切換越快。預設 1。"
+  ,"rtm.config.enableJointSound.tooltip": "播放 RTM 標準的軌道接縫聲（列車通過鋼軌接縫的聲音）。關閉時只停止這個聲音，追加包自己的音效不受影響。客戶端設定，立即生效。"
+  ,"rtm.config.enableNotchSound.tooltip": "播放 RTM 標準的主控制器切換聲。關閉時只停止這個聲音。客戶端設定，立即生效。"
+  ,"rtm.config.runningSoundRange.tooltip": "列車行駛聲可以聽到的距離（格，1～1024）。預設 16。"
+  ,"rtm.config.crossingSoundRange.tooltip": "平交道警報聲可以聽到的距離（格，1～1024）。預設 64。"
+  ,"rtm.config.hornSoundRange.tooltip": "汽笛聲可以聽到的距離（格，1～1024）。預設 16。"
+  ,"rtm.config.enableCantCamera.tooltip": "搭乘列車時，視角隨軌道超高（傾斜）一起傾斜。客戶端設定，立即生效。"
+  ,"rtm.config.enableSmoothLight.tooltip": "配合 vehicleLightGradient：車體各處的亮度在方塊之間平滑變化，而不是一格一格跳動。使用光影包或關閉 vehicleLightGradient 時不起作用。客戶端設定，立即生效。"
 }

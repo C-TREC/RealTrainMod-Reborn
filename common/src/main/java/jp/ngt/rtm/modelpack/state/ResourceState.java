@@ -41,6 +41,11 @@ public class ResourceState<T extends ResourceSet> {
     private T modelSet;
     /** port (pack manager): ModelPackManager#resolveEpoch when modelSet was looked up */
     private int resolvedEpoch;
+    /**
+     * port (lazy construct option, 0.3.6): modelSet is the dummy handed out while the real set is built in the background
+     * (fixRTM's dummies are not isDummy()): looked up again on every call until the real set is there
+     */
+    private boolean lazyStandIn;
     public int color = 0xFFFFFF;
 
     public ResourceState(ResourceType type, @Nullable Object entity) {
@@ -104,13 +109,47 @@ public class ResourceState<T extends ResourceSet> {
     }
 
     public T getResourceSet() {
+        return this.resolve(false);
+    }
+
+    /**
+     * port (lazy construct option, 0.3.6): {@link #getResourceSet} for callers that keep the set (screens): a set still
+     * waiting to be constructed is constructed now instead of giving the dummy set
+     */
+    public T getResourceSetNow() {
+        return this.resolve(true);
+    }
+
+    /**
+     * port (lazy construct option, 0.3.6): the set for reading its config only (results that are kept, such as the
+     * rail base block list): a set still waiting to be constructed gives its own config, not the dummy's. Without the
+     * option the same as {@link #getResourceSet}.
+     */
+    public T getConfigSet() {
+        T set = this.resolve(false);
+        if (this.lazyStandIn) {
+            ResourceSet waiting = ModelPackManager.INSTANCE.getResourceSetUnconstructed(this.type, this.modelName);
+            if (waiting != null) {
+                return (T) waiting;
+            }
+        }
+        return set;
+    }
+
+    private T resolve(boolean wait) {
         // port (pack manager): after a pack reload or a new server model list (ModelPackManager#resolveEpoch changed) the set is looked up again, so
         // objects follow the new / removed sets; the model name itself is never changed here (a missing set gives
         // the dummy set and the name stays for when the pack comes back). Without a reload the generation never changes.
-        if (this.modelSet == null || this.modelSet.isDummy() || this.resolvedEpoch != ModelPackManager.INSTANCE.resolveEpoch) {
+        if (this.modelSet == null || this.modelSet.isDummy() || this.lazyStandIn || this.resolvedEpoch != ModelPackManager.INSTANCE.resolveEpoch) {
             this.resolvedEpoch = ModelPackManager.INSTANCE.resolveEpoch;
-            this.modelSet = (T) HooksKt.eraseNullForModelSet(ModelPackManager.INSTANCE.getResourceSet(this.type, this.modelName), this.type);
-            if (!this.modelSet.isDummy()) {
+            // port (lazy construct option, 0.3.6): the client main thread does not wait for a set still to be constructed
+            // (dummy meanwhile, looked up again on the next call); the server thread constructs it as before
+            ResourceSet set = wait ? ModelPackManager.INSTANCE.getResourceSet(this.type, this.modelName)
+                    : ModelPackManager.INSTANCE.getResourceSetNoWait(this.type, this.modelName);
+            this.modelSet = (T) HooksKt.eraseNullForModelSet(set, this.type);
+            ResourceSet waiting = ModelPackManager.INSTANCE.getResourceSetUnconstructed(this.type, this.modelName);
+            this.lazyStandIn = waiting != null && waiting != this.modelSet;
+            if (!this.modelSet.isDummy() && !this.lazyStandIn) {
                 this.modelSet.dataFormatter.initDataMap(this.dataMap);
             }
         }

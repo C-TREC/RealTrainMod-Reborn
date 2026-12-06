@@ -61,7 +61,7 @@ public class GuiNPC extends GuiContainer {
         this.buttonList.add(new GuiButtonNPC(100, this.guiLeft + 78 - 10, this.guiTop + 78 - 15, 0));
         this.buttonList.add(new GuiButtonNPC(101, this.guiLeft + 26, this.guiTop + 78 - 15, 1));
 
-        this.index = this.modelList.indexOf(this.npc.getResourceState().getResourceSet());
+        this.index = this.modelList.indexOf(this.npc.getResourceState().getResourceSetNow()); // port (lazy construct, 0.3.6)
         if (this.index == -1) {
             this.index = 0;
         }

@@ -118,7 +118,7 @@ public class GuiVehicleControlPanel extends InventoryEffectRenderer {
         this.train = (EntityTrainBase) par1.vehicle;
         this.vehicle = this.train;
         this.player = par1.player;
-        this.modelset = (ModelSetVehicleBase<VehicleBaseConfig>) par1.vehicle.getResourceState().getResourceSet();
+        this.modelset = (ModelSetVehicleBase<VehicleBaseConfig>) par1.vehicle.getResourceState().getResourceSetNow(); // port (lazy construct, 0.3.6): kept
         this.player.containerMenu = this.inventorySlots;
         this.allowUserInput = true;
     }

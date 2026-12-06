@@ -32,6 +32,9 @@ class DummyModelObject(
     val aabbGlListId by lazy { getGlListId(aabb) }
 
     override fun renderAll(smoothing: Boolean) {
+        // port (lazy construct option, user decision 2026-12-06): the stand-in for a set being built in the background
+        // draws nothing (not the "missing model" box) until the real set is there
+        if (name == tw.com.c_trec.rtmr.modelpack.LazyConstruct.STAND_IN_NAME) return
         GL11.glPushMatrix()
         if (smoothing) {
             GL11.glShadeModel(GL11.GL_SMOOTH)
