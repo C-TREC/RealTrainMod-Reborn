@@ -231,7 +231,7 @@ public final class RenderPerf {
             case "railthrottle" -> tw.com.c_trec.rtmr.render.RailScriptThrottle.enabled = on;
             // port (perf, user decision 2026-12-01): vehicle bodies drawn from records (VehicleRenderCache, -Drtm.perf.trainreplay=false)
             case "trainreplay" -> tw.com.c_trec.rtmr.render.VehicleRenderCache.enabled = on;
-            // port (perf, user decision 2026-12-01): near rail scripts replayed while they draw the same (rtm.cfg Render/nearRailScriptReplay)
+            // port (perf, user decision 2026-12-01): near rail scripts replayed while they draw the same (rtm.cfg Render/replayUnchangedModels, was nearRailScriptReplay)
             case "railnear" -> tw.com.c_trec.rtmr.render.RailScriptThrottle.nearReplay = on;
             default -> throw new IllegalArgumentException("unknown optimization " + name);
         }

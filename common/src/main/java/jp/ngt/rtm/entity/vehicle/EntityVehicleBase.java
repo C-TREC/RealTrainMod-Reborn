@@ -723,6 +723,18 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
                 || this.prevWheelRotationL != this.wheelRotationL;
     }
 
+    /** port (perf, VehicleRenderCache): {@link #isAnimating} without the wheels (an animation of the body itself) */
+    public boolean isBodyAnimating() {
+        return this.prevDoorMoveL != this.doorMoveL || this.prevDoorMoveR != this.doorMoveR || this.prevPantographF != this.pantograph_F
+                || this.prevPantographB != this.pantograph_B || this.prevSeatRotation != this.seatRotation
+                || this.prevRollsignAnimation != this.rollsignAnimation;
+    }
+
+    /** port (perf, VehicleRenderCache): the wheels turned in the last tick */
+    public boolean isWheelTurning() {
+        return this.prevWheelRotationR != this.wheelRotationR || this.prevWheelRotationL != this.wheelRotationL;
+    }
+
     // port (animation smoothing): bean getters of the animation fields - scripts reading entity.doorMoveL & co. get these
     // (Nashorn prefers a getter to a field of the same name): the tick value, or while the level renders on the render
     // thread the value between the last two ticks (whole numbers at rest, as before)
@@ -744,10 +756,12 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
     }
 
     public float getWheelRotationR() {
+        if (this.level().isClientSide) tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.wheelsRead(); // port (perf): see VehicleRenderCache
         return AnimSmoothing.lerpAngle(this.prevWheelRotationR, this.wheelRotationR);
     }
 
     public float getWheelRotationL() {
+        if (this.level().isClientSide) tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.wheelsRead(); // port (perf): see VehicleRenderCache
         return AnimSmoothing.lerpAngle(this.prevWheelRotationL, this.wheelRotationL);
     }
 

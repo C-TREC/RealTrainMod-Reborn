@@ -22,7 +22,7 @@ import jp.ngt.rtm.modelpack.cfg.OrnamentConfig;
 import jp.ngt.rtm.modelpack.modelset.ModelSetOrnament;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.lwjgl.opengl.GL12;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.BlockEntityCulling;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;

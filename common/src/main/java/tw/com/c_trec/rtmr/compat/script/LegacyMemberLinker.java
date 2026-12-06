@@ -45,8 +45,12 @@ public final class LegacyMemberLinker implements GuardingDynamicLinker {
         }
     }
 
-    /** a legacy method looked up on an object, waiting for Nashorn's CALL */
-    public static final class Callable {
+    /**
+     * a legacy method looked up on an object, waiting for Nashorn's CALL. A functional interface object, so that Nashorn
+     * treats it as a function (Bootstrap#isCallable): {@code typeof entity.func_70070_b === "function"} as for the 1.12
+     * method, which pack scripts check before calling it (the call itself is linked by this linker)
+     */
+    public static final class Callable implements java.util.function.Function<Object[], Object> {
         private final Object self;
         private final LegacyMembers.Method method;
         private final LegacyMembers.StaticInvoker staticInvoker;
@@ -59,6 +63,11 @@ public final class LegacyMemberLinker implements GuardingDynamicLinker {
 
         public Object call(Object[] args) {
             return this.method != null ? this.method.invoker().invoke(this.self, args) : this.staticInvoker.invoke(args);
+        }
+
+        @Override
+        public Object apply(Object[] args) {
+            return this.call(args);
         }
     }
 

@@ -86,7 +86,7 @@ public final class ActionParts extends Parts {
         }
         boolean hit = this.equals(renderer.hittedParts.get(renderer.hittedEntity));
         if (renderer.currentPass == RenderPass.LIGHT.id && hit) {
-            int color = Mouse.isButtonDown(1) ? 0xFF8000 : 0xFFFFFF;
+            int color = Mouse.buttonDown(1) ? 0xFF8000 : 0xFFFFFF;
             this.renderOutline(renderer, color);
         }
     }

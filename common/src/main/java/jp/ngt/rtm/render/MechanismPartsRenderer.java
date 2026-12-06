@@ -25,6 +25,7 @@ public class MechanismPartsRenderer extends TileEntityPartsRenderer<ModelSetMech
     }
 
     public float getRotation(TileEntityMechanism entity, Axis axis) {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
         if (entity != null) {
             float f0 = 0.0F;
             if ((entity.getX() % 2 == 0) ^ (entity.getY() % 2 == 0) ^ (entity.getZ() % 2 == 0)) {

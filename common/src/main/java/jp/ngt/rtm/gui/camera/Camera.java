@@ -28,12 +28,15 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.BufferUtils;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
-import org.lwjgl.opengl.GL43;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12;
+import tw.com.c_trec.rtmr.render.gpu.GpuBuffers;
+import tw.com.c_trec.rtmr.render.gpu.GpuDraw;
+import tw.com.c_trec.rtmr.render.gpu.GpuFramebuffers;
+import tw.com.c_trec.rtmr.render.gpu.GpuPrograms;
+import tw.com.c_trec.rtmr.render.gpu.GpuTextures;
+import tw.com.c_trec.rtmr.render.gpu.GpuVertexArrays;
+import com.mojang.blaze3d.vertex.VertexFormat;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -160,16 +163,16 @@ public final class Camera {
         }
         this.glCreated = true;
         for (int i = 0; i < this.gaussianFBO.length; ++i) {
-            this.gaussianFBO[i] = GlStateManager.glGenFramebuffers();
-            this.gaussianTex[i] = GlStateManager._genTexture();
+            this.gaussianFBO[i] = GpuFramebuffers.create();
+            this.gaussianTex[i] = GpuTextures.create();
         }
 
         for (int i = 0; i < 2; ++i) {
-            this.mcScreenTex[i] = GlStateManager._genTexture();
+            this.mcScreenTex[i] = GpuTextures.create();
         }
 
-        this.vao = GL30.glGenVertexArrays();
-        this.vbo = GL15.glGenBuffers();
+        this.vao = GpuVertexArrays.create();
+        this.vbo = GpuBuffers.create();
     }
 
     private void init(int w, int h) {
@@ -179,8 +182,8 @@ public final class Camera {
         for (int i = 0; i < this.gaussianFBO.length; ++i) {
             this.initTexture(this.gaussianTex[i], w, h);
 
-            GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, this.gaussianFBO[i]);
-            GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, this.gaussianTex[i], 0);
+            GpuFramebuffers.bind(this.gaussianFBO[i]);
+            GpuFramebuffers.attachColor(this.gaussianTex[i]);
         }
         Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
 
@@ -200,44 +203,37 @@ public final class Camera {
     }
 
     private static int createProgram(String vsh, String fsh) {
-        int program = GlStateManager.glCreateProgram();
-        int v = compile(GL20.GL_VERTEX_SHADER, vsh);
-        int f = compile(GL20.GL_FRAGMENT_SHADER, fsh);
+        int v = compile(GpuPrograms.VERTEX, vsh);
+        int f = compile(GpuPrograms.FRAGMENT, fsh);
         if (v <= 0 || f <= 0) {
             return -1;
         }
-        GlStateManager.glAttachShader(program, v);
-        GlStateManager.glAttachShader(program, f);
-        GL20.glBindAttribLocation(program, 0, "Position");
-        GL20.glBindAttribLocation(program, 1, "UV0");
-        GlStateManager.glLinkProgram(program);
-        if (GlStateManager.glGetProgrami(program, GL20.GL_LINK_STATUS) == 0) {
-            NGTLog.debug("[Camera] shader link error: " + GlStateManager.glGetProgramInfoLog(program, 32768));
+        try {
+            return GpuPrograms.link(v, f, new String[]{"Position", "UV0"}, false, false);
+        } catch (GpuPrograms.LinkException e) {
+            NGTLog.debug("[Camera] shader link error: " + e.getMessage());
             return -1;
         }
-        return program;
     }
 
     private static int compile(int type, String src) {
-        int shader = GlStateManager.glCreateShader(type);
-        GlStateManager.glShaderSource(shader, java.util.List.of(src));
-        GlStateManager.glCompileShader(shader);
-        if (GlStateManager.glGetShaderi(shader, GL20.GL_COMPILE_STATUS) == 0) {
-            NGTLog.debug("[Camera] shader compile error: " + GlStateManager.glGetShaderInfoLog(shader, 32768));
+        try {
+            return GpuPrograms.compile(type, src);
+        } catch (GpuPrograms.CompileException e) {
+            NGTLog.debug("[Camera] shader compile error: " + e.getMessage());
             return -1;
         }
-        return shader;
     }
 
     private void initTexture(int texture, int w, int h) {
-        GlStateManager._bindTexture(texture);
-        GlStateManager._texImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (IntBuffer) null);
+        GpuTextures.bind(texture);
+        GpuTextures.allocateRgba8(w, h);
         // 1.12 GL_CLAMP (removed in core profiles; with GL_NEAREST it samples the edge texel = CLAMP_TO_EDGE)
-        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, org.lwjgl.opengl.GL12.GL_CLAMP_TO_EDGE);
-        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, org.lwjgl.opengl.GL12.GL_CLAMP_TO_EDGE);
-        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-        GlStateManager._bindTexture(0);
+        GpuTextures.parameter(GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+        GpuTextures.parameter(GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+        GpuTextures.parameter(GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+        GpuTextures.parameter(GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+        GpuTextures.bind(0);
     }
 
     //runGameLoop
@@ -285,8 +281,7 @@ public final class Camera {
         }
         this.mcTexRendered = true;
 
-        GL43.glCopyImageSubData(fb.getColorTextureId(), GL11.GL_TEXTURE_2D, 0, 0, 0, 0,
-                this.mcScreenTex[texId], GL11.GL_TEXTURE_2D, 0, 0, 0, 0, w, h, 1);
+        GpuTextures.copy(fb.getColorTextureId(), this.mcScreenTex[texId], w, h);
 
         // 1.20 render targets have no power-of-two padding
         this.frameBufU = 1.0F;
@@ -302,7 +297,7 @@ public final class Camera {
         }
         this.depthBuffer.clear();
         fb.bindWrite(false);
-        GL11.glReadPixels(0, 0, w, h, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, this.depthBuffer);
+        GpuFramebuffers.readDepth(w, h, this.depthBuffer);
         fb.bindWrite(false);
         this.depthColorBuffer.clear();
         for (int i = 0; i < w * h; ++i) {
@@ -310,13 +305,13 @@ public final class Camera {
             this.depthColorBuffer.put(this.depth2Color(depth));
         }
         this.depthColorBuffer.flip();
-        GlStateManager._bindTexture(this.gaussianTex[2]);
-        GlStateManager._pixelStore(GL11.GL_UNPACK_ROW_LENGTH, 0);
-        GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
-        GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
-        GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, 4);
-        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, w, h, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, this.depthColorBuffer);
-        GlStateManager._bindTexture(0);
+        GpuTextures.bind(this.gaussianTex[2]);
+        GpuTextures.pixelStore(GL11.GL_UNPACK_ROW_LENGTH, 0);
+        GpuTextures.pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
+        GpuTextures.pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+        GpuTextures.pixelStore(GL11.GL_UNPACK_ALIGNMENT, 4);
+        GpuTextures.writeRgba(w, h, this.depthColorBuffer);
+        GpuTextures.bind(0);
 
         if (this.focusMode == 1) {
             int index = (h / 2) * w + (w / 2);
@@ -394,8 +389,8 @@ public final class Camera {
 
         //前回画面を透過して描画
         int alpha = (int) (255.0F * (1.0F - this.sensitivity));
-        RenderSystem.activeTexture(GL13.GL_TEXTURE0);
-        GlStateManager._bindTexture(this.mcScreenTex[0]);
+        RenderSystem.activeTexture(GpuTextures.UNIT0);
+        GpuTextures.bind(this.mcScreenTex[0]);
         this.renderBuffer(alpha);
     }
 
@@ -405,14 +400,14 @@ public final class Camera {
         }
 
         int prog = this.dofShader;
-        GlStateManager._glUseProgram(prog);
-        GL20.glUniform1i(GL20.glGetUniformLocation(prog, "texture0"), 0);
-        GL20.glUniform1i(GL20.glGetUniformLocation(prog, "texture1"), 1);
-        GL20.glUniform1f(GL20.glGetUniformLocation(prog, "width"), guiW);
-        GL20.glUniform1f(GL20.glGetUniformLocation(prog, "height"), guiH);
+        GpuPrograms.use(prog);
+        GpuPrograms.set1i(GpuPrograms.location(prog, "texture0"), 0);
+        GpuPrograms.set1i(GpuPrograms.location(prog, "texture1"), 1);
+        GpuPrograms.set1f(GpuPrograms.location(prog, "width"), guiW);
+        GpuPrograms.set1f(GpuPrograms.location(prog, "height"), guiH);
 
-        RenderSystem.activeTexture(GL13.GL_TEXTURE1);
-        GlStateManager._bindTexture(this.gaussianTex[2]);//深度用テクスチャ(不変なのでここでバインド)
+        RenderSystem.activeTexture(GpuTextures.UNIT0 + 1);
+        GpuTextures.bind(this.gaussianTex[2]);//深度用テクスチャ(不変なのでここでバインド)
 
         for (int frame = DEPTH_SPLIT; frame > 0; --frame)//奥から描画する
         {
@@ -425,20 +420,20 @@ public final class Camera {
             int range = (int) Math.floor(NGTMath.sigmoid(focusDif * 2.0D, 7.0D) * blurStrMax);//深度によってぼかし範囲変える
             this.calcGaussian(range);
 
-            GL20.glUniform1f(GL20.glGetUniformLocation(prog, "threshold"), blurThreshold);
+            GpuPrograms.set1f(GpuPrograms.location(prog, "threshold"), blurThreshold);
             this.gaussianWeightsBuf.rewind();
-            GL20.glUniform1fv(GL20.glGetUniformLocation(prog, "weight"), this.gaussianWeightsBuf);
+            GpuPrograms.set1fv(GpuPrograms.location(prog, "weight"), this.gaussianWeightsBuf);
 
             for (int pass = 0; pass < 2; ++pass) {
-                GL20.glUniform1i(GL20.glGetUniformLocation(prog, "pass"), pass);
-                GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, this.gaussianFBO[pass]);
-                RenderSystem.activeTexture(GL13.GL_TEXTURE0);
+                GpuPrograms.set1i(GpuPrograms.location(prog, "pass"), pass);
+                GpuFramebuffers.bind(this.gaussianFBO[pass]);
+                RenderSystem.activeTexture(GpuTextures.UNIT0);
                 switch (pass) {
                     case 0:
-                        GlStateManager._bindTexture(this.mcScreenTex[1]);//pass1:MC→横ぼかし
+                        GpuTextures.bind(this.mcScreenTex[1]);//pass1:MC→横ぼかし
                         break;
                     case 1:
-                        GlStateManager._bindTexture(this.gaussianTex[0]);//pass2:横→縦ぼかし+合成
+                        GpuTextures.bind(this.gaussianTex[0]);//pass2:横→縦ぼかし+合成
                         break;
                 }
                 this.drawQuad(-1);
@@ -447,12 +442,12 @@ public final class Camera {
 
         mc.getMainRenderTarget().bindWrite(false);//MCのFBOに戻す(ビューポート初期化なし)
 
-        GlStateManager._glUseProgram(0);
-        RenderSystem.activeTexture(GL13.GL_TEXTURE1);
-        GlStateManager._bindTexture(0);
+        GpuPrograms.use(0);
+        RenderSystem.activeTexture(GpuTextures.UNIT0 + 1);
+        GpuTextures.bind(0);
 
-        RenderSystem.activeTexture(GL13.GL_TEXTURE0);
-        GlStateManager._bindTexture(this.gaussianTex[1]);
+        RenderSystem.activeTexture(GpuTextures.UNIT0);
+        GpuTextures.bind(this.gaussianTex[1]);
         this.renderBuffer(0xFF);
     }
 
@@ -501,12 +496,12 @@ public final class Camera {
 
     /** 1.12 renderBuffer: a full-screen textured quad, glColor(1, 1, 1, alpha / 255) */
     private void renderBuffer(int alpha) {
-        GlStateManager._glUseProgram(this.blitShader);
-        GL20.glUniform1i(GL20.glGetUniformLocation(this.blitShader, "texture0"), 0);
+        GpuPrograms.use(this.blitShader);
+        GpuPrograms.set1i(GpuPrograms.location(this.blitShader, "texture0"), 0);
         float a = alpha > 0 ? (float) alpha / 255.0F : 1.0F;
-        GL20.glUniform4f(GL20.glGetUniformLocation(this.blitShader, "color"), 1.0F, 1.0F, 1.0F, a);
+        GpuPrograms.set4f(GpuPrograms.location(this.blitShader, "color"), 1.0F, 1.0F, 1.0F, a);
         this.drawQuad(alpha);
-        GlStateManager._glUseProgram(0);
+        GpuPrograms.use(0);
     }
 
     private void drawQuad(int alpha) {
@@ -522,16 +517,14 @@ public final class Camera {
                 1.0F, -1.0F, u, 0.0F,
                 -1.0F, 1.0F, 0.0F, v,
                 1.0F, 1.0F, u, v};
-        GL30.glBindVertexArray(this.vao);
-        GlStateManager._glBindBuffer(GL15.GL_ARRAY_BUFFER, this.vbo);
-        GL15.glBufferData(GL15.GL_ARRAY_BUFFER, data, GL15.GL_STREAM_DRAW);
-        GL20.glEnableVertexAttribArray(0);
-        GL20.glVertexAttribPointer(0, 2, GL11.GL_FLOAT, false, 16, 0L);
-        GL20.glEnableVertexAttribArray(1);
-        GL20.glVertexAttribPointer(1, 2, GL11.GL_FLOAT, false, 16, 8L);
-        GL11.glDrawArrays(GL11.GL_TRIANGLE_STRIP, 0, 4);
-        GL30.glBindVertexArray(0);
-        GlStateManager._glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
+        GpuVertexArrays.bind(this.vao);
+        GpuBuffers.bindVertex(this.vbo);
+        GpuBuffers.uploadVertex(data, GpuBuffers.Usage.STREAM);
+        GpuVertexArrays.floatAttribute(0, 2, 16, 0L);
+        GpuVertexArrays.floatAttribute(1, 2, 16, 8L);
+        GpuDraw.arrays(VertexFormat.Mode.TRIANGLE_STRIP, 0, 4);
+        GpuVertexArrays.bind(0);
+        GpuBuffers.bindVertex(0);
         BufferUploader.invalidate();
 
         RenderSystem.depthMask(true);
@@ -610,9 +603,9 @@ public final class Camera {
 
     private BufferedImage getDepthBufT(int w, int h) {
         IntBuffer buf = BufferUtils.createIntBuffer(w * h);
-        GlStateManager._bindTexture(this.gaussianTex[2]);
-        GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, buf);
-        GlStateManager._bindTexture(0);
+        GpuTextures.bind(this.gaussianTex[2]);
+        GpuTextures.readRgba(buf);
+        GpuTextures.bind(0);
         BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
         for (int i = 0; i < buf.capacity(); ++i) {
             int color = buf.get(i);

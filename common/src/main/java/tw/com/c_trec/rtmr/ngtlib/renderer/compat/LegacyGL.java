@@ -13,7 +13,14 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL11;
+import tw.com.c_trec.rtmr.render.gpu.GpuBuffers;
+import tw.com.c_trec.rtmr.render.gpu.GpuCaps;
+import tw.com.c_trec.rtmr.render.gpu.GpuDraw;
+import tw.com.c_trec.rtmr.render.gpu.GpuProbes;
+import tw.com.c_trec.rtmr.render.gpu.GpuPrograms;
+import tw.com.c_trec.rtmr.render.gpu.GpuState;
+import tw.com.c_trec.rtmr.render.gpu.GpuTextures;
+import tw.com.c_trec.rtmr.render.gpu.GpuVertexArrays;
 
 import java.nio.FloatBuffer;
 import java.util.ArrayDeque;
@@ -124,6 +131,7 @@ public final class LegacyGL {
      * draws may stay pending past its end and take in those of the next sections ({@link RenderPerf#crossbatch})
      */
     public static void begin(Matrix4f pose, boolean crossBatch) {
+        RegionBake.applyPendingOut(); // port (perf, T4): the state the covered calls before this one left
         if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.fail(LegacyDrawRecorder.F_SECTION); // nested section
         // pending draws carried over from the previous block entity section stay pending (see Batch)
         if (!(crossBatch && beginDepth == 0 && Batch.carried && canCarry())) flushBatch(3);
@@ -145,7 +153,7 @@ public final class LegacyGL {
         NORMAL_FIX.push(NO_NORMAL_FIX);
         if (beginDepth == 1) {
             LegacyMeshArena.currentVao = -1; // unknown: other renderers bind vertex arrays with raw GL calls
-            depthClamp = RenderPerf.cull && GL11.glIsEnabled(0x864F /* GL_DEPTH_CLAMP */);
+            depthClamp = RenderPerf.cull && GpuState.isEnabled(0x864F /* GL_DEPTH_CLAMP */);
             // 1.12: vanilla (RenderHelper.enableStandardItemLighting) turned GL_LIGHT0/1 on before the entity / tile
             // entity passes, and the custom point lights are always switched off again by their callers
             state.light0 = true;
@@ -223,6 +231,15 @@ public final class LegacyGL {
                 && recording == null && !selectMode && IrisCompat.lastApplied() == irisApplied;
     }
 
+    /**
+     * port (fix, retained renderer): a block entity section in which a region was baked (vertex buffers read back and
+     * uploaded) does not carry the Iris program on: later block entities drew with stale state (stress bench 2026-12-05,
+     * sign boards too bright at night under Complementary with regions on); the next draw applies its program in full
+     */
+    public static void endIrisCarryHere() {
+        irisInSection = false;
+    }
+
     private static void endIrisCarry() {
         irisCarry = false;
         irisInSection = false;
@@ -235,6 +252,11 @@ public final class LegacyGL {
     private static boolean crossSection;
     /** inside the level's block entity pass (LevelRendererBlockEntityPassMixin), Iris shader pack in use then */
     private static boolean blockEntityPass, blockEntityPassIris;
+
+    /** a shader pack was in use at the start of the last entity / block entity pass (ReplayBake: its memory limit) */
+    static boolean shaderPackPasses() {
+        return blockEntityPassIris || entityPassIris;
+    }
     /** draws added to the pending batch by a section that had not applied the shader itself (statistics) */
     public static long CROSS_DRAWS;
 
@@ -296,6 +318,7 @@ public final class LegacyGL {
         MESH_FORMAT_CHANGES++;
         flushBatch();
         ReplayBake.freeAll();
+        RegionBake.freeAll();
         // NGT display lists (models, rails, script lists): marked for recompilation as on a resource reload
         jp.ngt.ngtlib.renderer.GLHelper.initGLList();
         ModelListCache.clear();
@@ -321,8 +344,12 @@ public final class LegacyGL {
         flushBatch(6);
     }
 
+    /** level block entity passes begun (a level rendered twice in a frame begins two) */
+    public static long blockEntityPasses;
+
     /** LevelRenderer#renderLevel: the block entity loop starts (profiler "blockentities") */
     public static void beginBlockEntityPass() {
+        blockEntityPasses++;
         checkMeshFormat();
         if (irisCarry) endIrisCarry();
         flushBatch(6);
@@ -487,6 +514,15 @@ public final class LegacyGL {
         boolean blend;
         int blendSrc = GL11.GL_SRC_ALPHA, blendDst = GL11.GL_ONE_MINUS_SRC_ALPHA;
         boolean cull = true;
+        /** port (perf): glCullFace (GL_BACK / GL_FRONT / GL_FRONT_AND_BACK), applied with the draws like the other state */
+        int cullFace = GL11.GL_BACK;
+        /**
+         * port (perf): glLineWidth. The legacy draws do not use it (core profile); kept for glGetFloat(GL_LINE_WIDTH) and
+         * RenderSystem#lineWidth (put back by a replay)
+         */
+        float lineWidth = 1.0F;
+        /** port (perf): core capabilities kept in the state (bits of {@link #stateCapBit}) */
+        int caps;
         boolean alphaTest = true;
         float alphaRef = 0.1F;
         int alphaFunc = 0; // shader code, see alphaFuncCode
@@ -536,6 +572,8 @@ public final class LegacyGL {
             State s = this;
             float r = o.r, g = o.g, b = o.b, a = o.a;
             boolean texture2D = o.texture2D, lighting = o.lighting, fog = o.fog, blend = o.blend, cull = o.cull, alphaTest = o.alphaTest;
+            int cullFace = o.cullFace, caps = o.caps;
+            float lineWidth = o.lineWidth;
             int blendSrc = o.blendSrc, blendDst = o.blendDst, alphaFunc = o.alphaFunc, alphaFuncGL = o.alphaFuncGL;
             float alphaRef = o.alphaRef, alphaRefGL = o.alphaRefGL;
             boolean depthTest = o.depthTest, depthMask = o.depthMask, polygonOffset = o.polygonOffset;
@@ -554,6 +592,7 @@ public final class LegacyGL {
             s.r = r; s.g = g; s.b = b; s.a = a;
             s.texture2D = texture2D; s.lighting = lighting; s.fog = fog;
             s.blend = blend; s.blendSrc = blendSrc; s.blendDst = blendDst;
+            s.cullFace = cullFace; s.lineWidth = lineWidth; s.caps = caps;
             s.cull = cull; s.alphaTest = alphaTest; s.alphaRef = alphaRef; s.alphaFunc = alphaFunc;
             s.alphaFuncGL = alphaFuncGL; s.alphaRefGL = alphaRefGL;
             s.depthTest = depthTest; s.depthMask = depthMask; s.depthFunc = depthFunc;
@@ -576,37 +615,91 @@ public final class LegacyGL {
         }
 
         /**
-         * port (perf, vehicle render replay): the camera-dependent fields - lightmap texgen planes and point light
-         * positions, stored in eye space - equal to {@code o}'s
+         * port (perf, vehicle render replay): the fields a vehicle call gets from its renderer and does not change itself -
+         * the camera-dependent lightmap texgen planes and point light positions (stored in eye space), and the light
+         * gradient table (the light sampled along the vehicle where it is now; lightmapTexGenTable fails a capture) - equal
+         * to {@code o}'s
          */
         boolean eyeSame(State o) {
-            return lightGenS.equals(o.lightGenS) && lightGenT.equals(o.lightGenT) && java.util.Arrays.equals(pointPos, o.pointPos);
+            return lightGenS.equals(o.lightGenS) && lightGenT.equals(o.lightGenT) && java.util.Arrays.equals(pointPos, o.pointPos)
+                    && lightTableCount == o.lightTableCount && java.util.Arrays.equals(lightTableU, o.lightTableU)
+                    && java.util.Arrays.equals(lightTableV, o.lightTableV);
         }
+
+        private static final float[] KEEP_POINT = new float[12], KEEP_TU = new float[LIGHT_TABLE_MAX], KEEP_TV = new float[LIGHT_TABLE_MAX];
 
         /** {@link #set} keeping this state's camera-dependent fields (see {@link #eyeSame}) */
         void setExceptEye(State o) {
             float sx = lightGenS.x, sy = lightGenS.y, sz = lightGenS.z, sw = lightGenS.w;
             float tx = lightGenT.x, ty = lightGenT.y, tz = lightGenT.z, tw = lightGenT.w;
-            float[] pp = pointPos.clone();
+            float[] pp = KEEP_POINT, tu = KEEP_TU, tv = KEEP_TV; // (render thread)
+            System.arraycopy(pointPos, 0, pp, 0, 12);
+            System.arraycopy(lightTableU, 0, tu, 0, LIGHT_TABLE_MAX);
+            System.arraycopy(lightTableV, 0, tv, 0, LIGHT_TABLE_MAX);
+            int tc = lightTableCount;
             this.set(o);
             lightGenS.set(sx, sy, sz, sw);
             lightGenT.set(tx, ty, tz, tw);
             System.arraycopy(pp, 0, pointPos, 0, 12);
+            System.arraycopy(tu, 0, lightTableU, 0, LIGHT_TABLE_MAX);
+            System.arraycopy(tv, 0, lightTableV, 0, LIGHT_TABLE_MAX);
+            lightTableCount = tc;
+        }
+
+        /**
+         * {@link #setExceptEye}, also keeping this state's lightmap coordinates ({@code light}) / current normal
+         * ({@code normal}): the fields a vehicle record leaves live (LegacyDrawRecorder.Record#lightSplit, #normalLive)
+         */
+        void setLive(State o, boolean light, boolean normal) {
+            int u = this.lightU, v = this.lightV;
+            float x = this.nx, y = this.ny, z = this.nz;
+            this.setExceptEye(o);
+            if (light) {
+                this.lightU = u;
+                this.lightV = v;
+            }
+            if (normal) {
+                this.nx = x;
+                this.ny = y;
+                this.nz = z;
+            }
+        }
+
+        /** {@link #sameExceptEye} but for the lightmap coordinates ({@code light}) / current normal ({@code normal}) */
+        boolean sameLive(State o, boolean light, boolean normal) {
+            int u = this.lightU, v = this.lightV;
+            float x = this.nx, y = this.ny, z = this.nz;
+            if (light) {
+                this.lightU = o.lightU;
+                this.lightV = o.lightV;
+            }
+            if (normal) {
+                this.nx = o.nx;
+                this.ny = o.ny;
+                this.nz = o.nz;
+            }
+            try {
+                return this.sameExceptEye(o);
+            } finally {
+                this.lightU = u;
+                this.lightV = v;
+                this.nx = x;
+                this.ny = y;
+                this.nz = z;
+            }
         }
 
         /** {@link #same} except the camera-dependent fields (see {@link #eyeSame}) */
         boolean sameExceptEye(State o) {
             return fe(r, o.r) && fe(g, o.g) && fe(b, o.b) && fe(a, o.a)
                     && texture2D == o.texture2D && lighting == o.lighting && fog == o.fog && blend == o.blend && blendSrc == o.blendSrc
-                    && blendDst == o.blendDst && cull == o.cull && alphaTest == o.alphaTest && fe(alphaRef, o.alphaRef)
+                    && blendDst == o.blendDst && cull == o.cull && cullFace == o.cullFace && fe(lineWidth, o.lineWidth) && caps == o.caps && alphaTest == o.alphaTest && fe(alphaRef, o.alphaRef)
                     && alphaFunc == o.alphaFunc && alphaFuncGL == o.alphaFuncGL && fe(alphaRefGL, o.alphaRefGL)
                     && depthTest == o.depthTest && depthMask == o.depthMask && depthFunc == o.depthFunc
                     && polygonOffset == o.polygonOffset && fe(offsetFactor, o.offsetFactor) && fe(offsetUnits, o.offsetUnits)
                     && colorR == o.colorR && colorG == o.colorG && colorB == o.colorB && colorA == o.colorA
                     && lightU == o.lightU && lightV == o.lightV && lightmapTex == o.lightmapTex && texture == o.texture
-                    && lightGen == o.lightGen
-                    && lightTableCount == o.lightTableCount && java.util.Arrays.equals(lightTableU, o.lightTableU)
-                    && java.util.Arrays.equals(lightTableV, o.lightTableV) && light0 == o.light0 && light1 == o.light1
+                    && lightGen == o.lightGen && light0 == o.light0 && light1 == o.light1
                     && pointLights == o.pointLights
                     && java.util.Arrays.equals(pointSpec, o.pointSpec) && fe(nx, o.nx) && fe(ny, o.ny) && fe(nz, o.nz);
         }
@@ -660,11 +753,13 @@ public final class LegacyGL {
 
     /** the GL current normal, for glGetFloat(GL_CURRENT_NORMAL) */
     public static float[] getNormal() {
+        LegacyDrawRecorder.normalRead(); // port (perf): see LegacyDrawRecorder.Record#normalLive
         return new float[]{state.nx, state.ny, state.nz};
     }
 
     /** a drawn mesh with per-vertex normals leaves its last normal current (as 1.12 GL did after a normal-array draw) */
     private static void currentNormal(float x, float y, float z) {
+        LegacyDrawRecorder.normalSet(); // port (perf): see LegacyDrawRecorder.Record#normalLive
         state.nx = x;
         state.ny = y;
         state.nz = z;
@@ -719,8 +814,43 @@ public final class LegacyGL {
             case GL11.GL_LIGHT0 -> state.light0;
             case GL11.GL_LIGHT1 -> state.light1;
             case GL11.GL_LIGHT4, GL11.GL_LIGHT5, GL11.GL_LIGHT6, GL11.GL_LIGHT7 -> (state.pointLights & (1 << (cap - GL11.GL_LIGHT4))) != 0;
-            default -> isCoreCapability(cap) ? GL11.glIsEnabled(cap) : OTHER_CAPS.contains(cap);
+            default -> stateCapBit(cap) != 0 ? (state.caps & stateCapBit(cap)) != 0
+                    : isCoreCapability(cap) ? GpuState.isEnabled(cap) : OTHER_CAPS.contains(cap);
         };
+    }
+
+    /**
+     * port (perf, retained renderer P0): core capabilities packs switch around their parts that the legacy state keeps
+     * (State#caps, bit of each), applied with the draws like blend or cull: LINE_SMOOTH, POLYGON_SMOOTH,
+     * POLYGON_OFFSET_LINE / POINT, COLOR_LOGIC_OP, SAMPLE_ALPHA_TO_COVERAGE. 0 = not one of them.
+     */
+    static int stateCapBit(int cap) {
+        return switch (cap) {
+            case 0x0B20 /* LINE_SMOOTH */ -> 1;
+            case 0x0B41 /* POLYGON_SMOOTH */ -> 2;
+            case 0x2A02 /* POLYGON_OFFSET_LINE */ -> 4;
+            case 0x2A01 /* POLYGON_OFFSET_POINT */ -> 8;
+            case 0x0BF2 /* COLOR_LOGIC_OP */ -> 16;
+            case 0x809E /* SAMPLE_ALPHA_TO_COVERAGE */ -> 32;
+            default -> 0;
+        };
+    }
+
+    private static final int[] STATE_CAPS = {0x0B20, 0x0B41, 0x2A02, 0x2A01, 0x0BF2, 0x809E};
+    /** State#caps as GL has them (LegacyGL turned them on / off; vanilla never uses them: all off) */
+    private static int glCaps;
+
+    /** GL to the capabilities of {@code caps} (State#caps) */
+    static void applyCaps(int caps) {
+        int d = caps ^ glCaps;
+        if (d == 0) return;
+        glCaps = caps;
+        for (int i = 0; i < STATE_CAPS.length; ++i) {
+            if ((d & (1 << i)) != 0) {
+                if ((caps & (1 << i)) != 0) GpuState.enable(STATE_CAPS[i]);
+                else GpuState.disable(STATE_CAPS[i]);
+            }
+        }
     }
 
     /**
@@ -730,12 +860,16 @@ public final class LegacyGL {
      * so it is only remembered for {@link #isEnabled} and no GL call is made.
      */
     public static void setOtherCapability(int cap, boolean on) {
-        onExternalGl();
-        if (isCoreCapability(cap)) {
+        int bit = stateCapBit(cap);
+        if (bit != 0) {
+            if (on) state.caps |= bit;
+            else state.caps &= ~bit;
+        } else if (isCoreCapability(cap)) {
+            onExternalGl("glEnable/glDisable 0x" + Integer.toHexString(cap));
             if (on) {
-                GL11.glEnable(cap);
+                GpuState.enable(cap);
             } else {
-                GL11.glDisable(cap);
+                GpuState.disable(cap);
             }
         } else if (on) {
             OTHER_CAPS.add(cap);
@@ -822,16 +956,56 @@ public final class LegacyGL {
 
     /** glTexParameteri on the texture the legacy state has bound (1.12: the texture bound to GL_TEXTURE_2D) */
     public static void texParameter(int target, int pname, int param) {
-        if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.fail(LegacyDrawRecorder.F_GL);
         if (recording != null && rec(Rec.i(ListCompiler.TEXPARAM, target, pname, param))) return;
         int tex = state.texture >= 0 ? state.texture : RenderSystem.getShaderTexture(0);
         if (tex == placeholderTexture && tex >= 0 && target == GL11.GL_TEXTURE_2D) {
             // port (async pack textures): applied to the pack texture once it is loaded, not to the shared placeholder
+            if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.failGl("glTexParameteri (texture loading)");
             if (placeholderTexParameter != null) placeholderTexParameter.accept(pname, param);
             return;
         }
-        GlStateManager._bindTexture(tex);
-        GlStateManager._texParameter(target, pname, param);
+        if (target == GL11.GL_TEXTURE_2D && tex > 0 && TexParams.direct()) {
+            // port (perf): set without binding (direct state access), skipped when the texture has it already: part of a
+            // record (replayed in its place), no flush / Iris program change unless the value changes
+            if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.onTexParam(tex, pname, param);
+            TexParams.apply(tex, pname, param);
+            return;
+        }
+        if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.failGl("glTexParameteri");
+        GpuTextures.bind(tex);
+        GpuTextures.parameterOn(target, pname, param);
+    }
+
+    /** GL's face culling mode as LegacyGL last set it (vanilla never changes it: GL_BACK) */
+    private static int glCullFace = GL11.GL_BACK;
+
+    /** glCullFace of a draw (raw GL: no GlStateManager call, the pending batch is not flushed for it) */
+    static void cullFace(int mode) {
+        if (mode != glCullFace) {
+            glCullFace = mode;
+            GpuState.cullFace(mode);
+        }
+    }
+
+    /** glCullFace (1.12): part of the legacy state, applied with the draws */
+    public static void setCullFace(int mode) {
+        state.cullFace = mode;
+    }
+
+    /** glLineWidth (1.12): kept in the legacy state; the vanilla line width (RenderSystem) follows it as before */
+    public static void setLineWidth(float width) {
+        state.lineWidth = width;
+        RenderSystem.lineWidth(width);
+    }
+
+    /** glGetFloat(GL_LINE_WIDTH) of the legacy state */
+    public static float lineWidthGL() {
+        return state.lineWidth;
+    }
+
+    /** glGetInteger(GL_CULL_FACE_MODE) of the legacy state */
+    public static int cullFaceGL() {
+        return state.cullFace;
     }
 
     public static void blendFunc(int src, int dst) {
@@ -907,6 +1081,7 @@ public final class LegacyGL {
 
     private static void lightmapState(float u, float v) {
         if (recording != null && rec(Rec.f(ListCompiler.LIGHTMAP_STATE, u, v))) return;
+        LegacyDrawRecorder.lightSet(); // port (perf): see LegacyDrawRecorder.Record#lightSplit
         state.lightU = (int) u;
         state.lightV = (int) v;
     }
@@ -1000,6 +1175,11 @@ public final class LegacyGL {
         state.lightTableCount = 0; // plane mode
     }
 
+    /** the lightmap texgen is on (a vehicle light gradient, see RenderVehicleBase) */
+    public static boolean lightmapTexGenOn() {
+        return state.lightGen;
+    }
+
     /** test hook: the lightmap texture unit is on (setLightmapEnabled) */
     public static boolean lightmapEnabled() {
         return state.lightmapTex;
@@ -1046,6 +1226,7 @@ public final class LegacyGL {
     public static void pushAttrib() {
         if (recording != null && rec(Rec.of(ListCompiler.PUSH_ATTRIB))) return;
         ATTRIB_STACK.push(state.copy());
+        LegacyDrawRecorder.attribPushed(); // port (perf): see LegacyDrawRecorder.Record#normalLive
     }
 
     public static void popAttrib() {
@@ -1053,6 +1234,7 @@ public final class LegacyGL {
         if (!ATTRIB_STACK.isEmpty()) {
             State keepTex = state;
             state = ATTRIB_STACK.pop();
+            LegacyDrawRecorder.attribPopped(); // port (perf): see LegacyDrawRecorder.Record#lightSplit
             state.texture = keepTex.texture; // texture binding is not part of GL_ENABLE/CURRENT/LIGHTING bits
         }
     }
@@ -1582,6 +1764,7 @@ public final class LegacyGL {
         }
 
         public Mesh vertex(double x, double y, double z) {
+            if (!this.hasNormal) LegacyDrawRecorder.normalRead(); // port (perf): takes the current normal, see LegacyDrawRecorder.Record#normalLive
             if (this.selVerts != null) {
                 if (this.count * 3 + 3 > this.selVerts.length) {
                     this.selVerts = java.util.Arrays.copyOf(this.selVerts, this.selVerts.length * 2);
@@ -1782,6 +1965,13 @@ public final class LegacyGL {
                 return null;
             }
             float[] bounds = GpuMesh.boundsOf(rendered);
+            // port (perf, retained renderer P0): cached immediate geometry keeps its vertices on the CPU for the bakes
+            java.nio.ByteBuffer cpu = null;
+            if (keepCpuCopy) {
+                java.nio.ByteBuffer v = rendered.vertexBuffer();
+                cpu = java.nio.ByteBuffer.allocateDirect(v.remaining()).order(java.nio.ByteOrder.nativeOrder());
+                cpu.put(v.duplicate()).flip();
+            }
             // port (perf): in the shared arena where it fits (one vertex array, batchable), else its own vertex buffer
             GpuMesh gm = RenderPerf.arena ? LegacyMeshArena.upload(rendered, true) : null;
             if (gm == null) {
@@ -1792,6 +1982,7 @@ public final class LegacyGL {
                 VertexBuffer.unbind();
                 gm = new GpuMesh.Vb(vb, bounds, vds);
             }
+            if (cpu != null) GpuMesh.keepVertices(gm, cpu);
             return new StaticMesh(gm, (this.hasColor ? 8 : 0) | (this.hasLight ? 2 : 0),
                     this.hasNormal ? new float[]{this.nx, this.ny, this.nz} : null);
         }
@@ -1889,6 +2080,9 @@ public final class LegacyGL {
      * before reuses the mesh built for it (RawMeshCache, RenderPerf.iriscache): the same LegacyGL.draw with the same
      * mesh flags, the current normal set from the mesh afterwards, as end() does
      */
+    /** Mesh#endStatic keeps a CPU copy of the vertices (GpuMesh#keepVertices) */
+    private static boolean keepCpuCopy;
+
     public static void drawRaw(int glMode, int[] raw, int vertexCount, boolean hasTexture, boolean hasColor,
                                boolean hasNormals, boolean hasBrightness) {
         // port (perf, vehicle render replay): a vehicle body call being recorded draws its immediate geometry as cached
@@ -1898,6 +2092,7 @@ public final class LegacyGL {
             int attr = (hasTexture ? 1 : 0) | (hasColor ? 2 : 0) | (hasNormals ? 4 : 0) | (hasBrightness ? 8 : 0);
             // a mesh without normals of its own starts from the current normal (Mesh constructor)
             float nx = hasNormals ? 0.0F : state.nx, ny = hasNormals ? 0.0F : state.ny, nz = hasNormals ? 0.0F : state.nz;
+            if (!hasNormals) LegacyDrawRecorder.normalRead(); // port (perf): see LegacyDrawRecorder.Record#normalLive
             long now = System.nanoTime();
             Object c = RawMeshCache.lookup(glMode, raw, vertexCount, attr, nx, ny, nz, now);
             // capture: build the static mesh at the first sight already (the second lookup returns the new entry)
@@ -1909,7 +2104,13 @@ public final class LegacyGL {
             }
             Mesh mesh = meshFromRaw(glMode, raw, vertexCount, hasTexture, hasColor, hasNormals, hasBrightness, c == null);
             if (c != null) {
-                StaticMesh built = mesh.endStatic();
+                keepCpuCopy = true;
+                StaticMesh built;
+                try {
+                    built = mesh.endStatic();
+                } finally {
+                    keepCpuCopy = false;
+                }
                 if (built != null) {
                     RawMeshCache.store(c, built);
                     built.draw();
@@ -2082,7 +2283,10 @@ public final class LegacyGL {
     }
 
     static void draw(GpuMesh vb, int meshFlags) {
-        if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.onDraw(vb, meshFlags); // port (perf): a script being recorded
+        if (LegacyDrawRecorder.cap != null) {
+            LegacyDrawRecorder.onDraw(vb, meshFlags); // port (perf): a script being recorded
+            if (LegacyDrawRecorder.dry) return; // recorded only: a region draws it (RetainedCache, pass 1 overlays)
+        }
         // the pending batched draws first when this draw applies another fixed-function state (or does not draw)
         if (Batch.count != 0 && (selectMode || shader == null || (!Batch.accepts(state) && !Batch.grouping(state)))) Batch.flush(0);
         ownGl++;
@@ -2124,9 +2328,11 @@ public final class LegacyGL {
         RenderSystem.depthMask(s.depthMask);
         if (s.cull) {
             RenderSystem.enableCull();
+            cullFace(s.cullFace);
         } else {
             RenderSystem.disableCull();
         }
+        applyCaps(s.caps);
         if (s.polygonOffset) {
             RenderSystem.enablePolygonOffset();
             RenderSystem.polygonOffset(s.offsetFactor, s.offsetUnits);
@@ -2293,6 +2499,15 @@ public final class LegacyGL {
     private static com.mojang.blaze3d.shaders.Uniform irisUInv, irisUNrm;
     /** values the applied Iris program holds (valid while irisApplied / irisInSection) */
     private static final Matrix4f IRIS_LAST_PROJ = new Matrix4f(), IRIS_LAST_TEXMAT = new Matrix4f();
+    /**
+     * port (perf, T3): the modelview the applied program got last (ModelViewMat and, derived from it, ModelViewMatInverse
+     * / NormalMat), valid for {@link #irisMvShader}: consecutive draws with the same matrix (parts of a model drawn without
+     * a transform between them) upload and invert nothing
+     */
+    private static final Matrix4f IRIS_LAST_MV = new Matrix4f();
+    private static ShaderInstance irisMvShader;
+    /** fast path draws whose modelview uniforms were already right (statistics) */
+    public static long IRIS_MV_SKIPS;
     private static final float[] IRIS_LAST_COLOR = new float[4];
     private static int irisLastTex0 = -1, irisTexEpoch;
     /** the pipeline's normal / specular texture when the program was last applied in full (IrisPbr#currentPbr) */
@@ -2321,6 +2536,7 @@ public final class LegacyGL {
     /** ExtendedShader#clear (framebuffer, blend override, Iris uniform / sampler tracking) once a section ends */
     static void clearIris() {
         irisCarry = false;
+        irisMvShader = null;
         if (irisApplied != null) {
             if (IrisCompat.lastApplied() == irisApplied) irisApplied.clear();
             irisApplied = null;
@@ -2328,10 +2544,13 @@ public final class LegacyGL {
     }
 
     private static void drawIris(GpuMesh vb, int meshFlags, State s, ShaderInstance sh) {
+        // port (perf, T1): per-draw time split, RenderProfiler.IRIS
+        long prof0 = RenderProfiler.ON ? System.nanoTime() : 0L, prof1 = 0L, prof2 = 0L;
         IRIS_DRAWS++;
         if (irisCarry) {
             irisCarry = false; // the carried program is in use by this section now (its own end decides again)
             IRIS_CARRIED++;
+            if (RenderProfiler.ON) RenderProfiler.IRIS[6]++;
         }
         fastShader = null;
         int prevTex0 = -1;
@@ -2345,9 +2564,9 @@ public final class LegacyGL {
         boolean constLight = (meshFlags & 2) == 0;
         if (constLight) {
             // NEW_ENTITY element 4 = UV2 (VertexFormat#setupBufferState enables attribute i for element i)
-            org.lwjgl.opengl.GL20.glDisableVertexAttribArray(4);
+            GpuVertexArrays.disableAttribute(4);
             int u = s.lightmapTex ? s.lightU : 240, v = s.lightmapTex ? s.lightV : 240;
-            org.lwjgl.opengl.GL30.glVertexAttribI2i(4, u, v);
+            GpuVertexArrays.constantInt2(4, u, v);
         }
         // VertexBuffer#_drawWithShader, with the legacy alpha test as the program's (GREATER) alpha reference
         if (sh.MODEL_VIEW_MATRIX != null) sh.MODEL_VIEW_MATRIX.set(TMP_MV);
@@ -2366,7 +2585,12 @@ public final class LegacyGL {
             // program, framebuffer, Iris uniforms / samplers / images still set by the last full apply() of this section:
             // only the per-draw values (ExtendedShader#apply derives ModelViewMatInverse / NormalMat from ModelViewMat)
             IRIS_FAST_DRAWS++;
-            if (sh.MODEL_VIEW_MATRIX != null) {
+            if (RenderProfiler.ON) prof1 = System.nanoTime();
+            if (sh.MODEL_VIEW_MATRIX != null && irisMvShader == sh && TMP_MV.equals(IRIS_LAST_MV)) {
+                IRIS_MV_SKIPS++; // the program holds this modelview and its inverse / normal matrix already
+            } else if (sh.MODEL_VIEW_MATRIX != null) {
+                IRIS_LAST_MV.set(TMP_MV);
+                irisMvShader = sh;
                 sh.MODEL_VIEW_MATRIX.upload();
                 if (irisUShader != sh) {
                     irisUInv = sh.getUniform("ModelViewMatInverse");
@@ -2410,7 +2634,13 @@ public final class LegacyGL {
                 irisLastTex0 = tex0;
                 irisTexEpoch = texEpoch;
             }
+            if (RenderProfiler.ON) {
+                prof2 = System.nanoTime();
+                RenderProfiler.IRIS[1] += prof2 - prof1;
+                RenderProfiler.IRIS[4]++;
+            }
         } else {
+            if (RenderProfiler.ON) prof1 = System.nanoTime();
             if (sh.FOG_START != null) sh.FOG_START.set(RenderSystem.getShaderFogStart());
             if (sh.FOG_END != null) sh.FOG_END.set(RenderSystem.getShaderFogEnd());
             if (sh.FOG_COLOR != null) sh.FOG_COLOR.set(RenderSystem.getShaderFogColor());
@@ -2426,6 +2656,8 @@ public final class LegacyGL {
             irisApplied = sh;
             irisAppliedRef = ref;
             irisInSection = true;
+            IRIS_LAST_MV.set(TMP_MV); // (apply uploaded it with the inverse / normal matrix derived from it)
+            irisMvShader = sh;
             // what apply() uploaded / bound (the fast path compares against these)
             IRIS_LAST_PROJ.set(proj);
             System.arraycopy(RenderSystem.getShaderColor(), 0, IRIS_LAST_COLOR, 0, 4);
@@ -2433,14 +2665,24 @@ public final class LegacyGL {
             irisLastTex0 = RenderSystem.getShaderTexture(0);
             irisLastPbr = IrisPbr.currentPbr();
             irisTexEpoch = texEpoch;
+            if (RenderProfiler.ON) {
+                prof2 = System.nanoTime();
+                RenderProfiler.IRIS[2] += prof2 - prof1;
+                RenderProfiler.IRIS[5]++;
+            }
         }
         vb.draw();
         if (prevTex0 >= 0) RenderSystem.setShaderTexture(0, prevTex0);
         if (constLight) {
             vb.bind();
-            org.lwjgl.opengl.GL20.glEnableVertexAttribArray(4);
+            GpuVertexArrays.enableAttribute(4);
         }
         RenderSystem.resetTextureMatrix();
+        if (RenderProfiler.ON) {
+            RenderProfiler.IRIS[0] += prof1 - prof0;
+            RenderProfiler.IRIS[3] += System.nanoTime() - prof2;
+            RenderProfiler.IRIS[7]++;
+        }
         if (beginDepth > 0) {
             vaoBound = true;
         } else {
@@ -2513,16 +2755,16 @@ public final class LegacyGL {
             appliedInSection = true;
             com.mojang.blaze3d.shaders.ProgramManager.glUseProgram(sh.getId());
             int[] units = samplerUnits(sh, acc);
-            int active = GlStateManager._getActiveTexture();
+            int active = GpuTextures.activeUnit();
             for (int j = 0; j < units.length; ++j) {
                 if (units[j] >= 0) {
                     int tex = RenderSystem.getShaderTexture(units[j]);
-                    RenderSystem.activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0 + j);
+                    RenderSystem.activeTexture(GpuTextures.UNIT0 + j);
                     RenderSystem.bindTexture(tex);
                     LAST_SAMPLER_TEX[j] = tex;
                 }
             }
-            GlStateManager._activeTexture(active);
+            GpuTextures.activeUnit(active);
             lastSamplerShader = sh;
             lastSamplerEpoch = texEpoch;
             LIGHT_APPLIES++;
@@ -2595,15 +2837,15 @@ public final class LegacyGL {
         } else {
             // ShaderInstance#apply binds sampler j to texture unit j
             List<String> names = acc.rtm$getSamplerNames();
-            int active = GlStateManager._getActiveTexture();
+            int active = GpuTextures.activeUnit();
             for (int j = 0; j < names.size(); ++j) {
                 String name = names.get(j);
                 if (name.startsWith("Sampler")) {
-                    RenderSystem.activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0 + j);
+                    RenderSystem.activeTexture(GpuTextures.UNIT0 + j);
                     RenderSystem.bindTexture(RenderSystem.getShaderTexture(Integer.parseInt(name.substring(7))));
                 }
             }
-            GlStateManager._activeTexture(active);
+            GpuTextures.activeUnit(active);
             for (com.mojang.blaze3d.shaders.Uniform u : acc.rtm$getUniforms()) {
                 java.nio.Buffer last = UPLOADED.get(u);
                 if (last == null || !sameValues(u, last)) {
@@ -2629,16 +2871,16 @@ public final class LegacyGL {
             if (units[j] >= 0 && RenderSystem.getShaderTexture(units[j]) != LAST_SAMPLER_TEX[j]) same = false;
         }
         if (!same) {
-            int active = GlStateManager._getActiveTexture();
+            int active = GpuTextures.activeUnit();
             for (int j = 0; j < units.length; ++j) {
                 if (units[j] >= 0) {
                     int tex = RenderSystem.getShaderTexture(units[j]);
-                    RenderSystem.activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0 + j);
+                    RenderSystem.activeTexture(GpuTextures.UNIT0 + j);
                     RenderSystem.bindTexture(tex);
                     LAST_SAMPLER_TEX[j] = tex;
                 }
             }
-            GlStateManager._activeTexture(active);
+            GpuTextures.activeUnit(active);
             lastSamplerShader = sh;
             lastSamplerEpoch = texEpoch;
         }
@@ -2663,11 +2905,19 @@ public final class LegacyGL {
      * RTM: the pending batched draws are drawn first, so they come before that call as they did unbatched
      */
     public static void onExternalGl() {
+        onExternalGl(null);
+    }
+
+    /** {@link #onExternalGl()}; {@code what}: the call, for the diagnostics of calls that cannot be recorded (null = the caller's caller) */
+    public static void onExternalGl(String what) {
         // port (perf, LegacyDrawRecorder): GL use outside LegacyGL's own draw path cannot be replayed
-        if (LegacyDrawRecorder.cap != null && ownGl == 0) LegacyDrawRecorder.fail(LegacyDrawRecorder.F_GL);
+        if (LegacyDrawRecorder.cap != null && ownGl == 0) LegacyDrawRecorder.failGl(what);
         if (Batch.count != 0 && ownGl == 0 && RenderSystem.isOnRenderThread()) Batch.flush(2);
         // the carried Iris program is cleared before that call runs (it may expect the main framebuffer, its own blend)
-        if (irisCarry && ownGl == 0 && RenderSystem.isOnRenderThread()) endIrisCarry();
+        if (irisCarry && ownGl == 0 && RenderSystem.isOnRenderThread()) {
+            if (RenderProfiler.ON) RenderProfiler.IRIS[8]++;
+            endIrisCarry();
+        }
     }
 
     /** draws the pending batched draws (no-op when there are none) */
@@ -2722,8 +2972,7 @@ public final class LegacyGL {
      */
     public static void logStartup() {
         try {
-            jp.ngt.ngtlib.io.NGTLog.debug("[LegacyGL] display: " + displayInfo() + "; GL " + GL11.glGetString(GL11.GL_VERSION) + ", "
-                    + GL11.glGetString(GL11.GL_RENDERER) + " (" + GL11.glGetString(GL11.GL_VENDOR) + ")");
+            jp.ngt.ngtlib.io.NGTLog.debug("[LegacyGL] display: " + displayInfo() + "; GL " + GpuState.driverDescription());
             Batch.checkCaps();
         } catch (RuntimeException e) {
             jp.ngt.ngtlib.io.NGTLog.debug("[LegacyGL] display info failed: " + e);
@@ -2802,7 +3051,7 @@ public final class LegacyGL {
         private static ShaderInstance kShader;
         private static Object kChunk;
         private static boolean kBlend, kDepthTest, kDepthMask, kCull, kPoly, kCR, kCG, kCB, kCA;
-        private static int kSrc, kDst, kDepthFunc, kTexN;
+        private static int kSrc, kDst, kDepthFunc, kTexN, kCullFace = GL11.GL_BACK, kCaps;
         private static float kOffF, kOffU;
         private static int[] K_TEX = new int[16];
 
@@ -2821,7 +3070,7 @@ public final class LegacyGL {
             ShaderInstance shader;
             Object chunk;
             boolean blend, depthTest, depthMask, cull, poly, cr, cg, cb, ca;
-            int src, dst, depthFunc, texN, n;
+            int src, dst, depthFunc, texN, n, cullFace, caps;
             float offF, offU;
             int[] tex = new int[16];
             GpuMesh[] meshes = new GpuMesh[64];
@@ -2830,7 +3079,7 @@ public final class LegacyGL {
 
             boolean matches(State s, ShaderInstance sh, Object c, int[] units) {
                 if (shader != sh || chunk != c || blend != s.blend || src != s.blendSrc || dst != s.blendDst || depthTest != s.depthTest
-                        || depthFunc != s.depthFunc || depthMask != s.depthMask || cull != s.cull || poly != s.polygonOffset
+                        || depthFunc != s.depthFunc || depthMask != s.depthMask || cull != s.cull || cullFace != s.cullFace || caps != s.caps || poly != s.polygonOffset
                         || Float.floatToRawIntBits(offF) != Float.floatToRawIntBits(s.offsetFactor)
                         || Float.floatToRawIntBits(offU) != Float.floatToRawIntBits(s.offsetUnits)
                         || cr != s.colorR || cg != s.colorG || cb != s.colorB || ca != s.colorA || texN != units.length) {
@@ -2845,7 +3094,7 @@ public final class LegacyGL {
             /** the active key and draws into this bucket (the statics take this bucket's arrays) */
             void park() {
                 shader = kShader; chunk = kChunk; blend = kBlend; depthTest = kDepthTest; depthMask = kDepthMask; cull = kCull;
-                poly = kPoly; cr = kCR; cg = kCG; cb = kCB; ca = kCA; src = kSrc; dst = kDst; depthFunc = kDepthFunc; texN = kTexN;
+                poly = kPoly; cr = kCR; cg = kCG; cb = kCB; ca = kCA; src = kSrc; dst = kDst; depthFunc = kDepthFunc; texN = kTexN; cullFace = kCullFace; caps = kCaps;
                 offF = kOffF; offU = kOffU; n = cur;
                 swap();
                 cur = 0;
@@ -2853,7 +3102,7 @@ public final class LegacyGL {
 
             /** this bucket's key and draws back into the statics (which must hold no draws) */
             void unpark() {
-                kShader = shader; kChunk = chunk; kBlend = blend; kDepthTest = depthTest; kDepthMask = depthMask; kCull = cull;
+                kShader = shader; kChunk = chunk; kBlend = blend; kDepthTest = depthTest; kDepthMask = depthMask; kCull = cull; kCullFace = cullFace; kCaps = caps;
                 kPoly = poly; kCR = cr; kCG = cg; kCB = cb; kCA = ca; kSrc = src; kDst = dst; kDepthFunc = depthFunc; kTexN = texN;
                 kOffF = offF; kOffU = offU; cur = n;
                 swap();
@@ -2907,24 +3156,14 @@ public final class LegacyGL {
         static void checkCaps() {
             if (capsChecked) return;
             capsChecked = true;
-            org.lwjgl.opengl.GLCapabilities caps = org.lwjgl.opengl.GL.getCapabilities();
-            // Minecraft asks for a 3.2 core context (drivers keep GL_VERSION at 3.2): the newer functions come as
-            // extensions of that context; the function pointers must be there too
-            boolean mdi = (caps.OpenGL43 || (caps.GL_ARB_multi_draw_indirect && caps.GL_ARB_draw_indirect))
-                    && caps.glMultiDrawArraysIndirect != 0L && caps.glMultiDrawElementsIndirect != 0L;
-            boolean sso = (caps.OpenGL41 || caps.GL_ARB_separate_shader_objects) && caps.glProgramUniform1iv != 0L
-                    && caps.glProgramUniformMatrix4fv != 0L;
-            boolean range = caps.glBindBufferRange != 0L;
-            boolean inst = caps.glDrawArraysInstanced != 0L && caps.glDrawElementsInstancedBaseVertex != 0L;
-            mdiCaps = mdi && sso && caps.GL_ARB_shader_draw_parameters && range;
-            // instanced fallback: uniform buffers / instanced draws (3.1) and base vertex (3.2) are core in the 3.2 context
-            instCaps = sso && range && inst && caps.glGetUniformBlockIndex != 0L && caps.glUniformBlockBinding != 0L;
-            // multi draw fallback: glMultiDrawArrays (1.4) / glMultiDrawElementsBaseVertex (3.2), and transform feedback
-            // (3.0) for the gl_VertexID check of the twin program
-            boolean md = caps.glMultiDrawArrays != 0L && caps.glMultiDrawElementsBaseVertex != 0L;
-            mdCaps = instCaps && md && caps.glTransformFeedbackVaryings != 0L && caps.glBeginTransformFeedback != 0L;
-            capsInfo = " [mdi " + mdi + ", sso " + sso + ", sdp " + caps.GL_ARB_shader_draw_parameters + ", ubo range " + range
-                    + ", instanced " + inst + ", multi draw " + md + "]";
+            GpuCaps.Batch caps = GpuCaps.batch();
+            mdiCaps = caps.multiDrawIndirect() && caps.separatePrograms() && caps.drawParameters() && caps.uniformRange();
+            // instanced fallback: uniform buffers, instanced draws, base vertex
+            instCaps = caps.separatePrograms() && caps.uniformRange() && caps.instanced() && caps.uniformBlocks();
+            // multi draw fallback: multi draws with base vertex, and transform feedback for the gl_VertexID check of the twin program
+            mdCaps = instCaps && caps.multiDraw() && caps.transformFeedback();
+            capsInfo = " [mdi " + caps.multiDrawIndirect() + ", sso " + caps.separatePrograms() + ", sdp " + caps.drawParameters() + ", ubo range " + caps.uniformRange()
+                    + ", instanced " + caps.instanced() + ", multi draw " + caps.multiDraw() + "]";
             jp.ngt.ngtlib.io.NGTLog.debug("[LegacyGL] draw batching " + status());
         }
 
@@ -3001,15 +3240,11 @@ public final class LegacyGL {
         }
 
         private static int compile(int type, String src) {
-            int sh = org.lwjgl.opengl.GL20.glCreateShader(type);
-            org.lwjgl.opengl.GL20.glShaderSource(sh, src);
-            org.lwjgl.opengl.GL20.glCompileShader(sh);
-            if (org.lwjgl.opengl.GL20.glGetShaderi(sh, org.lwjgl.opengl.GL20.GL_COMPILE_STATUS) == GL11.GL_FALSE) {
-                String log = org.lwjgl.opengl.GL20.glGetShaderInfoLog(sh);
-                org.lwjgl.opengl.GL20.glDeleteShader(sh);
-                throw new IllegalStateException("compile: " + log);
+            try {
+                return GpuPrograms.compile(type, src);
+            } catch (GpuPrograms.CompileException e) {
+                throw new IllegalStateException("compile: " + e.getMessage());
             }
-            return sh;
         }
 
         /**
@@ -3018,18 +3253,18 @@ public final class LegacyGL {
          */
         private static boolean build(Twin t, ShaderInstance sh) {
             if (t.program != 0) {
-                org.lwjgl.opengl.GL20.glDeleteProgram(t.program);
+                GpuPrograms.delete(t.program);
                 t.program = 0;
             }
             t.shader = null;
             t.locFor = null;
             try {
-                int maxBlock = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL31.GL_MAX_UNIFORM_BLOCK_SIZE);
+                int maxBlock = GpuState.maxUniformBlockSize();
                 // instanced: windows of fewer records would hardly beat drawing one by one (GL guarantees 16 KB = 128)
                 if (t.instanced && maxBlock / REC < 16) throw new IllegalStateException("uniform blocks too small (GL_MAX_UNIFORM_BLOCK_SIZE " + maxBlock + ")");
                 perCall = Math.max(1, Math.min(512, maxBlock / REC));
-                uboAlign = Math.max(1, org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT));
-                binding = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL31.GL_MAX_UNIFORM_BUFFER_BINDINGS) - 1;
+                uboAlign = Math.max(1, GpuState.uniformBufferOffsetAlignment());
+                binding = GpuState.maxUniformBufferBindings() - 1;
                 String vsh = text(new net.minecraft.resources.ResourceLocation("rtm", "shaders/core/legacy_gl.vsh")).replace("\r\n", "\n");
                 String fsh = text(new net.minecraft.resources.ResourceLocation("rtm", "shaders/core/legacy_gl.fsh")).replace("\r\n", "\n");
                 // the record of the draw: gl_DrawIDARB in a multi draw indirect call; instanced: the first record of the
@@ -3037,7 +3272,7 @@ public final class LegacyGL {
                 String idx;
                 if (t.multi) {
                     // gl_VertexID must include the first vertex / base vertex of each draw of a multi draw call
-                    vertexIdCheck();
+                    GpuProbes.multiDrawVertexId();
                     idx = "legacyDrawIdx";
                 } else if (t.instanced) {
                     idx = "legacyDrawIdx";
@@ -3070,52 +3305,46 @@ public final class LegacyGL {
                         + "    ivec2 LegacyLightUV = legacyDraws[" + idx + "].light.xy;\n"
                         + "    vec4 LegacyGenS = legacyDraws[" + idx + "].genS;\n"
                         + "    vec4 LegacyGenT = legacyDraws[" + idx + "].genT;\n");
-                int vs = compile(org.lwjgl.opengl.GL20.GL_VERTEX_SHADER, vsh);
+                int vs = compile(GpuPrograms.VERTEX, vsh);
                 int fs;
                 try {
-                    fs = compile(org.lwjgl.opengl.GL20.GL_FRAGMENT_SHADER, fsh);
+                    fs = compile(GpuPrograms.FRAGMENT, fsh);
                 } catch (RuntimeException e) {
-                    org.lwjgl.opengl.GL20.glDeleteShader(vs);
+                    GpuPrograms.deleteShader(vs);
                     throw e;
                 }
-                int p = org.lwjgl.opengl.GL20.glCreateProgram();
-                org.lwjgl.opengl.GL20.glAttachShader(p, vs);
-                org.lwjgl.opengl.GL20.glAttachShader(p, fs);
                 // the attribute locations of the legacy_gl program (ShaderInstance binds them in the order of its json)
-                for (String a : new String[]{"Position", "Color", "UV0", "UV1", "UV2", "Normal"}) {
-                    int l = org.lwjgl.opengl.GL20.glGetAttribLocation(sh.getId(), a);
-                    if (l >= 0) org.lwjgl.opengl.GL20.glBindAttribLocation(p, l, a);
+                String[] attrs = {"Position", "Color", "UV0", "UV1", "UV2", "Normal"};
+                int[] attrLoc = new int[attrs.length];
+                for (int a = 0; a < attrs.length; ++a) attrLoc[a] = GpuPrograms.attributeLocation(sh.getId(), attrs[a]);
+                int p;
+                try {
+                    p = GpuPrograms.link(vs, fs, attrs, attrLoc, true, true);
+                } catch (GpuPrograms.LinkException e) {
+                    throw new IllegalStateException("link: " + e.getMessage());
                 }
-                org.lwjgl.opengl.GL20.glLinkProgram(p);
-                org.lwjgl.opengl.GL20.glDeleteShader(vs);
-                org.lwjgl.opengl.GL20.glDeleteShader(fs);
-                if (org.lwjgl.opengl.GL20.glGetProgrami(p, org.lwjgl.opengl.GL20.GL_LINK_STATUS) == GL11.GL_FALSE) {
-                    String log = org.lwjgl.opengl.GL20.glGetProgramInfoLog(p);
-                    org.lwjgl.opengl.GL20.glDeleteProgram(p);
-                    throw new IllegalStateException("link: " + log);
-                }
-                int block = org.lwjgl.opengl.GL31.glGetUniformBlockIndex(p, "LegacyDraws");
+                int block = GpuPrograms.uniformBlock(p, "LegacyDraws");
                 if (block < 0) {
-                    org.lwjgl.opengl.GL20.glDeleteProgram(p);
+                    GpuPrograms.delete(p);
                     throw new IllegalStateException("no LegacyDraws block");
                 }
-                org.lwjgl.opengl.GL31.glUniformBlockBinding(p, block, binding);
+                GpuPrograms.bindUniformBlock(p, block, binding);
                 int baseLoc = -1;
                 if (t.instanced && !t.multi) {
-                    baseLoc = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "LegacyBase");
+                    baseLoc = GpuPrograms.location(p, "LegacyBase");
                     if (baseLoc < 0) {
-                        org.lwjgl.opengl.GL20.glDeleteProgram(p);
+                        GpuPrograms.delete(p);
                         throw new IllegalStateException("no LegacyBase uniform");
                     }
                 }
                 // sampler j on texture unit j, as ShaderInstance#apply binds them
                 List<String> samplers = ((tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor) sh).rtm$getSamplerNames();
                 for (int j = 0; j < samplers.size(); ++j) {
-                    int l = org.lwjgl.opengl.GL20.glGetUniformLocation(p, samplers.get(j));
-                    if (l >= 0) org.lwjgl.opengl.GL41.glProgramUniform1i(p, l, j);
+                    int l = GpuPrograms.location(p, samplers.get(j));
+                    if (l >= 0) GpuPrograms.set1iOf(p, l, j);
                 }
-                if (ubo == 0) ubo = org.lwjgl.opengl.GL15.glGenBuffers();
-                if (indirect == 0) indirect = org.lwjgl.opengl.GL15.glGenBuffers();
+                if (ubo == 0) ubo = GpuBuffers.createDirect();
+                if (indirect == 0) indirect = GpuBuffers.createDirect();
                 uHead = URING;
                 cHead = CRING;
                 t.program = p;
@@ -3136,7 +3365,7 @@ public final class LegacyGL {
         /** draw() of the next draw: true if the fixed-function state it applies is that of the pending draws */
         static boolean accepts(State s) {
             return shader == kShader && s.blend == kBlend && s.blendSrc == kSrc && s.blendDst == kDst
-                    && s.depthTest == kDepthTest && s.depthFunc == kDepthFunc && s.depthMask == kDepthMask && s.cull == kCull
+                    && s.depthTest == kDepthTest && s.depthFunc == kDepthFunc && s.depthMask == kDepthMask && s.cull == kCull && s.cullFace == kCullFace && s.caps == kCaps
                     && s.polygonOffset == kPoly && Float.floatToRawIntBits(s.offsetFactor) == Float.floatToRawIntBits(kOffF)
                     && Float.floatToRawIntBits(s.offsetUnits) == Float.floatToRawIntBits(kOffU)
                     && s.colorR == kCR && s.colorG == kCG && s.colorB == kCB && s.colorA == kCA
@@ -3209,6 +3438,8 @@ public final class LegacyGL {
                 kDepthFunc = s.depthFunc;
                 kDepthMask = s.depthMask;
                 kCull = s.cull;
+                kCullFace = s.cullFace;
+                kCaps = s.caps;
                 kPoly = s.polygonOffset;
                 kOffF = s.offsetFactor;
                 kOffU = s.offsetUnits;
@@ -3271,7 +3502,7 @@ public final class LegacyGL {
             if (t.locFor != us || t.loc.length != us.length) {
                 t.loc = new int[us.length];
                 t.uploaded = new Object[us.length];
-                for (int i = 0; i < us.length; ++i) t.loc[i] = org.lwjgl.opengl.GL20.glGetUniformLocation(program, us[i].getName());
+                for (int i = 0; i < us.length; ++i) t.loc[i] = GpuPrograms.location(program, us[i].getName());
                 t.locFor = us;
             }
             int[] loc = t.loc;
@@ -3285,23 +3516,23 @@ public final class LegacyGL {
                     int[] v = ib.array();
                     if (uploaded[i] instanceof int[] u && java.util.Arrays.equals(u, v)) continue;
                     switch (type) {
-                        case 0 -> org.lwjgl.opengl.GL41.glProgramUniform1iv(program, l, v);
-                        case 1 -> org.lwjgl.opengl.GL41.glProgramUniform2iv(program, l, v);
-                        case 2 -> org.lwjgl.opengl.GL41.glProgramUniform3iv(program, l, v);
-                        default -> org.lwjgl.opengl.GL41.glProgramUniform4iv(program, l, v);
+                        case 0 -> GpuPrograms.setIntsOf(program, l, 1, v);
+                        case 1 -> GpuPrograms.setIntsOf(program, l, 2, v);
+                        case 2 -> GpuPrograms.setIntsOf(program, l, 3, v);
+                        default -> GpuPrograms.setIntsOf(program, l, 4, v);
                     }
                     uploaded[i] = v.clone();
                 } else if (last instanceof FloatBuffer fb) {
                     float[] v = fb.array();
                     if (uploaded[i] instanceof float[] u && java.util.Arrays.equals(u, v)) continue;
                     switch (type) {
-                        case 4 -> org.lwjgl.opengl.GL41.glProgramUniform1fv(program, l, v);
-                        case 5 -> org.lwjgl.opengl.GL41.glProgramUniform2fv(program, l, v);
-                        case 6 -> org.lwjgl.opengl.GL41.glProgramUniform3fv(program, l, v);
-                        case 7 -> org.lwjgl.opengl.GL41.glProgramUniform4fv(program, l, v);
-                        case 8 -> org.lwjgl.opengl.GL41.glProgramUniformMatrix2fv(program, l, false, v);
-                        case 9 -> org.lwjgl.opengl.GL41.glProgramUniformMatrix3fv(program, l, false, v);
-                        default -> org.lwjgl.opengl.GL41.glProgramUniformMatrix4fv(program, l, false, v);
+                        case 4 -> GpuPrograms.setFloatsOf(program, l, 1, v);
+                        case 5 -> GpuPrograms.setFloatsOf(program, l, 2, v);
+                        case 6 -> GpuPrograms.setFloatsOf(program, l, 3, v);
+                        case 7 -> GpuPrograms.setFloatsOf(program, l, 4, v);
+                        case 8 -> GpuPrograms.setMatrixOf(program, l, 2, v);
+                        case 9 -> GpuPrograms.setMatrixOf(program, l, 3, v);
+                        default -> GpuPrograms.setMatrixOf(program, l, 4, v);
                     }
                     uploaded[i] = v.clone();
                 }
@@ -3410,9 +3641,11 @@ public final class LegacyGL {
                 RenderSystem.depthMask(kDepthMask);
                 if (kCull) {
                     RenderSystem.enableCull();
+                    cullFace(kCullFace);
                 } else {
                     RenderSystem.disableCull();
                 }
+                applyCaps(kCaps);
                 if (kPoly) {
                     RenderSystem.enablePolygonOffset();
                     RenderSystem.polygonOffset(kOffF, kOffU);
@@ -3420,15 +3653,15 @@ public final class LegacyGL {
                 RenderSystem.colorMask(kCR, kCG, kCB, kCA);
                 LegacyMeshArena.bindChunk(kChunk);
                 // their textures on the sampler units (as rebindSamplersIfChanged)
-                int active = GlStateManager._getActiveTexture();
+                int active = GpuTextures.activeUnit();
                 for (int j = 0; j < kTexN; ++j) {
                     if (K_TEX[j] >= 0) {
-                        RenderSystem.activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0 + j);
+                        RenderSystem.activeTexture(GpuTextures.UNIT0 + j);
                         RenderSystem.bindTexture(K_TEX[j]);
                         LAST_SAMPLER_TEX[j] = K_TEX[j];
                     }
                 }
-                GlStateManager._activeTexture(active);
+                GpuTextures.activeUnit(active);
                 lastSamplerShader = sh;
                 lastSamplerEpoch = texEpoch;
                 // the twin of the active path, built for this shader (tryAppend built it; else one by one)
@@ -3436,7 +3669,7 @@ public final class LegacyGL {
                 if (t != null && t.shader != sh) t = null;
                 if (t == null || n < (t.instanced ? smallInstanced : small)) {
                     // crossbatch: draws of a section that did not apply the program: it may not be the current one
-                    if (wasUnbound) org.lwjgl.opengl.GL20.glUseProgram(sh.getId());
+                    if (wasUnbound) GpuPrograms.useDirect(sh.getId());
                     drawOneByOne(sh, n);
                 } else if (t.multi) {
                     drawMulti(t, sh, n);
@@ -3542,42 +3775,42 @@ public final class LegacyGL {
                 cbuf.position(0).limit(cPos);
                 int indexType = maxIdx > 0 ? LegacyMeshArena.quadIndexType(kChunk, maxIdx) : 0;
                 // appended behind the data of the earlier flushes (the GPU may still read those); a full ring is orphaned
-                org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, ubo);
+                GpuBuffers.bindDirect(GpuBuffers.Target.UNIFORM, ubo);
                 int uBase = (uHead + uboAlign - 1) / uboAlign * uboAlign;
                 // room behind the data for a whole block (each call binds the full block size, see below)
                 if (uBase + uPos + perCall * REC > URING) {
-                    org.lwjgl.opengl.GL15.glBufferData(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, Math.max(URING, uPos + perCall * REC), org.lwjgl.opengl.GL15.GL_STREAM_DRAW);
+                    GpuBuffers.allocateDirect(GpuBuffers.Target.UNIFORM, Math.max(URING, uPos + perCall * REC), GpuBuffers.Usage.STREAM);
                     uBase = 0;
                 }
-                org.lwjgl.opengl.GL15.glBufferSubData(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, uBase, ubuf);
+                GpuBuffers.updateDirect(GpuBuffers.Target.UNIFORM, uBase, ubuf);
                 uHead = uBase + uPos;
-                org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, 0);
-                org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL40.GL_DRAW_INDIRECT_BUFFER, indirect);
+                GpuBuffers.bindDirect(GpuBuffers.Target.UNIFORM, 0);
+                GpuBuffers.bindDirect(GpuBuffers.Target.INDIRECT, indirect);
                 int cBase = (cHead + 3) & ~3;
                 if (cBase + cPos > CRING) {
-                    org.lwjgl.opengl.GL15.glBufferData(org.lwjgl.opengl.GL40.GL_DRAW_INDIRECT_BUFFER, Math.max(CRING, cPos), org.lwjgl.opengl.GL15.GL_STREAM_DRAW);
+                    GpuBuffers.allocateDirect(GpuBuffers.Target.INDIRECT, Math.max(CRING, cPos), GpuBuffers.Usage.STREAM);
                     cBase = 0;
                 }
-                org.lwjgl.opengl.GL15.glBufferSubData(org.lwjgl.opengl.GL40.GL_DRAW_INDIRECT_BUFFER, cBase, cbuf);
+                GpuBuffers.updateDirect(GpuBuffers.Target.INDIRECT, cBase, cbuf);
                 cHead = cBase + cPos;
-                org.lwjgl.opengl.GL20.glUseProgram(program);
+                GpuPrograms.useDirect(program);
                 for (int c = 0; c < calls; ++c) {
                     int o = cStart[c] * 6;
                     // the range as large as the declared block (a smaller range is not valid everywhere); draws read only
                     // their own records (gl_DrawIDARB < the call's draw count)
-                    org.lwjgl.opengl.GL30.glBindBufferRange(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, binding, ubo, uBase + cUbo[c], (long) perCall * REC);
+                    GpuBuffers.bindUniformRange(binding, ubo, uBase + cUbo[c], (long) perCall * REC);
                     if (info[o + 3] != 0) {
-                        org.lwjgl.opengl.GL43.glMultiDrawElementsIndirect(info[o + 2], indexType, cBase + cCmd[c], cLen[c], 20);
+                        GpuDraw.multiElementsIndirect(info[o + 2], indexType, cBase + cCmd[c], cLen[c], 20);
                     } else {
-                        org.lwjgl.opengl.GL43.glMultiDrawArraysIndirect(info[o + 2], cBase + cCmd[c], cLen[c], 16);
+                        GpuDraw.multiArraysIndirect(info[o + 2], cBase + cCmd[c], cLen[c], 16);
                     }
                     BATCH_CALLS++;
                 }
                 // the legacy_gl program current again (ShaderInstance#lastProgramId still names it)
-                org.lwjgl.opengl.GL20.glUseProgram(sh.getId());
-                org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL40.GL_DRAW_INDIRECT_BUFFER, 0);
+                GpuPrograms.useDirect(sh.getId());
+                GpuBuffers.bindDirect(GpuBuffers.Target.INDIRECT, 0);
                 // nothing of ours left on the indexed uniform buffer binding (other renderers may use the same index)
-                org.lwjgl.opengl.GL30.glBindBufferBase(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, binding, 0);
+                GpuBuffers.unbindUniform(binding);
                 LegacyMeshArena.countDraws(n, calls);
         }
 
@@ -3608,22 +3841,22 @@ public final class LegacyGL {
             ubuf.position(0).limit(end);
             int indexType = maxIdx > 0 ? LegacyMeshArena.quadIndexType(kChunk, maxIdx) : 0;
             // appended behind the data of the earlier flushes (the GPU may still read those); a full ring is orphaned
-            org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, ubo);
+            GpuBuffers.bindDirect(GpuBuffers.Target.UNIFORM, ubo);
             int uBase = (uHead + uboAlign - 1) / uboAlign * uboAlign;
             // room behind the last window for a whole block (each window binds the full block size)
             if (uBase + end + perCall * REC > URING) {
-                org.lwjgl.opengl.GL15.glBufferData(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, Math.max(URING, end + perCall * REC), org.lwjgl.opengl.GL15.GL_STREAM_DRAW);
+                GpuBuffers.allocateDirect(GpuBuffers.Target.UNIFORM, Math.max(URING, end + perCall * REC), GpuBuffers.Usage.STREAM);
                 uBase = 0;
             }
-            org.lwjgl.opengl.GL15.glBufferSubData(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, uBase, ubuf);
+            GpuBuffers.updateDirect(GpuBuffers.Target.UNIFORM, uBase, ubuf);
             uHead = uBase + end;
-            org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, 0);
-            org.lwjgl.opengl.GL20.glUseProgram(t.program);
+            GpuBuffers.bindDirect(GpuBuffers.Target.UNIFORM, 0);
+            GpuPrograms.useDirect(t.program);
             int calls = 0;
             for (int w = 0; w < windows; ++w) {
                 int from = w * perCall, to = Math.min(n, from + perCall);
                 // the range as large as the declared block; a call reads only the records of its instances
-                org.lwjgl.opengl.GL30.glBindBufferRange(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, binding, ubo, uBase + (long) w * stride, (long) perCall * REC);
+                GpuBuffers.bindUniformRange(binding, ubo, uBase + (long) w * stride, (long) perCall * REC);
                 for (int i = from; i < to; ) {
                     int o = i * 6;
                     int mode = info[o + 2], elem = info[o + 3], first = info[o + 4], cnt = info[o + 5];
@@ -3632,16 +3865,16 @@ public final class LegacyGL {
                     while (j < to && info[j * 6 + 2] == mode && info[j * 6 + 3] == elem && info[j * 6 + 4] == first && info[j * 6 + 5] == cnt) j++;
                     int b = i - from;
                     if (b != t.base) {
-                        org.lwjgl.opengl.GL20.glUniform1i(t.baseLoc, b);
+                        GpuPrograms.set1i(t.baseLoc, b);
                         t.base = b;
                         INST_BASE_SETS++;
                     }
                     if (elem != 0) {
                         // as glDrawElementsBaseVertex(mode, indexCount, type, 0, first), j - i times
-                        org.lwjgl.opengl.GL32.glDrawElementsInstancedBaseVertex(mode, cnt, indexType, 0L, j - i, first);
+                        GpuDraw.elementsInstancedBaseVertex(mode, cnt, indexType, 0L, j - i, first);
                     } else {
                         // as glDrawArrays(mode, first, count), j - i times
-                        org.lwjgl.opengl.GL31.glDrawArraysInstanced(mode, first, cnt, j - i);
+                        GpuDraw.arraysInstanced(mode, first, cnt, j - i);
                     }
                     if (j - i > 1) INST_MULTI++;
                     calls++;
@@ -3650,86 +3883,10 @@ public final class LegacyGL {
             }
             BATCH_CALLS += calls;
             // the legacy_gl program current again (ShaderInstance#lastProgramId still names it)
-            org.lwjgl.opengl.GL20.glUseProgram(sh.getId());
+            GpuPrograms.useDirect(sh.getId());
             // nothing of ours left on the indexed uniform buffer binding (other renderers may use the same index)
-            org.lwjgl.opengl.GL30.glBindBufferBase(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, binding, 0);
+            GpuBuffers.unbindUniform(binding);
             LegacyMeshArena.countDraws(n, calls);
-        }
-
-        /**
-         * the twin program of the multi draw fallback finds its record by gl_VertexID, which must include the first
-         * vertex of each draw of glMultiDrawArrays and the base vertex of each draw of glMultiDrawElementsBaseVertex (as
-         * the GL spec says): checked once with transform feedback of four points before the program is used; throws
-         * (the fallback is then not used) when it does not. GL state it touches is put back
-         */
-        private static void vertexIdCheck() {
-            int prevProgram = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL20.GL_CURRENT_PROGRAM);
-            int prevVao = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_VERTEX_ARRAY_BINDING);
-            int prevArray = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL15.GL_ARRAY_BUFFER_BINDING);
-            int prevTf = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_TRANSFORM_FEEDBACK_BUFFER_BINDING);
-            int vs = 0, fs = 0, p = 0, vao = 0, vbo = 0, ebo = 0, tfb = 0;
-            boolean feedback = false;
-            try {
-                vs = compile(org.lwjgl.opengl.GL20.GL_VERTEX_SHADER, "#version 150\nin vec4 Pad;\nflat out int legacyVid;\nvoid main() {\n"
-                        + "    legacyVid = gl_VertexID;\n    gl_Position = Pad;\n}\n");
-                fs = compile(org.lwjgl.opengl.GL20.GL_FRAGMENT_SHADER, "#version 150\nout vec4 fragColor;\nvoid main() {\n    fragColor = vec4(1.0);\n}\n");
-                p = org.lwjgl.opengl.GL20.glCreateProgram();
-                org.lwjgl.opengl.GL20.glAttachShader(p, vs);
-                org.lwjgl.opengl.GL20.glAttachShader(p, fs);
-                org.lwjgl.opengl.GL20.glBindAttribLocation(p, 0, "Pad");
-                org.lwjgl.opengl.GL30.glTransformFeedbackVaryings(p, "legacyVid", org.lwjgl.opengl.GL30.GL_INTERLEAVED_ATTRIBS);
-                org.lwjgl.opengl.GL20.glLinkProgram(p);
-                if (org.lwjgl.opengl.GL20.glGetProgrami(p, org.lwjgl.opengl.GL20.GL_LINK_STATUS) == org.lwjgl.opengl.GL11.GL_FALSE) {
-                    throw new IllegalStateException("gl_VertexID check: link: " + org.lwjgl.opengl.GL20.glGetProgramInfoLog(p));
-                }
-                // a vertex array with attribute 0 enabled (16 vertices) and the element indices 0, 1
-                vao = org.lwjgl.opengl.GL30.glGenVertexArrays();
-                org.lwjgl.opengl.GL30.glBindVertexArray(vao);
-                vbo = org.lwjgl.opengl.GL15.glGenBuffers();
-                org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL15.GL_ARRAY_BUFFER, vbo);
-                org.lwjgl.opengl.GL15.glBufferData(org.lwjgl.opengl.GL15.GL_ARRAY_BUFFER, new float[16 * 4], org.lwjgl.opengl.GL15.GL_STATIC_DRAW);
-                org.lwjgl.opengl.GL20.glEnableVertexAttribArray(0);
-                org.lwjgl.opengl.GL20.glVertexAttribPointer(0, 4, org.lwjgl.opengl.GL11.GL_FLOAT, false, 16, 0L);
-                ebo = org.lwjgl.opengl.GL15.glGenBuffers();
-                org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL15.GL_ELEMENT_ARRAY_BUFFER, ebo);
-                org.lwjgl.opengl.GL15.glBufferData(org.lwjgl.opengl.GL15.GL_ELEMENT_ARRAY_BUFFER, new int[]{0, 1}, org.lwjgl.opengl.GL15.GL_STATIC_DRAW);
-                tfb = org.lwjgl.opengl.GL15.glGenBuffers();
-                org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL30.GL_TRANSFORM_FEEDBACK_BUFFER, tfb);
-                org.lwjgl.opengl.GL15.glBufferData(org.lwjgl.opengl.GL30.GL_TRANSFORM_FEEDBACK_BUFFER, 16L, org.lwjgl.opengl.GL15.GL_STREAM_READ);
-                org.lwjgl.opengl.GL30.glBindBufferBase(org.lwjgl.opengl.GL30.GL_TRANSFORM_FEEDBACK_BUFFER, 0, tfb);
-                org.lwjgl.opengl.GL20.glUseProgram(p);
-                org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL30.GL_RASTERIZER_DISCARD);
-                org.lwjgl.opengl.GL30.glBeginTransformFeedback(org.lwjgl.opengl.GL11.GL_POINTS);
-                feedback = true;
-                try (org.lwjgl.system.MemoryStack st = org.lwjgl.system.MemoryStack.stackPush()) {
-                    java.nio.IntBuffer cnt = st.ints(1, 1);
-                    // vertices 3 and 7; then index 0 + base 5 and index 1 + base 9
-                    org.lwjgl.opengl.GL14.glMultiDrawArrays(org.lwjgl.opengl.GL11.GL_POINTS, st.ints(3, 7), cnt);
-                    org.lwjgl.opengl.GL32.glMultiDrawElementsBaseVertex(org.lwjgl.opengl.GL11.GL_POINTS, cnt, org.lwjgl.opengl.GL11.GL_UNSIGNED_INT, st.pointers(0L, 4L), st.ints(5, 9));
-                }
-                org.lwjgl.opengl.GL30.glEndTransformFeedback();
-                feedback = false;
-                int[] got = new int[4];
-                org.lwjgl.opengl.GL15.glGetBufferSubData(org.lwjgl.opengl.GL30.GL_TRANSFORM_FEEDBACK_BUFFER, 0L, got);
-                if (!java.util.Arrays.equals(got, new int[]{3, 7, 5, 10})) {
-                    throw new IllegalStateException("gl_VertexID of multi draws is " + java.util.Arrays.toString(got) + ", expected [3, 7, 5, 10]");
-                }
-            } finally {
-                if (feedback) org.lwjgl.opengl.GL30.glEndTransformFeedback();
-                org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL30.GL_RASTERIZER_DISCARD);
-                org.lwjgl.opengl.GL20.glUseProgram(prevProgram);
-                org.lwjgl.opengl.GL30.glBindVertexArray(prevVao);
-                org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL15.GL_ARRAY_BUFFER, prevArray);
-                org.lwjgl.opengl.GL30.glBindBufferBase(org.lwjgl.opengl.GL30.GL_TRANSFORM_FEEDBACK_BUFFER, 0, 0);
-                org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL30.GL_TRANSFORM_FEEDBACK_BUFFER, prevTf);
-                if (tfb != 0) org.lwjgl.opengl.GL15.glDeleteBuffers(tfb);
-                if (ebo != 0) org.lwjgl.opengl.GL15.glDeleteBuffers(ebo);
-                if (vbo != 0) org.lwjgl.opengl.GL15.glDeleteBuffers(vbo);
-                if (vao != 0) org.lwjgl.opengl.GL30.glDeleteVertexArrays(vao);
-                if (p != 0) org.lwjgl.opengl.GL20.glDeleteProgram(p);
-                if (vs != 0) org.lwjgl.opengl.GL20.glDeleteShader(vs);
-                if (fs != 0) org.lwjgl.opengl.GL20.glDeleteShader(fs);
-            }
         }
 
         /** multi draw fallback: draw arguments in recorded order (first vertex / base vertex, vertex / index count) */
@@ -3874,45 +4031,45 @@ public final class LegacyGL {
             ubuf.position(0).limit(uPos);
             int indexType = maxIdx > 0 ? LegacyMeshArena.quadIndexType(kChunk, maxIdx) : 0;
             // appended behind the data of the earlier flushes (the GPU may still read those); a full ring is orphaned
-            org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, ubo);
+            GpuBuffers.bindDirect(GpuBuffers.Target.UNIFORM, ubo);
             int uBase = (uHead + uboAlign - 1) / uboAlign * uboAlign;
             // room behind the last window for a whole block (each window binds the full block size)
             if (uBase + uPos + perCall * REC > URING) {
-                org.lwjgl.opengl.GL15.glBufferData(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, Math.max(URING, uPos + perCall * REC), org.lwjgl.opengl.GL15.GL_STREAM_DRAW);
+                GpuBuffers.allocateDirect(GpuBuffers.Target.UNIFORM, Math.max(URING, uPos + perCall * REC), GpuBuffers.Usage.STREAM);
                 uBase = 0;
             }
-            org.lwjgl.opengl.GL15.glBufferSubData(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, uBase, ubuf);
+            GpuBuffers.updateDirect(GpuBuffers.Target.UNIFORM, uBase, ubuf);
             uHead = uBase + uPos;
-            org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, 0);
-            org.lwjgl.opengl.GL20.glUseProgram(t.program);
+            GpuBuffers.bindDirect(GpuBuffers.Target.UNIFORM, 0);
+            GpuPrograms.useDirect(t.program);
             long firstAddr = org.lwjgl.system.MemoryUtil.memAddress0(mFirst), countAddr = org.lwjgl.system.MemoryUtil.memAddress0(mCount);
             long zeroAddr = mZero.address0();
             for (int c = 0; c < calls; ++c) {
                 int o = cStart[c] * 6, len = cLen[c];
                 int mode = info[o + 2];
                 // the range as large as the declared block; a call reads only the records of its window
-                org.lwjgl.opengl.GL30.glBindBufferRange(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, binding, ubo, uBase + cUbo[c], (long) perCall * REC);
+                GpuBuffers.bindUniformRange(binding, ubo, uBase + cUbo[c], (long) perCall * REC);
                 if (cRun[c] != 0) {
                     if (info[o + 3] != 0) {
                         // as glDrawElementsBaseVertex(mode, indexCount, type, 0, first), len times
-                        org.lwjgl.opengl.GL32.glDrawElementsInstancedBaseVertex(mode, info[o + 5], indexType, 0L, len, info[o + 4]);
+                        GpuDraw.elementsInstancedBaseVertex(mode, info[o + 5], indexType, 0L, len, info[o + 4]);
                     } else {
-                        org.lwjgl.opengl.GL31.glDrawArraysInstanced(mode, info[o + 4], info[o + 5], len);
+                        GpuDraw.arraysInstanced(mode, info[o + 4], info[o + 5], len);
                     }
                 } else if (info[o + 3] != 0) {
                     // per draw as glDrawElementsBaseVertex(mode, indexCount, type, 0, first)
-                    org.lwjgl.opengl.GL32C.nglMultiDrawElementsBaseVertex(mode, countAddr + 4L * cCmd[c], indexType, zeroAddr, len, firstAddr + 4L * cCmd[c]);
+                    GpuDraw.multiElementsBaseVertex(mode, countAddr + 4L * cCmd[c], indexType, zeroAddr, len, firstAddr + 4L * cCmd[c]);
                 } else {
                     // per draw as glDrawArrays(mode, first, count)
-                    org.lwjgl.opengl.GL14C.nglMultiDrawArrays(mode, firstAddr + 4L * cCmd[c], countAddr + 4L * cCmd[c], len);
+                    GpuDraw.multiArrays(mode, firstAddr + 4L * cCmd[c], countAddr + 4L * cCmd[c], len);
                 }
                 if (len > 1) INST_MULTI++;
             }
             BATCH_CALLS += calls;
             // the legacy_gl program current again (ShaderInstance#lastProgramId still names it)
-            org.lwjgl.opengl.GL20.glUseProgram(sh.getId());
+            GpuPrograms.useDirect(sh.getId());
             // nothing of ours left on the indexed uniform buffer binding (other renderers may use the same index)
-            org.lwjgl.opengl.GL30.glBindBufferBase(org.lwjgl.opengl.GL31.GL_UNIFORM_BUFFER, binding, 0);
+            GpuBuffers.unbindUniform(binding);
             LegacyMeshArena.countDraws(n, calls);
         }
     }
@@ -4249,9 +4406,11 @@ public final class LegacyGL {
         RenderSystem.depthMask(true);
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
         RenderSystem.enableCull();
+        cullFace(GL11.GL_BACK);
+        applyCaps(0);
         RenderSystem.disableBlend();
         RenderSystem.defaultBlendFunc();
-        GlStateManager._disablePolygonOffset();
+        RenderSystem.disablePolygonOffset();
     }
 
     // ---------------------------------------------------------------- GL_SELECT (mouse picking)

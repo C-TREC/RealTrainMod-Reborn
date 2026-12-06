@@ -95,6 +95,10 @@ public class Picture extends ImageBase {
     public BufferedImage getImage() {
         if (this.textureId < 0 && !this.rejected) {
             this.loadImage();
+            // port (retained renderer): not loaded, tried again next frame: the monitor is drawn every frame, not replayed
+            if (this.textureId < 0 && !this.rejected) {
+                tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.mediaChanging();
+            }
         }
         return this.image;
     }

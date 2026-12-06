@@ -1,6 +1,5 @@
 package tw.com.c_trec.rtmr.ngtlib.renderer.compat;
 
-import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -9,9 +8,10 @@ import com.mojang.blaze3d.vertex.VertexFormatElement;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL11C;
-import org.lwjgl.opengl.GL15C;
 import org.lwjgl.system.MemoryUtil;
+import tw.com.c_trec.rtmr.render.gpu.GpuBuffers;
+import tw.com.c_trec.rtmr.render.gpu.GpuDraw;
+import tw.com.c_trec.rtmr.render.gpu.GpuVertexArrays;
 
 import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
@@ -47,7 +47,17 @@ final class ReplayBake {
     /** bytes of vertices held by bakes now */
     static long bytes;
     /** at most this many bytes of baked vertices (video memory) */
-    private static final long MAX_BYTES = Long.getLong("rtm.perf.replaybake.maxMB", 256L) << 20;
+    static final long MAX_BYTES = Long.getLong("rtm.perf.replaybake.maxMB", 256L) << 20;
+    /**
+     * the limit under a shader pack: Iris' extended vertex format takes about twice the bytes per vertex, so the same
+     * geometry gets twice the bytes (retained renderer P2, stress bench 2026-12-05: 301 MB with every region made)
+     */
+    static final long MAX_BYTES_IRIS = Long.getLong("rtm.perf.replaybake.irisMaxMB", (MAX_BYTES >> 20) * 2L) << 20;
+
+    /** the limit of baked vertices now (shader pack or not) */
+    static long maxBytes() {
+        return LegacyGL.shaderPackPasses() ? MAX_BYTES_IRIS : MAX_BYTES;
+    }
     /** bake time allowed per level pass (ms) */
     private static final long PASS_BUDGET_NANOS = (long) (Double.parseDouble(System.getProperty("rtm.perf.replaybake.budgetMs", "2.0")) * 1.0E6D);
     /** a record is baked from its second replay on (the first ones of a short-lived record are not worth it) */
@@ -67,6 +77,8 @@ final class ReplayBake {
         Matrix4f[] srcTex;
         double[] srcRel;
         int[] orig;
+        /** the first recorded draw of each op (LegacyDrawRecorder.Record#lightSplit) */
+        int[] first;
         GpuMesh[] mesh;
         LegacyGL.State[] st;
         Matrix4f[] tex;
@@ -76,6 +88,8 @@ final class ReplayBake {
         long bytes;
         boolean closed;
         Ref owner;
+        /** level pass time ({@link #passNanos}) it was last drawn at: bakes unused the longest go first when the budget is full */
+        long lastUsed = passNanos;
 
         boolean live() {
             if (this.closed) return false;
@@ -123,6 +137,7 @@ final class ReplayBake {
     /** start of a level pass: new bake budget, bakes of collected records freed */
     static void beginPass() {
         passSpent = 0L;
+        passNanos = System.nanoTime();
         Ref r;
         while ((r = (Ref) QUEUE.poll()) != null) {
             REFS.remove(r);
@@ -136,7 +151,67 @@ final class ReplayBake {
     }
 
     static boolean mayBake() {
-        return passSpent < PASS_BUDGET_NANOS && bytes < MAX_BYTES;
+        return passSpent < PASS_BUDGET_NANOS && makeRoom(0L);
+    }
+
+    /** time of the current level pass */
+    static long passNanos = System.nanoTime();
+    /** a bake not drawn for this long may be freed for a new one when the budget is full */
+    private static final long EVICT_NANOS = Long.getLong("rtm.perf.replaybake.evictMs", 2000L) * 1_000_000L;
+    static long EVICTED, EVICTED_BYTES;
+
+    /**
+     * room for {@code need} more bytes (0: below the limit at all), made by freeing the bakes drawn least recently (not in
+     * the last {@link #EVICT_NANOS}: what is out of view, a record left over from another mode) - without that every bake
+     * stays as long as its record, objects out of view hold the budget and nothing in view is baked any more. The record of
+     * a freed bake may bake again once it is replayed again. False: not enough unused bakes.
+     */
+    static boolean makeRoom(long need) {
+        long max = maxBytes();
+        if (need <= 0L ? bytes < max : bytes + need <= max) return true;
+        // one search per level pass that found nothing to free (the budget stays full while everything in it is in use)
+        if (emptyPass == passNanos) return false;
+        // record bakes and region meshes (RegionBake: a freed one is found not live by its SectionStore, which makes the
+        // region again once it is in view)
+        List<Object> old = new ArrayList<>();
+        for (Ref r : REFS) {
+            Baked b = r.baked;
+            if (!b.closed && passNanos - b.lastUsed >= EVICT_NANOS) old.add(b);
+        }
+        for (RegionBake.Mesh m : RegionBake.LIVE) {
+            if (!m.closed && passNanos - m.lastUsed >= EVICT_NANOS) old.add(m);
+        }
+        old.sort(java.util.Comparator.comparingLong(o -> o instanceof Baked b ? b.lastUsed : ((RegionBake.Mesh) o).lastUsed));
+        // down to 7/8 of the limit (not one bake per request) when room is made at all
+        long target = Math.min(max - Math.max(need, 0L), max - (max >> 3));
+        for (Object o : old) {
+            if (bytes <= target) break;
+            if (o instanceof Baked b) {
+                evict(b);
+            } else {
+                RegionBake.Mesh m = (RegionBake.Mesh) o;
+                EVICTED++;
+                EVICTED_BYTES += m.bytes;
+                RegionBake.free(m);
+            }
+        }
+        boolean ok = need <= 0L ? bytes < max : bytes + need <= max;
+        if (!ok) emptyPass = passNanos;
+        return ok;
+    }
+
+    private static long emptyPass = Long.MIN_VALUE;
+
+    private static void evict(Baked b) {
+        LegacyDrawRecorder.Record r = b.owner == null ? null : b.owner.get();
+        EVICTED++;
+        EVICTED_BYTES += b.bytes;
+        free(b);
+        if (r != null && r.baked == b) {
+            r.baked = null;
+            r.bakeTried = false;
+            r.replays = 0;
+        }
     }
 
     // ---------------------------------------------------------------- vertex layout
@@ -144,7 +219,7 @@ final class ReplayBake {
     /** offsets of position (3 floats), normal (3 bytes), Iris tangent (4 bytes, -1 = none) and the vertex size */
     private static final Map<VertexFormat, int[]> LAYOUTS = new IdentityHashMap<>();
 
-    private static int[] layout(VertexFormat f) {
+    static int[] layout(VertexFormat f) {
         int[] l = LAYOUTS.get(f);
         if (l != null) return l;
         List<VertexFormatElement> el = f.getElements();
@@ -204,11 +279,13 @@ final class ReplayBake {
                 if (bakeable(mesh[i], rel, i)) {
                     VertexFormat f = mesh[i].bakeFormat();
                     VertexFormat.Mode mode = mesh[i].bakeMode();
-                    while (j < n && st[j] == st[j - 1] && tex[j] == tex[j - 1] && flags[j] == flags[i]
+                    while (j < n && j != r.lightSplit && st[j] == st[j - 1] && tex[j] == tex[j - 1] && flags[j] == flags[i]
                             && mesh[j].bakeFormat() == f && mesh[j].bakeMode() == mode && bakeable(mesh[j], rel, j)) {
                         ++j;
                     }
                 }
+                // a run of big meshes (a rail core): a copy for a draw or two fewer is not worth its video memory
+                if (j - i >= 2 && !RegionBake.worthMerging(mesh, i, j)) j = i + 1;
                 runStart[runs] = i;
                 runEnd[runs] = j;
                 ++runs;
@@ -219,7 +296,7 @@ final class ReplayBake {
                 ops++;
                 i = j;
             }
-            if (!any || bytes + total > MAX_BYTES) {
+            if (!any || !makeRoom(total)) {
                 BAKE_SKIPPED++;
                 return null;
             }
@@ -227,6 +304,7 @@ final class ReplayBake {
             Baked b = new Baked();
             b.ops = ops;
             b.orig = new int[ops];
+            b.first = new int[ops];
             b.mesh = new GpuMesh[ops];
             b.st = new LegacyGL.State[ops];
             b.tex = new Matrix4f[ops];
@@ -236,6 +314,7 @@ final class ReplayBake {
             try {
                 for (int k = 0; k < runs; ++k) {
                     int i = runStart[k], j = runEnd[k];
+                    b.first[k] = i;
                     b.st[k] = st[i];
                     b.tex[k] = tex[i];
                     b.flags[k] = flags[i];
@@ -308,7 +387,7 @@ final class ReplayBake {
                 ByteBuffer src = read.get(gm);
                 if (src == null) {
                     src = MemoryUtil.memAlloc(gm.bakeCount() * stride);
-                    gm.readVertices(src);
+                    GpuMesh.copyVertices(gm, src);
                     read.put(gm, src);
                 }
                 int cnt = gm.bakeCount();
@@ -394,11 +473,11 @@ final class ReplayBake {
             this.indexCount = mode == VertexFormat.Mode.QUADS ? count / 4 * 6 : count;
             this.bounds = GpuMesh.boundsOf(data, count, format.getVertexSize());
             BufferUploader.invalidate();
-            this.vao = GlStateManager._glGenVertexArrays();
-            this.vbo = GlStateManager._glGenBuffers();
-            GlStateManager._glBindVertexArray(this.vao);
-            GlStateManager._glBindBuffer(GL15C.GL_ARRAY_BUFFER, this.vbo);
-            GL15C.glBufferData(GL15C.GL_ARRAY_BUFFER, data, GL15C.GL_STATIC_DRAW);
+            this.vao = GpuVertexArrays.create();
+            this.vbo = GpuBuffers.create();
+            GpuVertexArrays.bind(this.vao);
+            GpuBuffers.bindVertex(this.vbo);
+            GpuBuffers.uploadVertex(data, GpuBuffers.Usage.STATIC);
             format.setupBufferState();
             if (mode == VertexFormat.Mode.QUADS) RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS).bind(this.indexCount);
         }
@@ -406,7 +485,7 @@ final class ReplayBake {
         @Override
         public void bind() {
             BufferUploader.invalidate();
-            GlStateManager._glBindVertexArray(this.vao);
+            GpuVertexArrays.bind(this.vao);
         }
 
         @Override
@@ -414,9 +493,9 @@ final class ReplayBake {
             if (this.mode == VertexFormat.Mode.QUADS) {
                 RenderSystem.AutoStorageIndexBuffer seq = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
                 if (!seq.hasStorage(this.indexCount)) seq.bind(this.indexCount);
-                GL11C.glDrawElements(GL11C.GL_TRIANGLES, this.indexCount, seq.type().asGLType, 0L);
+                GpuDraw.elements(VertexFormat.Mode.QUADS, this.indexCount, seq.type(), 0L); // QUADS: indexed triangles
             } else {
-                GL11C.glDrawArrays(this.mode.asGLMode, 0, this.count);
+                GpuDraw.arrays(this.mode, 0, this.count);
             }
         }
 
@@ -424,8 +503,8 @@ final class ReplayBake {
         public void close() {
             if (this.closed) return;
             this.closed = true;
-            GlStateManager._glDeleteBuffers(this.vbo);
-            GlStateManager._glDeleteVertexArrays(this.vao);
+            GpuBuffers.delete(this.vbo);
+            GpuVertexArrays.delete(this.vao);
         }
 
         @Override

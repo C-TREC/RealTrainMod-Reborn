@@ -34,7 +34,7 @@ import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import org.lwjgl.opengl.GL12;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12;
 
 @Environment(EnvType.CLIENT)
 public class RenderSignal extends TileEntitySpecialRenderer<TileEntitySignal> {

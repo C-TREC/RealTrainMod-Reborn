@@ -48,8 +48,8 @@ public final class MPLAdButton extends JButton {
     private static final int IMAGE_WIDTH = 1024;
     private static final int IMAGE_HEIGHT = 576;
 
-    private Advertisement[] ads;
-    private Icon[] images;
+    private volatile Advertisement[] ads;
+    private volatile Icon[] images;
     private int index;
 
     public MPLAdButton(int scale) {
@@ -58,22 +58,28 @@ public final class MPLAdButton extends JButton {
         //this.setBorderPainted(false);//枠非表示
         this.setBorder(new BevelBorder(BevelBorder.RAISED, Color.WHITE, Color.GRAY));
 
-        this.initAd(scale);
+        this.addActionListener((event) -> {
+            this.onClick();
+        });
+        // port: the ads are fetched in the background (1.12 fetched them here, on the thread starting the game: where the ad
+        // server cannot be reached the game waited for the connection to fail, 16 s in a user's log). The button stays
+        // empty until they are there, as it did when they could not be fetched
+        Thread t = new Thread(() -> this.initAd(scale), "RTM ModelPack Ads");
+        t.setDaemon(true);
+        t.start();
     }
 
     private void initAd(int scale) {
-        this.ads = this.getAds();
-        if (this.ads == null) {
-            ;
-        } else {
-            this.shuffleAds();
-            this.loadImages(scale);
-            this.changeImage(0);
-
-            this.addActionListener((event) -> {
-                this.onClick();
-            });
+        long t0 = System.nanoTime();
+        Advertisement[] ads = this.getAds();
+        RTMCore.LOGGER.info("[ModelPack] ads {} in {} ms (in the background)", ads != null ? "fetched" : "not fetched", (System.nanoTime() - t0) / 1000000L);
+        if (ads == null) {
+            return;
         }
+        this.ads = ads;
+        this.shuffleAds();
+        this.loadImages(scale);
+        SwingUtilities.invokeLater(() -> this.changeImage(0));
     }
 
     /**
@@ -87,7 +93,10 @@ public final class MPLAdButton extends JButton {
         }
         try {
             URL url = new URL(RTMCore.AD_URL);
-            String json = NGTText.append(NGTText.readTextL(url.openStream(), ""), true);
+            URLConnection c = url.openConnection();
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(10000);
+            String json = NGTText.append(NGTText.readTextL(c.getInputStream(), ""), true);
             return NGTJson.getObjectFromJson(json, Advertisement[].class);
         } catch (MalformedURLException e) {
             e.printStackTrace();
@@ -109,13 +118,15 @@ public final class MPLAdButton extends JButton {
     }
 
     private void loadImages(int scale) {
-        this.images = new Icon[this.ads.length];
+        Icon[] images = new Icon[this.ads.length];
         for (int i = 0; i < this.ads.length; ++i)//画像結合して左右アニメーションしたい
         {
             BufferedImage image;
             try {
                 //image = ImageIO.read(new URL(this.ads[i].picture));
                 URLConnection urlc = (new URL(this.ads[i].picture)).openConnection();
+                urlc.setConnectTimeout(10000);
+                urlc.setReadTimeout(10000);
                 if (urlc instanceof HttpsURLConnection)//SSLHandshakeException防止
                 {
                     X509TrustManager x509mng = new X509TrustManager() {
@@ -157,15 +168,16 @@ public final class MPLAdButton extends JButton {
             }
 
             Image img2 = image.getScaledInstance(BUTTON_WIDTH * scale, BUTTON_HEIGHT * scale, Image.SCALE_FAST);
-            this.images[i] = new ImageIcon(img2);
+            images[i] = new ImageIcon(img2);
         }
+        this.images = images;
     }
 
     /**
      * 広告画像を変更
      */
     public void changeImage(int move) {
-        if (this.ads == null) {
+        if (this.ads == null || this.images == null) {
             return;
         }
 

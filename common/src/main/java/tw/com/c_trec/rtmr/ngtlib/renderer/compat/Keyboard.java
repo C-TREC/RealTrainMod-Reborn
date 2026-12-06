@@ -245,6 +245,7 @@ public final class Keyboard {
     }
 
     public static int getEventKey() {
+        LegacyDrawRecorder.inputRead();
         return eventKey;
     }
 
@@ -253,6 +254,7 @@ public final class Keyboard {
     }
 
     public static boolean getEventKeyState() {
+        LegacyDrawRecorder.inputRead();
         return eventKeyState;
     }
 
@@ -271,6 +273,7 @@ public final class Keyboard {
     }
 
     public static boolean isKeyDown(int key) {
+        LegacyDrawRecorder.inputRead();
         if (key >= 0 && key < KEYBOARD_SIZE && SIMULATED[key]) {
             return true;
         }

@@ -36,8 +36,8 @@ public final class LegacyDrawRecorder {
 
     /** failure reasons (statistics) */
     public static final int F_TRANSIENT = 0, F_GL = 1, F_LIST = 2, F_SECTION = 3, F_SELECT = 4, F_STATE = 5, F_STACK = 6,
-            F_ERROR = 7, F_SIZE = 8, F_START = 9;
-    public static final long[] FAILS = new long[10];
+            F_ERROR = 7, F_SIZE = 8, F_START = 9, F_VOLATILE = 10;
+    public static final long[] FAILS = new long[11];
     /** replays refused: 0 state before, 1 stacks / matrix mode / section, 2 mesh closed, 3 shader / epoch */
     public static final long[] REFUSED = new long[4];
     public static long RECORDED, REPLAYED, REPLAYED_DRAWS, MOVED_REPLAYS;
@@ -48,47 +48,100 @@ public final class LegacyDrawRecorder {
     static int epoch;
     /** the capture in progress, null = none */
     static Record cap;
+
+    /** a recording is running (an outer record - retained renderer - takes the draws of nested callers) */
+    public static boolean capturing() {
+        return cap != null;
+    }
     private static int capFail = -1;
     private static final int MAX_DRAWS = 16384;
 
     /** one recorded call */
     public static final class Record {
         // before the call
-        private LegacyGL.State in;
-        private final Matrix4f start = new Matrix4f(), texIn = new Matrix4f();
-        private double x, y, z;
-        private int mvDepth, projDepth, texDepth, attribDepth, matrixMode, beginDepth, epochAt;
-        private ShaderInstance shader;
+        LegacyGL.State in;
+        final Matrix4f start = new Matrix4f(), texIn = new Matrix4f();
+        double x, y, z;
+        int mvDepth, projDepth, texDepth, attribDepth, matrixMode, beginDepth, epochAt;
+        ShaderInstance shader;
         // draws
-        private int n;
-        private GpuMesh[] mesh = new GpuMesh[32];
-        private int[] flags = new int[32];
-        private LegacyGL.State[] st = new LegacyGL.State[32];
-        private Matrix4f[] tex = new Matrix4f[32];
-        private float[] mv = new float[16 * 32];
+        int n;
+        GpuMesh[] mesh = new GpuMesh[32];
+        int[] flags = new int[32];
+        LegacyGL.State[] st = new LegacyGL.State[32];
+        Matrix4f[] tex = new Matrix4f[32];
+        float[] mv = new float[16 * 32];
         /**
          * JOML properties of each modelview (Matrix4f#properties: which shortcut its own math takes, e.g. the normal
          * matrix of an orthonormal matrix is its rotation part, otherwise the inverse transpose): put back with it
          */
-        private int[] props = new int[32];
+        int[] props = new int[32];
         /** the modelview of each draw relative to {@link #start} (double), made on the first replay after a camera move */
-        private double[] rel;
+        double[] rel;
         // after the call
-        private LegacyGL.State out;
-        private float lastBX, lastBY;
-        private int shadeModel, texEnvMode;
+        LegacyGL.State out;
+        float lastBX, lastBY;
+        int shadeModel, texEnvMode;
         /**
          * vehicle mode (tw.com.c_trec.rtmr.render.VehicleRenderCache): the camera-dependent state (lightmap texgen planes,
          * point light positions, set by the vehicle renderer before the call from the camera of the moment) is not part
          * of the record - the call must not change it, a replay keeps the live one
          */
-        private boolean eyeLive;
+        boolean eyeLive;
+        /** strict capture (retained renderer): inputs that change on their own (time, camera, shared data) are not recordable */
+        boolean strict;
+        /**
+         * the call read the wheel rotation (EntityVehicleBase#getWheelRotationR / L: a steam engine's rods, wheels drawn
+         * with the body): while the wheels turn it draws differently every frame and runs instead of being replayed
+         */
+        public boolean readsWheels;
+        /**
+         * the call read the mouse or the keyboard (LWJGL2 Mouse / Keyboard of the compat layer): a script that does its own
+         * picking / clicking in its render function (ND5-0072: engine hood doors, start buttons, sliding cab windows) must
+         * run every frame as in 1.12 - a replay would not see the click. Also set for a call writing texture pixels
+         * ({@link #pixelsWritten})
+         */
+        public boolean readsInput;
+        /**
+         * P2 T2, vehicle records ({@link #eyeLive}): the lightmap coordinates are a constant attribute of each draw (not in
+         * the vertices). The draws before the call first set them itself ({@link #lightSplit}: LegacyGL#lightmapState -
+         * OpenGlHelper.setLightmapTextureCoords, a display list doing it -; n = never) used the ones the renderer set
+         * before the call, the light where the vehicle is: a replay draws them with the coordinates of now, as the call
+         * would ({@link #lightLive}), the later ones as recorded. Not when the call popped an attribute set after setting
+         * them (the coordinates it got back are the recorded input's): then all as recorded, the input compared too.
+         */
+        int lightSplit = -1;
+        boolean lightPopped, lightLive;
+        /**
+         * vehicle records: the current normal the call got is used only by geometry without normals of its own (glBegin /
+         * tessellator meshes take it when made, glGetFloat reads it); a call that did not read it before setting one
+         * itself ({@link #normalLive}) draws the same with any - its model parts carry their own normals: the input
+         * normal is not compared, a replay keeps the normal of now (and leaves the recorded one when the call set one,
+         * {@link #normalSet}). A glPopAttrib gives back the normal of its push (set or still the input then).
+         */
+        boolean normalRead, normalSet, normalPopped, normalLive;
+        /** per glPushAttrib made by the call (up to 64 deep): the normal was set by then */
+        long normalPushed;
+        int normalDepth;
         /** RawMeshCache entries of the immediate geometry the call drew (kept alive by replays) */
-        private java.util.ArrayList<Object> raw;
+        java.util.ArrayList<Object> raw;
         /** port (perf, RenderPerf.replaybake): the runs of this record baked into single meshes (ReplayBake), null = none */
-        private ReplayBake.Baked baked;
-        private int replays;
-        private boolean bakeTried;
+        ReplayBake.Baked baked;
+        int replays;
+        boolean bakeTried;
+        /** SectionStore: the record waits to be baked into its region with others (no bake of its own meanwhile) */
+        public boolean regionBound;
+        /**
+         * port (perf, retained renderer P0): glTexParameteri calls of the call (TexParams), 4 ints each: index of the draw
+         * they came before (n = after the last), texture, pname, value; null = none
+         */
+        int[] texOps;
+        int texOpN;
+        /**
+         * the texture parameter calls can all be made before the first draw (bakes, regions): one value per texture and
+         * parameter, and no draw before a call samples its texture
+         */
+        boolean texHoist = true;
 
         /** draws in the record */
         public int draws() {
@@ -109,6 +162,11 @@ public final class LegacyDrawRecorder {
      * point lights allowed (immediate tessellator geometry as well, through RawMeshCache)
      */
     public static boolean begin(double x, double y, double z, boolean eyeLive) {
+        return begin(x, y, z, eyeLive, false);
+    }
+
+    /** {@link #begin(double, double, double, boolean)}; {@code strict}: see Record#strict, {@link #volatileInput} */
+    public static boolean begin(double x, double y, double z, boolean eyeLive, boolean strict) {
         if (cap != null) {
             fail(F_START);
             return false;
@@ -122,6 +180,7 @@ public final class LegacyDrawRecorder {
         }
         Record r = new Record();
         r.eyeLive = eyeLive;
+        r.strict = strict;
         r.in = s.copy();
         r.start.set(LegacyGL.MODELVIEW.peek());
         r.texIn.set(LegacyGL.TEXTURE.peek());
@@ -164,6 +223,9 @@ public final class LegacyDrawRecorder {
             return null;
         }
         r.out = LegacyGL.state.copy();
+        if (r.lightSplit < 0) r.lightSplit = r.n;
+        r.lightLive = r.eyeLive && !r.lightPopped;
+        r.normalLive = r.eyeLive && !r.normalRead && !r.normalPopped;
         r.lastBX = OpenGlHelper.lastBrightnessX;
         r.lastBY = OpenGlHelper.lastBrightnessY;
         r.shadeModel = GL11.shadeModel;
@@ -172,12 +234,227 @@ public final class LegacyDrawRecorder {
         return r;
     }
 
+    /**
+     * port (perf, retained renderer P1): the call being recorded reads an input that changes on its own - world or system
+     * time, the camera, the renderer-wide data map, a tick counter - or has a side effect (particles, sounds): a strict
+     * capture (block entities) is not recorded, so the call keeps running every frame as in 1.12. Captures that replay
+     * on purpose with a recheck interval (vehicles, distant rails) are not affected.
+     */
+    public static void volatileInput() {
+        Record r = cap;
+        if (r != null && r.strict && capFail < 0) capFail = F_VOLATILE;
+    }
+
+    /** the call being recorded sets the lightmap coordinates (see Record#lightSplit); vehicle mode only: a block entity record
+     * keeps all its lightmap inputs (a split there would only break its bake runs) */
+    static void lightSet() {
+        Record r = cap;
+        if (r != null && r.eyeLive && r.lightSplit < 0) r.lightSplit = r.n;
+    }
+
+    /** the call being recorded popped an attribute set (see Record#lightSplit, #normalLive) */
+    static void attribPopped() {
+        Record r = cap;
+        if (r == null) return;
+        if (r.lightSplit >= 0) r.lightPopped = true;
+        // the normal is the one of the push again: set by the call or still the input, as it was then
+        if (r.normalDepth > 0 && r.normalDepth <= 64) {
+            --r.normalDepth;
+            r.normalSet = (r.normalPushed >>> r.normalDepth & 1L) != 0L;
+        } else if (r.normalDepth > 64) {
+            --r.normalDepth;
+            r.normalPopped = true;
+        } else if (r.normalSet) {
+            r.normalPopped = true; // (a set pushed before the call)
+        }
+    }
+
+    /** the call being recorded pushed an attribute set (see Record#normalLive) */
+    static void attribPushed() {
+        Record r = cap;
+        if (r == null) return;
+        if (r.normalDepth < 64) r.normalPushed = r.normalSet ? r.normalPushed | 1L << r.normalDepth : r.normalPushed & ~(1L << r.normalDepth);
+        r.normalDepth++;
+    }
+
+    /** dev (VehicleRenderCache verify): the legacy state now, for {@link #restoreLive} after a dry run that changed it */
+    public static Object[] saveLive() {
+        return new Object[]{LegacyGL.state.copy(), OpenGlHelper.lastBrightnessX, OpenGlHelper.lastBrightnessY, GL11.shadeModel, GL11.texEnvMode};
+    }
+
+    public static void restoreLive(Object[] s) {
+        LegacyGL.state.set((LegacyGL.State) s[0]);
+        OpenGlHelper.lastBrightnessX = (Float) s[1];
+        OpenGlHelper.lastBrightnessY = (Float) s[2];
+        GL11.shadeModel = (Integer) s[3];
+        GL11.texEnvMode = (Integer) s[4];
+    }
+
+    /** the call being recorded reads the current normal (see Record#normalLive) */
+    static void normalRead() {
+        Record r = cap;
+        if (r != null && !r.normalSet) r.normalRead = true;
+    }
+
+    /** the call being recorded sets the current normal (see Record#normalLive) */
+    static void normalSet() {
+        Record r = cap;
+        if (r != null) r.normalSet = true;
+    }
+
+    /**
+     * the call being recorded reads the mouse or the keyboard (see Record#readsInput); a strict capture (block entities) is
+     * not recorded at all
+     */
+    public static void inputRead() {
+        Record r = cap;
+        if (r == null) return;
+        r.readsInput = true;
+        if (r.strict && capFail < 0) capFail = F_VOLATILE;
+    }
+
+    /**
+     * the call being recorded wrote pixels of a texture (GL11#glTexImage2D / glTexSubImage2D: a screen the script draws
+     * itself, SHM 05C02 cab CCTV / TV / LCD, refreshed when the script decides): it runs every frame as in 1.12, like a
+     * call reading input (Record#readsInput) - a replay would not write them; a strict capture is not recorded
+     */
+    public static void pixelsWritten() {
+        inputRead();
+    }
+
+    /**
+     * the call being recorded draws a picture monitor whose picture changes by itself: one not loaded yet (1.12 loads it
+     * again next frame: a 404 or no connection now can show the picture later) or an animated GIF (frame by the clock,
+     * uploaded every frame). It runs every frame as in 1.12, like a call reading input; a strict capture is not recorded
+     */
+    public static void mediaChanging() {
+        inputRead();
+    }
+
+    /** the call being recorded reads the wheel rotation (see Record#readsWheels) */
+    public static void wheelsRead() {
+        Record r = cap;
+        if (r != null) r.readsWheels = true;
+    }
+
     /** the call being recorded did something a record cannot hold */
     static void fail(int why) {
         if (cap != null && capFail < 0) capFail = why;
     }
 
+    /**
+     * {@link #fail}({@link #F_GL}): GL use outside LegacyGL's draw path. The first one of a capture is counted per call
+     * site ({@link #glSites}: the GL call and the first frame outside the GL layers - the pack script, RTM's renderer)
+     */
+    static void failGl(String what) {
+        if (cap == null || capFail >= 0) return;
+        capFail = F_GL;
+        try {
+            String site = glSite(what);
+            synchronized (GL_SITES) {
+                if (GL_SITES.size() < 128 || GL_SITES.containsKey(site)) GL_SITES.merge(site, 1L, Long::sum);
+            }
+        } catch (Throwable ignored) {
+            // diagnostics only
+        }
+    }
+
+    private static final java.util.HashMap<String, Long> GL_SITES = new java.util.HashMap<>();
+
+    private static String glSite(String what) {
+        String[] out = new String[3];
+        if (what != null) out[0] = what;
+        StackWalker.getInstance().walk(s -> {
+            s.limit(64).forEach(f -> {
+                String c = f.getClassName();
+                if (out[0] == null && c.startsWith("com.mojang.blaze3d.platform.GlStateManager") && !f.getMethodName().startsWith("handler$")) out[0] = "GlStateManager." + f.getMethodName();
+                if (c.startsWith("tw.com.c_trec.rtmr.ngtlib.renderer.compat.") || c.startsWith("tw.com.c_trec.rtmr.mixin.")
+                        || c.startsWith("com.mojang.blaze3d.") || c.startsWith("org.lwjgl.") || c.startsWith("java.")
+                        || c.startsWith("jdk.internal.") || (c.contains(".nashorn.") && !c.contains(".scripts."))) {
+                    return;
+                }
+                if (out[0] == null) out[0] = f.getClassName() + "." + f.getMethodName();
+                if (c.contains(".scripts.")) {
+                    if (out[2] == null) out[2] = f.getFileName() + ":" + f.getLineNumber() + " " + f.getMethodName();
+                } else if (out[1] == null) {
+                    out[1] = c.substring(c.lastIndexOf('.') + 1) + "." + f.getMethodName() + ":" + f.getLineNumber();
+                }
+            });
+            return null;
+        });
+        return out[0] + (out[2] != null ? " @ script " + out[2] : "") + (out[1] != null ? " @ " + out[1] : "");
+    }
+
+    /** the call sites of {@link #failGl} most counted, most first (diagnostics log) */
+    public static String glSites(int max) {
+        java.util.List<java.util.Map.Entry<String, Long>> l;
+        synchronized (GL_SITES) {
+            l = new java.util.ArrayList<>(GL_SITES.entrySet());
+        }
+        l.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < Math.min(max, l.size()); ++i) sb.append(i == 0 ? "" : "; ").append(l.get(i).getValue()).append("x ").append(l.get(i).getKey());
+        return sb.append(']').toString();
+    }
+
+    /** LegacyGL#texParameter (TexParams) while recording: kept in the record, made again by replays in its place */
+    static void onTexParam(int tex, int pname, int param) {
+        Record r = cap;
+        if (r == null || capFail >= 0) return;
+        int k = r.texOpN * 4;
+        if (r.texOps == null) r.texOps = new int[16];
+        else if (k == r.texOps.length) r.texOps = java.util.Arrays.copyOf(r.texOps, k * 2);
+        r.texOps[k] = r.n;
+        r.texOps[k + 1] = tex;
+        r.texOps[k + 2] = pname;
+        r.texOps[k + 3] = param;
+        r.texOpN++;
+        if (r.texHoist) {
+            // a draw before it with that texture, or another value of the same parameter: made in its place only
+            // or the texture that was bound when the call began (a script changing whatever the renderer before it left
+            // bound, stress bench 2026-12-05): which texture that is depends on what was drawn before, which a region
+            // changes; replays (same state before the call) apply it in place
+            if (r.in != null && r.in.texture == tex) r.texHoist = false;
+            for (int i = 0; i < r.n && r.texHoist; ++i) {
+                if (r.st[i].texture == tex) r.texHoist = false;
+            }
+            for (int j = 0; j < k && r.texHoist; j += 4) {
+                if (r.texOps[j + 1] == tex && r.texOps[j + 2] == pname && r.texOps[j + 3] != param) r.texHoist = false;
+            }
+        }
+    }
+
+    /** the texture parameter calls of {@code r} before draw {@code i} ({@code i == n}: after the last) */
+    private static void texOps(Record r, int i) {
+        int[] o = r.texOps;
+        for (int j = 0, m = r.texOpN * 4; j < m; j += 4) {
+            if (o[j] == i) TexParams.apply(o[j + 1], o[j + 2], o[j + 3]);
+        }
+    }
+
+    /** every texture parameter call of {@code r} (hoistable: bakes, regions) */
+    static void texOpsAll(Record r) {
+        int[] o = r.texOps;
+        for (int j = 0, m = r.texOpN * 4; j < m; j += 4) TexParams.apply(o[j + 1], o[j + 2], o[j + 3]);
+    }
+
+    private static boolean sameTexOps(Record a, Record b) {
+        if (a.texOpN != b.texOpN) return false;
+        return a.texOpN == 0 || java.util.Arrays.equals(a.texOps, 0, a.texOpN * 4, b.texOps, 0, b.texOpN * 4);
+    }
+
+    /** RenderSystem's line width after a replay: the one the call left (glLineWidth goes there as well) */
+    static void lineWidthOut(LegacyGL.State out) {
+        if (com.mojang.blaze3d.systems.RenderSystem.getShaderLineWidth() != out.lineWidth) com.mojang.blaze3d.systems.RenderSystem.lineWidth(out.lineWidth);
+    }
+
     /** LegacyGL#draw while recording: the draw as it is about to be made */
+    /**
+     * set around a recorded call whose draws are already on screen from a region (RetainedCache: the recheck of a pass 1
+     * overlay baked into its region): its draws are recorded and not made
+     */
+    public static boolean dry;
+
     static void onDraw(GpuMesh vb, int meshFlags) {
         Record r = cap;
         if (capFail >= 0) return;
@@ -242,7 +519,7 @@ public final class LegacyDrawRecorder {
             REFUSED[1]++;
             return false;
         }
-        if (r.eyeLive ? !LegacyGL.state.sameExceptEye(r.in) : !LegacyGL.state.same(r.in)) {
+        if (!inputFits(r, LegacyGL.state)) {
             REFUSED[0]++;
             return false;
         }
@@ -260,7 +537,7 @@ public final class LegacyDrawRecorder {
                 ReplayBake.free(b);
                 r.baked = b = null;
             }
-            if (b == null && !r.bakeTried && ++r.replays >= ReplayBake.MIN_REPLAYS && ReplayBake.mayBake()) {
+            if (b == null && !r.bakeTried && !r.regionBound && (r.texOpN == 0 || r.texHoist) && ++r.replays >= ReplayBake.MIN_REPLAYS && ReplayBake.mayBake()) {
                 r.bakeTried = true;
                 if (r.rel == null) relative(r);
                 r.baked = b = ReplayBake.bake(r, r.x, r.y, r.z, n, r.mesh, r.flags, r.st, r.tex, r.rel);
@@ -290,11 +567,16 @@ public final class LegacyDrawRecorder {
         int tailCount = -1;
         try {
             for (int i = 0; i < n; ++i) {
+                if (r.texOpN != 0) {
+                    texOps(r, i);
+                    tail = null;
+                }
                 LegacyGL.State s = r.st[i];
                 Matrix4f t = r.tex[i];
+                if (i == r.lightSplit) applied = null; // (light-live up to here, see Record#lightSplit)
                 boolean likeTail = tail != null && s == tailState && t == tailTex && s == applied && t == appliedTex;
                 if (s != applied) {
-                    if (r.eyeLive) live.setExceptEye(s); else live.set(s);
+                    applyState(r, live, s, i < r.lightSplit, r.normalLive);
                     applied = s;
                 }
                 if (t != appliedTex) {
@@ -329,18 +611,34 @@ public final class LegacyDrawRecorder {
                     tail = null;
                 }
             }
+            if (r.texOpN != 0) texOps(r, n);
         } finally {
             top.set(TMP_START);
             texTop.set(r.texIn);
-            if (r.eyeLive) live.setExceptEye(r.out); else live.set(r.out);
-            OpenGlHelper.lastBrightnessX = r.lastBX;
-            OpenGlHelper.lastBrightnessY = r.lastBY;
+            applyState(r, live, r.out, r.lightSplit == r.n, r.normalLive && !r.normalSet);
+            lineWidthOut(r.out);
+            if (!r.lightLive || r.lightSplit < r.n) {
+                OpenGlHelper.lastBrightnessX = r.lastBX;
+                OpenGlHelper.lastBrightnessY = r.lastBY;
+            }
             GL11.shadeModel = r.shadeModel;
             GL11.texEnvMode = r.texEnvMode;
         }
         REPLAYED++;
         REPLAYED_DRAWS += n;
         return true;
+    }
+
+    /**
+     * frees the replay bake of {@code r} (a region holds its geometry now and draws it): the bake would keep a second copy
+     * of the vertices in video memory; replayed on its own again later, it is baked again
+     */
+    public static void dropBake(Record r) {
+        if (r == null || r.baked == null) return;
+        ReplayBake.free(r.baked);
+        r.baked = null;
+        r.bakeTried = false;
+        r.replays = 0;
     }
 
     /** replays drawn from bakes, draws they made (statistics) */
@@ -354,6 +652,7 @@ public final class LegacyDrawRecorder {
      * a recorded draw under its own modelview as {@link #replay} sets it
      */
     private static void replayBaked(Record r, ReplayBake.Baked b, double x, double y, double z) {
+        b.lastUsed = ReplayBake.passNanos;
         Matrix4f top = LegacyGL.MODELVIEW.peek();
         Matrix4f texTop = LegacyGL.TEXTURE.peek();
         boolean exact = top.equals(r.start) && x == r.x && y == r.y && z == r.z;
@@ -370,11 +669,13 @@ public final class LegacyDrawRecorder {
         LegacyGL.State applied = null;
         Matrix4f appliedTex = r.texIn;
         try {
+            if (r.texOpN != 0) texOpsAll(r);
             for (int k = 0, ops = b.ops; k < ops; ++k) {
                 LegacyGL.State s = b.st[k];
                 Matrix4f t = b.tex[k];
+                if (b.first[k] == r.lightSplit) applied = null;
                 if (s != applied) {
-                    if (r.eyeLive) live.setExceptEye(s); else live.set(s);
+                    applyState(r, live, s, b.first[k] < r.lightSplit, r.normalLive);
                     applied = s;
                 }
                 if (t != appliedTex) {
@@ -400,9 +701,12 @@ public final class LegacyDrawRecorder {
         } finally {
             top.set(TMP_START);
             texTop.set(r.texIn);
-            if (r.eyeLive) live.setExceptEye(r.out); else live.set(r.out);
-            OpenGlHelper.lastBrightnessX = r.lastBX;
-            OpenGlHelper.lastBrightnessY = r.lastBY;
+            applyState(r, live, r.out, r.lightSplit == r.n, r.normalLive && !r.normalSet);
+            lineWidthOut(r.out);
+            if (!r.lightLive || r.lightSplit < r.n) {
+                OpenGlHelper.lastBrightnessX = r.lastBX;
+                OpenGlHelper.lastBrightnessY = r.lastBY;
+            }
             GL11.shadeModel = r.shadeModel;
             GL11.texEnvMode = r.texEnvMode;
         }
@@ -482,7 +786,7 @@ public final class LegacyDrawRecorder {
     public static final long[] SUPERSEDED = new long[8];
 
     /** inverse(start) * modelview of every draw, in double */
-    private static void relative(Record r) {
+    static void relative(Record r) {
         int n = r.n;
         double[] rel = new double[Math.max(16, n * 16)];
         TMP_INV.set(r.start).invert();
@@ -497,11 +801,12 @@ public final class LegacyDrawRecorder {
     }
 
     /**
-     * vehicle mode capture in progress: immediate tessellator geometry is drawn through RawMeshCache's static meshes
-     * (LegacyGL#drawRaw) so that the call stays recordable
+     * a capture in progress (a vehicle body, or a block entity such as a PIDS or a sign drawn with NGTTessellator):
+     * immediate tessellator geometry is drawn through RawMeshCache's static meshes (LegacyGL#drawRaw) so that the call
+     * stays recordable (it failed as F_TRANSIENT before for block entities)
      */
     static boolean wantsRawMesh() {
-        return cap != null && cap.eyeLive && capFail < 0;
+        return cap != null && capFail < 0;
     }
 
     /** LegacyGL#drawRaw while capturing: the RawMeshCache entry of the mesh drawn (kept alive by replays) */
@@ -519,31 +824,71 @@ public final class LegacyDrawRecorder {
      * relative to their start matrix (bit for bit when both were made with the same start matrix, else within
      * {@link #REL_EPS}), and leave the same state (vehicle mode: camera-dependent fields not compared)
      */
+    /**
+     * the state now fits the record (vehicle mode: but the camera-dependent fields and the fields the record leaves
+     * live - the lightmap coordinates, see Record#lightSplit, the current normal, Record#normalLive)
+     */
+    private static boolean inputFits(Record r, LegacyGL.State now) {
+        return r.eyeLive ? now.sameLive(r.in, r.lightLive, r.normalLive) : now.same(r.in);
+    }
+
+    /**
+     * the recorded state {@code s} made current, the live fields of a vehicle record kept: the lightmap coordinates
+     * ({@code liveLight}: a draw before Record#lightSplit), the current normal ({@code liveNormal})
+     */
+    private static void applyState(Record r, LegacyGL.State live, LegacyGL.State s, boolean liveLight, boolean liveNormal) {
+        if (r.eyeLive) live.setLive(s, r.lightLive && liveLight, liveNormal); else live.set(s);
+    }
+
+    /** two recorded states the same (vehicle mode: but the live fields, see {@link #applyState}) */
+    private static boolean sameState(Record r, LegacyGL.State a, LegacyGL.State b, boolean liveLight, boolean liveNormal) {
+        return r.eyeLive ? a.sameLive(b, r.lightLive && liveLight, liveNormal) : a.same(b);
+    }
+
+
     public static boolean sameOutput(Record a, Record b) {
-        if (a == null || b == null || a.n != b.n || a.eyeLive != b.eyeLive || a.shader != b.shader || a.epochAt != b.epochAt
-                || a.lastBX != b.lastBX || a.lastBY != b.lastBY || a.shadeModel != b.shadeModel || a.texEnvMode != b.texEnvMode
-                || !a.texIn.equals(b.texIn)) {
+        if (a == null || b == null || a.n != b.n || a.eyeLive != b.eyeLive || a.lightLive != b.lightLive || a.lightSplit != b.lightSplit || a.normalLive != b.normalLive || a.normalSet != b.normalSet || a.shader != b.shader || a.epochAt != b.epochAt
+                || ((!a.lightLive || a.lightSplit < a.n) && (a.lastBX != b.lastBX || a.lastBY != b.lastBY)) || a.shadeModel != b.shadeModel || a.texEnvMode != b.texEnvMode
+                || !a.texIn.equals(b.texIn) || !sameTexOps(a, b)) {
             return false;
         }
-        if (a.eyeLive ? !a.out.sameExceptEye(b.out) || !a.in.sameExceptEye(b.in) : !a.out.same(b.out) || !a.in.same(b.in)) return false;
+        if (!sameState(a, a.out, b.out, a.lightSplit == a.n, a.normalLive && !a.normalSet)) return false;
+        if (!sameState(a, a.in, b.in, true, a.normalLive)) return false;
         int n = a.n;
         for (int i = 0; i < n; ++i) {
             if (a.mesh[i] != b.mesh[i] || a.flags[i] != b.flags[i] || !a.tex[i].equals(b.tex[i])) return false;
             LegacyGL.State sa = a.st[i], sb = b.st[i];
-            if (sa != sb && (a.eyeLive ? !sa.sameExceptEye(sb) : !sa.same(sb))) return false;
+            if (sa != sb && !sameState(a, sa, sb, i < a.lightSplit, a.normalLive)) return false;
         }
         if (a.start.equals(b.start) && a.x == b.x && a.y == b.y && a.z == b.z) {
-            for (int i = 0, m = n * 16; i < m; ++i) {
-                if (Float.floatToRawIntBits(a.mv[i]) != Float.floatToRawIntBits(b.mv[i])) return false;
+            boolean bits = true;
+            for (int i = 0, m = n * 16; i < m && bits; ++i) {
+                bits = Float.floatToRawIntBits(a.mv[i]) == Float.floatToRawIntBits(b.mv[i]);
             }
-            return true;
+            // vehicle mode: a last-bit difference (float math of the moment) is held to REL_EPS like a moved record
+            if (bits || !a.eyeLive) return bits;
         }
         if (a.rel == null) relative(a);
         if (b.rel == null) relative(b);
+        // the transforms relative to the start still hold the block offset of their record (a block entity drawn at its
+        // camera-relative position): taken out as a replay puts it back (start(now) * T(offset(now) - offset(recorded))).
+        // The modelviews are recorded in float: the tolerance is no finer than their resolution (a draw whose own transform
+        // carries a large translation, e.g. IronFrame01, is only exact to ~1E-3 in float; REL_EPS alone made it differ on
+        // every frame)
+        double dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+        double eps = REL_EPS;
         for (int i = 0, m = n * 16; i < m; ++i) {
-            if (Math.abs(a.rel[i] - b.rel[i]) > REL_EPS) return false;
+            int k = i & 15;
+            if (k == 0) eps = Math.max(REL_EPS, 2.0D * Math.ulp(Math.max(maxTranslation(a.mv, i), maxTranslation(b.mv, i))));
+            double d = k == 12 ? dx : k == 13 ? dy : k == 14 ? dz : 0.0D;
+            if (Math.abs(a.rel[i] + d - b.rel[i]) > eps) return false;
         }
         return true;
+    }
+
+    /** the largest translation component of the modelview at {@code o} (float) */
+    private static float maxTranslation(float[] mv, int o) {
+        return Math.max(Math.abs(mv[o + 12]), Math.max(Math.abs(mv[o + 13]), Math.abs(mv[o + 14])));
     }
 
     /** bake statistics per frame over {@code n} frames (benchmark / diagnostics log) */

@@ -33,4 +33,10 @@ public abstract class GlStateManagerBatchMixin {
     private static void rtm$flushLegacyBatch(CallbackInfo ci) {
         tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl();
     }
+
+    /** port (perf): the texture parameters LegacyGL knows (TexParams) may no longer be GL's */
+    @Inject(method = {"_texParameter", "_deleteTexture", "_deleteTextures"}, at = @At("HEAD"))
+    private static void rtm$forgetTexParams(CallbackInfo ci) {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.TexParams.forget();
+    }
 }

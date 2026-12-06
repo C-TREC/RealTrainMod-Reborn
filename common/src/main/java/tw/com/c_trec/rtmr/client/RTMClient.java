@@ -17,6 +17,8 @@ public class RTMClient {
 		tw.com.c_trec.rtmr.ngtlib.renderer.compat.BlockEntityCulling.init();
 		jp.ngt.rtm.electric.RenderElectricalWiring.init(); // port: wires drawn whenever within the render distance
 		tw.com.c_trec.rtmr.rail.RailBallastInvalidator.init();
+		// port (perf): static rail lists of loaded rails compiled before they are first on screen (tw.com.c_trec.rtmr.render.RailListPrewarm)
+		tw.com.c_trec.rtmr.platform.client.WorldRenderEvents.END.register(ctx -> tw.com.c_trec.rtmr.render.RailListPrewarm.frame(ctx.tickDelta()));
 		tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyTranslucentPass.init();
 		// port (perf diagnostics): window / framebuffer size, GL renderer and the draw batching path, once at start-up
 		dev.architectury.event.events.client.ClientLifecycleEvent.CLIENT_STARTED.register(mc -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.logStartup());

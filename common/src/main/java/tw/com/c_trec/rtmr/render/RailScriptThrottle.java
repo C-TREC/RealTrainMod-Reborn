@@ -25,7 +25,7 @@ import java.util.Comparator;
  * draw path and batching as the script's own draws).
  * <ul>
  *   <li>within {@link #nearBlocks} (distance from the camera to the core's render box): every frame, as before, unless
- *       {@link #nearReplay} (user decision 2026-12-01, rtm.cfg Render/nearRailScriptReplay): then like a standing train
+ *       {@link #nearReplay} (user decision 2026-12-01, rtm.cfg Render/replayUnchangedModels, was nearRailScriptReplay): then like a standing train
  *       (VehicleRenderCache) - recorded every run, replayed once the last {@link #NEAR_STABLE} runs of every rail of the
  *       core drew exactly the same (LegacyDrawRecorder#sameOutput) with the switch state unchanged, run again when the
  *       switch state changes or moves (immediately, as before) and at least every {@link #nearRecheckMs}; a core whose
@@ -52,7 +52,7 @@ public final class RailScriptThrottle {
     public static int nearBlocks = 64;
     public static double budgetMs = 1.5;
     public static int maxStaleMs = 1000;
-    /** rtm.cfg Render/nearRailScriptReplay: near cores replay as well when their script keeps drawing the same */
+    /** rtm.cfg Render/replayUnchangedModels, was nearRailScriptReplay: near cores replay as well when their script keeps drawing the same */
     public static boolean nearReplay = true;
     /** a near replayed core runs its script again at least this often (ms) */
     public static int nearRecheckMs = Integer.getInteger("rtm.perf.railthrottle.nearrecheck", 1000);
@@ -143,7 +143,8 @@ public final class RailScriptThrottle {
 
     /** RailPartsRendererBase#renderRailDynamic of rail {@code index} of {@code te} (x, y, z = block - camera) */
     public static void renderDynamic(RailPartsRendererBase r, TileEntityLargeRailCore te, int index, double x, double y, double z, float pt) {
-        if (irisPack || MinecraftForgeClient.getRenderPass() > 0 || r.scriptUsesRawGl()) {
+        if (irisPack || MinecraftForgeClient.getRenderPass() > 0 || r.scriptUsesRawGl() || LegacyDrawRecorder.capturing()) {
+            // (capturing: the rail core is being recorded as a whole by the retained renderer, BlockEntityKinds.RAIL)
             r.runRailDynamicScript(te, x, y, z, pt);
             return;
         }

@@ -76,10 +76,45 @@ Forge 版同樣放入 `mods` 資料夾。
 
 - 伺服器與用戶端請使用相同版本。0.1.x 無法與 0.2.x 以後的版本連線。
 - 世界轉換無法復原，轉換後的世界不能再以 1.7.10 或 1.12.2 開啟。請務必先複製世界。
-- RTM 的設定畫面可從 Mod Menu 或 Forge 模組清單的「設定」開啟，每個選項都附有說明。繪製相關的優化、腳本模式 `scriptingMode`（預設 `use-rtm-normal`）與 KaizPatchX 相容名單都在這裡設定。繪製優化也可以用 JVM 參數關閉，例如 `-Drtm.perf.batch=false`，參數名稱請見 [PORTING.md](PORTING.md)。
+- RTM 的設定畫面可從 Mod Menu 或 Forge 模組清單的「設定」開啟，每個選項都附有說明。繪製相關的優化、腳本模式 `scriptingMode`（預設 `use-rtm-normal`）與 KaizPatchX 相容名單都在這裡設定。繪製優化也可以用 JVM 參數關閉，例如 `-Drtm.perf.batch=false`。
 - 本模組直接使用 OpenGL 繪製，因此不支援將 OpenGL 替換為其他繪圖 API 的模組（例如 VulkanMod）。
 - macOS 可以執行，但測試仍不充分。OpenGL 4.1 沒有 multi draw indirect，因此改用另一種合併方式，把多個網格合在一次呼叫裡繪製（設定 `instancedBatchFallback`，預設開啟）。在 Apple M5 上的大型機廠，幀率約為不合併時的 1.5 倍，畫面相同。之前版本的設定檔若存有 `false`，需要在設定畫面中手動打開。
-- 各版本的變更請見 [`docs/RELEASE_*.md`](docs)，移植的細節與設計決策請見 [PORTING.md](PORTING.md)，新增類別的說明請見 [docs/RTMR_新增類別說明.md](docs/RTMR_新增類別說明.md)。
+- 各版本的變更請見 [Releases](https://github.com/C-TREC/RealTrainMod-Reborn/releases) 頁面。
+
+### 效能相關設定
+
+下列設定中，`config/rtm.cfg` 的項目與 `scriptingMode` 可以在 RTM 設定畫面中調整，`modelPackLoadSpeed` 與 `cachedPolygonModelEnabled` 請直接編輯 `config/fix-rtm.cfg`。預設值已是畫面不變、效能最好的組合，一般不需要更改。記憶體不足時可以開啟 `lazyModelConstruct`；處理器核心較多、不介意載入時電腦變慢的話，可以把 `modelPackLoadSpeed` 設為 3；分岐器很多的場景可以調整 `distantRailScriptNear`。
+
+`config/rtm.cfg` 的 Render 分類是用戶端設定，變更後立即生效。
+
+| 設定 | 預設 | 說明 |
+|---|---|---|
+| `replayUnchangedModels` | `true` | 沒有任何變化的模型沿用上次畫出的內容，不再每幀執行模型腳本。對象是停著的列車、近處的分岐器、礙子與電線、裝飾、鐵路標誌、機械、號誌與軌道。物件很多時效果最大。腳本自己的計數更新頻率會降低，亮度變化最多可能晚幾秒才反映。 |
+| `replayRegionMerge` | `true` | 把上述沿用上次內容的物件，以 16×16 格為範圍合併成一次繪製。使用光影包時效果特別明顯。 |
+| `crossBlockEntityBatching` | `true` | 相鄰方塊實體的不透明部分合併繪製。需要顯示卡支援 multi draw indirect。 |
+| `instancedBatchFallback` | `true` | 不支援 multi draw indirect 的顯示卡（macOS 等）改用的合併方式。 |
+| `bakeReplayedDraws` | `true` | 沿用上次內容時，把相同設定的小零件合併成一個模型，大幅減少繪製呼叫。會多用一些顯示記憶體。 |
+| `shaderPackViewCulling` | `true` | 使用光影包時，主畫面不繪製視野外的模型。影子仍然全部繪製。 |
+| `distantRailScriptThrottle` | `true` | 比 `distantRailScriptNear` 遠的分岐器不再每幀執行腳本，改為重畫上次的結果；轉換時立即更新。 |
+| `distantRailScriptNear` | `64` | 每幀執行腳本的分岐器距離（格）。 |
+| `distantRailScriptBudgetMs` | `1.5` | 每幀用來輪流更新遠處分岐器的時間（毫秒）。 |
+| `distantRailScriptMaxStaleMs` | `1000` | 遠處分岐器沿用上次結果的最長時間（毫秒）。 |
+| `railListPrewarm` | `true` | 還沒出現在畫面上的軌道，每幀先做一點繪製準備，避免轉身或開啟光影包時卡頓。 |
+| `railListPrewarmBudgetMs` | `2.0` | 每幀用於預先準備軌道的時間（毫秒）。 |
+| `mergeTransformedListDraws` | `false` | 模型內經過移動或旋轉的零件也一起合併，可以再減少繪製呼叫，但邊緣可能有少數像素不同。 |
+| `groupBlockEntityDrawsByState` | `false` | 依繪製設定把相鄰方塊實體分組繪製，可以再減少繪製呼叫，但深度完全相同的面可能顯示成另一面。 |
+
+追加包的載入會影響啟動時間與記憶體用量。
+
+| 設定 | 檔案 | 預設 | 說明 |
+|---|---|---|---|
+| `modelPackLoadSpeed` | `config/fix-rtm.cfg` | `2` | 0 為原版方式，1 為單一執行緒，2 使用三分之一的處理器，3 使用全部處理器。3 最快，但載入期間電腦會變慢。 |
+| `scriptingMode` | `config/fix-rtm.cfg` | `use-default` | 腳本的執行方式，重新啟動後生效。`use-default` 與 `use-rtm-normal` 和 RTM 相同。`better-with-nashorn` 記憶體較少、載入較快。`cache-with-sai` 記憶體最少、載入最快，但繪製用的腳本會慢 2～3 倍，部分追加包的腳本也可能無法執行。 |
+| `cachedPolygonModelEnabled` | `config/fix-rtm.cfg` | `true` | 快取讀取過的 OBJ 與 MQO 模型，第二次啟動起載入較快。 |
+| `lazyModelConstruct` | `config/rtm.cfg` | `false` | 模型在第一次使用時才建立。載入較快、記憶體較少，但第一次使用某個模型時會停頓一下。 |
+| `preloadTextures` | `config/rtm.cfg` | `false` | 載入時先上傳所有模型貼圖，模型第一次出現時不會短暫缺少貼圖。載入時間與顯示記憶體用量會增加。 |
+
+Render 分類的各項優化也可以用 JVM 參數個別關閉，參數會優先於設定檔，例如 `-Drtm.perf.trainreplay=false` 只停用列車的沿用。這主要用於排查畫面問題。
 
 ### 授權
 
@@ -211,7 +246,42 @@ Forge 版は、`rtmr-forge-1201-<バージョン>.jar`、Architectury API（Forg
 - RTM の設定画面は、Mod Menu または Forge の MOD 一覧の「設定」から開けます。各項目には説明が付いています。描画の最適化、スクリプトモード `scriptingMode`（既定は `use-rtm-normal`）、KaizPatchX 互換リストはここで設定します。描画の最適化は `-Drtm.perf.batch=false` のような JVM 引数でも無効にできます。
 - OpenGL を直接使って描画しているため、OpenGL を別の描画 API に置き換える MOD（VulkanMod など）には対応していません。
 - macOS でも動作しますが、まだ十分に検証されていません。OpenGL 4.1 には multi draw indirect が無いため、複数のメッシュを 1 回の呼び出しにまとめる別の方式で結合します（設定 `instancedBatchFallback`、既定でオン）。Apple M5 の大きな車両基地では、結合しない場合の約 1.5 倍のフレームレートになり、見た目は変わりません。以前のバージョンの設定ファイルに `false` が保存されている場合は、設定画面からオンにしてください。
-- 各バージョンの変更点は [`docs/RELEASE_*.md`](docs)、移植の詳細は [PORTING.md](PORTING.md) にあります（いずれも中国語）。
+- 各バージョンの変更点は [Releases](https://github.com/C-TREC/RealTrainMod-Reborn/releases) ページにあります。
+
+### 性能に関する設定
+
+次の設定のうち、`config/rtm.cfg` の項目と `scriptingMode` は RTM の設定画面から変更できます。`modelPackLoadSpeed` と `cachedPolygonModelEnabled` は `config/fix-rtm.cfg` を直接編集してください。初期値は見た目を変えずに性能が最も良くなる組み合わせなので、通常は変更する必要はありません。メモリーが足りない場合は `lazyModelConstruct` を有効にし、プロセッサーのコア数が多く読み込み中に PC が重くなってもかまわない場合は `modelPackLoadSpeed` を 3 にしてください。分岐器が多い場面では `distantRailScriptNear` を調整できます。
+
+`config/rtm.cfg` の Render カテゴリはクライアントの設定で、変更はすぐに反映されます。
+
+| 設定 | 初期値 | 説明 |
+|---|---|---|
+| `replayUnchangedModels` | `true` | 何も変わっていないモデルは毎フレームモデルスクリプトを実行せず、前回描いた内容をそのまま描きます。対象は停車中の列車、近くの分岐器、碍子と架線、装飾、踏切標識、機械、信号機、レールです。物体が多いほど効果が大きくなります。スクリプト自身のカウンターの更新頻度が下がり、明るさの変化などは最大で数秒遅れることがあります。 |
+| `replayRegionMerge` | `true` | 前回の描画を使う上記の物体を、16×16 ブロックの範囲ごとにまとめて一度に描きます。シェーダーパック使用時に特に効果があります。 |
+| `crossBlockEntityBatching` | `true` | 隣り合うブロックエンティティの不透明な部分をまとめて描きます。グラフィックスカードが multi draw indirect に対応している必要があります。 |
+| `instancedBatchFallback` | `true` | multi draw indirect に対応していないグラフィックスカード（macOS など）で使う別のまとめ方です。 |
+| `bakeReplayedDraws` | `true` | 前回の描画を使うとき、同じ設定の小さな部品を一つのモデルにまとめ、描画の呼び出しを大幅に減らします。ビデオメモリーを少し多く使います。 |
+| `shaderPackViewCulling` | `true` | シェーダーパック使用時、視野の外にあるモデルを通常の描画で描きません。影はすべて描かれます。 |
+| `distantRailScriptThrottle` | `true` | `distantRailScriptNear` より遠い分岐器は毎フレームスクリプトを実行せず、前回の結果を描きます。転換したときはすぐに更新されます。 |
+| `distantRailScriptNear` | `64` | 毎フレームスクリプトを実行する分岐器の距離（ブロック）です。 |
+| `distantRailScriptBudgetMs` | `1.5` | 遠くの分岐器を順に更新するために 1 フレームで使う時間（ミリ秒）です。 |
+| `distantRailScriptMaxStaleMs` | `1000` | 遠くの分岐器が前回の結果を使い続ける最長の時間（ミリ秒）です。 |
+| `railListPrewarm` | `true` | まだ画面に映っていないレールの描画準備を毎フレーム少しずつ行い、振り返ったときやシェーダーパックを有効にしたときに画面が止まらないようにします。 |
+| `railListPrewarmBudgetMs` | `2.0` | レールの事前準備に 1 フレームで使う時間（ミリ秒）です。 |
+| `mergeTransformedListDraws` | `false` | モデル内で移動や回転をした部品もまとめ、描画の呼び出しをさらに減らします。縁の数ピクセルが変わることがあります。 |
+| `groupBlockEntityDrawsByState` | `false` | 隣り合うブロックエンティティを描画設定ごとにまとめて描き、描画の呼び出しをさらに減らします。奥行きがまったく同じ面は、もう一方の面が見えることがあります。 |
+
+アドオンパックの読み込みは、起動時間とメモリー使用量に影響します。
+
+| 設定 | ファイル | 初期値 | 説明 |
+|---|---|---|---|
+| `modelPackLoadSpeed` | `config/fix-rtm.cfg` | `2` | 0 は元の方式、1 は単一スレッド、2 はプロセッサーの 3 分の 1、3 はすべてのプロセッサーを使います。3 が最も速いですが、読み込み中は PC が重くなります。 |
+| `scriptingMode` | `config/fix-rtm.cfg` | `use-default` | スクリプトの実行方式で、再起動後に反映されます。`use-default` と `use-rtm-normal` は RTM と同じです。`better-with-nashorn` はメモリーが少なく、読み込みが速くなります。`cache-with-sai` はメモリーが最も少なく読み込みも最も速いですが、描画用のスクリプトが 2～3 倍遅くなり、一部のアドオンパックのスクリプトは動かないことがあります。 |
+| `cachedPolygonModelEnabled` | `config/fix-rtm.cfg` | `true` | 読み込んだ OBJ と MQO のモデルをキャッシュし、2 回目以降の起動を速くします。 |
+| `lazyModelConstruct` | `config/rtm.cfg` | `false` | モデルを初めて使うときに作ります。読み込みが速くなりメモリーも減りますが、あるモデルを初めて使うときに少し止まります。 |
+| `preloadTextures` | `config/rtm.cfg` | `false` | 読み込み時にすべてのモデルのテクスチャを転送し、モデルが初めて表示されたときにテクスチャが一瞬欠けないようにします。読み込み時間とビデオメモリーの使用量が増えます。 |
+
+Render カテゴリの各最適化は JVM 引数で個別に無効にすることもでき、設定ファイルより優先されます。たとえば `-Drtm.perf.trainreplay=false` は列車の前回描画の利用だけを止めます。主に表示の問題を調べるときに使います。
 
 ### ライセンス
 
@@ -308,7 +378,42 @@ The following mods are optional and enable the features listed. The versions are
 - The RTM config screen opens from Mod Menu or the "Config" button in the Forge mod list, and every option has a description. The rendering optimisations, the script mode `scriptingMode` (default `use-rtm-normal`) and the KaizPatchX compatibility list are set there. The rendering optimisations can also be turned off with JVM options such as `-Drtm.perf.batch=false`.
 - RTMR draws with OpenGL directly, so mods that replace OpenGL with another graphics API (such as VulkanMod) are not supported.
 - RTMR runs on macOS, but it has not been tested much there. OpenGL 4.1 has no multi draw indirect, so RTMR batches draws another way there, drawing several meshes in one call (option `instancedBatchFallback`, on by default). At a large rail yard on an Apple M5 this gives about 1.5 times the frame rate of unbatched drawing, with the same picture. If a config file from an earlier version has it set to `false`, turn it on in the config screen.
-- Changes in each version are in [`docs/RELEASE_*.md`](docs), and porting details are in [PORTING.md](PORTING.md) (both in Chinese).
+- The changes in each version are listed on the [Releases](https://github.com/C-TREC/RealTrainMod-Reborn/releases) page.
+
+### Performance settings
+
+The settings in `config/rtm.cfg` and `scriptingMode` can be changed on the RTM config screen; `modelPackLoadSpeed` and `cachedPolygonModelEnabled` are changed by editing `config/fix-rtm.cfg`. The defaults give the best performance without changing the picture, so they normally need no changes. If memory is short, turn on `lazyModelConstruct`. On a processor with many cores, if the computer may be slow while packs load, set `modelPackLoadSpeed` to 3. In scenes with many turnouts, `distantRailScriptNear` can be adjusted.
+
+The Render category of `config/rtm.cfg` holds client settings, which take effect at once.
+
+| Setting | Default | Description |
+|---|---|---|
+| `replayUnchangedModels` | `true` | Models that have not changed are drawn from what they drew last time instead of running their model scripts every frame. This covers standing trains, nearby turnouts, insulators and wires, ornaments, railroad signs, machines, signals and rails, and helps most when there are many objects. A script's own counters advance less often, and changes such as brightness may show up to a few seconds late. |
+| `replayRegionMerge` | `true` | Merges the objects above that are drawn from their last result into one draw per 16×16 block area. This helps most with shader packs. |
+| `crossBlockEntityBatching` | `true` | Draws the opaque parts of neighbouring block entities together. Needs a graphics card with multi draw indirect. |
+| `instancedBatchFallback` | `true` | Another way of batching for graphics cards without multi draw indirect, such as on macOS. |
+| `bakeReplayedDraws` | `true` | When a last result is reused, small parts drawn with the same settings are merged into one model, which greatly reduces draw calls. Uses a little more video memory. |
+| `shaderPackViewCulling` | `true` | With a shader pack, models outside the view are not drawn in the main pass. Shadows are still drawn for all of them. |
+| `distantRailScriptThrottle` | `true` | Turnouts farther than `distantRailScriptNear` do not run their scripts every frame and draw their last result instead; they are updated at once when switched. |
+| `distantRailScriptNear` | `64` | The distance (blocks) within which turnouts run their scripts every frame. |
+| `distantRailScriptBudgetMs` | `1.5` | Time per frame (ms) spent updating distant turnouts in turn. |
+| `distantRailScriptMaxStaleMs` | `1000` | The longest time (ms) a distant turnout keeps its last result. |
+| `railListPrewarm` | `true` | Rails not yet on screen are prepared for drawing a little every frame, so turning around or turning on a shader pack does not stall the game. |
+| `railListPrewarmBudgetMs` | `2.0` | Time per frame (ms) spent preparing rails ahead. |
+| `mergeTransformedListDraws` | `false` | Also merges parts that are moved or rotated inside a model, reducing draw calls further. A few pixels at edges may differ. |
+| `groupBlockEntityDrawsByState` | `false` | Draws neighbouring block entities grouped by their draw settings, reducing draw calls further. Faces at exactly the same depth may show the other face. |
+
+Loading add-on packs affects start-up time and memory use.
+
+| Setting | File | Default | Description |
+|---|---|---|---|
+| `modelPackLoadSpeed` | `config/fix-rtm.cfg` | `2` | 0 is the original method, 1 a single thread, 2 uses a third of the processors and 3 all of them. 3 is the fastest, but the computer is slow while packs load. |
+| `scriptingMode` | `config/fix-rtm.cfg` | `use-default` | How scripts are run; takes effect after a restart. `use-default` and `use-rtm-normal` are the same as RTM. `better-with-nashorn` uses less memory and loads faster. `cache-with-sai` uses the least memory and loads fastest, but drawing scripts run 2 to 3 times slower and the scripts of some packs may not work. |
+| `cachedPolygonModelEnabled` | `config/fix-rtm.cfg` | `true` | Caches the OBJ and MQO models that were read, so later start-ups load faster. |
+| `lazyModelConstruct` | `config/rtm.cfg` | `false` | Builds each model when it is first used. Loading is faster and uses less memory, but the game pauses briefly the first time a model is used. |
+| `preloadTextures` | `config/rtm.cfg` | `false` | Uploads every model texture while loading, so models do not briefly lack textures when they first appear. Loading takes longer and uses more video memory. |
+
+Each optimisation of the Render category can also be turned off on its own with a JVM option, which takes precedence over the config file. For example, `-Drtm.perf.trainreplay=false` stops only trains from reusing their last result. This is mainly for tracking down display problems.
 
 ### License
 

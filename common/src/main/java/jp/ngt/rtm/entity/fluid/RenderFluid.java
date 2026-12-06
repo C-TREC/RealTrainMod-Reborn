@@ -25,7 +25,7 @@ import tw.com.c_trec.rtmr.ngtlib.renderer.compat.MinecraftForgeClient;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import org.lwjgl.opengl.GL12;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12;
 
 /** 1.12 RenderFluid (passes 0 and 1, as EntityFluid#shouldRenderInPass) */
 @Environment(EnvType.CLIENT)

@@ -272,7 +272,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
      */
     public int outlineState() {
         ActionParts parts = this.hittedEntity == null ? null : this.hittedParts.get(this.hittedEntity);
-        return parts == null ? 0 : (parts.id << 1) | (Mouse.isButtonDown(1) ? 1 : 0);
+        return parts == null ? 0 : (parts.id << 1) | (Mouse.buttonDown(1) ? 1 : 0);
     }
 
     public boolean shouldRenderOutline(Object entity) {
@@ -356,24 +356,29 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     }
 
     public int getMCTime() {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
         return (int) NGTUtil.getClientWorld().getDayTime() % 24000;
     }
 
     public int getMCHour() {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
         int t0 = this.getMCTime();
         return ((t0 / 1000) + 6) % 24;
     }
 
     public int getMCMinute() {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
         int t0 = this.getMCTime();
         return (int) ((float) (t0 % 1000) * 0.06F);
     }
 
     public int getSystemTime() {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
         return (int) ((System.currentTimeMillis() / 1000L) % 86400L);
     }
 
     public long getSystemTimeMillis() {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
         return System.currentTimeMillis();
     }
 
@@ -394,6 +399,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     }
 
     public Object getData(int id) {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
         if (this.dataMap.containsKey(id)) {
             return this.dataMap.get(id);
         }
@@ -401,10 +407,12 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     }
 
     public void setData(int id, Object value) {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
         this.dataMap.put(id, value);
     }
 
     public static Vector3f getViewerVec(double x, double y, double z) {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
         Entity viewer = NGTUtilClient.getMinecraft().getCameraEntity();
         float vx = (float) (viewer.getX() - x);
         float vy = (float) (viewer.getY() + (double) viewer.getEyeHeight() - y);
@@ -413,6 +421,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     }
 
     public void renderLightEffect(Vector3f normal, double[] pos, float rL, float rS, float length, int color, int type, boolean reverse) {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
         GL11.glDisable(GL11.GL_CULL_FACE);
 
         GLHelper.disableLighting();
@@ -443,6 +452,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     protected static final float ANGLE = 360.0F / DIV_NUM;
 
     public static void renderLightEffectS(Vector3f normal, double x, double y, double z, float rL, float rS, float length, int color, int type, boolean reverse) {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
         boolean useVec = (normal != null);
         Vector3f viewerVec = null;
         float viewerAngle = 0.0F;
@@ -579,11 +589,13 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
 
     @Deprecated
     public void spawnParticle(T entity, String name, double posX, double posY, double posZ, double speedX, double speedY, double speedZ) {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
         MCWrapperClient.spawnParticle(this.getWorld(entity), name, posX, posY, posZ, speedX, speedY, speedZ);
     }
 
     @Deprecated
     public void playSound(T entity, String name, double posX, double posY, double posZ, float volume, float pitch, boolean distanceDelay) {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
         MCWrapperClient.playSound(this.getWorld(entity), name, posX, posY, posZ, volume, pitch, distanceDelay);
     }
 

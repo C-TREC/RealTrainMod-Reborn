@@ -16,20 +16,25 @@ final class ReflectiveCall {
 
     static Object invoke(Method[] candidates, Object self, Object[] args) {
         Method best = null;
-        int bestScore = -1;
+        int bestScore = -1, bestLossy = Integer.MAX_VALUE;
         for (Method m : candidates) {
             Class<?>[] pt = m.getParameterTypes();
             if (pt.length != args.length) continue;
-            int score = 0;
+            int score = 0, lossy = 0;
             boolean ok = true;
             for (int i = 0; i < pt.length && ok; i++) {
                 int s = score(pt[i], args[i]);
                 if (s < 0) ok = false;
                 else score += s;
+                if (truncates(pt[i], args[i])) lossy++;
             }
-            if (ok && score > bestScore) {
+            // an overload that would cut the fraction off a number is taken only when every one would (as Nashorn picks
+            // them): BufferBuilder#color(1, 1, 1, 0.73) is color(float...), not color(int...) with alpha 0 - SHM 05C02
+            // rain drawn invisible
+            if (ok && (lossy < bestLossy || (lossy == bestLossy && score > bestScore))) {
                 best = m;
                 bestScore = score;
+                bestLossy = lossy;
             }
         }
         if (best == null) {
@@ -80,6 +85,15 @@ final class ReflectiveCall {
         // port: Nashorn also converts strings / booleans to number parameters (JS ToNumber), as a last resort
         if ((v instanceof CharSequence || v instanceof Boolean) && Number.class.isAssignableFrom(w)) return 0;
         return -1;
+    }
+
+    /** a number with a fraction (or not finite) passed to an integer parameter */
+    private static boolean truncates(Class<?> p, Object v) {
+        if (!(v instanceof Double || v instanceof Float)) return false;
+        Class<?> w = wrap(p);
+        if (w != Integer.class && w != Long.class && w != Short.class && w != Byte.class && w != Character.class) return false;
+        double d = ((Number) v).doubleValue();
+        return d != Math.rint(d) || Double.isInfinite(d);
     }
 
     static Object convert(Object v, Class<?> p) {

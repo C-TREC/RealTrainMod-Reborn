@@ -85,14 +85,12 @@ public class GL11 extends org.lwjgl.opengl.GL11 {
     public static void glPolygonOffset(float factor, float units) { LegacyGL.polygonOffset(factor, units); }
 
     /**
-     * The face culling mode is not part of the emulated state: it goes to GL, after the pending batched legacy draws, and
-     * a vehicle body record that sets it is not replayed (LegacyGL#onExternalGl). Before, the draws made with
-     * GL_FRONT (the outline of the aimed ActionParts) could be drawn batched / replayed after the GL_BACK that follows
-     * them, so the outline's front faces covered the whole part.
+     * The face culling mode is part of the emulated state (port, perf): applied with each draw and part of the batch key
+     * and of records, so the draws made with GL_FRONT (the outline of the aimed ActionParts) keep it when batched /
+     * replayed and the GL_BACK draws that follow keep theirs.
      */
     public static void glCullFace(int mode) {
-        LegacyGL.onExternalGl();
-        org.lwjgl.opengl.GL11.glCullFace(mode);
+        LegacyGL.setCullFace(mode);
     }
     // smooth shading is always on in the shader; the mode is only kept for glGetInteger(GL_SHADE_MODEL)
     static int shadeModel = org.lwjgl.opengl.GL11.GL_SMOOTH; // port (perf): also read / put back by LegacyDrawRecorder
@@ -103,13 +101,194 @@ public class GL11 extends org.lwjgl.opengl.GL11 {
     public static int glGetTexEnvi(int target, int pname) { return pname == GL_TEXTURE_ENV_MODE ? texEnvMode : 0; }
     public static void glTexParameteri(int target, int pname, int param) { LegacyGL.texParameter(target, pname, param); }
     public static void glTexEnvf(int target, int pname, float param) { }
-    public static void glLineWidth(float width) {
-        if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.fail(LegacyDrawRecorder.F_GL); // port (perf): not recorded
-        RenderSystem.lineWidth(width);
-    }
+    public static void glLineWidth(float width) { LegacyGL.setLineWidth(width); }
     public static void glPushAttrib(int mask) { LegacyGL.pushAttrib(); }
     public static void glPopAttrib() { LegacyGL.popAttrib(); }
     public static void glBindTexture(int target, int texture) { LegacyGL.bindTexture(texture); }
+
+    // ---- texture names and pixel uploads (a screen a script draws itself into a texture of its own: SHM 05C02 cab CCTV,
+    // passenger TV, LCD). Scripts see only the static methods declared here (Nashorn links no inherited static), so the
+    // LWJGL3 ones are not reachable from them. The pixels go to the texture glBindTexture bound for the legacy draws
+    // (LegacyGL keeps it, GL is not told). A call being recorded is marked to run every frame (LegacyDrawRecorder#pixelsWritten)
+    public static int glGenTextures() {
+        RenderSystem.assertOnRenderThreadOrInit();
+        int id = com.mojang.blaze3d.platform.TextureUtil.generateTextureId();
+        // a name becomes a texture object when it is first bound: until then GL refuses to set its parameters without
+        // binding it (TexParams, direct state access) and the script's glTexParameteri before its first upload were
+        // lost (minification filter left at its mipmap default: no mipmaps, the screen sampled black). Bound once on
+        // unit 0 as a 2D texture, as 1.12 code binds it next (0 first: Mojang's cache may hold this name from a
+        // texture deleted without telling it)
+        int active = tw.com.c_trec.rtmr.render.gpu.GpuTextures.activeUnit();
+        tw.com.c_trec.rtmr.render.gpu.GpuTextures.activeUnit(tw.com.c_trec.rtmr.render.gpu.GpuTextures.UNIT0);
+        tw.com.c_trec.rtmr.render.gpu.GpuTextures.bind(0);
+        tw.com.c_trec.rtmr.render.gpu.GpuTextures.bind(id);
+        tw.com.c_trec.rtmr.render.gpu.GpuTextures.activeUnit(active);
+        // a name GL gives again after a raw delete may still have parameters known for the old texture
+        TexParams.forget();
+        return id;
+    }
+
+    public static void glGenTextures(IntBuffer textures) {
+        for (int i = textures.position(); i < textures.limit(); ++i) textures.put(i, glGenTextures());
+    }
+
+    public static void glDeleteTextures(int texture) {
+        RenderSystem.assertOnRenderThreadOrInit();
+        com.mojang.blaze3d.platform.TextureUtil.releaseTextureId(texture);
+    }
+
+    public static void glDeleteTextures(IntBuffer textures) {
+        for (int i = textures.position(); i < textures.limit(); ++i) glDeleteTextures(textures.get(i));
+    }
+
+    public static boolean glIsTexture(int texture) { return org.lwjgl.opengl.GL11C.glIsTexture(texture); }
+
+    // the unpack settings of the scripts' uploads, as 1.12 GL held them (GL defaults until a script sets one). GL itself
+    // is not left there: 1.20 NativeImage#upload sets its own row length / skips (font glyphs: their place in the
+    // sheet) and leaves them, so they are put to these right before each upload of a script
+    private static int unpackRowLength, unpackSkipRows, unpackSkipPixels, unpackAlignment = 4;
+
+    public static void glPixelStorei(int pname, int param) {
+        RenderSystem.assertOnRenderThreadOrInit();
+        switch (pname) {
+            case GL_UNPACK_ROW_LENGTH -> unpackRowLength = param;
+            case GL_UNPACK_SKIP_ROWS -> unpackSkipRows = param;
+            case GL_UNPACK_SKIP_PIXELS -> unpackSkipPixels = param;
+            case GL_UNPACK_ALIGNMENT -> unpackAlignment = param;
+            default -> tw.com.c_trec.rtmr.render.gpu.GpuTextures.pixelStore(pname, param);
+        }
+    }
+
+    public static void glTexImage2D(int target, int level, int internalFormat, int width, int height, int border, int format, int type, ByteBuffer pixels) {
+        upload(width, height, format, type, pixels, 1, () -> org.lwjgl.opengl.GL11C.glTexImage2D(target, level, internalFormat, width, height, border, format, type, pixels));
+    }
+
+    public static void glTexImage2D(int target, int level, int internalFormat, int width, int height, int border, int format, int type, ShortBuffer pixels) {
+        upload(width, height, format, type, pixels, 2, () -> org.lwjgl.opengl.GL11C.glTexImage2D(target, level, internalFormat, width, height, border, format, type, pixels));
+    }
+
+    public static void glTexImage2D(int target, int level, int internalFormat, int width, int height, int border, int format, int type, IntBuffer pixels) {
+        upload(width, height, format, type, pixels, 4, () -> org.lwjgl.opengl.GL11C.glTexImage2D(target, level, internalFormat, width, height, border, format, type, pixels));
+    }
+
+    public static void glTexImage2D(int target, int level, int internalFormat, int width, int height, int border, int format, int type, FloatBuffer pixels) {
+        upload(width, height, format, type, pixels, 4, () -> org.lwjgl.opengl.GL11C.glTexImage2D(target, level, internalFormat, width, height, border, format, type, pixels));
+    }
+
+    public static void glTexImage2D(int target, int level, int internalFormat, int width, int height, int border, int format, int type, DoubleBuffer pixels) {
+        upload(width, height, format, type, pixels, 8, () -> org.lwjgl.opengl.GL11C.glTexImage2D(target, level, internalFormat, width, height, border, format, type, pixels));
+    }
+
+    /** LWJGL2: an offset into the bound pixel unpack buffer */
+    public static void glTexImage2D(int target, int level, int internalFormat, int width, int height, int border, int format, int type, long pixels) {
+        onBoundTexture(() -> org.lwjgl.opengl.GL11C.glTexImage2D(target, level, internalFormat, width, height, border, format, type, pixels));
+    }
+
+    public static void glTexSubImage2D(int target, int level, int x, int y, int width, int height, int format, int type, ByteBuffer pixels) {
+        upload(width, height, format, type, pixels, 1, () -> org.lwjgl.opengl.GL11C.glTexSubImage2D(target, level, x, y, width, height, format, type, pixels));
+    }
+
+    public static void glTexSubImage2D(int target, int level, int x, int y, int width, int height, int format, int type, ShortBuffer pixels) {
+        upload(width, height, format, type, pixels, 2, () -> org.lwjgl.opengl.GL11C.glTexSubImage2D(target, level, x, y, width, height, format, type, pixels));
+    }
+
+    public static void glTexSubImage2D(int target, int level, int x, int y, int width, int height, int format, int type, IntBuffer pixels) {
+        upload(width, height, format, type, pixels, 4, () -> org.lwjgl.opengl.GL11C.glTexSubImage2D(target, level, x, y, width, height, format, type, pixels));
+    }
+
+    public static void glTexSubImage2D(int target, int level, int x, int y, int width, int height, int format, int type, FloatBuffer pixels) {
+        upload(width, height, format, type, pixels, 4, () -> org.lwjgl.opengl.GL11C.glTexSubImage2D(target, level, x, y, width, height, format, type, pixels));
+    }
+
+    public static void glTexSubImage2D(int target, int level, int x, int y, int width, int height, int format, int type, DoubleBuffer pixels) {
+        upload(width, height, format, type, pixels, 8, () -> org.lwjgl.opengl.GL11C.glTexSubImage2D(target, level, x, y, width, height, format, type, pixels));
+    }
+
+    /** LWJGL2: an offset into the bound pixel unpack buffer */
+    public static void glTexSubImage2D(int target, int level, int x, int y, int width, int height, int format, int type, long pixels) {
+        onBoundTexture(() -> org.lwjgl.opengl.GL11C.glTexSubImage2D(target, level, x, y, width, height, format, type, pixels));
+    }
+
+    /**
+     * an upload from client memory (null: glTexImage2D allocating only). As LWJGL2 did, a buffer with fewer bytes left
+     * than GL will read is refused with an IllegalArgumentException (the script sees it) instead of letting the driver
+     * read past its end; any pixel unpack buffer bound (by a mod) is unbound around it, else GL takes the address
+     * for an offset into that buffer
+     */
+    private static void upload(int width, int height, int format, int type, java.nio.Buffer pixels, int elementBytes, Runnable upload) {
+        if (pixels != null) {
+            long need = unpackBytes(width, height, format, type);
+            long have = (long) pixels.remaining() * elementBytes;
+            if (need > have) {
+                throw new IllegalArgumentException("pixel buffer has " + have + " byte(s) left, the upload of " + width + " x " + height
+                        + " reads " + need + " (format 0x" + Integer.toHexString(format) + ", type 0x" + Integer.toHexString(type)
+                        + ", unpack row length " + unpackRowLength + ", skip rows " + unpackSkipRows + ", skip pixels " + unpackSkipPixels
+                        + ", alignment " + unpackAlignment + ")");
+            }
+        }
+        onBoundTexture(() -> {
+            int pbo = pixels != null ? org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL21C.GL_PIXEL_UNPACK_BUFFER_BINDING) : 0;
+            if (pbo != 0) org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_UNPACK_BUFFER, 0);
+            try {
+                upload.run();
+            } finally {
+                if (pbo != 0) org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_UNPACK_BUFFER, pbo);
+            }
+        });
+    }
+
+    /** bytes GL reads for a width x height upload with the scripts' unpack settings; -1 = format / type not known here */
+    private static long unpackBytes(int width, int height, int format, int type) {
+        if (width <= 0 || height <= 0) return 0;
+        int packed = switch (type) {
+            case 0x8032, 0x8362 -> 1; // UNSIGNED_BYTE_3_3_2 (_REV)
+            case 0x8363, 0x8364, 0x8033, 0x8365, 0x8034, 0x8366 -> 2; // 5_6_5, 4_4_4_4, 5_5_5_1 (_REV)
+            case 0x8035, 0x8367, 0x8036, 0x8368 -> 4; // 8_8_8_8, 10_10_10_2 (_REV)
+            default -> 0;
+        };
+        int size = packed > 0 ? packed : switch (type) {
+            case GL_BYTE, GL_UNSIGNED_BYTE -> 1;
+            case GL_SHORT, GL_UNSIGNED_SHORT, 0x140B -> 2; // HALF_FLOAT
+            case GL_INT, GL_UNSIGNED_INT, GL_FLOAT -> 4;
+            default -> 0;
+        };
+        int components = switch (format) {
+            case 0x1900, 0x1901, 0x1902, 0x1903, 0x1904, 0x1905, 0x1906, 0x1909, 0x8D94 -> 1; // index, stencil, depth, R, G, B, A, luminance, red integer
+            case 0x190A, 0x8227, 0x8228 -> 2; // luminance alpha, RG (integer)
+            case 0x1907, 0x80E0 -> 3; // RGB, BGR
+            case 0x1908, 0x80E1 -> 4; // RGBA, BGRA
+            default -> 0;
+        };
+        if (size == 0 || components == 0) return -1;
+        long pixelBytes = packed > 0 ? packed : (long) components * size;
+        long row = (long) (unpackRowLength > 0 ? unpackRowLength : width) * pixelBytes;
+        int align = unpackAlignment;
+        if (size < align) row = (row + align - 1) / align * align;
+        return (long) (unpackSkipRows + height - 1) * row + (long) (unpackSkipPixels + width) * pixelBytes;
+    }
+
+    /**
+     * runs {@code upload} with the texture glBindTexture bound (else the shader texture, as LegacyGL#texParameter) bound in
+     * GL on unit 0, the active unit put back, and the scripts' unpack settings in GL. Draws batched before it are drawn
+     * first (they may sample the old pixels). Not into the placeholder of a pack texture still loading (shared by all of them).
+     */
+    private static void onBoundTexture(Runnable upload) {
+        RenderSystem.assertOnRenderThreadOrInit();
+        LegacyDrawRecorder.pixelsWritten();
+        int tex = LegacyGL.boundTexture();
+        if (tex < 0) tex = RenderSystem.getShaderTexture(0);
+        if (tex <= 0 || tex == LegacyGL.placeholderTexture) return;
+        LegacyGL.flushBatch();
+        int active = tw.com.c_trec.rtmr.render.gpu.GpuTextures.activeUnit();
+        tw.com.c_trec.rtmr.render.gpu.GpuTextures.activeUnit(tw.com.c_trec.rtmr.render.gpu.GpuTextures.UNIT0);
+        tw.com.c_trec.rtmr.render.gpu.GpuTextures.bind(tex);
+        tw.com.c_trec.rtmr.render.gpu.GpuTextures.pixelStore(GL_UNPACK_ROW_LENGTH, unpackRowLength);
+        tw.com.c_trec.rtmr.render.gpu.GpuTextures.pixelStore(GL_UNPACK_SKIP_ROWS, unpackSkipRows);
+        tw.com.c_trec.rtmr.render.gpu.GpuTextures.pixelStore(GL_UNPACK_SKIP_PIXELS, unpackSkipPixels);
+        tw.com.c_trec.rtmr.render.gpu.GpuTextures.pixelStore(GL_UNPACK_ALIGNMENT, unpackAlignment);
+        upload.run();
+        tw.com.c_trec.rtmr.render.gpu.GpuTextures.activeUnit(active);
+    }
     // GL_SELECT name stack: not in the core profile; picking is not emulated (GLHelper.finishMousePicking reports 0 hits)
     public static void glLoadName(int name) { LegacyGL.loadName(name); }
     public static void glPushName(int name) { LegacyGL.pushName(name); }
@@ -130,17 +309,19 @@ public class GL11 extends org.lwjgl.opengl.GL11 {
             case GL_TEXTURE_STACK_DEPTH -> LegacyGL.stackDepth(GL_TEXTURE);
             case GL_ATTRIB_STACK_DEPTH -> LegacyGL.attribStackDepth();
             case GL_SHADE_MODEL -> shadeModel;
+            case GL_CULL_FACE_MODE -> LegacyGL.cullFaceGL();
             // client arrays / buffer objects (LegacyClientArrays): emulated, not GL's
             case 0x8894, 0x8895 -> LegacyClientArrays.binding(pname == 0x8894 ? 0x8892 : 0x8893); // GL15 GL_(ELEMENT_)ARRAY_BUFFER_BINDING
             case 0x84E1 -> LegacyClientArrays.clientActiveTexture(); // GL13.GL_CLIENT_ACTIVE_TEXTURE
             case GL_CLIENT_ATTRIB_STACK_DEPTH -> LegacyClientArrays.clientAttribStackDepth();
-            default -> org.lwjgl.opengl.GL11.glGetInteger(pname);
+            default -> tw.com.c_trec.rtmr.render.gpu.GpuState.getInteger(pname);
         };
     }
 
     /** LWJGL2 / LWJGL3 single-value form (scripts: glGetFloat(GL_ALPHA_TEST_REF)) */
     public static float glGetFloat(int pname) {
         if (pname == GL_ALPHA_TEST_REF) return LegacyGL.alphaRefGL();
+        if (pname == GL_LINE_WIDTH) return LegacyGL.lineWidthGL();
         FloatBuffer out = org.lwjgl.BufferUtils.createFloatBuffer(16);
         glGetFloat(pname, out);
         return out.get(0);
@@ -156,6 +337,8 @@ public class GL11 extends org.lwjgl.opengl.GL11 {
             for (int i = 0; i < 4; i++) out.put(out.position() + i, c[i]);
         } else if (pname == GL_ALPHA_TEST_REF) {
             out.put(out.position(), LegacyGL.alphaRefGL());
+        } else if (pname == GL_LINE_WIDTH) {
+            out.put(out.position(), LegacyGL.lineWidthGL());
         } else if (pname == GL_CURRENT_TEXTURE_COORDS) {
             // fixed-function state (GL_INVALID_ENUM in the core profile, the buffer kept whatever it had): of the active
             // unit (GL13#glActiveTexture): the lightmap unit = the lightmap coordinates (1.12 OpenGlHelper#
@@ -169,7 +352,7 @@ public class GL11 extends org.lwjgl.opengl.GL11 {
             float[] n = LegacyGL.getNormal();
             out.put(out.position(), n[0]).put(out.position() + 1, n[1]).put(out.position() + 2, n[2]);
         } else if (!LegacyGL.getMatrix(pname, out)) {
-            org.lwjgl.opengl.GL11.glGetFloatv(pname, out);
+            tw.com.c_trec.rtmr.render.gpu.GpuState.getFloats(pname, out);
         }
     }
 
@@ -183,7 +366,7 @@ public class GL11 extends org.lwjgl.opengl.GL11 {
             case GL_COLOR_WRITEMASK -> LegacyGL.colorMaskGL(0); // the first value, as glGetBooleanv into one byte
             case GL_TEXTURE_2D, GL_LIGHTING, GL_BLEND, GL_CULL_FACE, GL_ALPHA_TEST, GL_DEPTH_TEST, GL_POLYGON_OFFSET_FILL,
                  GL_LIGHT0, GL_LIGHT1, GL_LIGHT4, GL_LIGHT5, GL_LIGHT6, GL_LIGHT7 -> LegacyGL.isEnabled(pname);
-            default -> org.lwjgl.opengl.GL11.glGetBoolean(pname);
+            default -> tw.com.c_trec.rtmr.render.gpu.GpuState.getBoolean(pname);
         };
     }
 
@@ -205,7 +388,7 @@ public class GL11 extends org.lwjgl.opengl.GL11 {
             case GL_DEPTH_WRITEMASK, GL_TEXTURE_2D, GL_LIGHTING, GL_BLEND, GL_CULL_FACE, GL_ALPHA_TEST, GL_DEPTH_TEST,
                  GL_POLYGON_OFFSET_FILL, GL_LIGHT0, GL_LIGHT1, GL_LIGHT4, GL_LIGHT5, GL_LIGHT6, GL_LIGHT7 ->
                     params.put(p, (byte) (glGetBoolean(pname) ? 1 : 0));
-            default -> org.lwjgl.opengl.GL11.glGetBooleanv(pname, params);
+            default -> tw.com.c_trec.rtmr.render.gpu.GpuState.getBooleans(pname, params);
         }
     }
 

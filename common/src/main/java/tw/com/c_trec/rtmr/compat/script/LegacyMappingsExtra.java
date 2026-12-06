@@ -102,6 +102,7 @@ final class LegacyMappingsExtra {
         // 1.12 Biome#getEnableSnow: the snowy biomes are the ones too cold for rain (vanilla's 0.15 threshold)
         method(Biome.class, (b, a) -> b.getBaseTemperature() < 0.15F, "func_76746_c", "getEnableSnow");
         method(Biome.class, (b, a) -> ((BiomeAccessor) (Object) b).rtm$getTemperature((BlockPos) a[0]), "func_180626_a", "getTemperature");
+        method(Level.class, (w, a) -> tw.com.c_trec.rtmr.compat.script.shim.LegacyBiomeProvider.INSTANCE, "func_72959_q", "getBiomeProvider");
         // ICommandSender#sendMessage(ITextComponent): a component, or any value as its text
         method(Entity.class, (e, a) -> {
             e.sendSystemMessage(component(a[0]));

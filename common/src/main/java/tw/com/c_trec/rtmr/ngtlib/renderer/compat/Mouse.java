@@ -32,6 +32,15 @@ public final class Mouse {
     }
 
     public static boolean isButtonDown(int button) {
+        LegacyDrawRecorder.inputRead();
+        return buttonDown(button);
+    }
+
+    /**
+     * port: {@link #isButtonDown} for RTM's own ActionParts outline (its state is in the vehicle replay signature,
+     * VehicleRenderCache#signature): not counted as a script reading the mouse (LegacyDrawRecorder#inputRead)
+     */
+    public static boolean buttonDown(int button) {
         return GLFW.glfwGetMouseButton(window(), button) == GLFW.GLFW_PRESS || (simulatedButtons & (1 << button)) != 0;
     }
 
@@ -45,10 +54,12 @@ public final class Mouse {
     }
 
     public static int getX() {
+        LegacyDrawRecorder.inputRead();
         return (int) Minecraft.getInstance().mouseHandler.xpos();
     }
 
     public static int getY() {
+        LegacyDrawRecorder.inputRead();
         return Minecraft.getInstance().getWindow().getHeight() - (int) Minecraft.getInstance().mouseHandler.ypos() - 1;
     }
 
@@ -67,14 +78,17 @@ public final class Mouse {
     }
 
     public static int getEventButton() {
+        LegacyDrawRecorder.inputRead();
         return eventButton;
     }
 
     public static boolean getEventButtonState() {
+        LegacyDrawRecorder.inputRead();
         return eventButtonState;
     }
 
     public static int getEventDWheel() {
+        LegacyDrawRecorder.inputRead();
         return eventDWheel;
     }
 
@@ -88,6 +102,7 @@ public final class Mouse {
 
     /** LWJGL2: wheel movement since the last call */
     public static int getDWheel() {
+        LegacyDrawRecorder.inputRead();
         int d = dWheel;
         dWheel = 0;
         return d;

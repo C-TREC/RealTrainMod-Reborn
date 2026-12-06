@@ -17,7 +17,7 @@ package jp.ngt.ngtlib.io;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.TextureUtil;
-import org.lwjgl.opengl.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -109,11 +109,11 @@ public final class NGTImage {
         public void bindTexture() {
             // port: through the legacy GL state (LegacyGL), which the NGTTessellator draws with; a raw GL bind was ignored
             // (the thumbnail was drawn with the previously bound GUI texture)
-            tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11.glBindTexture(GL11.GL_TEXTURE_2D, this.glID);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, this.glID);
         }
 
         public void deleteTexture() {
-            GL11.glDeleteTextures(this.glID);
+            tw.com.c_trec.rtmr.render.gpu.GpuTextures.delete(this.glID);
         }
     }
 }

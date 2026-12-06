@@ -143,12 +143,12 @@ public final class IrisCompat {
     /** IrisRenderSystem#bindTextureToUnit(GL_TEXTURE_2D, unit, texture), as ExtendedShader#apply binds Sampler0..2 */
     static void bindTextureToUnit(int unit, int texture) {
         if (BIND_TEXTURE_TO_UNIT == null) {
-            com.mojang.blaze3d.systems.RenderSystem.activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0 + unit);
+            com.mojang.blaze3d.systems.RenderSystem.activeTexture(tw.com.c_trec.rtmr.render.gpu.GpuTextures.UNIT0 + unit);
             com.mojang.blaze3d.systems.RenderSystem.bindTexture(texture);
             return;
         }
         try {
-            BIND_TEXTURE_TO_UNIT.invoke(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, unit, texture);
+            BIND_TEXTURE_TO_UNIT.invoke(GL11.GL_TEXTURE_2D, unit, texture);
         } catch (Throwable t) {
             throw new RuntimeException(t);
         }

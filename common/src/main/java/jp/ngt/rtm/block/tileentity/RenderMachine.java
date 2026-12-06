@@ -22,7 +22,7 @@ import tw.com.c_trec.rtmr.ngtlib.renderer.compat.MinecraftForgeClient;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
-import org.lwjgl.opengl.GL12;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.BlockEntityCulling;
 import jp.ngt.ngtlib.block.TileEntityCustom;
 import net.minecraft.core.BlockPos;
