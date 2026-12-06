@@ -15,7 +15,6 @@
 
 package jp.apple.appleextended.proxy;
 
-import jp.apple.appleextended.config.AppleConfigButtonHandler;
 import jp.apple.appleextended.highlight.BlockHighlightHandler;
 import jp.apple.appleextended.highlight.HighlightEntry;
 import jp.apple.appleextended.highlight.HighlightItemChecker;
@@ -50,7 +49,6 @@ public class ClientProxy {
         TrainFrontLightRenderer.register(); // also LIGHT_KEY / BEAM_KEY
         // port (2026-11-28): the standing floor (replaces PlayerCameraTrain / the AppleExtended floor)
         tw.com.c_trec.rtmr.train.standing.client.StandingClient.init();
-        AppleConfigButtonHandler.register();
         // 1.12: in the ItemWithModel constructor
         ClientIconSetup.applyAll();
         // dev-only: -PrtmAetest

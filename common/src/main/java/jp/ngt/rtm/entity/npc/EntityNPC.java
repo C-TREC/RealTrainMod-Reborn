@@ -240,7 +240,7 @@ public class EntityNPC extends TamableAnimal implements IResourceSelector<ModelS
 
         if (this.roleChanged) {
             this.roleChanged = false;
-            this.myRole = Role.getRole(this.state.getResourceSet().getConfig().role);
+            this.myRole = Role.getRole(this.state.getConfigSet().getConfig().role); // port (lazy construct, 0.3.6): config only
             this.myRole.init(this);
             this.onInventoryChanged();
         }

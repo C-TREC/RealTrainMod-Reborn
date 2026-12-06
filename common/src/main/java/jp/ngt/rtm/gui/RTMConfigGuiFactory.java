@@ -67,6 +67,9 @@ public final class RTMConfigGuiFactory {
         /** hover text of a row label, null for none */
         private final java.util.function.Function<LegacyConfiguration.Property, List<String>> tooltip;
         private final List<Entry> entries = new ArrayList<>();
+        /** a heading row drawn before entries[headerIndex] (the AppleExtended options), -1 for none */
+        private int headerIndex = -1;
+        private String headerText;
         private int scroll;
         private int top, bottom;
         private int labelX, controlX, controlWidth, resetX;
@@ -76,7 +79,21 @@ public final class RTMConfigGuiFactory {
             this(parentScreen, "RealTrainMod", null, withFixRtm(allProperties(RTMConfig.cfg)), () -> {
                 RTMConfig.syncConfig();
                 com.anatawa12.fixRtm.asm.config.MainConfig.save();
+                jp.apple.appleextended.config.AppleConfigHandler.onConfigChanged();
             }, RTMConfigGui::rtmTooltip);
+            // port (user decision 2026-12-06): the AppleExtended options (config/appleextended.cfg) on this screen under
+            // a heading, after the RTM rows, instead of their own screen from a pause menu button; the "security"
+            // category (block change log) stays file only, as the 1.12 AppleExtended screen left it out
+            this.headerIndex = this.entries.size();
+            this.headerText = "AppleExtended (config/appleextended.cfg)";
+            LegacyConfiguration ae = jp.apple.appleextended.config.AppleConfig.getConfig();
+            if (ae != null) {
+                ae.getCategories().stream()
+                        .filter(c -> !jp.apple.appleextended.config.AppleConfig.CATEGORY_SECURITY.equals(c.name))
+                        .sorted(java.util.Comparator.comparing(c -> c.name))
+                        .forEach(c -> c.getProperties().forEach(p -> this.entries.add(new Entry(p))));
+            }
+            if (this.entries.size() == this.headerIndex) this.headerIndex = -1;
         }
 
         /**
@@ -89,8 +106,8 @@ public final class RTMConfigGuiFactory {
         }
 
         /**
-         * port: the same screen for another LegacyConfiguration (AppleExtended config, one category per screen as
-         * Forge's GuiConfig child screens)
+         * port: the screen over any list of properties (title line 2 = Forge GuiConfig#titleLine2 of a child screen);
+         * Done with changed values sets them and runs {@code sync}
          */
         public RTMConfigGui(Screen parentScreen, String title, String titleLine2, java.util.Collection<LegacyConfiguration.Property> properties,
                             Runnable sync, java.util.function.Function<LegacyConfiguration.Property, List<String>> tooltip) {
@@ -175,7 +192,8 @@ public final class RTMConfigGuiFactory {
         }
 
         private void clampScroll() {
-            int max = Math.max(0, this.entries.size() * SLOT_HEIGHT - (this.bottom - this.top - 4));
+            int rows = this.entries.size() + (this.headerIndex >= 0 ? 1 : 0);
+            int max = Math.max(0, rows * SLOT_HEIGHT - (this.bottom - this.top - 4));
             this.scroll = Math.max(0, Math.min(this.scroll, max));
         }
 
@@ -185,7 +203,8 @@ public final class RTMConfigGuiFactory {
         }
 
         private int rowY(int index) {
-            return this.top + 4 + index * SLOT_HEIGHT - this.scroll;
+            int row = this.headerIndex >= 0 && index >= this.headerIndex ? index + 1 : index;
+            return this.top + 4 + row * SLOT_HEIGHT - this.scroll;
         }
 
         private boolean rowVisible(int y) {
@@ -202,6 +221,13 @@ public final class RTMConfigGuiFactory {
                 e.setY(y);
                 if (this.rowVisible(y)) {
                     e.draw(mouseX, mouseY);
+                }
+            }
+            if (this.headerIndex >= 0) {
+                int y = this.rowY(this.headerIndex) - SLOT_HEIGHT;
+                if (this.rowVisible(y)) {
+                    this.drawString(this.fontRenderer, "§e§l" + this.headerText, this.labelX,
+                            y + SLOT_HEIGHT / 2 - this.fontRenderer.FONT_HEIGHT / 2 - 1, 0xFFFFFF);
                 }
             }
             this.drawCenteredString(this.fontRenderer, this.title, this.width / 2, 8, 16777215);

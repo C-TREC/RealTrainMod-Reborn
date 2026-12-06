@@ -140,7 +140,7 @@ public abstract class RailMap {
         // port (user decision 2026-11-12: K): KaizPatchX RailMap#createRailList - every sample 0..split-1 (AE skips
         // the first and last), side blocks at whole-block distances 1..ballastWidth/2 (AE: i + 0.25 for i = 0..half),
         // yaw converted in double precision
-        ModelSetRail modelSet = prop.getResourceSet();
+        ModelSetRail modelSet = prop.getConfigSet(); // port (lazy construct, 0.3.6): config only, the list is kept
         int width = modelSet.getConfig().ballastWidth >> 1;
 
         this.rails.clear();
@@ -179,7 +179,7 @@ public abstract class RailMap {
      * base blocks of rails that already exist ({@link #getExistingRailBlockList}); new rails use {@link #createRailList}.
      */
     protected void createLegacyRailList(ResourceStateRail prop) {
-        ModelSetRail modelSet = prop.getResourceSet();
+        ModelSetRail modelSet = prop.getConfigSet(); // port (lazy construct, 0.3.6): config only, the list is kept
         int halfWidth = modelSet.getConfig().ballastWidth >> 1;
 
         this.rails.clear();

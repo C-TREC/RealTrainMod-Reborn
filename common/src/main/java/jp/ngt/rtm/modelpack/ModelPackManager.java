@@ -271,7 +271,11 @@ public final class ModelPackManager {
         this.modelLoaded = true;
     }
 
+    /** port (lazy construct option, 0.3.6): every registered type (incl. sub types), for the stand-in sets */
+    public final List<ResourceType> registeredTypes = new java.util.concurrent.CopyOnWriteArrayList<>();
+
     public void registerType(ResourceType type) {
+        this.registeredTypes.add(type);
         boolean isSubType = (type.hasSubType && type.subType != null);
         if (isSubType) {
             ResourceSet dummy = this.getNewModelSet(type, new Class[]{});
@@ -466,6 +470,31 @@ public final class ModelPackManager {
     }
 
     public <T extends ResourceSet> T getResourceSet(ResourceType type, String name) {
+        return this.getResourceSet(type, name, false);
+    }
+
+    /**
+     * port (lazy construct option, 0.3.6): {@link #getResourceSet} for a {@link jp.ngt.rtm.modelpack.state.ResourceState}:
+     * on the client main thread a set that is not constructed yet is queued for the background thread and the dummy
+     * type's stand-in set is returned meanwhile (drawn as nothing, LazyConstruct#STAND_IN_NAME) instead of constructing it now
+     */
+    public <T extends ResourceSet> T getResourceSetNoWait(ResourceType type, String name) {
+        return this.getResourceSet(type, name, true);
+    }
+
+    /**
+     * port (lazy construct option, 0.3.6): the registered set even if it is not constructed yet, for reading its config
+     * only; null when there is none (or it failed to construct)
+     */
+    public @org.jetbrains.annotations.Nullable ResourceSet getResourceSetUnconstructed(ResourceType type, String name) {
+        ResourceType resourcetype = type.parent != null ? type.parent : type;
+        boolean flag = NGTUtil.isSMP() && !NGTUtil.isServer();
+        Map<ResourceType, Map<String, ResourceSet>> map = flag ? this.smpModelSetMap : this.allModelSetMap;
+        ResourceSet t = map.get(resourcetype).get(name);
+        return t == null || t.lazyState == tw.com.c_trec.rtmr.modelpack.LazyConstruct.FAILED ? null : t;
+    }
+
+    private <T extends ResourceSet> T getResourceSet(ResourceType type, String name, boolean noWait) {
         ResourceType resourcetype = type;
         if (type.parent != null) {
             resourcetype = type.parent;
@@ -478,7 +507,14 @@ public final class ModelPackManager {
             return (T) DummyModelPackManager.getSet(type, name);
         }
         // port (memory, lazy construct option): constructed on first use; one that fails is dropped like at load
-        if (t.lazyState != 0 && !tw.com.c_trec.rtmr.modelpack.LazyConstruct.ensure(t)) {
+        if (t.lazyState != 0 && !(noWait ? tw.com.c_trec.rtmr.modelpack.LazyConstruct.readyOrRequest(t)
+                : tw.com.c_trec.rtmr.modelpack.LazyConstruct.ensure(t))) {
+            if (t.lazyState != tw.com.c_trec.rtmr.modelpack.LazyConstruct.FAILED) {
+                // port (lazy construct option, 0.3.6, user decision 2026-12-06: draw nothing meanwhile): still being built
+                // in the background: the type's stand-in (a fixRTM dummy that draws nothing, made once per type by the
+                // background thread), not a "missing model" box made for this name on this thread
+                return (T) DummyModelPackManager.getSet(type, tw.com.c_trec.rtmr.modelpack.LazyConstruct.STAND_IN_NAME);
+            }
             return (T) DummyModelPackManager.getSet(type, name);
         }
         return t;

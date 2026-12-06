@@ -25,13 +25,12 @@ import java.util.Set;
 
 /**
  * port (perf, user decision 2026-12-02, RenderPerf.replaybake): a replayed record ({@link LegacyDrawRecorder}) draws each
- * run of consecutive draws that share state, texture matrix, mesh flags, vertex format and primitive mode from one mesh.
- * The run's vertices are read back from the recorded meshes once and baked into the frame of the record's start
- * (position by the draw's modelview relative to the start, normal / Iris tangent by its rotation), so the run is one draw
- * with the start modelview: the same positions in eye space as the recorded draws (up to float rounding), the same
- * lighting inputs (lightmap texgen and point lights are eye space). Under an Iris shader pack the run is one Iris draw
- * instead of one per recorded draw (uniform uploads and a draw call each), without one it is one batched draw.
- * Only rigid modelviews (rotation and translation) are baked; anything else is drawn as recorded.
+ * run of consecutive draws that share state, texture matrix, mesh flags, vertex format, primitive mode and modelview
+ * from one mesh: the recorded meshes' vertices read back once and put one after the other, unchanged, drawn under the
+ * modelview a replay gives the run's first draw. Every vertex is drawn with the matrix and the data it had, so a baked
+ * replay draws the same pixels at the same depth as the recorded draws (a light pass over the normal pass stays on it).
+ * Under an Iris shader pack the run is one Iris draw instead of one per recorded draw (uniform uploads and a draw call
+ * each), without one it is one batched draw.
  * <p>
  * A bake belongs to one record; the record that replaces an equal one takes it over
  * ({@link LegacyDrawRecorder#supersede}), any other replacement frees it, and a record dropped without that is freed
@@ -67,24 +66,23 @@ final class ReplayBake {
     /** what a baked replay draws: per op either a recorded draw ({@code orig >= 0}) or a baked run */
     static final class Baked {
         int ops;
-        /** block offset of the record the runs were baked from: their vertices are relative to its start with this offset */
-        double ox, oy, oz;
         /** the draws baked from (the arrays of the record that was baked; records never change them after their end) */
         int srcN;
         GpuMesh[] srcMesh;
         int[] srcFlags;
         LegacyGL.State[] srcSt;
         Matrix4f[] srcTex;
-        double[] srcRel;
         int[] orig;
-        /** the first recorded draw of each op (LegacyDrawRecorder.Record#lightSplit) */
+        /**
+         * the first recorded draw of each op (LegacyDrawRecorder.Record#lightSplit; a baked run is drawn under its modelview)
+         * and the end of its draws
+         */
         int[] first;
+        int[] end;
         GpuMesh[] mesh;
         LegacyGL.State[] st;
         Matrix4f[] tex;
         int[] flags;
-        /** per baked op the rotation it is drawn under (3x3 column major, after the start): see bakeRun */
-        double[] base;
         long bytes;
         boolean closed;
         Ref owner;
@@ -244,43 +242,45 @@ final class ReplayBake {
 
     // ---------------------------------------------------------------- bake
 
-    private static final double RIGID_EPS = 1.0E-5D;
-
-    /** the 3x3 part of rel (column major, 16 per draw) is a rotation (orthonormal, determinant +1) */
-    private static boolean rigid(double[] m, int o) {
-        double a = m[o], b = m[o + 1], c = m[o + 2], d = m[o + 4], e = m[o + 5], f = m[o + 6], g = m[o + 8], h = m[o + 9], i = m[o + 10];
-        if (Math.abs(a * a + b * b + c * c - 1.0D) > RIGID_EPS || Math.abs(d * d + e * e + f * f - 1.0D) > RIGID_EPS
-                || Math.abs(g * g + h * h + i * i - 1.0D) > RIGID_EPS) return false;
-        if (Math.abs(a * d + b * e + c * f) > RIGID_EPS || Math.abs(a * g + b * h + c * i) > RIGID_EPS
-                || Math.abs(d * g + e * h + f * i) > RIGID_EPS) return false;
-        double det = a * (e * i - f * h) - d * (b * i - c * h) + g * (b * f - c * e);
-        return det > 0.0D && m[o + 3] == 0.0D && m[o + 7] == 0.0D && m[o + 11] == 0.0D && m[o + 15] == 1.0D;
-    }
-
-    private static boolean bakeable(GpuMesh m, double[] rel, int i) {
+    private static boolean bakeable(GpuMesh m) {
         VertexFormat f = m.bakeFormat();
-        return f != null && layout(f)[0] == 0 && m.bakeCount() > 0 && rigid(rel, i * 16);
+        return f != null && layout(f)[0] == 0 && m.bakeCount() > 0;
     }
 
     /**
-     * the bake of {@code r} (its relative modelviews made), or null when no run of two or more draws can be baked
-     * (the record is then replayed as recorded). Inside a legacy section, before the replay draws anything.
+     * draw {@code j} of {@code r} is made under the very modelview of draw {@code i} (the same floats and JOML properties):
+     * drawn in one run under that matrix, its vertices give the same eye-space positions bit for bit
      */
-    static Baked bake(LegacyDrawRecorder.Record r, double ox, double oy, double oz, int n, GpuMesh[] mesh, int[] flags, LegacyGL.State[] st, Matrix4f[] tex, double[] rel) {
+    static boolean sameModelview(LegacyDrawRecorder.Record r, int i, int j) {
+        return r.props[i] == r.props[j] && java.util.Arrays.equals(r.mv, i * 16, i * 16 + 16, r.mv, j * 16, j * 16 + 16);
+    }
+
+    /**
+     * the bake of {@code r}, or null when no run of two or more draws can be baked (the record is then replayed as
+     * recorded). Inside a legacy section, before the replay draws anything.
+     * <p>
+     * port (fix, 0.3.6, reported on 0.3.5): a run only takes draws made under the same modelview as its first one, and
+     * its vertices are the recorded ones unchanged, drawn under the matrix a replay gives that first draw. Before, a run
+     * of draws under different modelviews was moved into one frame on the CPU: the positions came out rounded
+     * differently from the same mesh drawn on its own, so a light pass (texture "Light", drawn over the normal pass at
+     * the same depth) whose draws fell into other runs than the normal pass' flickered against it (E231-0 doors, moved
+     * by glTranslatef in both passes). Now a baked replay draws every pixel at the depth the unbaked one does.
+     */
+    static Baked bake(LegacyDrawRecorder.Record r, int n, GpuMesh[] mesh, int[] flags, LegacyGL.State[] st, Matrix4f[] tex) {
         long t0 = System.nanoTime();
         try {
-            // plan: runs [i, j) of bakeable draws with the same inputs
+            // plan: runs [i, j) of bakeable draws with the same inputs and the same modelview
             int[] runStart = new int[n], runEnd = new int[n];
             int runs = 0, ops = 0;
             long total = 0L;
             boolean any = false;
             for (int i = 0; i < n; ) {
                 int j = i + 1;
-                if (bakeable(mesh[i], rel, i)) {
+                if (bakeable(mesh[i])) {
                     VertexFormat f = mesh[i].bakeFormat();
                     VertexFormat.Mode mode = mesh[i].bakeMode();
                     while (j < n && j != r.lightSplit && st[j] == st[j - 1] && tex[j] == tex[j - 1] && flags[j] == flags[i]
-                            && mesh[j].bakeFormat() == f && mesh[j].bakeMode() == mode && bakeable(mesh[j], rel, j)) {
+                            && mesh[j].bakeFormat() == f && mesh[j].bakeMode() == mode && bakeable(mesh[j]) && sameModelview(r, i, j)) {
                         ++j;
                     }
                 }
@@ -305,16 +305,17 @@ final class ReplayBake {
             b.ops = ops;
             b.orig = new int[ops];
             b.first = new int[ops];
+            b.end = new int[ops];
             b.mesh = new GpuMesh[ops];
             b.st = new LegacyGL.State[ops];
             b.tex = new Matrix4f[ops];
             b.flags = new int[ops];
-            b.base = new double[ops * 9];
             Map<GpuMesh, ByteBuffer> read = new IdentityHashMap<>();
             try {
                 for (int k = 0; k < runs; ++k) {
                     int i = runStart[k], j = runEnd[k];
                     b.first[k] = i;
+                    b.end[k] = j;
                     b.st[k] = st[i];
                     b.tex[k] = tex[i];
                     b.flags[k] = flags[i];
@@ -323,7 +324,7 @@ final class ReplayBake {
                         b.mesh[k] = mesh[i];
                         continue;
                     }
-                    GpuMesh baked = bakeRun(i, j, mesh, rel, read, b.base, k * 9);
+                    GpuMesh baked = bakeRun(i, j, mesh, read);
                     if (baked == null) {
                         // cannot upload: free what was made, replay as recorded
                         for (int q = 0; q < k; ++q) if (b.orig[q] < 0) b.mesh[q].close();
@@ -344,10 +345,6 @@ final class ReplayBake {
             b.srcFlags = flags;
             b.srcSt = st;
             b.srcTex = tex;
-            b.srcRel = rel;
-            b.ox = ox;
-            b.oy = oy;
-            b.oz = oz;
             own(r, b);
             BAKES++;
             return b;
@@ -358,27 +355,13 @@ final class ReplayBake {
         }
     }
 
-    /** a rotation equal to the run's base rotation within this: normals / tangents are kept as they are (bit for bit) */
-    private static final double SAME_ROT_EPS = 1.0E-6D;
-
-    /**
-     * one mesh of the draws {@code i .. j-1} (same format and mode). The run is drawn under start * B, B = the rotation
-     * of its first draw (stored at {@code base[bo ..]}, 3x3 column major): vertex positions become B^T * rel; normals and
-     * tangents of draws with the same rotation as B stay the bytes they were (the GPU's normal matrix is the same up to
-     * float rounding, so lighting does not change), only those of other rotations are rotated and stored again
-     */
-    private static GpuMesh bakeRun(int i, int j, GpuMesh[] mesh, double[] rel, Map<GpuMesh, ByteBuffer> read, double[] base, int bo) {
+    /** one mesh of the draws {@code i .. j-1} (same format and mode): their vertices one after the other, unchanged */
+    private static GpuMesh bakeRun(int i, int j, GpuMesh[] mesh, Map<GpuMesh, ByteBuffer> read) {
         VertexFormat f = mesh[i].bakeFormat();
         VertexFormat.Mode mode = mesh[i].bakeMode();
-        int[] l = layout(f);
-        int stride = l[3];
+        int stride = f.getVertexSize();
         int total = 0;
         for (int k = i; k < j; ++k) total += mesh[k].bakeCount();
-        int r0 = i * 16;
-        for (int c = 0; c < 3; ++c) {
-            for (int q = 0; q < 3; ++q) base[bo + c * 3 + q] = rel[r0 + c * 4 + q];
-        }
-        double[] m = new double[12];
         ByteBuffer out = MemoryUtil.memAlloc(total * stride);
         try {
             int o = 0;
@@ -392,8 +375,6 @@ final class ReplayBake {
                 }
                 int cnt = gm.bakeCount();
                 MemoryUtil.memCopy(MemoryUtil.memAddress(src), MemoryUtil.memAddress(out) + (long) o * stride, (long) cnt * stride);
-                boolean sameRot = baseTimes(base, bo, rel, k * 16, m);
-                transform(out, o, cnt, stride, l, m, !sameRot);
                 o += cnt;
             }
             out.position(0).limit(total * stride);
@@ -404,58 +385,6 @@ final class ReplayBake {
         } finally {
             MemoryUtil.memFree(out);
         }
-    }
-
-    /**
-     * {@code out} = B^T * rel (3x4, column major: 3x3 then the translation), B the 3x3 at {@code base[bo ..]}; true when
-     * the rotation of rel equals B (B^T * R = identity within {@link #SAME_ROT_EPS})
-     */
-    private static boolean baseTimes(double[] base, int bo, double[] rel, int o, double[] out) {
-        boolean same = true;
-        for (int c = 0; c < 4; ++c) {
-            double x = rel[o + c * 4], y = rel[o + c * 4 + 1], z = rel[o + c * 4 + 2];
-            for (int q = 0; q < 3; ++q) {
-                // (B^T)[q][*] . column c of rel = column q of B . column c
-                double v = base[bo + q * 3] * x + base[bo + q * 3 + 1] * y + base[bo + q * 3 + 2] * z;
-                out[c * 3 + q] = v;
-                if (c < 3 && Math.abs(v - (c == q ? 1.0D : 0.0D)) > SAME_ROT_EPS) same = false;
-            }
-        }
-        return same;
-    }
-
-    /** positions by {@code m} (3x4 from {@link #baseTimes}); normals / tangents rotated only when {@code rotate} */
-    private static void transform(ByteBuffer b, int first, int count, int stride, int[] l, double[] m, boolean rotate) {
-        double m00 = m[0], m01 = m[1], m02 = m[2];
-        double m10 = m[3], m11 = m[4], m12 = m[5];
-        double m20 = m[6], m21 = m[7], m22 = m[8];
-        double m30 = m[9], m31 = m[10], m32 = m[11];
-        long base = MemoryUtil.memAddress(b);
-        int nrm = l[1], tan = l[2];
-        for (int v = 0; v < count; ++v) {
-            long a = base + (long) (first + v) * stride;
-            double x = MemoryUtil.memGetFloat(a), y = MemoryUtil.memGetFloat(a + 4), z = MemoryUtil.memGetFloat(a + 8);
-            MemoryUtil.memPutFloat(a, (float) (m00 * x + m10 * y + m20 * z + m30));
-            MemoryUtil.memPutFloat(a + 4, (float) (m01 * x + m11 * y + m21 * z + m31));
-            MemoryUtil.memPutFloat(a + 8, (float) (m02 * x + m12 * y + m22 * z + m32));
-            if (rotate) {
-                rotateBytes(a + nrm, m00, m01, m02, m10, m11, m12, m20, m21, m22);
-                if (tan >= 0) rotateBytes(a + tan, m00, m01, m02, m10, m11, m12, m20, m21, m22);
-            }
-        }
-    }
-
-    /** a normalized signed byte vector (NEW_ENTITY normal, BufferVertexConsumer#normalIntValue) rotated in place */
-    private static void rotateBytes(long a, double m00, double m01, double m02, double m10, double m11, double m12,
-                                    double m20, double m21, double m22) {
-        double x = MemoryUtil.memGetByte(a) / 127.0D, y = MemoryUtil.memGetByte(a + 1) / 127.0D, z = MemoryUtil.memGetByte(a + 2) / 127.0D;
-        MemoryUtil.memPutByte(a, packByte(m00 * x + m10 * y + m20 * z));
-        MemoryUtil.memPutByte(a + 1, packByte(m01 * x + m11 * y + m21 * z));
-        MemoryUtil.memPutByte(a + 2, packByte(m02 * x + m12 * y + m22 * z));
-    }
-
-    private static byte packByte(double v) {
-        return (byte) ((int) (Math.max(-1.0D, Math.min(1.0D, v)) * 127.0D) & 255);
     }
 
     // ---------------------------------------------------------------- own vertex buffer (other formats, large runs)

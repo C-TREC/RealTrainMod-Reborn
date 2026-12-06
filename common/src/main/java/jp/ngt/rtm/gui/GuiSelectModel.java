@@ -503,7 +503,7 @@ public class GuiSelectModel extends GuiScreenCustom {
      * size-fitted preview. The modelview matrix is reset as in K, so the model sits at the same place for every button.
      */
     public static void renderModel(ModelSetBase par1, net.minecraft.client.Minecraft par2) {
-        if (!tw.com.c_trec.rtmr.modelpack.LazyConstruct.ensure(par1)) {
+        if (!tw.com.c_trec.rtmr.modelpack.LazyConstruct.readyOrRequest(par1)) {
             return; // port (memory, lazy construct option): constructed on first use, skipped when that failed
         }
         // port: some model scripts leave depth writes / face culling off (seen in render diagnostics); restore the GUI's values
