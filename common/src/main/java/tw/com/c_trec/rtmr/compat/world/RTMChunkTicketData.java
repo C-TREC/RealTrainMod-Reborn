@@ -23,7 +23,7 @@ import java.util.UUID;
  * <li>Saved per ticket (as Forge): type, chunk list depth, mod data; an ENTITY ticket also the bound entity's UUID and
  * the chunk it is in. The forced chunk list is not saved (Forge did not either): the loaders force their chunks again
  * in the callback.</li>
- * <li>Load (level load, before its first tick): an ENTITY ticket loads the entity's chunk (a placeholder ticket, Forge
+ * <li>Load (first tick of the level): an ENTITY ticket loads the entity's chunk (a placeholder ticket, Forge
  * loaded that chunk) and waits until the entity is loaded (1.20 loads entities asynchronously); a NORMAL ticket waits
  * for the first tick of the level. Then, at the start of a level tick (before entities / block entities tick, as Forge
  * ran the callback before the world ticked), the RTM callback gets them: OrderedLoadingCallback picks the tickets to
@@ -32,6 +32,10 @@ import java.util.UUID;
  * (or not found within {@link #ENTITY_WAIT_TICKS}); a ticket the ordered callback does not keep; a kept ticket that no
  * loader took (Forge kept those without chunks until the next restart).</li>
  * </ul>
+ * Port: the placeholder tickets are added at the first level tick, not when the level loads: a dedicated server
+ * prepares the spawn area after the level loads and waits until exactly 441 chunks are ticking
+ * (MinecraftServer#prepareLevels); placeholder chunks that tick then push the count past 441 and the server never
+ * finishes starting. Forge's own forced chunks are reinstated after that wait as well.
  */
 public final class RTMChunkTicketData extends SavedData {
     private static final String NAME = "rtm_chunk_tickets";
@@ -80,11 +84,7 @@ public final class RTMChunkTicketData extends SavedData {
             if (!data.pending.isEmpty()) {
                 RTMCore.LOGGER.info("[RTM] {} saved chunk loader ticket(s) in {}", data.pending.size(), level.dimension().location());
             }
-            for (Pending p : data.pending) {
-                if (p.entityChunk != null) {
-                    ForgeChunkManager.addPlaceholder(level, p.placeholderId, p.entityChunk);
-                }
-            }
+            // the placeholders are added at the first level tick (see the class comment)
         });
         TickEvent.SERVER_LEVEL_PRE.register(level -> {
             ForgeChunkManager.keepLevelAwake(level);
@@ -114,6 +114,13 @@ public final class RTMChunkTicketData extends SavedData {
     private void tick() {
         if (this.pending.isEmpty()) {
             return;
+        }
+        if (this.firstTick) {
+            for (Pending p : this.pending) {
+                if (p.entityChunk != null) {
+                    ForgeChunkManager.addPlaceholder(this.level, p.placeholderId, p.entityChunk);
+                }
+            }
         }
         List<ForgeChunkManager.Ticket> loaded = new ArrayList<>();
         for (Iterator<Pending> it = this.pending.iterator(); it.hasNext(); ) {
