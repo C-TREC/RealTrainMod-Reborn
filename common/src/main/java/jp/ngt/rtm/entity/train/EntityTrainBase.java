@@ -811,6 +811,15 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
         }
     }
 
+    /** RTM: the brake release sound on every car of the formation (server); strong = released to N or power */
+    public void rtmrPlayFormationBrakeRelease(boolean isStrong) {
+        Arrays.stream(getFormation().entries)
+                .filter(Objects::nonNull)
+                .map(entry -> entry.train)
+                .filter(Objects::nonNull)
+                .forEach(train -> train.playBrakeReleaseSound(isStrong));
+    }
+
     protected void playBrakeReleaseSound(boolean isStrong) {
         ModelSetTrain modelSet = this.getResourceState().getResourceSet();
         String sound = isStrong ? modelSet.getConfig().sound_BrakeRelease : modelSet.getConfig().sound_BrakeRelease2;
@@ -1474,12 +1483,10 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
             if (i != par1) {
                 super.setVehicleState(TrainState.TrainStateType.Notch, (byte) par1);
 
-                if (i < 0 && par1 - i > 0 && !this.level().isClientSide) {
-                    Arrays.stream(getFormation().entries)
-                            .filter(Objects::nonNull)
-                            .map(entry -> entry.train)
-                            .filter(Objects::nonNull)
-                            .forEach(train -> train.playBrakeReleaseSound(par1 >= 0));
+                // port addition (TrainControl): while an automatic system took part last tick, the release sound
+                // follows the effective command instead (ControlTicker#tick); otherwise as before
+                if (i < 0 && par1 - i > 0 && !this.level().isClientSide && this.rtmrControlResult == null) {
+                    this.rtmrPlayFormationBrakeRelease(par1 >= 0);
                 }
                 return true;
             }

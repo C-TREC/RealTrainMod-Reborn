@@ -101,18 +101,19 @@ public class PacketVehicleMovement implements IMessage, IMessageHandler<PacketVe
     @Override
     public IMessage onMessage(PacketVehicleMovement message, MessageContext ctx) {
         // port: 1.12 handled this on the network thread; 1.20 client entity storage is not thread safe
-        ThreadUtil.runOnClientThread(() -> this.doMessage(message));
+        ThreadUtil.runOnClientThread(() -> apply(message));
         return null;
     }
 
-    private void doMessage(PacketVehicleMovement message) {
+    /** client thread: one movement update (also each entry of tw.com.c_trec.rtmr.network.PacketVehicleMovementBatch) */
+    public static void apply(PacketVehicleMovement message) {
         Level world = NGTUtil.getClientWorld();
         if (world == null) {
             return;
         }
 
         if (message.vehicleY == DEAD_Y) {
-            this.deleteEntity(world, message.entityId);
+            deleteEntity(world, message.entityId);
             return;
         }
 
@@ -136,7 +137,7 @@ public class PacketVehicleMovement implements IMessage, IMessageHandler<PacketVe
         }
     }
 
-    private void deleteEntity(Level world, int id) {
+    private static void deleteEntity(Level world, int id) {
         Entity entity = world.getEntity(id);
         // (1.12 also searched world.weatherEffects for the WeatherEffectDummy, which the port does not use)
 

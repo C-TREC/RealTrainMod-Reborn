@@ -9,6 +9,8 @@ import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import tw.com.c_trec.rtmr.network.VehicleMovementSync;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -39,6 +41,26 @@ public abstract class ServerEntityMixin {
     @Shadow
     protected abstract void sendDirtyEntityData();
 
+    /** vehicles / bogies: what was last sent ({@link VehicleMovementSync}) */
+    @Unique
+    private VehicleMovementSync.State rtm$moveState;
+
+    @Unique
+    private VehicleMovementSync.State rtm$moveState() {
+        if (this.rtm$moveState == null) {
+            this.rtm$moveState = new VehicleMovementSync.State();
+        }
+        return this.rtm$moveState;
+    }
+
+    /** a player starts tracking the vehicle: it gets the next movement update even if nothing changed */
+    @Inject(method = "addPairing", at = @At("TAIL"))
+    private void rtm$vehiclePairing(ServerPlayer player, CallbackInfo ci) {
+        if (VehicleTrackerEntry.isVehicle(this.entity)) {
+            this.rtm$moveState().forceNext();
+        }
+    }
+
     @Inject(method = "sendChanges", at = @At("HEAD"), cancellable = true)
     private void rtm$vehicleTracker(CallbackInfo ci) {
         if (!VehicleTrackerEntry.isVehicle(this.entity)) {
@@ -59,7 +81,7 @@ public abstract class ServerEntityMixin {
             this.lastPassengers = list;
         }
 
-        VehicleTrackerEntry.sendMovement(this.entity, this.tickCount, this.updateInterval);
+        VehicleTrackerEntry.sendMovement(this.entity, this.tickCount, this.updateInterval, this.rtm$moveState());
 
         this.sendDirtyEntityData();
 

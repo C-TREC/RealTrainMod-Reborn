@@ -164,9 +164,30 @@ public final class ControlTicker {
             }
             return;
         }
+        ControlResult prev = car.getControlResult();
         ControlResult r = compute(car);
         car.rtmrSetControlResult(r);
         car.rtmrSetControlSync(r != null ? r.pack() : 0, r != null ? r.source : "");
+        // brake release sound by the effective command while an automatic system took part last tick (setNotch plays
+        // it for the lever otherwise). Starting to take part cannot release a brake: the strongest brake always wins.
+        int release = releaseSound(prev, r, car.getNotch());
+        if (release != RELEASE_NONE && car.getFormation() != null) {
+            car.rtmrPlayFormationBrakeRelease(release == RELEASE_STRONG);
+        }
+    }
+
+    public static final int RELEASE_NONE = 0, RELEASE_WEAK = 1, RELEASE_STRONG = 2;
+
+    /**
+     * the brake release sound of this tick while an automatic system took part last tick ({@code prev} != null), by
+     * the effective notch as setNotch does it for the lever: the brake got weaker, strong when released to N or power
+     */
+    public static int releaseSound(ControlResult prev, ControlResult now, int lever) {
+        if (prev == null || prev.notch >= 0) {
+            return RELEASE_NONE;
+        }
+        int after = now != null ? now.notch : lever;
+        return after > prev.notch ? (after >= 0 ? RELEASE_STRONG : RELEASE_WEAK) : RELEASE_NONE;
     }
 
     private static ControlResult compute(EntityTrainBase car) {

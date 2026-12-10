@@ -60,6 +60,12 @@ public final class RTMConfig {
      * Level#getBlockEntity's thread check: it can deadlock the server); read from the chunk in memory instead. Live.
      */
     public static boolean offThreadBlockEntityFix = true;
+    /**
+     * port addition (user decision 2026-12-10): vehicle / bogie movement updates only when changed (plus a heartbeat
+     * and new trackers), one batch packet per player and tick (tw.com.c_trec.rtmr.network.VehicleMovementSync).
+     * Server side, live; off = 1.12 one packet per car / bogie every FREQ_VEHICLE ticks.
+     */
+    public static boolean vehicleMovementBatching = true;
     /** port addition (user decision 2026-11-14): decode + upload every model texture while the model packs load (client, live) */
     public static boolean preloadTextures = false;
     /** port addition (memory, user decision 2026-11-22): construct model sets on first use instead of at load (client; next pack load) */
@@ -189,6 +195,9 @@ public final class RTMConfig {
             // port addition (user decision 2026-12-08): Forge only, server side, takes effect at once
             LegacyConfiguration.Property modPro2 = cfg.get("Mod", "offThreadBlockEntityFix", true);
             modPro2.setComment("Forge only: when another mod reads a block entity from outside the server thread (CB Multipart does while light is calculated), it is read from the chunk in memory instead of waiting for the server thread to load the chunk, which can freeze the server for good (both wait for each other). Has no effect on Fabric. Server side, takes effect at once. (default:true)");
+            // port addition (user decision 2026-12-10): server side, takes effect at once
+            LegacyConfiguration.Property modPro3 = cfg.get("Mod", "vehicleMovementBatching", true);
+            modPro3.setComment("Send the position of a train car / bogie (and other RTM vehicles) to the players only when it changed, and again once a second while it stands, with all positions of a server tick in one packet per player. Without it every car and bogie sends a packet of its own ten times a second, moving or not, which with many trains makes the ping very high although the TPS is fine. Trains move and look the same either way. Players need this version of the mod. Server side, takes effect at once. (default:true)");
             LegacyConfiguration.Property blockPro3 = cfg.get("Block", "connector search range", 32);
             blockPro3.setComment("Range of searching connector on right click.");
 
@@ -301,6 +310,7 @@ public final class RTMConfig {
             }
             versionCheck = modPro1.getBoolean();
             offThreadBlockEntityFix = modPro2.getBoolean();
+            vehicleMovementBatching = modPro3.getBoolean();
             RTMCore.connectorSearchRange = blockPro3.getInt();
             tw.com.c_trec.rtmr.ngtlib.renderer.media.MediaLimits.maxBytes = Math.max(1, mediaPro1.getInt()) * 1024L;
             tw.com.c_trec.rtmr.ngtlib.renderer.media.MediaLimits.maxImageSize = Math.max(1, mediaPro2.getInt());
