@@ -25,4 +25,10 @@ interface FIXModelPack {
      * that it can be deleted or replaced while the game runs). Lookups on a closed pack find nothing.
      */
     fun close() {}
+
+    /**
+     * port (pack manager, resource reload skip): a value that changes when the content of the raw entry [name] changes
+     * (zip: size and CRC, folder: size and modification time), -1 when the pack cannot tell
+     */
+    fun entryStamp(name: String): Long = -1L
 }

@@ -346,6 +346,12 @@ public final class LegacyModContent {
         return t == INVALID ? null : t;
     }
 
+    /** a target in this table's syntax (a block state, or {@code #id[:meta][>block]}), null when invalid */
+    static Target parseTarget(String s) {
+        Target t = PARSED.computeIfAbsent(s, LegacyModContent::parse);
+        return t == INVALID ? null : t;
+    }
+
     /** the 1.20.4 state of an other-mod block without its neighbours, or null when it is not mapped */
     public static BlockState blockState(String legacyName, int meta) {
         Target t = blockTarget(legacyName, meta);

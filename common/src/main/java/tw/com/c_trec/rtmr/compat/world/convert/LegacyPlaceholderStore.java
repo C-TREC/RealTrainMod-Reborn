@@ -44,7 +44,8 @@ import java.util.Optional;
  * </pre>
  * Entries are only meaningful while the block at that position is still a placeholder; breaking / replacing / restoring
  * the placeholder moves its entry to the region file's {@code Restored} list (archive: {X, Y, Z, Name, Meta, Source,
- * TileEntity?, Reason, Time}; never deleted, user decision 2026-11-14). A port of the other mod restores its content with {@link #chunk} + {@link #remove}
+ * TileEntity?, Reason, Time}, or for placeholders restored together {CX, CZ, Name, Meta, Source, Reason, Time, Blocks:
+ * int[]}; never deleted, user decision 2026-11-14). A port of the other mod restores its content with {@link #chunk} + {@link #remove}
  * (e.g. when a chunk loads: set its own block / block entity from each entry, then remove it).
  */
 public final class LegacyPlaceholderStore {
@@ -134,18 +135,148 @@ public final class LegacyPlaceholderStore {
         remove(root(level), level.dimension(), pos, "restored: " + reason);
     }
 
+    /**
+     * set while a restorer replaces placeholders whose entries it archives itself afterwards ({@link #archiveRestored}):
+     * the placeholders' onRemove then leaves the store alone (server thread)
+     */
+    private static int quiet;
+
     /** the placeholder block was replaced or broken: archive its data with that reason */
     static void replaced(ServerLevel level, BlockPos pos, String reason) {
+        if (quiet > 0) return;
         remove(root(level), level.dimension(), pos, reason);
     }
 
-    /** archived (restored / replaced) entries of a chunk: {X, Y, Z, Name, Meta, Source, TileEntity?, Reason, Time} (dev checks) */
+    /** {@link #replaced} does nothing until {@link #endQuiet} (pairs, server thread) */
+    static void beginQuiet() {
+        quiet++;
+    }
+
+    static void endQuiet() {
+        quiet--;
+    }
+
+    /** placeholders of one chunk restored the same way: old name / meta / source, archive reason, positions */
+    record RestoredGroup(String name, int meta, String source, String reason, it.unimi.dsi.fastutil.ints.IntArrayList blocks) {
+        /** chunk-local position: {@code y << 8 | (z & 15) << 4 | (x & 15)} (y signed) */
+        static int pack(BlockPos p) {
+            return p.getY() << 8 | (p.getZ() & 15) << 4 | (p.getX() & 15);
+        }
+    }
+
+    /**
+     * Archives restored placeholders of one chunk (entries without a tile entity) in one go: their live entries are
+     * cleared and each group becomes one archive record {CX, CZ, Name, Meta, Source, Reason, Time, Blocks: int[]}
+     * ({@link RestoredGroup#pack}), the same data as one {X, Y, Z, ...} record per block ({@link #expand}). Positions
+     * that are no longer live entries are left out.
+     */
+    static void archiveRestored(ServerLevel level, ChunkPos cp, List<RestoredGroup> groups) {
+        if (groups.isEmpty()) return;
+        withRegion(root(level), level.dimension(), cp.x, cp.z, r -> {
+            CompoundTag c = r.chunk(cp.x, cp.z);
+            if (c == null) return null;
+            // section y -> section indices to clear
+            Map<Integer, java.util.BitSet> clear = new java.util.HashMap<>();
+            for (RestoredGroup g : groups) {
+                for (int i = 0; i < g.blocks().size(); i++) {
+                    int v = g.blocks().getInt(i);
+                    int y = v >> 8;
+                    clear.computeIfAbsent(y >> 4, k -> new java.util.BitSet(4096)).set((y & 15) << 8 | (v & 255));
+                }
+            }
+            Map<Integer, java.util.BitSet> wasLive = new java.util.HashMap<>();
+            ListTag secs = c.getList("Sections", Tag.TAG_COMPOUND);
+            for (int i = 0; i < secs.size(); i++) {
+                CompoundTag s = secs.getCompound(i);
+                java.util.BitSet bits = clear.get(s.getInt("Y"));
+                if (bits == null) continue;
+                java.util.BitSet was = new java.util.BitSet(4096);
+                if (s.get("Blocks") instanceof ByteArrayTag b) {
+                    byte[] a = b.getAsByteArray();
+                    for (int j = bits.nextSetBit(0); j >= 0; j = bits.nextSetBit(j + 1)) {
+                        if (a[j] != 0) was.set(j);
+                        a[j] = 0;
+                    }
+                } else if (s.get("Blocks") instanceof IntArrayTag b) {
+                    int[] a = b.getAsIntArray();
+                    for (int j = bits.nextSetBit(0); j >= 0; j = bits.nextSetBit(j + 1)) {
+                        if (a[j] != 0) was.set(j);
+                        a[j] = 0;
+                    }
+                } else {
+                    int[] packed = s.getIntArray("Packed");
+                    int[] kept = new int[packed.length];
+                    int n = 0;
+                    for (int v : packed) {
+                        if (bits.get(v & 4095)) was.set(v & 4095);
+                        else kept[n++] = v;
+                    }
+                    if (n != packed.length) s.putIntArray("Packed", java.util.Arrays.copyOf(kept, n));
+                }
+                wasLive.put(s.getInt("Y"), was);
+            }
+            long now = System.currentTimeMillis();
+            for (RestoredGroup g : groups) {
+                it.unimi.dsi.fastutil.ints.IntArrayList kept = new it.unimi.dsi.fastutil.ints.IntArrayList(g.blocks().size());
+                for (int i = 0; i < g.blocks().size(); i++) {
+                    int v = g.blocks().getInt(i);
+                    int y = v >> 8;
+                    java.util.BitSet was = wasLive.get(y >> 4);
+                    if (was != null && was.get((y & 15) << 8 | (v & 255))) kept.add(v);
+                }
+                if (kept.isEmpty()) continue;
+                CompoundTag a = new CompoundTag();
+                a.putInt("CX", cp.x);
+                a.putInt("CZ", cp.z);
+                a.putString("Name", g.name());
+                a.putInt("Meta", g.meta());
+                a.putString("Source", g.source());
+                a.putString("Reason", g.reason());
+                a.putLong("Time", now);
+                a.putIntArray("Blocks", kept.toIntArray());
+                r.restored.add(a);
+                r.bytes += 96 + 4L * kept.size();
+            }
+            r.dirty = true;
+            return null;
+        });
+    }
+
+    /**
+     * an archive record as one {X, Y, Z, Name, Meta, Source, TileEntity?, Reason, Time} record per block (a grouped
+     * record of {@link #archiveRestored} gives one per position; others are returned as they are)
+     */
+    static List<CompoundTag> expand(CompoundTag a) {
+        if (!a.contains("Blocks", Tag.TAG_INT_ARRAY) || !a.contains("CX")) return List.of(a);
+        int bx = a.getInt("CX") << 4, bz = a.getInt("CZ") << 4;
+        int[] blocks = a.getIntArray("Blocks");
+        List<CompoundTag> out = new ArrayList<>(blocks.length);
+        for (int v : blocks) {
+            CompoundTag t = new CompoundTag();
+            t.putInt("X", bx | (v & 15));
+            t.putInt("Y", v >> 8);
+            t.putInt("Z", bz | (v >> 4 & 15));
+            t.putString("Name", a.getString("Name"));
+            t.putInt("Meta", a.getInt("Meta"));
+            t.putString("Source", a.getString("Source"));
+            t.putString("Reason", a.getString("Reason"));
+            t.putLong("Time", a.getLong("Time"));
+            out.add(t);
+        }
+        return out;
+    }
+
+    /** archived (restored / replaced) entries of a chunk: {X, Y, Z, Name, Meta, Source, TileEntity?, Reason, Time} (grouped records expanded) */
     static List<CompoundTag> archived(ServerLevel level, ChunkPos pos) {
         return withRegion(root(level), level.dimension(), pos.x, pos.z, r -> {
             List<CompoundTag> out = new ArrayList<>();
             for (int i = 0; i < r.restored.size(); i++) {
                 CompoundTag t = r.restored.getCompound(i);
-                if (t.getInt("X") >> 4 == pos.x && t.getInt("Z") >> 4 == pos.z) out.add(t.copy());
+                if (t.contains("CX")) {
+                    if (t.getInt("CX") == pos.x && t.getInt("CZ") == pos.z) out.addAll(expand(t.copy()));
+                } else if (t.getInt("X") >> 4 == pos.x && t.getInt("Z") >> 4 == pos.z) {
+                    out.add(t.copy());
+                }
             }
             return out;
         });
@@ -171,7 +302,10 @@ public final class LegacyPlaceholderStore {
         });
     }
 
-    /** an archived entry (read only): dimension, {X, Y, Z, Name, Meta, Source, TileEntity?, Reason, Time} */
+    /**
+     * an archived entry (read only): dimension, {X, Y, Z, Name, Meta, Source, TileEntity?, Reason, Time}, or a grouped
+     * record of placeholders restored together ({@link #archiveRestored}, never with a tile entity; {@link #expand})
+     */
     interface ArchiveVisitor {
         void visit(ResourceKey<Level> dim, CompoundTag entry);
     }
@@ -523,24 +657,45 @@ public final class LegacyPlaceholderStore {
         return new Entry(pos.immutable(), e.getString("Name"), e.getInt("Meta"), c.getString("Source"), te);
     }
 
-    /** every entry of one chunk's data */
+    /** every entry of one chunk's data (palette names / tile entities looked up once per chunk) */
     static List<Entry> decode(CompoundTag c, int cx, int cz) {
         List<Entry> out = new ArrayList<>();
+        ListTag pal = c.getList("Palette", Tag.TAG_COMPOUND);
+        String[] names = new String[pal.size()];
+        int[] metas = new int[pal.size()];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = pal.getCompound(i).getString("Name");
+            metas[i] = pal.getCompound(i).getInt("Meta");
+        }
+        String source = c.getString("Source");
+        it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<CompoundTag> tiles = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+        ListTag tl = c.getList("TileEntities", Tag.TAG_COMPOUND);
+        for (int i = 0; i < tl.size(); i++) {
+            CompoundTag t = tl.getCompound(i);
+            tiles.put(BlockPos.asLong(t.getInt("x"), t.getInt("y"), t.getInt("z")), t); // the last one wins, like entry()
+        }
         ListTag secs = c.getList("Sections", Tag.TAG_COMPOUND);
         for (int i = 0; i < secs.size(); i++) {
             CompoundTag s = secs.getCompound(i);
             int sy = s.getInt("Y");
             if (s.get("Blocks") instanceof ByteArrayTag b) {
                 byte[] a = b.getAsByteArray();
-                for (int j = 0; j < a.length; j++) if (a[j] != 0) out.add(entry(c, (a[j] & 255) - 1, pos(cx, sy, cz, j)));
+                for (int j = 0; j < a.length; j++) if (a[j] != 0) out.add(entry(names, metas, source, tiles, (a[j] & 255) - 1, pos(cx, sy, cz, j)));
             } else if (s.get("Blocks") instanceof IntArrayTag b) {
                 int[] a = b.getAsIntArray();
-                for (int j = 0; j < a.length; j++) if (a[j] != 0) out.add(entry(c, a[j] - 1, pos(cx, sy, cz, j)));
+                for (int j = 0; j < a.length; j++) if (a[j] != 0) out.add(entry(names, metas, source, tiles, a[j] - 1, pos(cx, sy, cz, j)));
             } else {
-                for (int v : s.getIntArray("Packed")) out.add(entry(c, v >>> 12, pos(cx, sy, cz, v & 4095)));
+                for (int v : s.getIntArray("Packed")) out.add(entry(names, metas, source, tiles, v >>> 12, pos(cx, sy, cz, v & 4095)));
             }
         }
         return out;
+    }
+
+    private static Entry entry(String[] names, int[] metas, String source, it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<CompoundTag> tiles, int p, BlockPos pos) {
+        CompoundTag te = tiles.get(pos.asLong());
+        // an index past the palette: what entry() gives for it (empty name, meta 0)
+        boolean in = p >= 0 && p < names.length;
+        return new Entry(pos, in ? names[p] : "", in ? metas[p] : 0, source, te == null ? null : te.copy());
     }
 
     private static BlockPos pos(int cx, int sy, int cz, int i) {

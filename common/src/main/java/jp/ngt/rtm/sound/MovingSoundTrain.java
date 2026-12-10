@@ -37,7 +37,9 @@ public class MovingSoundTrain extends MovingSoundEntity {
             EntityTrainBase train = (EntityTrainBase) this.entity;
             ModelSetTrain modelset = train.getResourceState().getResourceSet();
             float f0 = modelset.getConfig().maxSpeed[0];
-            float f1 = (Math.abs(train.getSpeed()) - f0) / (modelset.getConfig().maxSpeed[4] - f0) + 1.0F;
+            // port: maxSpeed[4] -> the 5th or last entry (a car without cab panel may have fewer than 5, user decision 2026-12-10)
+            float span = modelset.getConfig().maxSpeed[Math.min(4, modelset.getConfig().maxSpeed.length - 1)] - f0;
+            float f1 = (Math.abs(train.getSpeed()) - f0) / (span != 0.0F ? span : 1.0F) + 1.0F;
             this.pitch = f1;
         }
     }

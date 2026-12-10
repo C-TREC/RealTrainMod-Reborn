@@ -76,8 +76,10 @@ final class LegacyNbt {
         boolean k = w.is1710();
         String path = LegacyIds.path(legacyName);
         if (LegacyIds.isMcteName(legacyName)) {
-            // MCTE: same item names and stack data (miniature BlocksData / Scale) in 1.7.10, 1.12 and the port
+            // MCTE: same item names and stack data (miniature BlocksData / Scale) in 1.7.10, 1.12 and the port;
+            // a 1.7.10 MiniatureStorageExtended reference gets its stored block data back inline
             ResourceLocation m = new ResourceLocation(LegacyIds.MCTE_NS, path);
+            if (k) LegacyMiniatureStore.inline(t, w);
             return BuiltInRegistries.ITEM.containsKey(m) ? new RtmItem(m.toString(), damage, t) : null;
         }
         String target;
@@ -529,6 +531,7 @@ final class LegacyNbt {
             // RenderMiniature used neither that nor RotationPitch / RotationRoll): keep Scale, no placeable rotation
             t.remove("RotationPitch");
             t.remove("RotationRoll");
+            LegacyMiniatureStore.inline(t, w);
             return;
         }
         // TileEntityPlaceable: K RotationPitch / RotationRoll / Scale -> apRotX / apRotZ / apScale

@@ -401,7 +401,7 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
         // writes, so a part drawn after a window and behind it (material order) stays behind it: CR400AF-2001's cab
         // labels (material after the 90 % black windscreen) had their semi-transparent edges drawn over the glass,
         // undimmed, as bright specks. The rest of pass 1 keeps the 1.12 state (no depth writes)
-        GL11.glDepthMask(true);
+        if (tw.com.c_trec.rtmr.render.RenderDiag.vehicleTranslucentDepth) GL11.glDepthMask(true);
         this.renderBody(vehicle, modelSet, RenderPass.TRANSPARENT, par4);
         GL11.glDepthMask(false);
         GL11.glDisable(GL11.GL_BLEND);

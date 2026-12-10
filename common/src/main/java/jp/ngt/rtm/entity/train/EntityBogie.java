@@ -442,7 +442,7 @@ public final class EntityBogie extends Entity implements Lockable, IChunkLoader 
         EntityTrainBase entitytrainbase = this.getTrain();
         TrainConfig trainconfig = entitytrainbase.getResourceState().getResourceSet().getConfig();
         if (!trainconfig.muteJointSound) {
-            float f = Math.abs(entitytrainbase.getSpeed()) / trainconfig.maxSpeed[4] * 0.5F + 1.0F;
+            float f = Math.abs(entitytrainbase.getSpeed()) / trainconfig.maxSpeed[Math.min(4, trainconfig.maxSpeed.length - 1)] * 0.5F + 1.0F;
             // KaizPatchX behavior (user decision 2026-11-11): sound_Joint / sound_JointReverb, used only when both are
             // set (K EntityBogie.java:342-349)
             String s;

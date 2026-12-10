@@ -1,0 +1,9 @@
+{
+  "_comment": "ChickenChunks (covers1624 / ChickenBones) old-world ids -> ChickenChunks 2.10 for 1.20.1 (mod id chickenchunks). Inactive until that mod is installed. 1.7.10 1.3.4 (ChickenChunks:chickenChunkLoader) and 1.12.2 2.4.2 (chickenchunks:chunk_loader): meta 0 = chunk loader, 1 = spot loader. radius / shape (same enum order: square, circle, line x, line z) and powered keep their keys; the owner (a player name then, a UUID + name component now) is converted by the hook rtm:chickenchunks_owner (LegacyChickenChunks).",
+  "mappings": [
+    {"from": "chickenchunks:chunk_loader@0", "source": "1.12.2", "block": "chickenchunks:chunk_loader", "nbt": [{"copy": "powered"}, {"copy": "radius"}, {"copy": "shape"}], "hook": "rtm:chickenchunks_owner", "withItem": true},
+    {"from": "chickenchunks:chunk_loader@1", "source": "1.12.2", "block": "chickenchunks:spot_loader", "nbt": [{"copy": "powered"}], "hook": "rtm:chickenchunks_owner", "withItem": true},
+    {"from": "ChickenChunks:chickenChunkLoader@0", "source": "1.7.10", "block": "chickenchunks:chunk_loader", "nbt": [{"copy": "powered"}, {"copy": "radius"}, {"copy": "shape"}], "hook": "rtm:chickenchunks_owner", "withItem": true},
+    {"from": "ChickenChunks:chickenChunkLoader@1", "source": "1.7.10", "block": "chickenchunks:spot_loader", "nbt": [{"copy": "powered"}], "hook": "rtm:chickenchunks_owner", "withItem": true}
+  ]
+}

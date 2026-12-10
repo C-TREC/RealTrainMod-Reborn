@@ -17,7 +17,6 @@ package jp.ngt.rtm.sound;
 
 import jp.ngt.rtm.entity.train.EntityBogie;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
-import jp.ngt.rtm.entity.train.util.EnumNotch;
 import jp.ngt.rtm.entity.train.util.Formation;
 import jp.ngt.rtm.entity.train.util.TrainState.TrainStateType;
 import jp.ngt.rtm.modelpack.cfg.TrainConfig;
@@ -97,9 +96,14 @@ public class SoundUpdaterTrain extends SoundUpdaterVehicle<EntityTrainBase> {
     protected String getSound(ModelSetVehicleBase modelset) {
         float speed = Math.abs(this.vehicle.getSpeed());
         if (speed > 0) {
-            float acceleration = EnumNotch.getAcceleration(this.getNotch(), speed);
+            // port (user decisions 2026-12-10): the effective command (= the lever without automatic systems) on the
+            // car's own maxSpeed table; 1.12 used the fixed P1..P5 table (P6 and above sounded as braking)
+            TrainConfig cfg = (TrainConfig) modelset.getConfig();
+            int notch = this.getNotch();
+            boolean accelerating = notch > 0 && speed < cfg.maxSpeed[Math.min(notch, cfg.maxSpeed.length) - 1];
+            float acceleration = accelerating ? 1.0F : 0.0F;
 
-            if (speed < ((TrainConfig) modelset.getConfig()).maxSpeed[0]) {
+            if (speed < cfg.maxSpeed[0]) {
                 return acceleration > 0.0F ? modelset.getConfig().sound_S_A : modelset.getConfig().sound_D_S;
             } else {
                 return acceleration > 0.0F ? modelset.getConfig().sound_Acceleration : modelset.getConfig().sound_Deceleration;
@@ -125,10 +129,21 @@ public class SoundUpdaterTrain extends SoundUpdaterVehicle<EntityTrainBase> {
         return cfg.maxSpeed[cfg.maxSpeed.length - 1] * 72.0F;
     }
 
+    /**
+     * the notch the formation runs by, for sound scripts (su.getNotch()). port (TrainControl, user decision 2026-12-10:
+     * sounds follow the effective command): the effective notch, equal to the driver's lever unless an automatic system
+     * (ATS / ATC / ATO ...) takes part; {@link #getLeverNotch} is the lever.
+     */
     public int getNotch() {
         Formation formation = this.vehicle.getFormation();
         // KaizPatchX behavior (user decision 2026-11-11): without a formation the control car reports its own notch
         // (K :114-117); AppleExtended returned 0
+        return formation == null ? this.vehicle.isControlCar() ? this.vehicle.getEffectiveNotch() : 0 : formation.getEffectiveNotch();
+    }
+
+    /** port addition (TrainControl): the driver's lever of the formation (getNotch() before 0.3.6) */
+    public int getLeverNotch() {
+        Formation formation = this.vehicle.getFormation();
         return formation == null ? this.vehicle.isControlCar() ? this.vehicle.getNotch() : 0 : formation.getNotch();
     }
 

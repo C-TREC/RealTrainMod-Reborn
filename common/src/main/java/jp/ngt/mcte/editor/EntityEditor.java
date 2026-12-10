@@ -155,7 +155,7 @@ public class EntityEditor extends EntityCustom implements Container {
         super.setDead();
 
         if (this.level().isClientSide) {
-            Client.deleteGLList(this);
+            tw.com.c_trec.rtmr.client.CommonClassClientAccess.deleteGLList(this);
         } else {
             EditorManager.INSTANCE.remove(this);
         }
@@ -518,10 +518,4 @@ public class EntityEditor extends EntityCustom implements Container {
         }
     }
 
-    @Environment(EnvType.CLIENT)
-    private static final class Client {
-        static void deleteGLList(EntityEditor editor) {
-            GLHelper.deleteGLList(editor.displayList);
-        }
-    }
 }

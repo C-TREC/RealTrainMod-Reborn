@@ -42,9 +42,13 @@ import java.util.function.Consumer;
  *   <li>After the commit ({@link Platform#afterCommit}, client): multiplayer name map rebuilt, display lists of the
  *       replaced sets deleted, textures of removed packs released, resource reload (new textures / sounds; stops
  *       sounds streaming from the old packs), then the packs that are no longer used are closed (the files can be
- *       deleted / renamed).</li>
+ *       deleted / renamed). The resource reload is skipped when the changed pack files are only textures and files
+ *       that Minecraft's reload does not read (RTMPackResources#changesSince): the registered changed textures are
+ *       loaded again instead (user decision 2026-12-07). A full reload ({@code full}: pack manager button,
+ *       {@code /rtm packs reload full}) always runs the resource reload.</li>
  * </ol>
- * A failed reload keeps the current sets. Requests during a reload are merged into one more reload after it.
+ * A failed reload keeps the current sets. Requests during a reload are merged into one more reload after it (a full
+ * one when any of them asked for it).
  *
  * <h2>Threads</h2>
  * Progress callbacks run on the reload thread; completion futures / listeners complete on the thread that finished
@@ -86,7 +90,7 @@ public final class RtmPackManager {
          * after the commit (called on the reload thread): side specific clean-up; the future completes when the
          * replaced packs can be closed
          */
-        CompletableFuture<Void> afterCommit(int replacedGeneration, Set<FIXModelPack> packsBefore);
+        CompletableFuture<Void> afterCommit(int replacedGeneration, Set<FIXModelPack> packsBefore, boolean fullResources);
 
         /** runs on the thread that should see the completion (client / server thread) */
         void execute(Runnable r);
@@ -124,7 +128,7 @@ public final class RtmPackManager {
         }
 
         @Override
-        public CompletableFuture<Void> afterCommit(int replacedGeneration, Set<FIXModelPack> packsBefore) {
+        public CompletableFuture<Void> afterCommit(int replacedGeneration, Set<FIXModelPack> packsBefore, boolean fullResources) {
             return CompletableFuture.completedFuture(null);
         }
 
@@ -187,6 +191,7 @@ public final class RtmPackManager {
     private static CompletableFuture<Result> queued;
     private static Platform queuedPlatform;
     private static Consumer<Status> queuedProgress;
+    private static boolean queuedFull;
     private static volatile Result lastResult;
     /** last progress of the running reload (any caller), for progress screens polling on the render thread */
     private static volatile Status currentStatus;
@@ -299,12 +304,22 @@ public final class RtmPackManager {
 
     /** saves rtm_modelpacks.json and reloads the packs of this side (client, or the running server) */
     public static CompletableFuture<Result> apply(Consumer<Status> progress) {
+        return apply(progress, false);
+    }
+
+    /** {@code full}: Minecraft's resource reload runs whatever changed (pack manager "full reload" button) */
+    public static CompletableFuture<Result> apply(Consumer<Status> progress, boolean full) {
         PackSelection.save();
-        return reload(progress);
+        return reload(progress, full);
     }
 
     /** reloads the packs of this side: the client (with its integrated server) on a client, else the running server */
     public static CompletableFuture<Result> reload(Consumer<Status> progress) {
+        return reload(progress, false);
+    }
+
+    /** {@code full}: Minecraft's resource reload runs whatever changed ({@code /rtm packs reload full}) */
+    public static CompletableFuture<Result> reload(Consumer<Status> progress, boolean full) {
         Platform platform = clientPlatform;
         if (platform == null) {
             MinecraftServer server = jp.ngt.ngtlib.util.NGTUtil.getServer();
@@ -313,18 +328,22 @@ public final class RtmPackManager {
             }
             platform = new ServerPlatform(server);
         }
-        return start(platform, progress, false);
+        return start(platform, progress, false, full);
     }
 
     /** server-side entry (dedicated server; phase 2 OP command): reload the server's packs */
     public static CompletableFuture<Result> reloadServer(MinecraftServer server, Consumer<Status> progress) {
-        return start(new ServerPlatform(server), progress, false);
+        return reloadServer(server, progress, false);
+    }
+
+    public static CompletableFuture<Result> reloadServer(MinecraftServer server, Consumer<Status> progress, boolean full) {
+        return start(new ServerPlatform(server), progress, false, full);
     }
 
     /** AppleExtended title-screen "ReLoad Packs": same reload, with the 1.12 Swing progress window */
     public static CompletableFuture<Result> reloadWithWindow() {
         Platform platform = clientPlatform;
-        return platform == null ? reload(null) : start(platform, null, true);
+        return platform == null ? reload(null) : start(platform, null, true, false);
     }
 
     /**
@@ -357,26 +376,27 @@ public final class RtmPackManager {
 
     // ------------------------------------------------------------------ reload
 
-    private static CompletableFuture<Result> start(Platform platform, Consumer<Status> progress, boolean window) {
+    private static CompletableFuture<Result> start(Platform platform, Consumer<Status> progress, boolean window, boolean full) {
         CompletableFuture<Result> future;
         synchronized (LOCK) {
             if (running) {
                 if (queued == null) queued = new CompletableFuture<>();
                 queuedPlatform = platform;
                 queuedProgress = progress;
+                queuedFull |= full; // merged requests: full when any of them asked for it
                 return queued;
             }
             running = true;
             future = new CompletableFuture<>();
         }
-        Thread t = new Thread(() -> run(platform, progress, window, future), "RTM pack reload");
+        Thread t = new Thread(() -> run(platform, progress, window, full, future), "RTM pack reload");
         tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.lower(t);
         t.setDaemon(true);
         t.start();
         return future;
     }
 
-    private static void run(Platform platform, Consumer<Status> progress, boolean window, CompletableFuture<Result> future) {
+    private static void run(Platform platform, Consumer<Status> progress, boolean window, boolean full, CompletableFuture<Result> future) {
         long start = System.currentTimeMillis();
         Result result;
         ModelPackManager mpm = ModelPackManager.INSTANCE;
@@ -410,7 +430,7 @@ public final class RtmPackManager {
                 mpm.modelConstructed = true;
                 updateModelCounts();
                 status(progress, 0, 0, 0, "rtm.packmgr.stage.resources");
-                platform.afterCommit(replaced[0], before).get();
+                platform.afterCommit(replaced[0], before, full).get();
                 int closed = FIXFileLoader.closeRetired();
                 result = new Result(true, mpm.generation, System.currentTimeMillis() - start, FIXFileLoader.INSTANCE.getAllModelPacks().size(),
                         count(), PackLoadReport.getErrors().size(), PackLoadReport.getFailedModels().size(), "ok");
@@ -438,16 +458,19 @@ public final class RtmPackManager {
         CompletableFuture<Result> next;
         Platform nextPlatform;
         Consumer<Status> nextProgress;
+        boolean nextFull;
         synchronized (LOCK) {
             next = queued;
             nextPlatform = queuedPlatform;
             nextProgress = queuedProgress;
+            nextFull = queuedFull;
             queued = null;
             queuedPlatform = null;
             queuedProgress = null;
+            queuedFull = false;
             if (next != null) {
                 // stays running: the queued request starts right away
-                Thread t = new Thread(() -> run(nextPlatform, nextProgress, false, next), "RTM pack reload");
+                Thread t = new Thread(() -> run(nextPlatform, nextProgress, false, nextFull, next), "RTM pack reload");
                 tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.lower(t);
                 t.setDaemon(true);
                 t.start();

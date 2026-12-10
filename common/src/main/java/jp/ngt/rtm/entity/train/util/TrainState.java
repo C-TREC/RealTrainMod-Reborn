@@ -103,7 +103,7 @@ public enum TrainState {
             protected byte getMax0(EntityVehicleBase<?> train) {
                 VehicleBaseConfig config = train.getResourceState().getResourceSet().getConfig();
                 if (config instanceof TrainConfig)
-                    return (byte) ((TrainConfig) config).accelerateions.length;
+                    return (byte) ((TrainConfig) config).getPowerNotchCount(); // port: the same bound as the keys
                 return super.getMax0(train);
             }
         },

@@ -126,8 +126,8 @@ public class PackManagerScreen extends Screen {
         this.addRenderableWidget(this.enabledList);
 
         int y = this.height - 28;
-        int w = 76;
-        int rowW = w * 4 + 4 * 3;
+        int w = Math.min(76, (this.width - 20 - 4 * 4) / 5);
+        int rowW = w * 5 + 4 * 4;
         int x = this.width / 2 - rowW / 2;
         // the search box spans the button row exactly (its border is drawn 1 px outside its bounds)
         this.search = new EditBox(this.font, x + 1, y - 24 + 1, rowW - 2, 18, Component.translatable("rtm.packmgr.search"));
@@ -151,8 +151,12 @@ public class PackManagerScreen extends Screen {
                     .tooltip(Tooltip.create(Component.literal(PackSelection.packDir().getPath()))).build());
             this.addRenderableWidget(Button.builder(Component.translatable("rtm.packmgr.rescan"), b -> this.rescan()).bounds(x + w + 4, y, w, 20).build());
         }
-        this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> this.done()).bounds(x + 2 * (w + 4), y, w, 20).build());
-        this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> this.onClose()).bounds(x + 3 * (w + 4), y, w, 20).build());
+        // port (resource reload skip, user decision 2026-12-07): saves the selection and reloads with Minecraft's full resource reload
+        this.addRenderableWidget(Button.builder(Component.translatable("rtm.packmgr.full_reload"), b -> this.fullReload())
+                .bounds(x + 2 * (w + 4), y, w, 20)
+                .tooltip(Tooltip.create(Component.translatable("rtm.packmgr.full_reload.tooltip"))).build());
+        this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> this.done()).bounds(x + 3 * (w + 4), y, w, 20).build());
+        this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> this.onClose()).bounds(x + 4 * (w + 4), y, w, 20).build());
     }
 
     private void fillLists(String select) {
@@ -241,6 +245,16 @@ public class PackManagerScreen extends Screen {
             this.onClose();
             return;
         }
+        this.checkMemoryThen(this::apply);
+    }
+
+    /** port (resource reload skip): the selection saved, packs reloaded with the full resource reload (also in mods mode) */
+    private void fullReload() {
+        tw.com.c_trec.rtmr.compat.script.gui.KaizPatchXClient.save(this.personaList); // applies at the next pack load
+        this.checkMemoryThen(() -> this.apply(true));
+    }
+
+    private void checkMemoryThen(Runnable action) {
         Minecraft mc = this.minecraft;
         Runtime rt = Runtime.getRuntime();
         long free = rt.maxMemory() - (rt.totalMemory() - rt.freeMemory());
@@ -248,20 +262,29 @@ public class PackManagerScreen extends Screen {
         if (mc.level != null && free < need) {
             // an in-game reload keeps the current sets until the new ones are built: about twice the model data
             mc.setScreen(new ConfirmScreen(ok -> {
-                if (ok) this.apply();
+                if (ok) action.run();
                 else mc.setScreen(this);
             }, Component.translatable("rtm.packmgr.memory.title").withStyle(ChatFormatting.YELLOW),
                     Component.translatable("rtm.packmgr.memory", free >> 20, need >> 20),
                     Component.translatable("rtm.packmgr.memory.apply"), CommonComponents.GUI_BACK));
             return;
         }
-        this.apply();
+        action.run();
     }
 
     /** saves and reloads; the progress screen returns to the parent */
     void apply() {
+        this.apply(false);
+    }
+
+    private void apply(boolean full) {
+        if (this.modsMode) {
+            // nothing to save: the packs come from the mods folder
+            this.minecraft.setScreen(new PackReloadProgressScreen(this.parent, RtmPackManager.reload(null, full)));
+            return;
+        }
         RtmPackManager.setEnabledPacks(this.enabled);
-        this.minecraft.setScreen(new PackReloadProgressScreen(this.parent, RtmPackManager.apply(null)));
+        this.minecraft.setScreen(new PackReloadProgressScreen(this.parent, RtmPackManager.apply(null, full)));
     }
 
     @Override

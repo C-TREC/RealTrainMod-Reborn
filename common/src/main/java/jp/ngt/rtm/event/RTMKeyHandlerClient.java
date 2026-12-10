@@ -21,7 +21,6 @@ import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.ngtlib.util.NGTUtilClient;
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
-import jp.ngt.rtm.entity.train.util.EnumNotch;
 import jp.ngt.rtm.entity.train.util.TrainState;
 import jp.ngt.rtm.entity.train.util.TrainState.TrainStateType;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
@@ -223,7 +222,8 @@ public final class RTMKeyHandlerClient {
         if (player.isPassenger() && (riding instanceof EntityTrainBase)) {
             EntityTrainBase train = (EntityTrainBase) riding;
             if (KEY_EB.consumeClick()) {
-                train.syncVehicleState(TrainStateType.Notch, (byte) EnumNotch.emergency_brake.id);
+                // port (user decision 2026-12-10): the car's own EB notch (1.12: -8, B8 on a car with 8 service brakes)
+                train.syncVehicleState(TrainStateType.Notch, (byte) train.getResourceState().getResourceSet().getConfig().getEmergencyNotch());
                 this.playSound(player, RTMCore.KEY_Horn);
                 NGTLog.showChatMessage(Component.literal("Push EB"));
             } else if (KEY_CHIME_NEXT.consumeClick()) {
@@ -253,7 +253,7 @@ public final class RTMKeyHandlerClient {
                 if (next >= type.getMin(train)) {
                     this.playReversalSound(player, train);
                     train.syncVehicleState(type, (byte) next);
-                    train.syncVehicleState(TrainStateType.Notch, (byte) -8);
+                    train.syncVehicleState(TrainStateType.Notch, (byte) train.getResourceState().getResourceSet().getConfig().getEmergencyNotch()); // port: the car's EB (1.12: -8)
                     NGTLog.showChatMessage(Component.literal("Reverser: " + TrainState.getState(type, (byte) next).stateName));
                 }
             } else if (KEY_ROLE_DOWN.consumeClick()) {
@@ -263,7 +263,7 @@ public final class RTMKeyHandlerClient {
                 if (next <= type.getMax(train)) {
                     this.playReversalSound(player, train);
                     train.syncVehicleState(type, (byte) next);
-                    train.syncVehicleState(TrainStateType.Notch, (byte) -8);
+                    train.syncVehicleState(TrainStateType.Notch, (byte) train.getResourceState().getResourceSet().getConfig().getEmergencyNotch()); // port: the car's EB (1.12: -8)
                     NGTLog.showChatMessage(Component.literal("Reverser: " + TrainState.getState(type, (byte) next).stateName));
                 }
             } else if (KEY_PANTOGRAPH.consumeClick()) {

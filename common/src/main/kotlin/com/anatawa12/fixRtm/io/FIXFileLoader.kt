@@ -60,6 +60,8 @@ object FIXFileLoader {
     private val retired = ArrayList<FIXModelPack>()
     private var builtins: List<BuiltinModelPack> = emptyList()
     private var builtinSearched = false
+    /** port (resource reload skip): folder packs by absolute path with their fingerprint (see [folderFingerprint]) */
+    private val openedDirs = HashMap<String, OpenedDir>()
 
     init {
         rescan()
@@ -117,6 +119,7 @@ object FIXFileLoader {
                 iterator.remove()
             }
         }
+        openedDirs.keys.retainAll(used)
 
         this.packs = packs
 
@@ -156,10 +159,40 @@ object FIXFileLoader {
         }
     }
 
+    /**
+     * port (pack manager, resource reload skip): folder packs by absolute path with the fingerprint of their files
+     * (path, size, modification time of every file); an unchanged folder keeps its instance, as an unchanged zip does,
+     * so that a reload does not treat it as a removed pack (whose textures are released and loaded again)
+     */
+    private class OpenedDir(val pack: FIXModelPack, val fingerprint: Long)
+
+    private fun folderFingerprint(dir: File): Long {
+        var h = 1125899906842597L
+        val files = dir.walk().filter(File::isFile).map { it.relativeTo(dir).invariantSeparatorsPath to it }.sortedBy { it.first }.toList()
+        for ((rel, f) in files) {
+            h = 31 * h + rel.hashCode()
+            h = 31 * h + f.length()
+            h = 31 * h + f.lastModified()
+        }
+        return 31 * h + files.size
+    }
+
     private fun obtainPack(file: File, used: MutableSet<String>): FIXModelPack? {
         if (!file.isFile) {
             // folder packs hold no handle and read their files when asked: a new instance sees the current folder
-            return loadModelPack(file)
+            // port (resource reload skip): the same instance while no file of the folder changed
+            if (!file.isDirectory) return loadModelPack(file)
+            val key = file.absolutePath
+            val fp = folderFingerprint(file)
+            val old = openedDirs[key]
+            if (old != null && old.fingerprint == fp) {
+                used += key
+                return old.pack
+            }
+            val pack = loadModelPack(file) ?: return null
+            openedDirs[key] = OpenedDir(pack, fp)
+            used += key
+            return pack
         }
         val key = file.absolutePath
         val length = file.length()
@@ -320,6 +353,17 @@ object FIXFileLoader {
             }
         }
 
+        // port (resource reload skip): size and CRC of the entry (central directory, nothing is read)
+        override fun entryStamp(name: String): Long {
+            if (closed) return -1L
+            return try {
+                val e = zipFile.getEntry(name) ?: return -1L
+                if (e.size < 0 || e.crc < 0) -1L else (e.size shl 32) xor e.crc
+            } catch (e: IllegalStateException) {
+                -1L // closed meanwhile
+            }
+        }
+
         override fun close() {
             closed = true
             zipFile.close()
@@ -360,6 +404,13 @@ object FIXFileLoader {
             } catch (e: FileNotFoundException) {
                 return null
             }
+        }
+
+        // port (resource reload skip): size and modification time of the file
+        override fun entryStamp(name: String): Long {
+            val f = file.resolve(name)
+            if (!f.isFile) return -1L
+            return (f.length() shl 40) xor f.lastModified()
         }
     }
 

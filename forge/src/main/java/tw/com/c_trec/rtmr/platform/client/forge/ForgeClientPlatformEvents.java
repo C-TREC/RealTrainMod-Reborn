@@ -53,6 +53,9 @@ public final class ForgeClientPlatformEvents {
             return;
         }
         registered = true;
+        // /rtmrender (RenderDiag): a client command, handled on the client and never sent to the server
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.client.event.RegisterClientCommandsEvent e) ->
+                e.getDispatcher().register(tw.com.c_trec.rtmr.render.RenderDiag.command()));
         MinecraftForge.EVENT_BUS.addListener((ChunkEvent.Load e) -> {
             if (e.getLevel() instanceof ClientLevel level && e.getChunk() instanceof LevelChunk chunk) {
                 for (ClientChunkEvents.Load l : ClientChunkEvents.CHUNK_LOAD.listeners()) {

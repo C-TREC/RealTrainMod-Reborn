@@ -123,18 +123,10 @@ public class ItemCustom extends Item implements ICreativeSubItems {
         return this.getUnlocalizedName(stack) + ".name";
     }
 
-    @Environment(EnvType.CLIENT)
-    private static final class ClientKeys {
-        static boolean lShift() {
-            return com.mojang.blaze3d.platform.InputConstants.isKeyDown(
-                    net.minecraft.client.Minecraft.getInstance().getWindow().getWindow(), org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT);
-        }
-    }
-
     /** tooltips are built on the client only; this keeps the client classes out of the server path */
     private static final class Client {
         static boolean isLShiftDown() {
-            return dev.architectury.platform.Platform.getEnv() == EnvType.CLIENT && ClientKeys.lShift();
+            return dev.architectury.platform.Platform.getEnv() == EnvType.CLIENT && tw.com.c_trec.rtmr.client.CommonClassClientAccess.isLeftShiftDown();
         }
     }
 }
