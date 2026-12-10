@@ -29,6 +29,8 @@ public abstract class MultiPlayerGameModeMixin {
             target = "Lnet/minecraft/world/level/block/state/BlockState;onDestroyedByPlayer(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;ZLnet/minecraft/world/level/material/FluidState;)Z"))
     private boolean rtm$removedByPlayer(BlockState state, Level level, BlockPos pos, Player player, boolean willHarvest, FluidState fluid) {
         if (state.getBlock() instanceof IRemovedByPlayer && this.minecraft.player != null) {
+            // Forge's default onDestroyedByPlayer calls playerWillDestroy first (break sound / particles, game event)
+            state.getBlock().playerWillDestroy(level, pos, state, this.minecraft.player);
             return ((IRemovedByPlayer) state.getBlock()).removedByPlayer(state, level, pos, this.minecraft.player, false);
         }
         return state.onDestroyedByPlayer(level, pos, player, willHarvest, fluid);

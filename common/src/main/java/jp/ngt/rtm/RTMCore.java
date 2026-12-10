@@ -185,6 +185,8 @@ public class RTMCore {
 		// fixRTM ThreadUtil: subscribed to TickEvent.ServerTickEvent without a phase check (runs at START and END)
 		TickEvent.SERVER_PRE.register(server -> com.anatawa12.fixRtm.ThreadUtil.INSTANCE.onServerTick());
 		TickEvent.SERVER_POST.register(server -> com.anatawa12.fixRtm.ThreadUtil.INSTANCE.onServerTick());
+		// port (network): vehicle movement updates of a tick, one batch per player at its end
+		tw.com.c_trec.rtmr.network.VehicleMovementSync.register();
 
 		// dev-only: autostop chain step, -PrtmEntityservertest, -PrtmMptest (server half), -PrtmTrainservertest
 		tw.com.c_trec.rtmr.devtest.DevHooks.site("core.server");

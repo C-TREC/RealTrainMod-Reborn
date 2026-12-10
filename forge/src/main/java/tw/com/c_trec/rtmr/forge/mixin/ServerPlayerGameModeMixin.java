@@ -32,6 +32,9 @@ public abstract class ServerPlayerGameModeMixin {
     private boolean rtm$removedByPlayer(BlockState state, Level level, BlockPos pos, Player player, boolean canHarvest, FluidState fluid) {
         if (state.getBlock() instanceof IRemovedByPlayer && level instanceof ServerLevel) {
             boolean willHarvest = !this.player.isCreative() && this.player.hasCorrectToolForDrops(state);
+            // Forge's default onDestroyedByPlayer calls playerWillDestroy first (break sound / particles for the other
+            // players, game event); vanilla / Fabric call it before removing the block as well
+            state.getBlock().playerWillDestroy(level, pos, state, this.player);
             return ((IRemovedByPlayer) state.getBlock()).removedByPlayer(state, level, pos, this.player, willHarvest);
         }
         return state.onDestroyedByPlayer(level, pos, player, canHarvest, fluid);

@@ -15,10 +15,9 @@
 
 package jp.ngt.rtm.entity.vehicle;
 
-import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.entity.train.EntityBogie;
-import jp.ngt.rtm.network.PacketVehicleMovement;
 import net.minecraft.world.entity.Entity;
+import tw.com.c_trec.rtmr.network.VehicleMovementSync;
 
 /**
  * port: 1.12 VehicleTrackerEntry replaced the EntityTrackerEntry of vehicles and bogies. The 1.20 counterpart is
@@ -53,12 +52,17 @@ public final class VehicleTrackerEntry {
     }
 
     /**
-     * the per tick part of 1.12 updatePlayerList that depends on the update counter
+     * the per tick part of 1.12 updatePlayerList that depends on the update counter. Port: the update goes through
+     * {@link VehicleMovementSync} (unchanged states left out, one batch per player and tick; config
+     * Mod/vehicleMovementBatching, off = 1.12 sendToAll as sendToTracking: clients without the entity only logged it).
      */
-    public static void sendMovement(Entity trackedEntity, int updateCounter, int updateFrequency) {
+    public static void sendMovement(Entity trackedEntity, int updateCounter, int updateFrequency, VehicleMovementSync.State state) {
         if (updateCounter % updateFrequency == 0) {
             if (trackedEntity.getVehicle() == null) {
-                RTMCore.NETWORK_WRAPPER.sendToTracking(new PacketVehicleMovement(trackedEntity, false), trackedEntity); // port: 1.12 sendToAll (clients without the entity only logged it)
+                VehicleMovementSync.update(trackedEntity, state, updateCounter);
+            } else {
+                // riding: nothing sent (1.12); the first update after it is sent as is
+                state.riding();
             }
         }
     }

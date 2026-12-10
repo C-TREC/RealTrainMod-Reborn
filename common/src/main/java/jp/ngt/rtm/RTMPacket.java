@@ -55,6 +55,7 @@ public final class RTMPacket {
         registerPacket(tw.com.c_trec.rtmr.network.PacketServerSettings.class, tw.com.c_trec.rtmr.network.PacketServerSettings.class, EnvType.CLIENT);
         registerPacket(tw.com.c_trec.rtmr.network.PacketStandingReport.class, tw.com.c_trec.rtmr.network.PacketStandingReport.class, EnvType.SERVER);
         registerPacket(tw.com.c_trec.rtmr.network.PacketStandingSync.class, tw.com.c_trec.rtmr.network.PacketStandingSync.class, EnvType.CLIENT);
+        registerPacket(tw.com.c_trec.rtmr.network.PacketVehicleMovementBatch.class, tw.com.c_trec.rtmr.network.PacketVehicleMovementBatch.class, EnvType.CLIENT);
     }
 
     public static <REQ extends IMessage, REPLY extends IMessage> void registerPacket(Class<? extends IMessageHandler<REQ, REPLY>> messageHandler, Class<REQ> requestMessageType, EnvType side) {
