@@ -18,6 +18,7 @@ package jp.ngt.rtm.modelpack.state;
 import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.ngtlib.math.Vec3;
 import jp.ngt.ngtlib.util.NGTUtil;
+import jp.ngt.rtm.RTMConfig;
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.modelpack.IResourceSelector;
 import jp.ngt.rtm.network.PacketNotice;
@@ -64,6 +65,7 @@ public final class DataMap {
 
     public void setEntity(Object par1) {
         this.entity = par1;
+        this.lastBroadcast = null;
     }
 
     public void setFormatter(DataFormatter formatter) {
@@ -130,6 +132,20 @@ public final class DataMap {
 
         if (packet != null) {
             if (toClient) {
+                // port (perf, user decision 2026-12-11): a server script that writes the same synced value every tick
+                // (TIDS displays, ATP train scripts) sent it to every player every tick. The exact message the players
+                // were last sent for this key is not sent again: they already have it, and a player who starts seeing
+                // the entity / block later gets the whole DataMap with it (spawn NBT / block entity update tag).
+                if (RTMConfig.dataMapSkipUnchangedSync) {
+                    if (this.lastBroadcast == null) this.lastBroadcast = new HashMap<>();
+                    if (packet.notice.equals(this.lastBroadcast.put(key, packet.notice))) {
+                        broadcastsSkipped++;
+                        return;
+                    }
+                } else {
+                    this.lastBroadcast = null;
+                }
+                broadcastsSent++;
                 RTMCore.NETWORK_WRAPPER.sendToAll(packet);
             } else {
                 RTMCore.NETWORK_WRAPPER.sendToServer(packet);
@@ -237,6 +253,11 @@ public final class DataMap {
 
     /** client: the value this DataMap last sent to the server per key (B2, see set) */
     private Map<String, Object> lastSent;
+
+    /** server: the message this DataMap last sent to the players per key (see sendPacket) */
+    private Map<String, String> lastBroadcast;
+    /** server thread: synced writes sent to the players / left out as unchanged (diagnostics, dev tests) */
+    public static long broadcastsSent, broadcastsSkipped;
 
     /**
      * KaizPatchX behavior (user decision 2026-11-11): K DataMap#setEntry(key, value, flag) (used by PacketDataForm and

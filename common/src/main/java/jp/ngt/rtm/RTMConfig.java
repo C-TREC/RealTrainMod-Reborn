@@ -66,6 +66,11 @@ public final class RTMConfig {
      * Server side, live; off = 1.12 one packet per car / bogie every FREQ_VEHICLE ticks.
      */
     public static boolean vehicleMovementBatching = true;
+    /**
+     * port addition (perf, user decision 2026-12-11): a synced DataMap value a server script writes again unchanged is
+     * not sent to the players again (they have it). Server side, live; off = 1.12 one packet to every player per write.
+     */
+    public static boolean dataMapSkipUnchangedSync = true;
     /** port addition (user decision 2026-11-14): decode + upload every model texture while the model packs load (client, live) */
     public static boolean preloadTextures = false;
     /** port addition (memory, user decision 2026-11-22): construct model sets on first use instead of at load (client; next pack load) */
@@ -198,6 +203,9 @@ public final class RTMConfig {
             // port addition (user decision 2026-12-10): server side, takes effect at once
             LegacyConfiguration.Property modPro3 = cfg.get("Mod", "vehicleMovementBatching", true);
             modPro3.setComment("Send the position of a train car / bogie (and other RTM vehicles) to the players only when it changed, and again once a second while it stands, with all positions of a server tick in one packet per player. Without it every car and bogie sends a packet of its own ten times a second, moving or not, which with many trains makes the ping very high although the TPS is fine. Trains move and look the same either way. Players need this version of the mod. Server side, takes effect at once. (default:true)");
+            // port addition (user decision 2026-12-11): server side, takes effect at once
+            LegacyConfiguration.Property modPro4 = cfg.get("Mod", "dataMapSkipUnchangedSync", true);
+            modPro4.setComment("When a model pack script on the server writes a synced DataMap value (TIDS displays, ATP and other train scripts do this every tick), send it to the players only when it differs from what they were last sent. Without it every write goes to every player on the server, which with many such blocks or trains keeps the server busy, makes chunks arrive slowly and pulls flying players back. Players who come near later still get the current values. Server side, takes effect at once. (default:true)");
             LegacyConfiguration.Property blockPro3 = cfg.get("Block", "connector search range", 32);
             blockPro3.setComment("Range of searching connector on right click.");
 
@@ -311,6 +319,7 @@ public final class RTMConfig {
             versionCheck = modPro1.getBoolean();
             offThreadBlockEntityFix = modPro2.getBoolean();
             vehicleMovementBatching = modPro3.getBoolean();
+            dataMapSkipUnchangedSync = modPro4.getBoolean();
             RTMCore.connectorSearchRange = blockPro3.getInt();
             tw.com.c_trec.rtmr.ngtlib.renderer.media.MediaLimits.maxBytes = Math.max(1, mediaPro1.getInt()) * 1024L;
             tw.com.c_trec.rtmr.ngtlib.renderer.media.MediaLimits.maxImageSize = Math.max(1, mediaPro2.getInt());
