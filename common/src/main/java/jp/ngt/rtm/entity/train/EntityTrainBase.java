@@ -103,6 +103,14 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
      * attached to another car
      */
     private static final EntityDataAccessor<CompoundTag> RTMR_BOGIE_DATA = SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.COMPOUND_TAG);
+    /**
+     * port addition (TrainControl, user decision 2026-12-10): the effective command of the formation while an automatic
+     * system takes part (ControlResult#pack: notch, power / brake ratio, EB); 0 = none, the lever is the effective notch.
+     * Set by the control car on the server, copied to every car of the formation, synced to the clients.
+     */
+    private static final EntityDataAccessor<Integer> RTMR_CONTROL = SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.INT);
+    /** port addition (TrainControl): the channel deciding the effective command ("" = the driver's lever) */
+    private static final EntityDataAccessor<String> RTMR_CONTROL_SOURCE = SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.STRING);
     /** port addition: highest lift offset an add-on can set (blocks) */
     public static final float MAX_LIFT = 8.0F;
 
@@ -130,6 +138,16 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
     private float prevLiftOffset;
     /** port addition (BogieMaintenance, server): null until an add-on detaches a bogie of this car */
     private tw.com.c_trec.rtmr.entity.train.ext.CarMaintenanceState maintenance;
+    /** port addition (TrainControl, server): requests pushed on this car; null until the first one */
+    private tw.com.c_trec.rtmr.train.control.ControlRequests rtmrControlRequests;
+    /** port addition (TrainControl, server, control car): this tick's effective command, null = the lever */
+    private tw.com.c_trec.rtmr.train.control.ControlResult rtmrControlResult;
+    /** port addition (TrainControl, server, control car): arbitration bookkeeping, null while no automatic system takes part */
+    private tw.com.c_trec.rtmr.train.control.ControlRuntime rtmrControlRuntime;
+    /** port addition (TrainControl, user decision 2026-12-10): RTM's ATS braked (protection EB until stopped + lever EB); saved */
+    private boolean rtmrAtsLatched;
+    /** port addition (TrainControl): while a variable acceleration script runs for one notch of a stepless command */
+    private int rtmrScriptNotch = Integer.MIN_VALUE;
 
     public EntityTrainBase(EntityType<?> type, Level world) {
         super(type, world);
@@ -172,6 +190,8 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
         this.entityData.define(RTMR_LIFT, 0.0F);
         this.entityData.define(RTMR_NO_CONTROL_POWER, Boolean.FALSE);
         this.entityData.define(RTMR_BOGIE_DATA, new CompoundTag());
+        this.entityData.define(RTMR_CONTROL, 0);
+        this.entityData.define(RTMR_CONTROL_SOURCE, "");
     }
 
     @Override
@@ -373,6 +393,9 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
         if (!bogieData.isEmpty()) {
             nbt.put("RTMR_BogieData", bogieData.copy());
         }
+        if (this.rtmrAtsLatched) {
+            nbt.putBoolean("RTMR_AtsEB", true);
+        }
     }
 
     private void writeFormationData(CompoundTag nbt) {
@@ -421,6 +444,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
         if (nbt.contains("RTMR_BogieData", 10)) {
             this.getEntityData().set(RTMR_BOGIE_DATA, nbt.getCompound("RTMR_BogieData").copy());
         }
+        this.rtmrAtsLatched = nbt.getBoolean("RTMR_AtsEB");
     }
 
     private void readFormationData(CompoundTag nbt) {
@@ -498,6 +522,10 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
     public void onVehicleUpdate() {
         jp.apple.appleextended.compat.ReplaySyncManager.syncModel(this, false);
         this.prevLiftOffset = this.liftOffset; // port addition (BogieMaintenance): render interpolation of the lift
+        if (!this.level().isClientSide) {
+            // port addition (TrainControl): the effective command of this tick (nothing to do without automatic systems)
+            tw.com.c_trec.rtmr.train.control.ControlTicker.tick(this);
+        }
 
         this.updateSpeed();
 
@@ -601,7 +629,12 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
         if (this.atsCount > 0) {
             ++this.atsCount;
             if (this.atsCount >= 100) {
-                this.stopTrain(false);
+                // port (TrainControl, user decision 2026-12-10): RTM's ATS brakes through the protection channel
+                // "rtm:ats" (EB) instead of moving the lever to EB (1.12: stopTrain(false)); released once the train
+                // stands and the driver put the lever to EB
+                if (this.formation != null) {
+                    this.rtmrAtsLatched = true;
+                }
                 this.atsCount = 0;
             }
         }
@@ -627,7 +660,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
         ModelSetTrain modelsettrain = this.getResourceState().getResourceSet();
         if (modelsettrain.getConfig().smoke != null) {
             float f = this.getSpeed();
-            int i = this.getNotch();
+            int i = this.getEffectiveNotch(); // port (TrainControl): the effective command (= the lever without automatic systems)
             RandomSource random = this.level().random;
 
             for (int j = 0; j < (modelsettrain.getConfig()).smoke.length; ++j) {
@@ -800,7 +833,9 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
             return;
         }
 
-        int i = this.getNotch();
+        // port (TrainControl, user decision 2026-12-10): the effective command; the lever unless an automatic system
+        // takes part (getEffectiveNotch() == getNotch() then, as before)
+        int i = this.getEffectiveNotch();
         float f = this.getSpeed();
 
         // 1.12: an empty "if (passenger == null || !(passenger instanceof EntityPlayer || passenger instanceof EntityMotorman))"
@@ -1250,6 +1285,169 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
         return this.getVehicleState(TrainStateType.Notch);
     }
 
+    // ---- port addition (TrainControl, user decision 2026-12-10, docs/TrainControl.md): automatic systems ----
+
+    /**
+     * The notch the train runs by (both sides): the lever ({@link #getNotch}) unless an automatic system (ATS / ATC / ATO
+     * ...) takes part, then the car notch of the effective command (between two notches: braking rounds to the
+     * stronger notch, power down, at least P1). Pack scripts that compute their own physics read this instead of
+     * getNotch() to follow the automatic systems.
+     */
+    public int getEffectiveNotch() {
+        if (this.rtmrScriptNotch != Integer.MIN_VALUE) {
+            return this.rtmrScriptNotch;
+        }
+        int packed = this.getEntityData().get(RTMR_CONTROL);
+        return packed == 0 ? this.getNotch() : tw.com.c_trec.rtmr.train.control.ControlResult.notchOf(packed);
+    }
+
+    /** effective traction, 0..1 of the car's highest power notch */
+    public float getPowerRatio() {
+        int packed = this.getEntityData().get(RTMR_CONTROL);
+        if (packed != 0) {
+            return tw.com.c_trec.rtmr.train.control.ControlResult.powerRatioOf(packed);
+        }
+        int notch = this.getNotch();
+        int max = this.getResourceState().getResourceSet().getConfig().getPowerNotchCount();
+        return notch > 0 && max > 0 ? Math.min(1.0F, (float) notch / max) : 0.0F;
+    }
+
+    /** effective service brake, 0..1 of the car's highest service brake; 1 under EB */
+    public float getBrakeRatio() {
+        int packed = this.getEntityData().get(RTMR_CONTROL);
+        if (packed != 0) {
+            return tw.com.c_trec.rtmr.train.control.ControlResult.brakeRatioOf(packed);
+        }
+        int notch = this.getNotch();
+        if (notch >= 0) {
+            return 0.0F;
+        }
+        tw.com.c_trec.rtmr.train.control.CarProfile p = this.getResourceState().getResourceSet().getConfig().getControlProfile();
+        if (notch <= p.emergencyNotch) {
+            return 1.0F;
+        }
+        return p.serviceBrakes > 0 ? Math.min(1.0F, (float) -notch / p.serviceBrakes) : 0.0F;
+    }
+
+    /** true under the emergency brake (the lever's or an automatic system's) */
+    public boolean isEffectiveEmergencyBrake() {
+        int packed = this.getEntityData().get(RTMR_CONTROL);
+        if (packed != 0) {
+            return tw.com.c_trec.rtmr.train.control.ControlResult.emergencyOf(packed);
+        }
+        int eb = this.getResourceState().getResourceSet().getConfig().getEmergencyNotch();
+        return eb < 0 && this.getNotch() <= eb;
+    }
+
+    /** the channel deciding the effective command ("" = the driver's lever) */
+    public String getControlSource() {
+        return this.getEntityData().get(RTMR_CONTROL) != 0 ? this.getEntityData().get(RTMR_CONTROL_SOURCE) : "";
+    }
+
+    /** true while any automatic system takes part */
+    public boolean isControlActive() {
+        return this.getEntityData().get(RTMR_CONTROL) != 0;
+    }
+
+    /**
+     * pack scripts (server): a request of the script's channel for its own formation (TrainControl): {@code steps} are
+     * the automatic steps (default +35 power .. -34 brake, -35 EB), {@code kind} PROTECTION / AUTOMATIC / ASSIST, the
+     * request lasts {@code ttl} ticks (&lt;= 0: until released). The channel is named after the pack. A misuse is
+     * reported once and ignored.
+     */
+    public boolean requestControl(String channel, String kind, int steps, int ttl) {
+        return tw.com.c_trec.rtmr.train.control.ControlTicker.scriptRequest(this, channel, kind,
+                tw.com.c_trec.rtmr.api.train.TrainControl.Command.steps(steps), ttl);
+    }
+
+    /** pack scripts: as {@link #requestControl}, as ratios: brake &gt; 0 = service brake 0..1, else power 0..1 */
+    public boolean requestControlRatio(String channel, String kind, float power, float brake, int ttl) {
+        return tw.com.c_trec.rtmr.train.control.ControlTicker.scriptRequest(this, channel, kind, brake > 0.0F
+                ? tw.com.c_trec.rtmr.api.train.TrainControl.Command.brake(brake)
+                : tw.com.c_trec.rtmr.api.train.TrainControl.Command.power(power), ttl);
+    }
+
+    /** pack scripts: as {@link #requestControl}, a notch of this car itself (its EB notch = EB) */
+    public boolean requestControlNotch(String channel, String kind, int notch, int ttl) {
+        return tw.com.c_trec.rtmr.train.control.ControlTicker.scriptRequest(this, channel, kind,
+                tw.com.c_trec.rtmr.api.train.TrainControl.Command.carNotch(notch), ttl);
+    }
+
+    /** pack scripts: an emergency brake on a PROTECTION channel */
+    public boolean requestControlEmergency(String channel, int ttl) {
+        return tw.com.c_trec.rtmr.train.control.ControlTicker.scriptRequest(this, channel, "PROTECTION",
+                tw.com.c_trec.rtmr.api.train.TrainControl.Command.emergency(), ttl);
+    }
+
+    /** pack scripts: removes the script channel's request */
+    public void releaseControl(String channel) {
+        tw.com.c_trec.rtmr.train.control.ControlTicker.scriptRelease(this, channel);
+    }
+
+    /** RTM (EnumNotch, server): the control car's effective command of this tick, null = the lever */
+    public tw.com.c_trec.rtmr.train.control.ControlResult getControlResult() {
+        return this.rtmrControlResult;
+    }
+
+    /** RTM (ControlPhysics): getEffectiveNotch() returns {@code notch} until set back; returns the previous value */
+    public int setScriptNotch(int notch) {
+        int prev = this.rtmrScriptNotch;
+        this.rtmrScriptNotch = notch;
+        return prev;
+    }
+
+    /** RTM (ControlTicker) */
+    public void rtmrSetControlResult(tw.com.c_trec.rtmr.train.control.ControlResult result) {
+        this.rtmrControlResult = result;
+    }
+
+    /** RTM (ControlTicker) */
+    public int rtmrControlPacked() {
+        return this.getEntityData().get(RTMR_CONTROL);
+    }
+
+    /** RTM (ControlTicker, server): the synced effective command (only sent when it changes) */
+    public void rtmrSetControlSync(int packed, String source) {
+        if (this.getEntityData().get(RTMR_CONTROL) != packed) {
+            this.getEntityData().set(RTMR_CONTROL, packed);
+        }
+        String s = source != null ? source : "";
+        if (!this.getEntityData().get(RTMR_CONTROL_SOURCE).equals(s)) {
+            this.getEntityData().set(RTMR_CONTROL_SOURCE, s);
+        }
+    }
+
+    /** RTM (ControlTicker) */
+    public tw.com.c_trec.rtmr.train.control.ControlRequests rtmrControlRequests(boolean create) {
+        if (this.rtmrControlRequests == null && create) {
+            this.rtmrControlRequests = new tw.com.c_trec.rtmr.train.control.ControlRequests();
+        }
+        return this.rtmrControlRequests;
+    }
+
+    /** RTM (ControlTicker) */
+    public tw.com.c_trec.rtmr.train.control.ControlRuntime rtmrControlRuntime(boolean create) {
+        if (this.rtmrControlRuntime == null && create) {
+            this.rtmrControlRuntime = new tw.com.c_trec.rtmr.train.control.ControlRuntime(this.getNotch());
+        }
+        return this.rtmrControlRuntime;
+    }
+
+    /** RTM (ControlTicker) */
+    public void rtmrDropControlRuntime() {
+        this.rtmrControlRuntime = null;
+    }
+
+    /** RTM: RTM's ATS holds the emergency brake (protection channel "rtm:ats") */
+    public boolean rtmrIsAtsLatched() {
+        return this.rtmrAtsLatched;
+    }
+
+    /** RTM (ControlTicker) */
+    public void rtmrSetAtsLatched(boolean latched) {
+        this.rtmrAtsLatched = latched;
+    }
+
     @Environment(EnvType.CLIENT)
     public void syncNotch(int notchInc) {
         RTMCore.NETWORK_WRAPPER.sendToServer(new PacketNotice(PacketNotice.Side_SERVER, "notch:" + notchInc, this));
@@ -1323,7 +1521,10 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
 
     @Override
     public void setVehicleState(TrainStateType type, byte data) {
-        byte b = data < type.min ? type.max : (data > type.max ? type.min : data);
+        // port (user decision 2026-12-10): a notch is clamped to the car's own range (KaizPatchX); AppleExtended wrapped
+        // every state at -8..5, so E259's EB (-9) became P5 and P6 became EB. Other states wrap as before
+        byte b = type == TrainStateType.Notch ? type.clap(data, this)
+                : data < type.min ? type.max : (data > type.max ? type.min : data);
         if (type == TrainStateType.Door && this.isControlPowerCut()) {
             // port addition (TrainPowerHooks): the doors cannot be opened / closed without control power
             return;

@@ -140,6 +140,8 @@ public final class LegacyConverter {
                 // another mod's block: the UpToDate table (LegacyModContent), else a placeholder keeping the original data
                 LegacyModContent.Target t = w.mappedTarget(id, meta);
                 String n = w.blockName(id);
+                // an id the table does not name: the world's own rule (rtm_legacy_numeric_ids.json), else a placeholder
+                if (t == null && n == null) t = w.numericTarget(id, meta, dimension);
                 if (t != null) {
                     if (t.legacyId > 0) {
                         // a vanilla block with the same metadata layout: vanilla's own upgrade (door halves, shapes)
@@ -154,8 +156,8 @@ public final class LegacyConverter {
                         p.blocks.computeIfAbsent(sy, x -> new ArrayList<>()).add(new Object[]{i, t.state});
                         if (t.shapeUpdate) p.shapeUpdates.computeIfAbsent(sy, x -> new ArrayList<>()).add(i);
                     }
-                    if (LegacyModContent.hasTileEntity(n)) mappedPos.add(BlockPos.asLong(cx * 16 + (i & 15), sy * 16 + (i >> 8), cz * 16 + ((i >> 4) & 15)));
-                    mapped.computeIfAbsent(n + ":" + meta, x -> new long[1])[0]++;
+                    if (n != null && LegacyModContent.hasTileEntity(n)) mappedPos.add(BlockPos.asLong(cx * 16 + (i & 15), sy * 16 + (i >> 8), cz * 16 + ((i >> 4) & 15)));
+                    mapped.computeIfAbsent((n == null ? "#" + id : n) + ":" + meta, x -> new long[1])[0]++;
                 } else {
                     // kept: a plain placeholder block, the original data per region beside the world
                     String key = n == null ? "#" + id : n;

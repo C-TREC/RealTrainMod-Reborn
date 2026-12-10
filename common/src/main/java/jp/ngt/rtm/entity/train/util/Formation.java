@@ -245,7 +245,8 @@ public final class Formation {
         this.reallocation();
     }
 
-    private EntityTrainBase getControlCar() {
+    /** port: public (TrainControl reads the control car's effective command) */
+    public EntityTrainBase getControlCar() {
         if (this.controlCar == null || !this.controlCar.isControlCar()) {
             for (FormationEntry formationentry : this.entries) {
                 if (formationentry == null) continue;
@@ -260,6 +261,11 @@ public final class Formation {
 
     public int getNotch() {
         return this.getControlCar() == null ? 0 : this.getControlCar().getNotch();
+    }
+
+    /** port addition (TrainControl): the control car's effective notch (= its lever without automatic systems) */
+    public int getEffectiveNotch() {
+        return this.getControlCar() == null ? 0 : this.getControlCar().getEffectiveNotch();
     }
 
     public void setSpeed(float par1) {

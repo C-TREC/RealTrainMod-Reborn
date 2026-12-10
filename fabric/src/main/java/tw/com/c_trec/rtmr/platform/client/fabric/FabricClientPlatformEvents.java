@@ -36,6 +36,9 @@ public final class FabricClientPlatformEvents {
             return;
         }
         registered = true;
+        // /rtmrender (RenderDiag): a client command, handled on the client and never sent to the server
+        net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback.EVENT.register((dispatcher, ctx) ->
+                dispatcher.register(tw.com.c_trec.rtmr.render.RenderDiag.command()));
         net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.START.register(ctx -> fire(WorldRenderEvents.START, ctx));
         net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_SETUP.register(ctx -> fire(WorldRenderEvents.AFTER_SETUP, ctx));
         net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_ENTITIES.register(ctx -> fire(WorldRenderEvents.AFTER_ENTITIES, ctx));

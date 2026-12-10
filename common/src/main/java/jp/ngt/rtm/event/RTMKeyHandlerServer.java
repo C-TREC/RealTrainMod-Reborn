@@ -84,7 +84,7 @@ public final class RTMKeyHandlerServer {
             int signal = train.getSignal();
             if (signal == 1) {
                 train.setSignal2(-1);
-            } else if (signal == -1 && train.getNotch() == -8) {
+            } else if (signal == -1 && train.getNotch() == train.getResourceState().getResourceSet().getConfig().getEmergencyNotch()) { // port: the car's EB (1.12: -8)
                 train.setSignal2(0);
             }
         }

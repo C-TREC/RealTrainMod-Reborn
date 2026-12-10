@@ -202,12 +202,16 @@ public final class LegacyCommands {
         final CommandSourceStack src;
         final String namespace;
         final Deque<Object[]> chunks = new ArrayDeque<>();
+        /** chunks whose neighbour chunks are loading (LegacyRestore#sides), done before the next ones */
+        final Deque<Object[]> waiting = new ArrayDeque<>();
         int restored, total;
         Path backup;
         boolean started;
         Consumer<RestoreJob> onDone;
         /** per chunk work (null: the stored placeholders, {@link LegacyRestore#restoreStored}) */
         java.util.function.BiFunction<ServerLevel, ChunkPos, Integer> action;
+        /** the chunks not done yet, per dimension: the chunk-load restore leaves them to the job ({@link #claims}) */
+        final java.util.Map<ResourceKey<Level>, it.unimi.dsi.fastutil.longs.LongOpenHashSet> claimed = new java.util.HashMap<>();
 
         RestoreJob(CommandSourceStack src, String namespace) {
             this.src = src;
@@ -218,7 +222,7 @@ public final class LegacyCommands {
     private static int restore(CommandContext<CommandSourceStack> ctx, String modid) {
         CommandSourceStack src = ctx.getSource();
         if (job != null) {
-            src.sendFailure(Component.literal("[RTM legacy] a restore is already running (" + job.chunks.size() + " chunks left)"));
+            src.sendFailure(Component.literal("[RTM legacy] a restore is already running (" + (job.chunks.size() + job.waiting.size()) + " chunks left)"));
             return 0;
         }
         start(src, modid == null ? null : modid.toLowerCase(Locale.ROOT), null);
@@ -229,7 +233,7 @@ public final class LegacyCommands {
     private static int redoChiselsAndBits(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack src = ctx.getSource();
         if (job != null) {
-            src.sendFailure(Component.literal("[RTM legacy] a restore is already running (" + job.chunks.size() + " chunks left)"));
+            src.sendFailure(Component.literal("[RTM legacy] a restore is already running (" + (job.chunks.size() + job.waiting.size()) + " chunks left)"));
             return 0;
         }
         if (!LegacyChiselsAndBits.isEnabled()) {
@@ -260,7 +264,7 @@ public final class LegacyCommands {
         j.action = LegacyChiselsAndBits::redoChunk;
         j.chunks.addAll(chunks);
         job = j;
-        say(src, "[RTM legacy] Chisels & Bits blocks to restore again (0.0.20-alpha): " + chunks.size() + " chunks");
+        say(src, "[RTM legacy] Chisels & Bits blocks to restore again / check (restored by older versions): " + chunks.size() + " chunks");
         backupAndBegin(server, server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize(), j);
     }
 
@@ -312,6 +316,11 @@ public final class LegacyCommands {
             finish(j);
             return;
         }
+        for (Object[] c : j.chunks) {
+            @SuppressWarnings("unchecked")
+            ResourceKey<Level> dim = (ResourceKey<Level>) c[0];
+            j.claimed.computeIfAbsent(dim, d -> new it.unimi.dsi.fastutil.longs.LongOpenHashSet()).add(((ChunkPos) c[1]).toLong());
+        }
         // the region files on disk must hold the current chunks before they are copied
         server.saveAllChunks(true, true, false);
         LegacyPlaceholderStore.saveAll();
@@ -339,6 +348,15 @@ public final class LegacyCommands {
         }
         j.backup = dir;
         j.total = j.chunks.size();
+        // region by region, row by row: neighbouring chunks are restored close together (their loaded neighbours are reused)
+        List<Object[]> sorted = new ArrayList<>(j.chunks);
+        sorted.sort(java.util.Comparator.<Object[], String>comparing(c -> ((ResourceKey<?>) c[0]).location().toString())
+                .thenComparingInt(c -> ((ChunkPos) c[1]).getRegionX())
+                .thenComparingInt(c -> ((ChunkPos) c[1]).getRegionZ())
+                .thenComparingInt(c -> ((ChunkPos) c[1]).z)
+                .thenComparingInt(c -> ((ChunkPos) c[1]).x));
+        j.chunks.clear();
+        j.chunks.addAll(sorted);
         j.started = true;
         say(j.src, String.format("[RTM legacy] backup of %d files (%d regions) in %s; restoring %d chunks...",
                 copied, regions.size(), root.relativize(dir).toString().replace('\\', '/'), j.total));
@@ -351,25 +369,54 @@ public final class LegacyCommands {
         return 1;
     }
 
+    /** chunks of a running restore requested ahead of the one being restored; also the most chunks waiting at once */
+    private static final int PREFETCH = 24;
+
+    private static final int DONE = 0, MORE = 1, WAIT = 2, LOADING = 3;
+
     /** called every server tick (LegacyRestore): a few chunks of the running restore */
     static void tick(MinecraftServer server) {
         RestoreJob j = job;
         if (j == null || !j.started) return;
         long end = System.nanoTime() + 25_000_000L;
-        while (!j.chunks.isEmpty() && System.nanoTime() < end) {
-            Object[] c = j.chunks.poll();
+        // the next chunks load off the server thread meanwhile (tickets; the list is in region / row order)
+        int ahead = 0;
+        for (Object[] c : j.chunks) {
+            if (ahead++ >= PREFETCH) break;
             @SuppressWarnings("unchecked")
             ServerLevel level = server.getLevel((ResourceKey<Level>) c[0]);
-            if (level == null) continue;
-            ChunkPos cp = (ChunkPos) c[1];
-            try {
-                level.getChunk(cp.x, cp.z); // loads it (converted already: no conversion here)
-                j.restored += j.action != null ? j.action.apply(level, cp) : LegacyRestore.restoreStored(level, cp, j.namespace);
-            } catch (RuntimeException e) {
-                RTMCore.LOGGER.error("[RTM legacy] restoring chunk {} failed", cp, e);
+            if (level != null) LegacyRestore.request(level, ((ChunkPos) c[1]).x, ((ChunkPos) c[1]).z);
+        }
+        boolean more = false;
+        // first the chunks waiting for their neighbours (requested, kept loaded meanwhile), once each
+        for (int n = j.waiting.size(); n > 0 && !more && System.nanoTime() < end; n--) {
+            Object[] c = j.waiting.poll();
+            int s = step(server, j, c, end);
+            if (s == MORE) {
+                j.waiting.addFirst(c);
+                more = true;
+            } else if (s != DONE) {
+                j.waiting.addLast(c);
             }
         }
-        if (j.chunks.isEmpty()) {
+        // then the next chunks, while only a few wait (a waiting chunk is not left behind to unload)
+        while (!more && !j.chunks.isEmpty() && j.waiting.size() < PREFETCH && System.nanoTime() < end) {
+            Object[] c = j.chunks.poll();
+            int s = step(server, j, c, end);
+            if (s == MORE) {
+                // the tick's time is used up in the middle of the chunk: the rest next tick
+                j.chunks.addFirst(c);
+                more = true;
+            } else if (s == LOADING) {
+                // still loading (requested ahead above, off the server thread; never loaded here: see
+                // LegacyRestore#sides): next tick. Not skipped, or every chunk of the job gets requested at once
+                j.chunks.addFirst(c);
+                break;
+            } else if (s == WAIT) {
+                j.waiting.addLast(c);
+            }
+        }
+        if (j.chunks.isEmpty() && j.waiting.isEmpty()) {
             LegacyPlaceholderStore.saveAll();
             say(j.src, String.format("[RTM legacy] restore done: %d placeholder blocks restored in %d chunks (backup: %s)",
                     j.restored, j.total, j.backup.getFileName()));
@@ -378,9 +425,53 @@ public final class LegacyCommands {
         }
     }
 
+    /** one chunk of the job: DONE, MORE (time used up, rest next tick), WAIT (neighbour chunks loading), LOADING */
+    private static int step(MinecraftServer server, RestoreJob j, Object[] c, long end) {
+        @SuppressWarnings("unchecked")
+        ServerLevel level = server.getLevel((ResourceKey<Level>) c[0]);
+        if (level == null) return DONE;
+        ChunkPos cp = (ChunkPos) c[1];
+        try {
+            if (!LegacyRestore.request(level, cp.x, cp.z)) return LOADING;
+            if (j.action != null) {
+                // redoes Chisels & Bits block entities: they read the chunks around later (LegacyRestore#keep)
+                if (!LegacyRestore.neighboursLoaded(level, cp, LegacyRestore.ALL_SIDES)) return WAIT;
+                int done = j.action.apply(level, cp);
+                if (done > 0) LegacyRestore.keep(level, cp, LegacyRestore.ALL_SIDES);
+                j.restored += done;
+            } else {
+                int[] r = LegacyRestore.restoreStoredCounting(level, cp, j.namespace, end);
+                j.restored += r[0];
+                if (r[2] == 1) return MORE;
+                if (r[2] == 2) return WAIT;
+            }
+        } catch (RuntimeException e) {
+            RTMCore.LOGGER.error("[RTM legacy] restoring chunk {} failed", cp, e);
+        }
+        release(j, level, cp);
+        return DONE;
+    }
+
+
     private static void finish(RestoreJob j) {
         job = null;
         if (j.onDone != null) j.onDone.accept(j);
+    }
+
+    private static void release(RestoreJob j, ServerLevel level, ChunkPos cp) {
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet set = j.claimed.get(level.dimension());
+        if (set != null) set.remove(cp.toLong());
+    }
+
+    /**
+     * true while the running restore still has to do this chunk: the restore on chunk load waits for it, so the job
+     * restores (and counts) what it was started for; the rest of the chunk (other mods) is restored on load after
+     */
+    static boolean claims(ServerLevel level, ChunkPos cp) {
+        RestoreJob j = job;
+        if (j == null) return false;
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet set = j.claimed.get(level.dimension());
+        return set != null && set.contains(cp.toLong());
     }
 
     static boolean running() {

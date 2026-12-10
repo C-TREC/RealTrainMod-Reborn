@@ -28,6 +28,7 @@ public final class RTMHud {
     public static void renderPreHotbar(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
+        tw.com.c_trec.rtmr.render.RenderDiag.hud(g);
         GuiIngameCustom gui = gui(mc);
         boolean blend = GpuState.isEnabled(GL11.GL_BLEND);
         LegacyGui.begin(g);

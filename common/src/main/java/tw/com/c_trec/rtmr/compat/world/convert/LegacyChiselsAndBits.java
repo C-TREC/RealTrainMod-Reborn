@@ -11,9 +11,9 @@ import dev.architectury.platform.Platform;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.ByteArrayTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.LongArrayTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
@@ -61,7 +61,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * blocks, {@link LegacyModContent}, json mappings), and writes C&amp;B 1.20.4's block entity NBT directly, so RTM needs no
  * C&amp;B classes: block {@code chiselsandbits:chiseled}, block entity {@code chiselsandbits:chiseled_block} =
  * {@code {version: 0, data: {compressed: 1b, data: LZ4 frame of NBT {chiseledData: {palette: [{state: "<BlockState json>"}...],
- * data: long[]}, statistics: <the complete statistics C&B saves, LegacyCnbStatistics>}}}}
+ * data: byte[]}, statistics: <the complete statistics C&B saves, LegacyCnbStatistics>}}}}
+ * ({@code data} is the bit set's byte array, read by C&amp;B for 1.20.1 with {@code getByteArray}; RTMR up to 0.3.6
+ * wrote C&amp;B 1.20.4's long array, which C&amp;B for 1.20.1 read as no bits: the blocks kept their statistics, so their
+ * outline and collision, but showed nothing; they are restored again as their chunks load: {@link #checkBits})
  * (C&amp;B's VersionedStorageEngine wraps the LZ4 storage handler's tag in {@code {version, data}}; 0.0.20-alpha left that
  * wrapper out, C&amp;B read an empty storage and turned every restored block into air: {@link #redoChunk}). 0.0.20.1
  * wrote the statistics without {@code column_statistics} / {@code collision_data}: C&amp;B recalculated them, but its first
@@ -71,11 +74,14 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>
  * Items ({@link LegacyRestore#registerItemRestorer}): chiseled block items (old {@code BlockEntityTag}) and bits
  * become {@code chiselsandbits:chiseled_block} / {@code block_bit}; chisels, the wooden wrench and the tape measure
- * their 1.20.4 items. Bit bags (their contents), prints, the bit saw, bit tanks and Retro text tools stay placeholders.
+ * their 1.20.4 items. Bit bags (their contents), prints, the bit saw and bit tanks stay placeholders; Retro text tools
+ * and text templates too, unless the installed C&amp;B is Chisels &amp; Bits Retro for 1.20.1 ({@link #retroFine}), which
+ * gets them back ({@link #restoreTextTemplate}: the template file is converted like the blocks).
  * <p>
- * Limits: C&amp;B 1.20.4 has 1/16 bits only (server option {@code bit-size} must be the default): Retro fine bits
- * (1/32..1/128) become the most common fine bit of each 1/16 cell. Bits whose old block has no 1.20.4 equivalent
- * become {@link #FALLBACK} (logged, counted in the conversion record).
+ * Limits: C&amp;B has 1/16 bits only (server option {@code bit-size} must be the default): Retro fine bits
+ * (1/32..1/128) become the most common fine bit of each 1/16 cell. With Chisels &amp; Bits Retro for 1.20.1 (detected at
+ * run time, no compile dependency) they are kept as its fine cells ({@code retro_fine} in the storage, {@link #fineCells}).
+ * Bits whose old block has no 1.20.4 equivalent become {@link #FALLBACK} (logged, counted in the conversion record).
  */
 public final class LegacyChiselsAndBits {
     public static final String MODID = "chiselsandbits";
@@ -88,7 +94,14 @@ public final class LegacyChiselsAndBits {
     /** C&amp;B 1.4.157's storage engine version (StorageEngineBuilder: minimal version 0, one LZ4 handler) */
     static final int STORAGE_VERSION = 0;
     /** archive reason ({@link LegacyPlaceholderStore} Restored list: "restored: " + this) of blocks this restorer restored */
-    static final String RESTORED_REASON = "chiselsandbits v3";
+    static final String RESTORED_REASON = "chiselsandbits v4";
+    /**
+     * archive reason of blocks RTMR up to 0.3.6 restored on 1.20.1: bits written as C&amp;B 1.20.4's long array, read by
+     * C&amp;B for 1.20.1 as none (empty blocks that keep their statistics). Looked at once more ({@link #checkBits}),
+     * {@link #BITS_KEY} = the result.
+     */
+    static final String RESTORED_V3_REASON = "restored: chiselsandbits v3";
+    static final String BITS_KEY = "Bits";
     /**
      * archive reason of blocks 0.0.20.1-alpha restored (statistics without column_statistics / collision_data): their
      * block entities are checked once more ({@link #checkStatistics}), {@link #STATS_KEY} = the result
@@ -132,7 +145,17 @@ public final class LegacyChiselsAndBits {
         }
         NAMES.addAll(names);
         enabled = true;
-        LegacyRestore.registerBlockRestorer(names, LegacyChiselsAndBits::restoreBlock);
+        LegacyRestore.registerBlockRestorer(names, new LegacyMappings.BlockRestorer() {
+            @Override
+            public boolean restore(ServerLevel level, LegacyPlaceholderStore.Entry entry) {
+                return restoreBlock(level, entry);
+            }
+
+            @Override
+            public boolean accepts(LegacyPlaceholderStore.Entry entry) {
+                return !waitsForMod(entry);
+            }
+        });
         LegacyRestore.registerItemRestorer(LegacyChiselsAndBits::restoreItem);
         LifecycleEvent.SERVER_BEFORE_START.register(s -> server = s);
         LifecycleEvent.SERVER_STARTED.register(LegacyChiselsAndBits::scanBroken);
@@ -141,6 +164,7 @@ public final class LegacyChiselsAndBits {
             server = null;
             redo = null;
             UNKNOWN.clear();
+            TEXT_IDS.clear();
         });
         RTMCore.LOGGER.info("[RTM legacy] Chisels & Bits found: old chiseled blocks / bits of converted worlds are restored");
     }
@@ -154,11 +178,45 @@ public final class LegacyChiselsAndBits {
         LegacyWorld w = world(level.getServer());
         Converted c = convert(te, w, e.source());
         if (c == null) return false;
+        if (c.waiting != null) {
+            logWaiting(c);
+            return false;
+        }
         BlockPos pos = e.pos();
         // archived with this version's reason first ("restored: chiselsandbits v2"); the placeholder's onRemove then
         // finds nothing left to archive
         LegacyPlaceholderStore.markRestored(level, pos, RESTORED_REASON);
         return place(level, pos, c);
+    }
+
+    /**
+     * offline check (scan / restore / retries): does the stored chiseled block have bits of a block that a mapping knows
+     * but whose mod is not installed? Such a block is not restored yet ({@link Converted#waiting}).
+     */
+    static boolean waitsForMod(LegacyPlaceholderStore.Entry e) {
+        CompoundTag te = e.tileEntity();
+        if (te == null) return false;
+        LegacyCnbBlob blob = blob(te);
+        if (blob == null) return false;
+        MinecraftServer s = server;
+        LegacyWorld w = s != null ? world(s) : null;
+        boolean is1710 = w != null ? w.is1710() : "1.7.10".equals(e.source());
+        for (Object key : blob.palette) {
+            if (state(key, w, is1710, e.source()) == null && waitingTarget(key, w, is1710, e.source()) != null) return true;
+        }
+        return false;
+    }
+
+    /** the old voxel data of a chiseled tile entity / item tag ({@code X} or {@code v}), null when there is none or it is unreadable */
+    private static LegacyCnbBlob blob(CompoundTag te) {
+        try {
+            if (te.contains("X", Tag.TAG_BYTE_ARRAY) && te.getByteArray("X").length > 0) return LegacyCnbBlob.decode(te.getByteArray("X"));
+            if (te.contains("v", Tag.TAG_BYTE_ARRAY) && te.getByteArray("v").length > 0) return LegacyCnbBlob.decodeLegacyShorts(te.getByteArray("v"));
+            return null;
+        } catch (IOException | RuntimeException ex) {
+            if (WARNED.add("blob " + ex)) RTMCore.LOGGER.warn("[RTM legacy] unreadable Chisels & Bits data: {}", ex.toString());
+            return null;
+        }
     }
 
     /** sets the converted block (and its C&amp;B block entity) at {@code pos} */
@@ -191,39 +249,36 @@ public final class LegacyChiselsAndBits {
         // holding the placeholder there is dropped, leaving it an empty (invisible, collision-less) chiseled block
         ClientboundBlockUpdatePacket update = new ClientboundBlockUpdatePacket(pos, chiseled);
         for (ServerPlayer p : level.getChunkSource().chunkMap.getPlayers(new ChunkPos(pos), false)) p.connection.send(update);
-        // C&B sends its update packet twice after loading a block entity (when the storage is synced in, and after its
-        // post-load step); on a client already showing the chunk the second one replaces the palette while the first
-        // one's model is still being built off-thread (C&B's "Failed to update model data ... Index 0 out of bounds"),
-        // and a model built from that half-replaced storage is cached for that content (the block vanishes when its
-        // chunk is shown again). Marked initialized, C&B sends only the second, complete one (what a client gets for
-        // C&B's own blocks: their packets reach it with the chunk).
-        markInitialized(be);
+        // Left as C&B's chunk load leaves it: C&B for 1.20.1 never sets isInitialized, so its update tag (the block-change
+        // broadcast of the next tick) is the tag it was loaded from, complete while the storage is still being read
+        // off-thread. RTMR up to 0.3.6 set isInitialized (for C&B 1.20.4, which sent two packets after loading); C&B for
+        // 1.20.1 then sent its storage as it was at that moment, often still empty, and those blocks stayed invisible
+        // on clients already showing the chunk until it was shown again.
         level.setBlockEntity(be);
         return true;
     }
 
-    private static volatile java.lang.reflect.Field initializedField;
-    private static volatile boolean initializedFieldMissing;
+    /**
+     * the converted content: a single plain state, or the C&B block entity NBT (without id / position); or nothing yet
+     * ({@code waiting}: the old block of some bits and the missing block a mapping turns it into)
+     */
+    record Converted(BlockState single, CompoundTag blockEntity, CompoundTag itemData, int unknown, String waiting) {
+        Converted(BlockState single, CompoundTag blockEntity, CompoundTag itemData, int unknown) {
+            this(single, blockEntity, itemData, unknown, null);
+        }
 
-    /** C&amp;B {@code ChiseledBlockEntity.isInitialized = true} (skips the extra update on its first sync); best effort */
-    private static void markInitialized(BlockEntity be) {
-        if (initializedFieldMissing) return;
-        try {
-            java.lang.reflect.Field f = initializedField;
-            if (f == null) {
-                f = be.getClass().getDeclaredField("isInitialized");
-                f.setAccessible(true);
-                initializedField = f;
-            }
-            if (f.getDeclaringClass().isInstance(be)) f.setBoolean(be, true);
-        } catch (ReflectiveOperationException | RuntimeException ex) {
-            initializedFieldMissing = true;
-            RTMCore.LOGGER.debug("[RTM legacy] Chisels & Bits block entity without isInitialized: {}", ex.toString());
+        static Converted waiting(String what) {
+            return new Converted(null, null, null, 0, what);
         }
     }
 
-    /** the converted content: a single plain state, or the C&B block entity NBT (without id / position) */
-    record Converted(BlockState single, CompoundTag blockEntity, CompoundTag itemData, int unknown) {
+    private static final Set<String> WAITING_LOGGED = ConcurrentHashMap.newKeySet();
+
+    /** logged once per old block: a chiseled block kept as a placeholder until the mod of some of its bits is installed */
+    private static void logWaiting(Converted c) {
+        if (WAITING_LOGGED.add(c.waiting)) {
+            RTMCore.LOGGER.info("[RTM legacy] Chisels & Bits blocks with bits of {} stay placeholders until that block is installed", c.waiting);
+        }
     }
 
     /**
@@ -231,19 +286,8 @@ public final class LegacyChiselsAndBits {
      * holds no blob or the blob cannot be read (logged; the placeholder stays).
      */
     static Converted convert(CompoundTag te, LegacyWorld w, String source) {
-        LegacyCnbBlob blob;
-        try {
-            if (te.contains("X", Tag.TAG_BYTE_ARRAY) && te.getByteArray("X").length > 0) {
-                blob = LegacyCnbBlob.decode(te.getByteArray("X"));
-            } else if (te.contains("v", Tag.TAG_BYTE_ARRAY) && te.getByteArray("v").length > 0) {
-                blob = LegacyCnbBlob.decodeLegacyShorts(te.getByteArray("v"));
-            } else {
-                return null;
-            }
-        } catch (IOException | RuntimeException ex) {
-            if (WARNED.add("blob " + ex)) RTMCore.LOGGER.warn("[RTM legacy] unreadable Chisels & Bits data: {}", ex.toString());
-            return null;
-        }
+        LegacyCnbBlob blob = blob(te);
+        if (blob == null) return null;
         boolean is1710 = w != null ? w.is1710() : "1.7.10".equals(source);
         if (w == null) {
             // numeric state ids mean nothing without the world's id table: keep the placeholder
@@ -286,6 +330,13 @@ public final class LegacyChiselsAndBits {
             // per old block: bits and blocks (logUnknownSummary), the old block named, warned once per old block
             int[] perKey = new int[unknownKey.length];
             for (int c = 0; c < cells.length; c++) if (unknownKey[blob.cells[c]]) perKey[blob.cells[c]]++;
+            // bits of a block a mapping knows but whose mod is not installed (yet): the whole block waits for that mod
+            // (stays a placeholder) instead of turning those bits into stone for good
+            for (int i = 0; i < unknownKey.length; i++) {
+                if (!unknownKey[i] || perKey[i] == 0) continue;
+                String target = waitingTarget(blob.palette.get(i), w, is1710, source);
+                if (target != null) return Converted.waiting(describe(blob.palette.get(i), w, is1710) + " -> " + target);
+            }
             for (int i = 0; i < unknownKey.length; i++) {
                 if (!unknownKey[i] || perKey[i] == 0) continue;
                 String d = describe(blob.palette.get(i), w, is1710);
@@ -300,17 +351,28 @@ public final class LegacyChiselsAndBits {
                 }
             }
         }
-        if (used == 1) {
+        // Retro fine bits (1/32..1/128) kept as they are when the C&B build has them (Chisels & Bits Retro for 1.20.1)
+        CompoundTag fine = blob.fineCells > 0 && retroFine() ? fineCells(blob, map, palette, cells, counts) : null;
+        if (fine != null) {
+            used = 0;
+            primary = 0;
+            for (int i = 0; i < counts.length; i++) {
+                if (counts[i] > 0) used++;
+                if (i > 0 && counts[i] > 0 && (primary == 0 || counts[i] > counts[primary])) primary = i;
+            }
+        }
+        if (used == 1 && fine == null) {
             BlockState only = counts[0] > 0 ? Blocks.AIR.defaultBlockState() : palette.get(primary);
-            return new Converted(only, null, itemData(palette, cells, counts, primary), unknown);
+            return new Converted(only, null, itemData(palette, cells, counts, primary, null), unknown);
         }
 
-        // ---- C&B 1.20.4 storage (palette order kept; unused entries are dropped by C&B on load)
+        // ---- C&B storage (palette order kept; unused entries are dropped by C&B on load; bits as C&B 1.20.1 saves them)
         CompoundTag storage = new CompoundTag();
         ListTag pal = new ListTag();
         for (BlockState s : palette) pal.add(info(s));
         storage.put("palette", pal);
-        storage.put("data", new LongArrayTag(LegacyCnbBlob.packModern(cells, palette.size())));
+        storage.put("data", new ByteArrayTag(LegacyCnbBlob.packModernBytes(cells, palette.size())));
+        if (fine != null) storage.put(RETRO_FINE_KEY, fine);
 
         // the complete statistics C&B itself saves (LegacyCnbStatistics): C&B loads the block like one of its own, no
         // recalculation, and its first update packet already carries the collision bits
@@ -319,7 +381,90 @@ public final class LegacyChiselsAndBits {
         CompoundTag inner = new CompoundTag();
         inner.put("chiseledData", storage);
         inner.put("statistics", stats);
-        return new Converted(null, versioned(compressed(inner)), itemData(palette, cells, counts, primary), unknown);
+        return new Converted(null, versioned(compressed(inner)), itemData(palette, cells, counts, primary, fine), unknown);
+    }
+
+    // ================================================================== Retro fine bits
+
+    /** C&amp;B Retro for 1.20.1: storage tag of the fine cells ({@code FineCells.NBT_KEY}) */
+    static final String RETRO_FINE_KEY = "retro_fine";
+    private static Boolean retroFine;
+
+    /**
+     * Is the installed C&amp;B the Retro build with fine bits (Chisels &amp; Bits Retro for 1.20.1, 20.1.20-retro)? Looked
+     * up at run time (no compile dependency); upstream C&amp;B gets the most common bit of every 1/16 cell as before.
+     */
+    static boolean retroFine() {
+        Boolean b = retroFine;
+        if (b != null) return b;
+        try {
+            Class.forName("mod.chiselsandbits.retro.fine.FineCells", false, LegacyChiselsAndBits.class.getClassLoader());
+            b = true;
+        } catch (ClassNotFoundException | LinkageError ex) {
+            b = false;
+        }
+        if (b) RTMCore.LOGGER.info("[RTM legacy] Chisels & Bits Retro found: fine bits (1/32 - 1/128) and text templates of old worlds are kept");
+        retroFine = b;
+        return b;
+    }
+
+    /**
+     * The fine cells as C&amp;B Retro for 1.20.1 saves them ({@code FineCells.serializeNBT}: {@code {sub: byte, palette:
+     * [BlockInformation], cells: int[] (cell x * 256 + y * 16 + z), data: byte[] (s^3 palette indices per cell, bit
+     * (lx * s + ly) * s + lz)}}). Its invariant: the 1/16 value of a split cell is its most common non-air bit, a cell
+     * of one state is not split. {@code cells} / {@code counts} (1.12 cell order, new palette) are corrected to that.
+     * Null when no cell stays split.
+     */
+    private static CompoundTag fineCells(LegacyCnbBlob blob, int[] map, List<BlockState> palette, int[] cells, int[] counts) {
+        int s = blob.subdivision, s3 = s * s * s;
+        int[][] modern = blob.modernFine(map);
+        // fine palette: new palette indices -> fine palette byte (air first)
+        int[] finePal = new int[palette.size()];
+        java.util.Arrays.fill(finePal, -1);
+        List<Integer> fineOrder = new ArrayList<>();
+        finePal[0] = 0;
+        fineOrder.add(0);
+        List<Integer> index = new ArrayList<>();
+        ByteArrayOutputStream data = new ByteArrayOutputStream();
+        int[] count = new int[palette.size()];
+        for (int c = 0; c < LegacyCnbBlob.CELLS; c++) {
+            int[] bits = modern[c];
+            if (bits == null) continue;
+            java.util.Arrays.fill(count, 0);
+            for (int b : bits) count[b]++;
+            int distinct = 0, main = 0;
+            for (int i = 0; i < count.length; i++) {
+                if (count[i] == 0) continue;
+                distinct++;
+                if (i != 0 && (main == 0 || count[i] > count[main])) main = i;
+            }
+            int x = c >> 8, y = c >> 4 & 15, z = c & 15, old = x | y << 4 | z << 8;
+            int value = distinct == 1 ? bits[0] : main;
+            counts[cells[old]]--;
+            cells[old] = value;
+            counts[value]++;
+            if (distinct == 1) continue;
+            index.add(c);
+            for (int b : bits) {
+                if (finePal[b] < 0) {
+                    finePal[b] = fineOrder.size();
+                    fineOrder.add(b);
+                }
+                data.write(finePal[b]);
+            }
+        }
+        if (index.isEmpty()) return null;
+        if (fineOrder.size() > 256) throw new IllegalStateException("more than 256 fine states");
+        CompoundTag t = new CompoundTag();
+        t.putByte("sub", (byte) s);
+        ListTag pal = new ListTag();
+        for (int p : fineOrder) pal.add(info(palette.get(p)));
+        t.put("palette", pal);
+        t.putIntArray("cells", index.stream().mapToInt(Integer::intValue).toArray());
+        byte[] d = data.toByteArray();
+        if (d.length != index.size() * s3) throw new IllegalStateException("fine data size");
+        t.putByteArray("data", d);
+        return t;
     }
 
     /** 1.12 cell order ({@code x | y << 4 | z << 8}) -&gt; C&amp;B 1.20.4 order ({@code x * 256 + y * 16 + z}) */
@@ -337,12 +482,13 @@ public final class LegacyChiselsAndBits {
      * item stack form: {@code tag.chiseledData} of {@code chiselsandbits:chiseled_block} (statistics keys differ; the same
      * {@code {version, data}} wrapper: SingleBlockMultiStateItemStack reads it with a VersionedStorageEngine too)
      */
-    private static CompoundTag itemData(List<BlockState> palette, int[] cells, int[] counts, int primary) {
+    private static CompoundTag itemData(List<BlockState> palette, int[] cells, int[] counts, int primary, CompoundTag fine) {
         CompoundTag storage = new CompoundTag();
         ListTag pal = new ListTag();
         for (BlockState s : palette) pal.add(info(s));
         storage.put("palette", pal);
-        storage.put("data", new LongArrayTag(LegacyCnbBlob.packModern(cells, palette.size())));
+        storage.put("data", new ByteArrayTag(LegacyCnbBlob.packModernBytes(cells, palette.size())));
+        if (fine != null) storage.put(RETRO_FINE_KEY, fine);
         CompoundTag stats = new CompoundTag();
         stats.put("primaryState", info(palette.get(primary)));
         stats.put("blockStates", stateCounts(palette, counts));
@@ -426,6 +572,24 @@ public final class LegacyChiselsAndBits {
         return null;
     }
 
+    /** an old palette key without a 1.20.1 state ({@link #state} null) that a mapping converts once its mod is installed: that block, or null */
+    static String waitingTarget(Object key, LegacyWorld w, boolean is1710, String source) {
+        String name;
+        int meta;
+        if (key instanceof Integer sid) {
+            int id = is1710 ? sid & 0xFFFF : sid & 0xFFF;
+            meta = is1710 ? sid >>> 16 & 15 : sid >>> 12 & 15;
+            name = w != null ? w.blockName(id) : null;
+        } else if (key instanceof LegacyCnbBlob.Named n) {
+            name = n.name();
+            meta = Math.max(n.meta(), 0);
+        } else {
+            return null;
+        }
+        if (name == null || name.startsWith("minecraft:") || LegacyIds.isRtmName(name)) return null;
+        return LegacyMappings.waitingTarget(name, meta, source);
+    }
+
     /** a block by its old registry name and metadata (the world converter's rules) */
     private static BlockState byName(String name, int meta, boolean is1710, String source) {
         if (name.equals("minecraft:air")) return Blocks.AIR.defaultBlockState();
@@ -458,7 +622,7 @@ public final class LegacyChiselsAndBits {
      * a vanilla 1.12 block state ({@code minecraft:stone} + {@code variant=granite}) through the vanilla flattening
      * table (the old state strings it lists), then the later datafixes; null when the table does not know it
      */
-    private static BlockState vanillaByProperties(String name, Map<String, String> props) {
+    static BlockState vanillaByProperties(String name, Map<String, String> props) {
         String key = name + props;
         BlockState cached = BY_PROPERTIES.get(key);
         if (cached != null) return cached.isAir() && !name.equals("minecraft:air") ? null : cached;
@@ -506,6 +670,9 @@ public final class LegacyChiselsAndBits {
 
         String simple = SIMPLE_ITEMS.get(path);
         if (simple != null) return stack(new ResourceLocation(MODID, simple), stack.getCount(), null);
+        // Retro text tool / text templates: only C&B Retro for 1.20.1 has them (stack() is null without the item)
+        if (path.equals("text_tool")) return retroFine() ? stack(TEXT_TOOL_ITEM, stack.getCount(), null) : null;
+        if (path.equals("text_template")) return retroFine() && s != null ? restoreTextTemplate(s, tag, w, source, stack.getCount()) : null;
         if (path.equals("block_bit")) {
             if (!tag.contains("id", Tag.TAG_ANY_NUMERIC)) return null;
             BlockState st = state(tag.getInt("id"), w, is1710, source);
@@ -517,7 +684,7 @@ public final class LegacyChiselsAndBits {
         if (path.toLowerCase(java.util.Locale.ROOT).startsWith("chiseled_")) {
             CompoundTag te = tag.contains("BlockEntityTag", Tag.TAG_COMPOUND) ? tag.getCompound("BlockEntityTag") : tag;
             Converted conv = convert(te, w, source);
-            if (conv == null) return null;
+            if (conv == null || conv.waiting != null) return null;
             if (conv.single != null) {
                 if (conv.single.isAir()) return null;
                 Item item = conv.single.getBlock().asItem();
@@ -528,6 +695,138 @@ public final class LegacyChiselsAndBits {
             return stack(CHISELED_ITEM, stack.getCount(), t);
         }
         return null;
+    }
+
+    // ================================================================== Retro text templates
+
+    static final ResourceLocation TEXT_TOOL_ITEM = new ResourceLocation(MODID, "text_tool");
+    static final ResourceLocation TEXT_TEMPLATE_ITEM = new ResourceLocation(MODID, "text_template");
+    /** "CBTX"; old worlds formats 1 / 2 (blocks = old voxel blobs), C&amp;B Retro for 1.20.1 format 3 (blocks = storage NBT) */
+    static final int TEXT_MAGIC = 0x43425458, TEXT_FORMAT = 3;
+    /** old template folders in the world save: 1.12.2 Retro, 1.7.10 Retro; and the 1.20.1 one */
+    private static final String[] OLD_TEXT_DIRS = {"chiselsandbits/text", "chiselsandbitsretro/text"};
+    private static final String TEXT_DIR = "chiselsandbits/text";
+
+    /**
+     * An old text template item ({@code {id, sx, sy, sz, sub, engrave, label}}, the template itself in the world save as
+     * {@code <dir>/<id>.cbtx}): the template is converted block by block like chiseled blocks (fine bits kept), saved in
+     * C&amp;B Retro for 1.20.1's format under its new id and the item points at it. Null (placeholder stays) when the old
+     * file is missing or unreadable, or some bits wait for their mod.
+     */
+    static ItemStack restoreTextTemplate(MinecraftServer s, CompoundTag tag, LegacyWorld w, String source, int count) {
+        String oldId = tag.getString("id");
+        if (!oldId.matches("[0-9a-f]{40}") || !BuiltInRegistries.ITEM.containsKey(TEXT_TEMPLATE_ITEM)) return null;
+        Path root = s.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
+        try {
+            String id = TEXT_IDS.get(oldId);
+            if (id == null) {
+                Path old = null;
+                for (String d : OLD_TEXT_DIRS) {
+                    Path f = root.resolve(d).resolve(oldId + ".cbtx");
+                    if (Files.isRegularFile(f)) old = f;
+                }
+                if (old == null) {
+                    if (WARNED.add("text " + oldId)) RTMCore.LOGGER.warn("[RTM legacy] Chisels & Bits text template {} is not in the world save: the item stays a placeholder", oldId);
+                    return null;
+                }
+                byte[] converted = convertTextTemplate(Files.readAllBytes(old), w, source);
+                if (converted == null) return null;
+                id = sha1(converted);
+                Path f = root.resolve(TEXT_DIR).resolve(id + ".cbtx");
+                if (!Files.isRegularFile(f)) {
+                    Files.createDirectories(f.getParent());
+                    Files.write(f, converted);
+                }
+                TEXT_IDS.put(oldId, id);
+                if (w != null) w.stats.inc("chisels&bits text templates converted");
+            }
+            CompoundTag t = new CompoundTag();
+            for (String k : new String[]{"sx", "sy", "sz", "sub"}) t.putInt(k, tag.getInt(k));
+            t.putString("id", id);
+            t.putBoolean("engrave", tag.getBoolean("engrave"));
+            t.putString("label", tag.getString("label"));
+            return stack(TEXT_TEMPLATE_ITEM, count, t);
+        } catch (IOException | RuntimeException ex) {
+            if (WARNED.add("text " + ex)) RTMCore.LOGGER.warn("[RTM legacy] Chisels & Bits text template {} could not be converted: {}", oldId, ex.toString());
+            return null;
+        }
+    }
+
+    /** old template id -&gt; new template id, this server run */
+    private static final Map<String, String> TEXT_IDS = new ConcurrentHashMap<>();
+
+    /**
+     * Old template file (format 1 / 2: int magic, byte format, short sx, sy, sz, byte sub, boolean engrave (format 2),
+     * UTF label, per block int length + old voxel blob ({@code X} form)) to C&amp;B Retro for 1.20.1's (format 3, same
+     * header, blocks = gzip NBT of the C&amp;B storage {palette, data, retro_fine}). Null when some bits wait for their mod.
+     */
+    static byte[] convertTextTemplate(byte[] data, LegacyWorld w, String source) throws IOException {
+        java.io.DataInputStream in = new java.io.DataInputStream(new java.io.ByteArrayInputStream(data));
+        if (in.readInt() != TEXT_MAGIC) throw new IOException("not a text template");
+        int format = in.readByte();
+        if (format < 1 || format > 2) throw new IOException("text template format " + format);
+        int sx = in.readShort(), sy = in.readShort(), sz = in.readShort();
+        int sub = in.readByte();
+        boolean engrave = format >= 2 && in.readBoolean();
+        String label = in.readUTF();
+        if (sx < 1 || sy < 1 || sz < 1 || (long) sx * sy * sz > 4096) throw new IOException("text template size " + sx + "x" + sy + "x" + sz);
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        DataOutputStream o = new DataOutputStream(bo);
+        o.writeInt(TEXT_MAGIC);
+        o.writeByte(TEXT_FORMAT);
+        o.writeShort(sx);
+        o.writeShort(sy);
+        o.writeShort(sz);
+        o.writeByte(sub);
+        o.writeBoolean(engrave);
+        o.writeUTF(label);
+        for (int i = 0; i < sx * sy * sz; i++) {
+            int len = in.readInt();
+            if (len < 0 || len > (1 << 20)) throw new IOException("text template block " + i + ": " + len + " bytes");
+            byte[] blob = new byte[len];
+            in.readFully(blob);
+            CompoundTag storage = null;
+            if (len > 0) {
+                CompoundTag te = new CompoundTag();
+                te.putByteArray("X", blob);
+                Converted c = convert(te, w, source);
+                if (c == null) throw new IOException("text template block " + i + " unreadable");
+                if (c.waiting != null) {
+                    logWaiting(c);
+                    return null;
+                }
+                if (c.single == null || !c.single.isAir()) {
+                    try {
+                        CompoundTag inner = ownStorage(c.itemData);
+                        if (inner == null) inner = readStorage(c.itemData);
+                        storage = inner != null ? inner.getCompound("chiseledData") : null;
+                    } catch (ReflectiveOperationException ex) {
+                        throw new IOException(ex);
+                    }
+                    if (storage == null) throw new IOException("text template block " + i + " not converted");
+                }
+            }
+            if (storage == null) {
+                o.writeInt(0);
+            } else {
+                ByteArrayOutputStream nbt = new ByteArrayOutputStream();
+                NbtIo.writeCompressed(storage, nbt);
+                o.writeInt(nbt.size());
+                nbt.writeTo(o);
+            }
+        }
+        o.close();
+        return bo.toByteArray();
+    }
+
+    private static String sha1(byte[] data) {
+        try {
+            StringBuilder sb = new StringBuilder();
+            for (byte b : java.security.MessageDigest.getInstance("SHA-1").digest(data)) sb.append(String.format("%02x", b & 0xff));
+            return sb.toString();
+        } catch (java.security.NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
     }
 
     private static ItemStack stack(ResourceLocation id, int count, CompoundTag tag) {
@@ -595,13 +894,13 @@ public final class LegacyChiselsAndBits {
         }
         Thread t = new Thread(() -> {
             Map<ResourceKey<Level>, Set<Long>> m = new ConcurrentHashMap<>();
-            int[] n = {0, 0};
+            int[] n = {0, 0, 0};
             try {
                 LegacyPlaceholderStore.visitArchived(root, (dim, a) -> {
-                    boolean broken = isBroken(a), check = !broken && needsStatisticsCheck(a);
-                    if (!broken && !check) return;
+                    int kind = isBroken(a) ? 0 : needsStatisticsCheck(a) ? 1 : needsBitsCheck(a) ? 2 : -1;
+                    if (kind < 0) return;
                     m.computeIfAbsent(dim, k -> ConcurrentHashMap.newKeySet()).add(ChunkPos.asLong(a.getInt("X") >> 4, a.getInt("Z") >> 4));
-                    n[broken ? 0 : 1]++;
+                    n[kind]++;
                 });
             } catch (IOException | RuntimeException ex) {
                 RTMCore.LOGGER.error("[RTM legacy] reading the placeholder archives for Chisels & Bits blocks to restore again failed", ex);
@@ -609,13 +908,16 @@ public final class LegacyChiselsAndBits {
             s.execute(() -> {
                 if (server != s) return;
                 redo = m;
-                if (n[0] + n[1] == 0) return;
+                if (n[0] + n[1] + n[2] == 0) return;
                 int chunks = m.values().stream().mapToInt(Set::size).sum();
                 if (n[0] > 0) RTMCore.LOGGER.warn("[RTM legacy] {} Chisels & Bits blocks that RTM 0.0.20-alpha restored with wrong data (C&B emptied them): "
                         + "they are restored again from the archived originals as their chunks load, or all at once with "
                         + "/rtm legacy redo chiselsandbits (only where the block is still air / the broken block)", n[0]);
                 if (n[1] > 0) RTMCore.LOGGER.info("[RTM legacy] {} Chisels & Bits blocks that RTM 0.0.20.1-alpha restored: their statistics "
                         + "(collision, light) are checked once as their chunks load and completed where C&B did not save its own", n[1]);
+                if (n[2] > 0) RTMCore.LOGGER.warn("[RTM legacy] {} Chisels & Bits blocks that RTMR up to 0.3.6 restored with bits C&B for 1.20.1 "
+                        + "could not read (outline only, no texture): they are restored again from the archived originals as their "
+                        + "chunks load, or all at once with /rtm legacy redo chiselsandbits (only blocks that are still empty)", n[2]);
                 RTMCore.LOGGER.info("[RTM legacy] Chisels & Bits blocks to look at again: {} chunks", chunks);
                 for (ServerLevel level : s.getAllLevels()) {
                     for (ChunkPos cp : LegacyRestore.loadedChunks(level)) {
@@ -666,12 +968,28 @@ public final class LegacyChiselsAndBits {
                     String result = checkStatistics(level, pos);
                     LegacyPlaceholderStore.markArchived(level, pos, a.getString("Reason"), STATS_KEY, result);
                     if (w != null) w.stats.inc("chisels&bits 0.0.20.1-alpha blocks, statistics: " + (result.startsWith("skipped") ? "skipped" : result));
+                } else if (needsBitsCheck(a)) {
+                    BlockPos pos = new BlockPos(a.getInt("X"), a.getInt("Y"), a.getInt("Z"));
+                    String result = checkBits(level, pos, a, w, chiseled);
+                    // null: some bits wait for their mod; looked at again after the next start
+                    if (result == null) continue;
+                    LegacyPlaceholderStore.markArchived(level, pos, RESTORED_V3_REASON, BITS_KEY, result);
+                    if (result.equals("restored again")) {
+                        n++;
+                        redoneTotal++;
+                    }
+                    if (w != null) w.stats.inc("chisels&bits blocks restored up to 0.3.6, bits: " + (result.startsWith("skipped") ? "skipped" : result));
                 }
                 continue;
             }
             BlockPos pos = new BlockPos(a.getInt("X"), a.getInt("Y"), a.getInt("Z"));
             String result;
             Converted c = convert(a.getCompound("TileEntity"), w, a.getString("Source"));
+            if (c != null && c.waiting != null) {
+                // some bits wait for their mod: left as it is (not marked), looked at again after the next start
+                logWaiting(c);
+                continue;
+            }
             if (c == null) {
                 result = "skipped: unreadable data";
             } else if (c.single != null) {
@@ -696,6 +1014,60 @@ public final class LegacyChiselsAndBits {
         }
         if (n > 0 && redoLogged++ < 20) RTMCore.LOGGER.info("[RTM legacy] {} Chisels & Bits blocks restored again in chunk {}", n, cp);
         return n;
+    }
+
+    /** an archived entry of a block RTMR up to 0.3.6 restored (bits in C&amp;B 1.20.4's form) and not looked at since ({@link #checkBits}) */
+    static boolean needsBitsCheck(CompoundTag a) {
+        return RESTORED_V3_REASON.equals(a.getString("Reason")) && !a.contains(BITS_KEY) && NAMES.contains(a.getString("Name"))
+                && a.contains("TileEntity", Tag.TAG_COMPOUND);
+    }
+
+    /**
+     * A block RTMR up to 0.3.6 restored: where it is still a chiseled block without bits whose statistics count bits (what
+     * C&amp;B for 1.20.1 made of the long array), it is restored again from the archived original. Anything else (a player
+     * chiseled or replaced it since, single-state blocks set as plain blocks) stays. Returns the result for the archive
+     * ({@code Bits}), null when some bits wait for their mod.
+     */
+    static String checkBits(ServerLevel level, BlockPos pos, CompoundTag a, LegacyWorld w, Block chiseled) {
+        BlockState now = level.getBlockState(pos);
+        if (!now.is(chiseled)) return "skipped: no chiseled block (" + BuiltInRegistries.BLOCK.getKey(now.getBlock()) + ")";
+        String empty = emptyBits(level.getBlockEntity(pos));
+        if (empty != null) return empty;
+        Converted c = convert(a.getCompound("TileEntity"), w, a.getString("Source"));
+        if (c != null && c.waiting != null) {
+            logWaiting(c);
+            return null;
+        }
+        if (c == null) return "skipped: unreadable data";
+        if (c.single != null) return "skipped: plain block";
+        return place(level, pos, c) ? "restored again" : "skipped: no block entity";
+    }
+
+    /**
+     * null when the chiseled block entity has no bits C&amp;B can read while its statistics count some: still the long
+     * array RTMR wrote (C&amp;B keeps the loaded tag until it saves its own) or C&amp;B's own save of that (no data, air
+     * palette). Otherwise the result for the archive ("ok": it has bits).
+     */
+    private static String emptyBits(BlockEntity be) {
+        if (be == null) return "skipped: no block entity";
+        try {
+            CompoundTag inner = readStorage(be.saveWithoutMetadata());
+            if (inner == null) return "skipped: unreadable data";
+            CompoundTag stored = inner.getCompound("chiseledData");
+            if (inner.getCompound("statistics").getInt("blockCount") <= 0) return "ok";
+            if (stored.contains("data", Tag.TAG_LONG_ARRAY)) return null;
+            if (stored.getByteArray("data").length > 0) return "ok";
+            ListTag pal = stored.getList("palette", Tag.TAG_COMPOUND);
+            for (int i = 0; i < pal.size(); i++) {
+                JsonElement json = com.google.gson.JsonParser.parseString(pal.getCompound(i).getString("state"));
+                BlockState s = BlockState.CODEC.parse(JsonOps.INSTANCE, json).result().orElse(null);
+                if (s == null || !s.isAir()) return "ok";
+            }
+            return null;
+        } catch (IOException | RuntimeException | ReflectiveOperationException | LinkageError ex) {
+            if (WARNED.add("bits " + ex)) RTMCore.LOGGER.warn("[RTM legacy] Chisels & Bits block entity could not be checked: {}", ex.toString());
+            return "skipped: " + ex.getClass().getSimpleName();
+        }
     }
 
     /**
@@ -733,7 +1105,9 @@ public final class LegacyChiselsAndBits {
                 if (s == null) return "skipped: unknown palette state";
                 palette.add(s);
             }
-            long[] data = inner.getCompound("chiseledData").getLongArray("data");
+            CompoundTag stored = inner.getCompound("chiseledData");
+            long[] data = stored.contains("data", Tag.TAG_LONG_ARRAY) ? stored.getLongArray("data")
+                    : LegacyCnbBlob.modernWords(stored.getByteArray("data"));
             cells = new int[LegacyCnbBlob.CELLS];
             for (int x = 0; x < 16; x++) {
                 for (int y = 0; y < 16; y++) {
@@ -754,6 +1128,17 @@ public final class LegacyChiselsAndBits {
         fixed.put("chiseledData", inner.getCompound("chiseledData"));
         fixed.put("statistics", want);
         return place(level, pos, new Converted(null, versioned(compressed(fixed)), null, 0)) ? "completed" : "skipped: no block entity";
+    }
+
+    /** the storage handler's NBT of item data this converter wrote (stored LZ4 blocks: no lz4-java needed), else null */
+    private static CompoundTag ownStorage(CompoundTag itemData) throws IOException {
+        CompoundTag d = itemData.getCompound("data");
+        if (!d.contains("data", Tag.TAG_BYTE_ARRAY)) return null;
+        byte[] raw = LegacyCnbBlob.lz4StoredData(d.getByteArray("data"));
+        if (raw == null) return null;
+        try (java.io.DataInputStream din = new java.io.DataInputStream(new java.io.ByteArrayInputStream(raw))) {
+            return NbtIo.read(din, net.minecraft.nbt.NbtAccounter.UNLIMITED);
+        }
     }
 
     /** the storage handler's NBT ({chiseledData, statistics}) of a C&amp;B block entity tag, null when it has none */
@@ -795,17 +1180,36 @@ public final class LegacyChiselsAndBits {
 
     /**
      * A chiseled block item that 0.0.20-alpha restored ({@code chiseledData} without the version wrapper) and C&amp;B has not
-     * rewritten yet: the same data wrapped (nothing lost); null for anything else. Checked wherever placeholder items are
+     * rewritten yet: the same data wrapped (nothing lost). One RTMR up to 0.3.6 restored (bits as C&amp;B 1.20.4's long
+     * array, which C&amp;B for 1.20.1 reads as none): the same bits as the byte array it reads (items keep their tag, so
+     * nothing is lost there either). Null for anything else. Checked wherever placeholder items are
      * ({@link LegacyRestore#restoreStack}).
      */
     static ItemStack fixBrokenItem(ItemStack stack) {
         if (!enabled || !stack.hasTag() || !stack.getTag().contains("chiseledData", Tag.TAG_COMPOUND)) return null;
         if (!CHISELED_ITEM.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()))) return null;
         CompoundTag d = stack.getTag().getCompound("chiseledData");
-        if (d.contains("version") || !d.contains("compressed") || !d.contains("data", Tag.TAG_BYTE_ARRAY)) return null;
+        if (d.contains("version", Tag.TAG_ANY_NUMERIC)) return fixLongArrayItem(stack, d);
+        if (!d.contains("compressed") || !d.contains("data", Tag.TAG_BYTE_ARRAY)) return null;
         ItemStack r = stack.copy();
         r.getTag().put("chiseledData", versioned(d.copy()));
         return r;
+    }
+
+    private static ItemStack fixLongArrayItem(ItemStack stack, CompoundTag d) {
+        try {
+            CompoundTag inner = readStorage(d);
+            if (inner == null) return null;
+            CompoundTag stored = inner.getCompound("chiseledData");
+            if (!stored.contains("data", Tag.TAG_LONG_ARRAY)) return null;
+            stored.put("data", new ByteArrayTag(java.util.BitSet.valueOf(stored.getLongArray("data")).toByteArray()));
+            ItemStack r = stack.copy();
+            r.getTag().put("chiseledData", versioned(compressed(inner)));
+            return r;
+        } catch (IOException | RuntimeException | ReflectiveOperationException | LinkageError ex) {
+            if (WARNED.add("item " + ex)) RTMCore.LOGGER.warn("[RTM legacy] Chisels & Bits item could not be checked: {}", ex.toString());
+            return null;
+        }
     }
 
     // ================================================================== helpers

@@ -91,7 +91,8 @@
 		"client.SoundEngineAccessor",
 		"client.GameRendererVehiclePickMixin",
 		"client.ProjectileUtilVehiclePickMixin",
-		"client.PauseScreenAccessor"
+		"client.PauseScreenAccessor",
+		"client.TextureManagerAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -38,7 +38,7 @@ public final class NGTUtil {
     public static MinecraftServer getServer() {
         // port: FMLCommonHandler#getMinecraftServerInstance = integrated server on the client, dedicated server otherwise
         if (Platform.getEnv() == EnvType.CLIENT) {
-            return ClientAccess.getIntegratedServer();
+            return tw.com.c_trec.rtmr.client.CommonClassClientAccess.getIntegratedServer();
         }
         return (MinecraftServer) tw.com.c_trec.rtmr.platform.RtmPlatform.gameInstance();
     }
@@ -53,7 +53,7 @@ public final class NGTUtil {
         if (isServer()) {
             return getServer() == null ? false : !getServer().isSingleplayer();
         } else {
-            return !ClientAccess.isSingleplayer();
+            return !tw.com.c_trec.rtmr.client.CommonClassClientAccess.isSingleplayer();
         }
     }
 
@@ -63,7 +63,7 @@ public final class NGTUtil {
         if (Platform.getEnv() != EnvType.CLIENT) {
             return false;
         }
-        return isServer() && ClientAccess.isSingleplayer() ? ClientAccess.getIntegratedServer().isPublished() : false;
+        return isServer() && tw.com.c_trec.rtmr.client.CommonClassClientAccess.isSingleplayer() ? tw.com.c_trec.rtmr.client.CommonClassClientAccess.getIntegratedServer().isPublished() : false;
     }
 
     @Environment(EnvType.CLIENT)
@@ -275,15 +275,4 @@ public final class NGTUtil {
         }
     }
 
-    // port: client-only accessors (Minecraft class does not exist on the dedicated server); loaded lazily.
-    @Environment(EnvType.CLIENT)
-    private static final class ClientAccess {
-        static MinecraftServer getIntegratedServer() {
-            return net.minecraft.client.Minecraft.getInstance().getSingleplayerServer();
-        }
-
-        static boolean isSingleplayer() {
-            return net.minecraft.client.Minecraft.getInstance().hasSingleplayerServer();
-        }
-    }
 }

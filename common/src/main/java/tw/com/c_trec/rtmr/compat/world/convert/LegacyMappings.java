@@ -58,10 +58,18 @@ public final class LegacyMappings {
 
     public enum Kind {BLOCK, ITEM, ENTITY}
 
-    /** a block placeholder restored by Java code: true when it set the block (the store entry is archived then) */
+    /**
+     * a block placeholder restored by Java code: true when it set the block (the store entry is archived then).
+     * {@link #accepts}: would it restore this entry now (offline check for scan / restore / retries)? A restorer that
+     * knows an entry cannot be converted (unsupported content) says no, so the entry is not counted as a failure.
+     */
     @FunctionalInterface
     public interface BlockRestorer {
         boolean restore(ServerLevel level, LegacyPlaceholderStore.Entry entry);
+
+        default boolean accepts(LegacyPlaceholderStore.Entry entry) {
+            return true;
+        }
     }
 
     /** an entity placeholder ({@code Legacy = {Name, Source, Entity}}) restored by Java code: the new entity (not added yet) or null */
@@ -376,16 +384,28 @@ public final class LegacyMappings {
 
     /**
      * offline check of one stored entry (restore command, before backing up): would {@link #restoreBlock} restore it now?
-     * Java restorers decide in the world, so they count as yes; a mapping whose hook mod is missing / whose target block
+     * Java restorers count as yes unless they decline the entry ({@link BlockRestorer#accepts}); a mapping whose hook mod is missing / whose target block
      * is not installed, an unmet condition, or nothing at all count as no.
      */
     static boolean wouldRestoreBlock(LegacyPlaceholderStore.Entry e) {
-        if (hasRestorer(BLOCK_RESTORERS, e.name())) return true;
+        for (BlockRestorer r : restorers(BLOCK_RESTORERS, e.name())) if (r.accepts(e)) return true;
         Mapping mp = find(Kind.BLOCK, e.name(), e.meta(), e.source(), e.tileEntity());
         if (mp != null) {
             return blockState(mp, e.meta()) != null && (mp.hook == null || HOOKS.containsKey(mp.hook));
         }
         return RTMConfig.autoRestoreSameName && e.meta() == 0 && e.tileEntity() == null && sameNameBlock(e.name()) != null;
+    }
+
+    /**
+     * the target of an inactive block mapping of {@code name@meta} whose block is not installed (yet), or null: content
+     * made of that block converts once its mod is installed (C&amp;B bits wait for it instead of becoming stone)
+     */
+    static String waitingTarget(String name, int meta, String source) {
+        for (Mapping mp : candidates(index.blocks, name)) {
+            if (mp.active || mp.target == null || BuiltInRegistries.BLOCK.containsKey(mp.target)) continue;
+            if ((mp.meta < 0 || mp.meta == meta) && (mp.source == null || mp.source.equals(source))) return mp.target.toString();
+        }
+        return null;
     }
 
     static boolean anyBlockRestore() {
@@ -466,6 +486,41 @@ public final class LegacyMappings {
 
     // ================================================================== apply: blocks
 
+    /**
+     * How every stored placeholder of one old name@meta@source without a tile entity restores (the same for all of them,
+     * worked out once per chunk instead of per block): the state before the neighbour shape update, and the archive
+     * reason {@link #restoreBlock} would give.
+     */
+    record Plan(BlockState state, boolean updateShape, String reason, String to) {
+    }
+
+    /** {@link #plan}: nothing restores such entries now */
+    static final Plan NOT_NOW = new Plan(null, false, null, null);
+
+    /**
+     * the {@link Plan} of entries without a tile entity, {@link #NOT_NOW}, or null when they need {@link #restoreBlock}
+     * one by one (a Java restorer, a hook, NBT rules)
+     */
+    static Plan plan(String name, int meta, String source) {
+        if (hasRestorer(BLOCK_RESTORERS, name)) return null;
+        Mapping mp = find(Kind.BLOCK, name, meta, source, null);
+        BlockState state;
+        String why;
+        if (mp != null) {
+            if (mp.hook != null || mp.copyAll || !mp.rules.isEmpty()) return null;
+            state = blockState(mp, meta);
+            if (state == null) return NOT_NOW;
+            why = "mapping " + mp.origin;
+        } else if (RTMConfig.autoRestoreSameName && meta == 0 && sameNameBlock(name) != null) {
+            state = sameNameBlock(name).defaultBlockState();
+            why = "same name";
+        } else {
+            return NOT_NOW;
+        }
+        String to = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+        return new Plan(state, mp == null || mp.updateShape, "restored: " + why + " -> " + to, to);
+    }
+
     /** restores one stored placeholder block; returns a short description of what it became, or null (kept) */
     static String restoreBlock(ServerLevel level, LegacyPlaceholderStore.Entry e) {
         for (BlockRestorer r : restorers(BLOCK_RESTORERS, e.name())) {
@@ -517,6 +572,16 @@ public final class LegacyMappings {
             }
         }
         return BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+    }
+
+    /**
+     * the plain state an active json block mapping gives an old block name + metadata (no tile entity, rules or hook;
+     * e.g. a 1.7.10 microblock material), or null when none applies
+     */
+    static BlockState mappedState(String name, int meta, String source) {
+        Mapping mp = find(Kind.BLOCK, name, meta, source, null);
+        if (mp == null || mp.target == null || mp.hook != null || !mp.rules.isEmpty() || !BuiltInRegistries.BLOCK.containsKey(mp.target)) return null;
+        return blockState(mp, meta);
     }
 
     static BlockState blockState(Mapping mp, int meta) {

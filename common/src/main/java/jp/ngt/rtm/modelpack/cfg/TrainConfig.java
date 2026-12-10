@@ -75,6 +75,20 @@ public class TrainConfig extends VehicleBaseConfig implements IConfigWithType {
     public boolean useVariableAcceleration;
     public boolean useVariableDeceleration;
 
+    /**
+     * port addition (TrainControl, user decision 2026-12-10): the steps automatic systems (ATS / ATC / ATO / TASC) use on
+     * this car: {power steps, brake steps (the last one = EB)}. Default {35, 35} (-35 .. +35, -35 = EB); spread over the
+     * car's own notches (see tw.com.c_trec.rtmr.api.train.TrainControl)
+     */
+    public int[] autoControlSteps;
+    /**
+     * port addition (TrainControl): true = automatic systems set traction / brake as a ratio of the car's range without
+     * steps (stepless); false (default) = their ratios are rounded to {@link #autoControlSteps}
+     */
+    public boolean autoControlStepless;
+    /** port addition (TrainControl): the notch layout of this model for the automatic systems (made on first use) */
+    private transient tw.com.c_trec.rtmr.train.control.CarProfile controlProfile;
+
     @Override
     public void init() {
         super.init();
@@ -118,7 +132,9 @@ public class TrainConfig extends VehicleBaseConfig implements IConfigWithType {
             this.accelerateion = 0.001736F;
         }
 
-        if (this.maxSpeed == null || this.maxSpeed.length < 5) {
+        // port (user decision 2026-12-10, KaizPatchX 1.10.4 rule): a car without a cab panel (notDisplayCab) may have
+        // fewer than 5 power notches; a car with the cab panel still needs at least 5 (more stay allowed)
+        if (this.maxSpeed == null || this.maxSpeed.length == 0 || (!this.notDisplayCab && this.maxSpeed.length < 5)) {
             this.maxSpeed = new float[]{0.36F, 0.72F, 1.08F, 1.44F, 1.80F};
         }
 
@@ -142,13 +158,46 @@ public class TrainConfig extends VehicleBaseConfig implements IConfigWithType {
             this.useVariableAcceleration = false;
             this.useVariableDeceleration = false;
         }
+
+        // port addition (TrainControl): default / invalid -> 35 power steps, 35 brake steps (incl. EB)
+        int[] steps = this.autoControlSteps;
+        if (steps == null || steps.length != 2 || steps[0] < 1 || steps[1] < 2) {
+            this.autoControlSteps = new int[]{tw.com.c_trec.rtmr.train.control.CarProfile.DEFAULT_AUTO_STEPS,
+                    tw.com.c_trec.rtmr.train.control.CarProfile.DEFAULT_AUTO_STEPS};
+        } else {
+            this.autoControlSteps = new int[]{Math.min(steps[0], 1000), Math.min(steps[1], 1000)};
+        }
+        this.controlProfile = null;
+    }
+
+    /**
+     * port (user decision 2026-12-10): the highest power notch, the same bound for the keys ({@link #isNotchInRange}) and
+     * the state range (TrainState Notch): the shorter of maxSpeed / accelerateions (1.12 checked maxSpeed in one place and
+     * accelerateions in the other, so a car with 4 accelerations played the lever sound at P4 for each press)
+     */
+    public int getPowerNotchCount() {
+        return Math.min(this.maxSpeed.length, this.accelerateions.length);
+    }
+
+    /** port addition: the emergency brake notch of this car, -(deccelerations.length - 1) (-8 with the default table) */
+    public int getEmergencyNotch() {
+        return -(this.deccelerations.length - 1);
+    }
+
+    /** port addition (TrainControl): the notch layout of this model for the automatic systems */
+    public tw.com.c_trec.rtmr.train.control.CarProfile getControlProfile() {
+        tw.com.c_trec.rtmr.train.control.CarProfile p = this.controlProfile;
+        if (p == null) {
+            this.controlProfile = p = tw.com.c_trec.rtmr.train.control.CarProfile.of(this);
+        }
+        return p;
     }
 
     public boolean isNotchInRange(int notch) {
         if (notch < 0)
             return -notch <= deccelerations.length - 1;
         else
-            return notch <= maxSpeed.length;
+            return notch <= this.getPowerNotchCount();
     }
 
     @Override

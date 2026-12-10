@@ -26,15 +26,17 @@ public final class RTMPackSource {
     }
 
     /**
-     * port (pack manager): builds the bridge again from the current pack list (after FIXFileLoader#rescan); the next
-     * resource reload uses it.
+     * port (pack manager): the bridge serves the current pack list (after FIXFileLoader#rescan) from now on; the same
+     * instance stays in the resource manager (resource reload skip, RTMPackResources#changesSince).
      *
-     * @return the previous bridge (null if none was built yet)
+     * @return what the bridge served before (null if none was built yet)
      */
-    public static synchronized RTMPackResources rebuild() {
-        RTMPackResources old = resources;
-        resources = new RTMPackResources();
-        return old;
+    public static synchronized RTMPackResources.Snapshot rebuild() {
+        if (resources == null) {
+            resources = new RTMPackResources();
+            return null;
+        }
+        return resources.rebuild();
     }
 
     public static void addTo(Consumer<Pack> consumer) {

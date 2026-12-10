@@ -63,9 +63,15 @@ public final class LegacyCnbBlob {
     public final int subdivision, fineCells;
     /** the split (fine) cells */
     public final java.util.BitSet split;
+    /**
+     * the bits of every split cell as palette indices, in the old order {@code lx + s * (ly + s * lz)}; null for cells
+     * that are not split (indexed like {@link #cells})
+     */
+    public final int[][] fine;
 
-    private LegacyCnbBlob(int format, List<Object> palette, int[] cells, int subdivision, int fineCells, java.util.BitSet split) {
+    private LegacyCnbBlob(int format, List<Object> palette, int[] cells, int subdivision, int fineCells, java.util.BitSet split, int[][] fine) {
         this.split = split;
+        this.fine = fine;
         this.format = format;
         this.palette = palette;
         this.cells = cells;
@@ -142,6 +148,7 @@ public final class LegacyCnbBlob {
 
         int sub = 1, fineCount = 0;
         java.util.BitSet split = new java.util.BitSet();
+        int[][] fineBits = new int[CELLS][];
         if (fine) {
             sub = r.varInt();
             if (sub < 2 || sub > 8 || Integer.bitCount(sub) != 1) throw new IOException("bad fine subdivision " + sub);
@@ -158,17 +165,20 @@ public final class LegacyCnbBlob {
                 c += r.varInt();
                 if (c < 0 || c >= CELLS) throw new IOException("bad fine cell " + c);
                 java.util.Arrays.fill(count, 0);
+                int[] bits = new int[s3];
                 for (int j = 0; j < s3; j++) {
                     int v = r.u8();
                     if (v >= size) throw new IOException("bad fine palette index " + v);
                     count[v]++;
+                    bits[j] = fp[v];
                 }
+                fineBits[c] = bits;
                 cells[c] = fp[mostCommon(count, fp, keys)];
                 split.set(c);
                 fineCount++;
             }
         }
-        return new LegacyCnbBlob(format, keys.list, cells, sub, fineCount, split);
+        return new LegacyCnbBlob(format, keys.list, cells, sub, fineCount, split, fineBits);
     }
 
     /** the pre-versioned {@code v} blob: gzip of 4096 big-endian shorts (numeric state ids) */
@@ -182,7 +192,7 @@ public final class LegacyCnbBlob {
         int[] cells = new int[CELLS];
         DataInputStream d = new DataInputStream(new ByteArrayInputStream(raw));
         for (int c = 0; c < CELLS; c++) cells[c] = keys.index(d.readShort() & 0xffff);
-        return new LegacyCnbBlob(FORMAT_LEGACY_SHORTS, keys.list, cells, 1, 0, new java.util.BitSet());
+        return new LegacyCnbBlob(FORMAT_LEGACY_SHORTS, keys.list, cells, 1, 0, new java.util.BitSet(), new int[CELLS][]);
     }
 
     /** the most common bit of a split cell; a tie prefers a solid bit over air (state id 0 / air name) */
@@ -275,12 +285,41 @@ public final class LegacyCnbBlob {
         }
     }
 
+    /** the bit of split cell {@code cell} at (lx, ly, lz), 0..subdivision-1 each (palette index) */
+    public int fineAt(int cell, int lx, int ly, int lz) {
+        int s = this.subdivision;
+        return this.fine[cell][lx + s * (ly + s * lz)];
+    }
+
     // ================================================================== 1.20.4 side helpers (pure Java)
 
     /**
-     * Bit data of C&amp;B 1.20.4 {@code SimpleStateEntryStorage}: palette index of cell {@code x * 256 + y * 16 + z}
-     * at {@code index * width}, least significant bit first, in a {@link java.util.BitSet} stored as its long array;
-     * width = ceil(log2(palette size)).
+     * Fine cells as C&amp;B Retro for 1.20.1 orders them ({@code FineCells}): cell {@code x * 256 + y * 16 + z}, bit
+     * {@code (lx * s + ly) * s + lz}. {@code map} turns an old palette index into the new value. Returns per new cell
+     * index the new values, null for cells that are not split.
+     */
+    public int[][] modernFine(int[] map) {
+        int s = this.subdivision;
+        int[][] out = new int[CELLS][];
+        for (int c = 0; c < CELLS; c++) {
+            int[] old = this.fine[c];
+            if (old == null) continue;
+            int[] bits = new int[old.length];
+            for (int lx = 0; lx < s; lx++) {
+                for (int ly = 0; ly < s; ly++) {
+                    for (int lz = 0; lz < s; lz++) bits[(lx * s + ly) * s + lz] = map[old[lx + s * (ly + s * lz)]];
+                }
+            }
+            int x = c & 15, y = c >> 4 & 15, z = c >> 8 & 15;
+            out[x * 256 + y * 16 + z] = bits;
+        }
+        return out;
+    }
+
+    /**
+     * Bit data of C&amp;B {@code SimpleStateEntryStorage}: palette index of cell {@code x * 256 + y * 16 + z}
+     * at {@code index * width}, least significant bit first, in a {@link java.util.BitSet} (here its long words);
+     * width = ceil(log2(palette size)). C&amp;B for 1.20.1 saves that BitSet as its byte array: {@link #packModernBytes}.
      *
      * @param modern palette index (1.20.4 palette) of every 1.12 cell ({@code x | y << 4 | z << 8})
      */
@@ -303,6 +342,19 @@ public final class LegacyCnbBlob {
             }
         }
         return data;
+    }
+
+    /**
+     * {@link #packModern} as C&amp;B for 1.20.1 saves it: {@code BitSet.toByteArray()} (its
+     * {@code SimpleStateEntryStorage} reads {@code getByteArray("data")}; a long array there reads as no bits at all)
+     */
+    public static byte[] packModernBytes(int[] modern, int paletteSize) {
+        return java.util.BitSet.valueOf(packModern(modern, paletteSize)).toByteArray();
+    }
+
+    /** the long words of a saved C&amp;B bit set ({@link #packModernBytes} form), for {@link #unpackModern} */
+    public static long[] modernWords(byte[] saved) {
+        return java.util.BitSet.valueOf(saved).toLongArray();
     }
 
     /** inverse of {@link #packModern} (dev checks): the value of 1.20.4 cell (x, y, z) */
@@ -339,6 +391,27 @@ public final class LegacyCnbBlob {
         }
         writeIntLE(out, 0); // end mark
         return out.toByteArray();
+    }
+
+    /**
+     * The data of an LZ4 frame whose blocks are all stored uncompressed (what {@link #lz4Frame} writes), null for any
+     * other frame: the converter reads back its own output without lz4-java.
+     */
+    public static byte[] lz4StoredData(byte[] frame) {
+        if (frame.length < 7 || le32(frame, 0) != 0x184D2204 || (frame[4] & 0xff) != 0x60) return null;
+        ByteArrayOutputStream out = new ByteArrayOutputStream(frame.length);
+        int i = 7;
+        while (i + 4 <= frame.length) {
+            int n = le32(frame, i);
+            i += 4;
+            if (n == 0) return out.toByteArray();
+            if ((n & 0x80000000) == 0) return null; // an LZ4-compressed block
+            n &= 0x7fffffff;
+            if (i + n > frame.length) return null;
+            out.write(frame, i, n);
+            i += n;
+        }
+        return null;
     }
 
     private static void writeIntLE(ByteArrayOutputStream out, int v) {

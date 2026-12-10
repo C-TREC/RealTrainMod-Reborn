@@ -46,10 +46,20 @@ public final class RTMConfig {
     public static boolean dismountInPlace = true; // user decision 2026-11-13: in-place dismount for players by default
     /** port addition (user decision 2026-11-28): "Disable Auto Split" checked on rail items whose player never chose it */
     public static boolean disableAutoSplitByDefault = false;
+    /** port addition (TrainControl, user decision 2026-12-10): HUD shows lever / effective command / channel (client) */
+    public static boolean showControlSource = true;
+    /** port addition (TrainControl, user decision 2026-12-10): a power notch by the driver ends an automatic operation (server) */
+    public static boolean driverOverridesAuto = false;
     /** the server's disableAutoSplitByDefault on a client (PacketServerSettings), null = none received */
     public static volatile Boolean serverDisableAutoSplit;
     /** port addition (user decision 2026-11-14): restore placeholders whose old id is a registered id of the same name (no meta / tile entity); takes effect at once */
     public static boolean autoRestoreSameName = false;
+    /**
+     * port addition (user decision 2026-12-08, Forge only): IForgeBlockGetter#getExistingBlockEntity called off the server
+     * thread (the light engine, through CB Multipart) does not load / wait for the chunk (Forge 1.20.1 lacks vanilla
+     * Level#getBlockEntity's thread check: it can deadlock the server); read from the chunk in memory instead. Live.
+     */
+    public static boolean offThreadBlockEntityFix = true;
     /** port addition (user decision 2026-11-14): decode + upload every model texture while the model packs load (client, live) */
     public static boolean preloadTextures = false;
     /** port addition (memory, user decision 2026-11-22): construct model sets on first use instead of at load (client; next pack load) */
@@ -145,6 +155,12 @@ public final class RTMConfig {
             LegacyConfiguration.Property railPro4 = cfg.get("Rail", "disableAutoSplitByDefault", false);
             railPro4.setComment("Rail items whose player never set \"Disable Auto Split\" (rail model screen) lay rails without splitting them into one part per chunk. false = they split (KaizPatchX 1.10 / AppleExtended default). A player's own choice on an item always wins. Server side. (default:false)");
 
+            // port addition (TrainControl, user decisions 2026-12-10): take effect at once
+            LegacyConfiguration.Property trainPro1 = cfg.get("Train", "showControlSource", true);
+            trainPro1.setComment("While an automatic system (ATS, ATC, ATO ...) makes the train run otherwise than the driver's lever, the train HUD shows both and the system, e.g. \"P5 -> B4 [ATC]\". Client side, takes effect at once. (default:true)");
+            LegacyConfiguration.Property trainPro2 = cfg.get("Train", "driverOverridesAuto", false);
+            trainPro2.setComment("While an automatic operation system (ATO, TASC) drives the train: false = the driver's power notches are ignored (braking harder than the system always brakes); true = moving the lever to a power notch ends the automatic operation and the driver takes over. Server side, takes effect at once. (default:false)");
+
             LegacyConfiguration.Property itemPro1 = cfg.get("Item", "Gun Break Block", true);
             LegacyConfiguration.Property entityPro1 = cfg.get("Entity", "delete bat", false);
             entityPro1.setComment("Delete bat");
@@ -170,6 +186,9 @@ public final class RTMConfig {
             packPro2.setComment("Save memory: the models of the add-on packs are built the first time they are needed (placed, shown, selected) instead of all while the packs load. Loading is faster and uses less memory; using a model for the first time makes the game pause for a moment. Takes effect the next time the packs load (restart or pack reload). Client side. (default:false)");
             LegacyConfiguration.Property modPro1 = cfg.get("Mod", "version check", true);
             modPro1.setComment("");
+            // port addition (user decision 2026-12-08): Forge only, server side, takes effect at once
+            LegacyConfiguration.Property modPro2 = cfg.get("Mod", "offThreadBlockEntityFix", true);
+            modPro2.setComment("Forge only: when another mod reads a block entity from outside the server thread (CB Multipart does while light is calculated), it is read from the chunk in memory instead of waiting for the server thread to load the chunk, which can freeze the server for good (both wait for each other). Has no effect on Fabric. Server side, takes effect at once. (default:true)");
             LegacyConfiguration.Property blockPro3 = cfg.get("Block", "connector search range", 32);
             blockPro3.setComment("Range of searching connector on right click.");
 
@@ -234,6 +253,8 @@ public final class RTMConfig {
             RTMCore.railGeneratingHeight = (short) railPro2.getInt();
             RTMCore.markerDisplayDistance = (short) railPro3.getInt();
             gunBreakBlock = itemPro1.getBoolean();
+            showControlSource = trainPro1.getBoolean();
+            driverOverridesAuto = trainPro2.getBoolean();
             deleteBat = entityPro1.getBoolean();
             dismountInPlace = entityPro2.getBoolean();
             boolean noSplit = railPro4.getBoolean();
@@ -279,6 +300,7 @@ public final class RTMConfig {
                 tw.com.c_trec.rtmr.render.RenderConfig.apply();
             }
             versionCheck = modPro1.getBoolean();
+            offThreadBlockEntityFix = modPro2.getBoolean();
             RTMCore.connectorSearchRange = blockPro3.getInt();
             tw.com.c_trec.rtmr.ngtlib.renderer.media.MediaLimits.maxBytes = Math.max(1, mediaPro1.getInt()) * 1024L;
             tw.com.c_trec.rtmr.ngtlib.renderer.media.MediaLimits.maxImageSize = Math.max(1, mediaPro2.getInt());

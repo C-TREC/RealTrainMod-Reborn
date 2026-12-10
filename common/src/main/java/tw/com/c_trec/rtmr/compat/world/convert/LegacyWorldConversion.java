@@ -26,6 +26,9 @@ public final class LegacyWorldConversion {
         LegacyRestore.init();
         LegacySrbxRoadbed.init();
         LegacyChiselsAndBits.init();
+        LegacyForgeMultipart.init();
+        LegacyProjectRed.init();
+        LegacyChickenChunks.init();
         dev.architectury.event.events.common.CommandRegistrationEvent.EVENT.register((dispatcher, registryAccess, environment) ->
                 LegacyCommands.register(dispatcher));
 

@@ -212,12 +212,15 @@ public final class PackTextures {
         long t0 = System.nanoTime();
         // the code SimpleTexture#load used on the render thread: resource lookup, .mcmeta, NativeImage.read
         Decoded d;
+        RTMPackResources.rtmRead(true); // a texture load, not a lookup of Minecraft's resource reload
         try {
             d = VanillaDecode.decode(tex, serial, rm, rl);
         } catch (Throwable e) {
             if (e instanceof VirtualMachineError) throw (VirtualMachineError) e;
             READY.add(new Decoded(tex, serial, null, false, false, e));
             return;
+        } finally {
+            RTMPackResources.rtmRead(false);
         }
         DECODE_NS.addAndGet(System.nanoTime() - t0);
         PENDING_BYTES.addAndGet(d.bytes());
@@ -506,6 +509,15 @@ public final class PackTextures {
 
     /** decoded size (w * h * 4) from the PNG header, -1 when it cannot be read */
     private static long pngBytes(ResourceManager rm, ResourceLocation rl) {
+        RTMPackResources.rtmRead(true);
+        try {
+            return pngBytes0(rm, rl);
+        } finally {
+            RTMPackResources.rtmRead(false);
+        }
+    }
+
+    private static long pngBytes0(ResourceManager rm, ResourceLocation rl) {
         Optional<Resource> r = rm.getResource(rl);
         if (r.isEmpty()) return -1L;
         try (InputStream in = r.get().open()) {

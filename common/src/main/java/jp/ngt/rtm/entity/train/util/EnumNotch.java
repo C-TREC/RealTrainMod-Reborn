@@ -105,36 +105,59 @@ public enum EnumNotch {
     }
 
     public static float getAcceleration(int notch, float prevSpeed, TrainConfig cfg, EntityTrainBase train) {
+        // port addition (TrainControl, user decision 2026-12-10): a stepless command of an automatic system between two
+        // notches is interpolated; any whole notch (always without automatic systems) is computed as before
+        if (train != null && notch != 0) {
+            tw.com.c_trec.rtmr.train.control.ControlResult r = train.getControlResult();
+            if (r != null && r.fractional && r.notch == notch) {
+                return tw.com.c_trec.rtmr.train.control.ControlPhysics.acceleration(r, prevSpeed, cfg, train);
+            }
+        }
         if (notch == 0) {
             return 0.0F;
         } else if (notch > 0) {
-            --notch;
-            if (prevSpeed >= cfg.maxSpeed[notch])
-                return 0.0F;
-            if (cfg.useVariableAcceleration) {
-                Object obj = ScriptUtil.doScriptIgnoreError(
-                        train.getResourceState().getResourceSet().serverSE,
-                        "getAcceleration",
-                        train,
-                        prevSpeed);
-                return obj != null ? Float.parseFloat(obj.toString()) : 0.0f;
-            } else {
-                return cfg.accelerateions[Math.min(cfg.accelerateions.length - 1, notch)];
-            }
+            return getNotchAcceleration(notch, prevSpeed, cfg, train);
         } else {
-            float deceleration;
-            if (cfg.useVariableDeceleration) {
-                Object obj = ScriptUtil.doScriptIgnoreError(
-                        train.getResourceState().getResourceSet().serverSE,
-                        "getDeceleration",
-                        train,
-                        prevSpeed);
-                deceleration = obj != null ? Float.parseFloat(obj.toString()) : 0.0f;
-            } else {
-                deceleration = cfg.deccelerations[Math.min(cfg.deccelerations.length - 1, -notch)];
-            }
+            float deceleration = getNotchDeceleration(notch, prevSpeed, cfg, train);
             float absSpeed = Math.abs(prevSpeed);
             return absSpeed + deceleration < 0.0F ? -absSpeed : deceleration;
+        }
+    }
+
+    /**
+     * port (split out of getAcceleration, unchanged): the acceleration of power notch {@code notch} (1..) at this speed:
+     * 0 at / above its maxSpeed, else the pack script (useVariableAcceleration) or the accelerateions table
+     */
+    public static float getNotchAcceleration(int notch, float prevSpeed, TrainConfig cfg, EntityTrainBase train) {
+        --notch;
+        if (prevSpeed >= cfg.maxSpeed[Math.min(cfg.maxSpeed.length - 1, notch)])
+            return 0.0F;
+        if (cfg.useVariableAcceleration) {
+            Object obj = ScriptUtil.doScriptIgnoreError(
+                    train.getResourceState().getResourceSet().serverSE,
+                    "getAcceleration",
+                    train,
+                    prevSpeed);
+            return obj != null ? Float.parseFloat(obj.toString()) : 0.0f;
+        } else {
+            return cfg.accelerateions[Math.min(cfg.accelerateions.length - 1, notch)];
+        }
+    }
+
+    /**
+     * port (split out of getAcceleration, unchanged): the deceleration of brake notch {@code notch} (-1..) before the
+     * "never reverse" clamp: the pack script (useVariableDeceleration) or the deccelerations table
+     */
+    public static float getNotchDeceleration(int notch, float prevSpeed, TrainConfig cfg, EntityTrainBase train) {
+        if (cfg.useVariableDeceleration) {
+            Object obj = ScriptUtil.doScriptIgnoreError(
+                    train.getResourceState().getResourceSet().serverSE,
+                    "getDeceleration",
+                    train,
+                    prevSpeed);
+            return obj != null ? Float.parseFloat(obj.toString()) : 0.0f;
+        } else {
+            return cfg.deccelerations[Math.min(cfg.deccelerations.length - 1, -notch)];
         }
     }
 }

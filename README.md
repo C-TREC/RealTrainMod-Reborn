@@ -116,6 +116,8 @@ Forge 版同樣放入 `mods` 資料夾。
 
 Render 分類的各項優化也可以用 JVM 參數個別關閉，參數會優先於設定檔，例如 `-Drtm.perf.trainreplay=false` 只停用列車的沿用。這主要用於排查畫面問題。
 
+用戶端指令 `/rtmrender` 可以在遊戲中做同樣的事，不必重新啟動。只輸入 `/rtmrender` 會列出所有開關，`/rtmrender trainreplay off` 關閉其中一項（多個名稱用 `+` 連接，`all` 代表全部），`on` 回到設定檔的狀態，`/rtmrender info` 顯示開關、光影包狀態與顯示卡驅動。有項目被關閉時，畫面左上角會顯示一行提示，截圖時也看得到。指令的變更不會儲存，重新啟動後即恢復。
+
 ### 授權
 
 本專案由多位權利人的程式碼組成，散布前請先閱讀本節。
@@ -283,6 +285,8 @@ Forge 版は、`rtmr-forge-1201-<バージョン>.jar`、Architectury API（Forg
 
 Render カテゴリの各最適化は JVM 引数で個別に無効にすることもでき、設定ファイルより優先されます。たとえば `-Drtm.perf.trainreplay=false` は列車の前回描画の利用だけを止めます。主に表示の問題を調べるときに使います。
 
+クライアントコマンド `/rtmrender` を使うと、同じことをゲームを再起動せずに行えます。`/rtmrender` だけでスイッチの一覧を表示し、`/rtmrender trainreplay off` で一つを無効にします（複数の名前は `+` でつなぎ、`all` はすべてのスイッチです）。`on` で設定ファイルの状態に戻り、`/rtmrender info` はスイッチ、シェーダーパックの状態、グラフィックドライバーを表示します。何かを無効にしている間は画面左上にその旨が表示され、スクリーンショットにも写ります。設定は保存されず、再起動すると元に戻ります。
+
 ### ライセンス
 
 | 部分 | 権利者 | ライセンス |
@@ -414,6 +418,8 @@ Loading add-on packs affects start-up time and memory use.
 | `preloadTextures` | `config/rtm.cfg` | `false` | Uploads every model texture while loading, so models do not briefly lack textures when they first appear. Loading takes longer and uses more video memory. |
 
 Each optimisation of the Render category can also be turned off on its own with a JVM option, which takes precedence over the config file. For example, `-Drtm.perf.trainreplay=false` stops only trains from reusing their last result. This is mainly for tracking down display problems.
+
+The client command `/rtmrender` does the same while playing, without restarting. `/rtmrender` alone lists the switches, `/rtmrender trainreplay off` turns one off (several names can be joined with `+`, and `all` means every switch), `on` returns it to the config file setting, and `/rtmrender info` shows the switches, the shader pack state and the graphics driver. While something is off, a line at the top left of the screen says so, which keeps it visible in screenshots. Nothing is saved; everything is back to normal after a restart.
 
 ### License
 

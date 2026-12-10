@@ -39,7 +39,9 @@ public final class PackCommands {
                             return 1;
                         })
                         .then(Commands.literal("list").executes(PackCommands::list))
-                        .then(Commands.literal("reload").executes(PackCommands::reload))
+                        .then(Commands.literal("reload").executes(ctx -> reload(ctx, false))
+                                // port (resource reload skip): Minecraft's resource reload runs whatever changed
+                                .then(Commands.literal("full").executes(ctx -> reload(ctx, true))))
                         .then(Commands.literal("enable")
                                 .then(Commands.argument("pack", StringArgumentType.greedyString()).suggests(disabled)
                                         .executes(ctx -> setEnabled(ctx, true))))
@@ -103,7 +105,7 @@ public final class PackCommands {
         return 1;
     }
 
-    private static int reload(CommandContext<CommandSourceStack> ctx) {
+    private static int reload(CommandContext<CommandSourceStack> ctx, boolean full) {
         CommandSourceStack src = ctx.getSource();
         if (RtmPackManager.isReloading()) {
             src.sendFailure(tr("rtm.packmgr.cmd.busy", "A pack reload is already running"));
@@ -112,7 +114,7 @@ public final class PackCommands {
         MinecraftServer server = src.getServer();
         src.sendSuccess(() -> tr("rtm.packmgr.cmd.reloading", "Reloading RTM packs..."), true);
         // the integrated server of a LAN host reloads through the client (one shared model pack manager)
-        (server.isDedicatedServer() ? RtmPackManager.reloadServer(server, null) : RtmPackManager.reload(null))
+        (server.isDedicatedServer() ? RtmPackManager.reloadServer(server, null, full) : RtmPackManager.reload(null, full))
                 .thenAccept(r -> server.execute(() -> {
                     if (r.success()) {
                         src.sendSuccess(() -> tr("rtm.packmgr.cmd.reloaded", "RTM packs reloaded in %s ms: %s pack files, %s model sets, %s skipped",

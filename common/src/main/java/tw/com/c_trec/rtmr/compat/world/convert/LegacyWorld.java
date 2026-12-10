@@ -66,7 +66,12 @@ public final class LegacyWorld {
 
     /** dev self tests (FlatteningConversionSelfTest): an in-memory world of this source, no file, no id tables */
     static LegacyWorld forTest(Source source) {
-        return new LegacyWorld(null, source, new String[0], new String[0], new CompoundTag());
+        return forTest(source, null);
+    }
+
+    /** dev checks: a legacy world without id tables whose files (e.g. the MiniatureStorageExtended store) are under {@code root} */
+    static LegacyWorld forTest(Source source, Path root) {
+        return new LegacyWorld(root, source, new String[0], new String[0], new CompoundTag());
     }
 
     public boolean isLegacy() {
@@ -125,6 +130,15 @@ public final class LegacyWorld {
             }
         }
         return id >= 0 && id < 4096 && m[id] != null ? m[id][meta & 15] : null;
+    }
+
+    private volatile LegacyNumericIds numeric;
+
+    /** this world's own target of a block id its id table does not name (LegacyNumericIds), null = placeholder */
+    LegacyModContent.Target numericTarget(int id, int meta, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension) {
+        LegacyNumericIds n = this.numeric;
+        if (n == null) this.numeric = n = LegacyNumericIds.load(this.root);
+        return n.target(id, meta, dimension);
     }
 
     public String itemName(int id) {

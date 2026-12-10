@@ -340,7 +340,7 @@ public class TileEntityMiniature extends TileEntityPlaceable implements ITickabl
     public void setRemoved() {
         super.setRemoved();
         if (this.getWorld() != null && this.getWorld().isClientSide) {
-            Client.deleteGLList(this);
+            tw.com.c_trec.rtmr.client.CommonClassClientAccess.deleteGLLists(this);
         }
     }
 
@@ -394,13 +394,4 @@ public class TileEntityMiniature extends TileEntityPlaceable implements ITickabl
         return new AABB(px - x0, py, pz - z0, px + x0, py + y0, pz + z0);
     }
 
-    @Environment(EnvType.CLIENT)
-    private static final class Client {
-        static void deleteGLList(TileEntityMiniature tile) {
-            if (tile.glLists != null) {
-                GLHelper.deleteGLList(tile.glLists[0]);
-                GLHelper.deleteGLList(tile.glLists[1]);
-            }
-        }
-    }
 }

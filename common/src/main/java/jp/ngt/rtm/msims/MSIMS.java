@@ -66,16 +66,9 @@ public final class MSIMS {
      */
     public static void registerLoadComplete() {
         if (Platform.getEnv() == EnvType.CLIENT) {
-            Client.register();
+            tw.com.c_trec.rtmr.client.CommonClassClientAccess.registerMsimsLoadComplete();
         } else {
             LifecycleEvent.SERVER_BEFORE_START.register(server -> INSTANCE.loadData());
-        }
-    }
-
-    @Environment(EnvType.CLIENT)
-    private static final class Client {
-        static void register() {
-            dev.architectury.event.events.client.ClientLifecycleEvent.CLIENT_STARTED.register(mc -> INSTANCE.loadData());
         }
     }
 }

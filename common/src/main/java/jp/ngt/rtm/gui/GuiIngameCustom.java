@@ -148,11 +148,17 @@ public class GuiIngameCustom extends GuiScreen {
             //Time
             fontrenderer.drawStringWithShadow(String.valueOf(this.getWorldTime()), k + 130, this.height - 40, 0x00FF00);
             fontrenderer.drawStringWithShadow(this.getTime(), k + 130, this.height - 30, 0x00FF00);
+            // port addition (TrainControl, Render/showControlSource): lever and effective command while they differ
+            String control = controlText(train);
+            if (control != null) {
+                fontrenderer.drawStringWithShadow(control, k - 120, this.height - 58, 0xFFD040);
+            }
         } else {
             //speed/3.0F*20F*3.6F*3F
             //2,2が一番上, 文字サイズ10
             fontrenderer.drawStringWithShadow("Speed : " + this.getSpeed(train), 2, this.height - 50, 16777215);
-            fontrenderer.drawStringWithShadow("Notch : " + train.getNotch(), 2, this.height - 40, 16777215);
+            String control = controlText(train); // port addition (TrainControl): "Notch : P5 -> B4 [ATC]" while they differ
+            fontrenderer.drawStringWithShadow("Notch : " + (control != null ? control : String.valueOf(train.getNotch())), 2, this.height - 40, 16777215);
             fontrenderer.drawStringWithShadow("Signal : " + train.getSignal(), 2, this.height - 30, 16777215);
             fontrenderer.drawStringWithShadow("Time : " + this.getWorldTime(), 2, this.height - 20, 16777215);
             fontrenderer.drawStringWithShadow("Time : " + this.getTime(), 2, this.height - 10, 16777215);
@@ -167,6 +173,34 @@ public class GuiIngameCustom extends GuiScreen {
         FontRenderer fontrenderer = FontRenderer.get();
         fontrenderer.drawStringWithShadow("Time : " + this.getWorldTime(), 2, this.height - 20, 0xFFFFFF);
         fontrenderer.drawStringWithShadow("Time : " + this.getTime(), 2, this.height - 10, 0xFFFFFF);
+    }
+
+    /**
+     * port addition (TrainControl, user decision 2026-12-10): "P5 → B4 [ATC]" (lever → effective command [channel]) while
+     * an automatic system makes the train run otherwise than the lever; null when the lever decides (or the option is off)
+     */
+    static String controlText(EntityTrainBase train) {
+        if (!jp.ngt.rtm.RTMConfig.showControlSource || !train.isControlActive()) {
+            return null;
+        }
+        int lever = train.getNotch(), effective = train.getEffectiveNotch();
+        String source = train.getControlSource();
+        if (lever == effective && source.isEmpty()) {
+            return null;
+        }
+        int eb = train.getResourceState().getResourceSet().getConfig().getEmergencyNotch();
+        String text = notchName(lever, eb) + " → " + notchName(effective, eb);
+        if (!source.isEmpty()) {
+            int cut = Math.max(source.lastIndexOf('/'), source.lastIndexOf(':'));
+            text += " [" + source.substring(cut + 1).toUpperCase(java.util.Locale.ROOT) + "]";
+        }
+        return text;
+    }
+
+    private static String notchName(int notch, int eb) {
+        if (notch > 0) return "P" + notch;
+        if (notch == 0) return "N";
+        return eb < 0 && notch <= eb ? "EB" : "B" + (-notch);
     }
 
     public int getWidth() {
