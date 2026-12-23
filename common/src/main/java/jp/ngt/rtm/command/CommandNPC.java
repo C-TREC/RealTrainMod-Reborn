@@ -25,7 +25,7 @@ import net.minecraft.commands.Commands;
 
 /**
  * 1.12 CommandNPC ("/npc", CommandBase default permission level 4): does nothing ("npc &lt;target&gt; &lt;order&gt;" was
- * never implemented). port: a Brigadier command accepting any arguments.
+ * never implemented). Here: a Brigadier command accepting any arguments.
  */
 public class CommandNPC {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {

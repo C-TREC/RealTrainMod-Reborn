@@ -50,7 +50,7 @@ import java.util.stream.Stream;
 /**
  * World type "script" (1.12 {@code WorldTypeScript#getChunkGenerator}): stone where the mandelbox iteration at
  * (x, y, z) * 1e-5 escapes late (y 0..127), biome OCEAN, nothing populated, no structures, no mob spawns.
- * port: generated exactly as 1.12 (double math, {@code Vec3d#lengthVector} through the float {@code MathHelper.sqrt}).
+ * generated exactly as 1.12 (double math, {@code Vec3d#lengthVector} through the float {@code MathHelper.sqrt}).
  */
 public class ChunkProviderScript extends ChunkGenerator {
     public static final Codec<ChunkProviderScript> CODEC = RecordCodecBuilder.create(i -> i.group(

@@ -40,9 +40,9 @@ import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12;
 import java.io.IOException;
 
 /**
- * KaizPatchX behavior (user decision 2026-11-11): K {@code GuiRailItemSettings}: the ballast block (a copy of a clicked
- * inventory block; the current one is shown left of the arrow and as a ghost in the slot), "No Ballast", the ballast
- * height; Apply / Enter send {@link PacketRailItemSettings}.
+ * KaizPatchX {@code GuiRailItemSettings}: the ballast block (a copy of a clicked inventory block; the current one is
+ * shown left of the arrow and as a ghost in the slot), "No Ballast", the ballast height; Apply / Enter send
+ * {@link PacketRailItemSettings}.
  */
 @Environment(EnvType.CLIENT)
 public class GuiRailItemSettings extends GuiContainerCustom {

@@ -128,8 +128,8 @@ public class ProtectionManager {
     }
 
     /**
-     * port (security, user decision 2026-11-12): whether the block (or its block entity) at x, y, z is locked against
-     * editing (the state a right click is refused with), without a chat message; for packets that edit it remotely.
+     * whether the block (or its block entity) at x, y, z is locked against editing (the state a right click is refused
+     * with), without a chat message; for packets that edit it remotely.
      */
     public boolean isUneditable(Level world, int x, int y, int z) {
         String name = this.getObjectName(this.getTarget(world, x, y, z));

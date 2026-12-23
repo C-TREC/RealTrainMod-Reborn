@@ -34,8 +34,8 @@ import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
 /**
- * KaizPatchX behavior (user decision 2026-11-11): K {@code jp.kaiz.kaizpatch.gui.GuiScrollingListBox} (Kotlin) in Java.
- * Differences from the AppleExtended GuiAppleListSelector it replaced in the control panel (removed 2026-11-28; all K):
+ * KaizPatchX {@code jp.kaiz.kaizpatch.gui.GuiScrollingListBox} (Kotlin) in Java.
+ * Unlike AppleExtended's GuiAppleListSelector, as in KaizPatchX:
  * selecting an entry does not close the list (only a click outside does), a click inside the list area is not passed
  * to the screen, and a resize returns to the parent only when both width and height changed.
  */
@@ -65,7 +65,7 @@ public class GuiScrollingListBox extends GuiScreen {
 
     @Override
     public void initGui() {
-        // K creates the list in the constructor from parentScreen.mc; the compat screens get mc on init
+        // KaizPatchX creates the list in the constructor from parentScreen.mc; the compat screens get mc on init
         if (this.guiScroll == null) {
             this.guiScroll = new GuiScrollingList(this.mc, this.screenWidth, this.screenHeight, this.yPosition,
                     this.yPosition + this.screenHeight, this.xPosition, 10, this.width, this.height) {
@@ -101,8 +101,8 @@ public class GuiScrollingListBox extends GuiScreen {
     }
 
     /**
-     * K setWorldAndResolution: 1.7.10 called it on open (mc still null there) and on every window resize; the 1.20
-     * resize path is {@link Screen#resize}. A resize that changes both width and height returns to the parent.
+     * KaizPatchX setWorldAndResolution: 1.7.10 called it on open (mc still null there) and on every window resize; the
+     * 1.20 resize path is {@link Screen#resize}. A resize that changes both width and height returns to the parent.
      */
     @Override
     public void resize(Minecraft mc, int scaledWidth, int scaledHeight) {

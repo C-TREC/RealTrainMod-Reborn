@@ -52,7 +52,7 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * port: the 1.12 MCTEWorld was a {@code World}, so vanilla blocks inside a miniature ran their 1.12 logic
+ * the 1.12 MCTEWorld was a {@code World}, so vanilla blocks inside a miniature ran their 1.12 logic
  * (neighborChanged / updateTick / eventReceived / ITickable#update) against it. 1.20 block logic takes a Level and
  * scheduled ticks a ServerLevel, so this is a ServerLevel view of an {@link MCTEWorld}: created without a constructor
  * (Unsafe#allocateInstance; a ServerLevel needs a server, storage and chunk map), every call the block logic of

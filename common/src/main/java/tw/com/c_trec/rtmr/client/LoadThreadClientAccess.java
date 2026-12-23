@@ -7,7 +7,7 @@ import net.minecraft.CrashReport;
 import net.minecraft.client.Minecraft;
 
 /**
- * port: client-only calls of the model pack load/construct threads, kept out of the common classes so that a
+ * client-only calls of the model pack load/construct threads, kept out of the common classes so that a
  * dedicated server never links client classes.
  */
 @Environment(EnvType.CLIENT)
@@ -31,7 +31,7 @@ public final class LoadThreadClientAccess {
 		return window == null ? null : new int[]{window.getX(), window.getY()};
 	}
 
-	/** port (async pack textures, rtm.cfg Model / preloadTextures): decode + upload the model textures, progress on bar 1 */
+	/** async pack textures (rtm.cfg Model / preloadTextures): decode + upload the model textures, progress on bar 1 */
 	public static void preloadTextures(jp.ngt.rtm.modelpack.init.ModelPackLoadThread thread) {
 		int[] lastMax = {-1};
 		tw.com.c_trec.rtmr.compat.pack.PackTextures.preload(true, (done, total, label) -> {

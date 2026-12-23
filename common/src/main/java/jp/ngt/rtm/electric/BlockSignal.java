@@ -68,9 +68,9 @@ public class BlockSignal extends BlockContainerCustomWithMeta implements IBlockC
                 return true;
             }
         }
-        // KaizPatchX behavior (user decision 2026-11-11): K BlockSignal#onBlockActivated - a plain right click opens the
-        // DataForm GUI (client) when the signal has a valid customForm and is handled on both sides (K returns true on the
-        // server). Without a valid form the 1.12 behaviour is kept (false).
+        // KaizPatchX BlockSignal#onBlockActivated - a plain right click opens the DataForm GUI (client) when the signal
+        // has a valid customForm and is handled on both sides (KaizPatchX returns true on the server). Without a valid
+        // form the 1.12 behaviour is kept (false).
         if (!holder.getPlayer().isShiftKeyDown() && holder.getPlayer().getMainHandItem().getItem() != RTMItem.crowbar
                 && holder.getWorld().getBlockEntity(holder.getBlockPos()) instanceof jp.ngt.rtm.modelpack.DataFormProvider provider
                 && provider.getDataFormConfig() != null && provider.getDataFormConfig().isValid()) {

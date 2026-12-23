@@ -29,7 +29,7 @@ import net.minecraft.world.level.block.state.BlockState;
 @SuppressWarnings("rawtypes")
 public class TileEntityFluorescent extends TileEntityOrnament implements ITickableTileEntity, tw.com.c_trec.rtmr.ngtlib.block.LegacyLight.ILightValueTile {
     private int count = 0;
-    /** port: the light value of the last relight (1.12 queried the random value on every relight) */
+    /** the light value of the last relight (1.12 queried the random value on every relight) */
     private int flickerLight = -1;
     public byte dirF;
 

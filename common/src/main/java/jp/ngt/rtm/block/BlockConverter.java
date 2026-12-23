@@ -43,12 +43,12 @@ public class BlockConverter extends BlockContainerCustom {
             {-1, 7, -1}, {-1, 7, 0}, {-1, 7, 1}, {0, 7, -1}, {0, 7, 1}, {1, 7, -1}, {1, 7, 0}, {1, 7, 1}};
     private static int[][] pos_brick = {{-1, 0, -1}, {-1, 0, 0}, {-1, 0, 1}, {0, 0, -1}, {0, 0, 1}, {1, 0, -1}, {1, 0, 0}, {1, 0, 1}};
 
-    /** port: the steel material cells (direction 0, relative to the cobblestone), for the guide book preview */
+    /** the steel material cells (direction 0, relative to the cobblestone), for the guide book preview */
     public static int[][] steelMaterialPositions() {
         return java.util.Arrays.stream(pos_iron).map(int[]::clone).toArray(int[][]::new);
     }
 
-    /** port: the fire brick ring (x, z) of the layers y + 2 .. y + 6 (y + 2 also has its center), for the guide book preview */
+    /** the fire brick ring (x, z) of the layers y + 2 .. y + 6 (y + 2 also has its center), for the guide book preview */
     public static int[][] fireBrickRing() {
         return java.util.Arrays.stream(pos_brick).map(int[]::clone).toArray(int[][]::new);
     }

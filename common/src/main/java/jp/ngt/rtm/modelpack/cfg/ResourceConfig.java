@@ -65,7 +65,7 @@ public abstract class ResourceConfig {
         public String type;
         public String key;
         public String value;
-        // KaizPatchX behavior (user decision 2026-11-11): K DMInitValue list fields (type "List")
+        // KaizPatchX DMInitValue list fields (type "List")
         /**
          * List要素の型
          */

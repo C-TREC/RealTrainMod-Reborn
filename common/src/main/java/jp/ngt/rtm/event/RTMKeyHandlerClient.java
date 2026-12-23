@@ -40,20 +40,20 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * 1.12 RTMKeyHandlerClient with Fabric key bindings (same names, category and default keys as 1.12).
- * port: 1.12 handled {@code keyDown} on Forge InputEvent (every key / mouse input) and {@code onTickStart} on the client
+ * 1.12 handled {@code keyDown} on Forge InputEvent (every key / mouse input) and {@code onTickStart} on the client
  * tick start (RTMTickHandlerClient); both run at the client tick start here, keyDown consuming the clicks of its keys.
  */
 @Environment(EnvType.CLIENT)
 public final class RTMKeyHandlerClient {
     private int notchTimer = 0;
-    /** port: 1.12 handled the inventory key on its key input event (once per press); keyDown runs every tick here */
+    /** 1.12 handled the inventory key on its key input event (once per press); keyDown runs every tick here */
     private boolean inventoryWasDown;
 
     private int countPressingBackTicks = 0;
     private int countPressingForwardTicks = 0;
     private static final int WS_REPEAT_START_TICKS = 10;
 
-    private static final String CATG_RTM = "key.rtm.category";
+    public static final String CATG_RTM = "key.rtm.category";
     public static final RTMKeyHandlerClient INSTANCE = new RTMKeyHandlerClient();
     public static final KeyMapping KEY_HORN = new KeyMapping("key.rtm.horn", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_P, CATG_RTM);
     public static final KeyMapping KEY_CHIME = new KeyMapping("key.rtm.chime", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_I, CATG_RTM);
@@ -63,8 +63,8 @@ public final class RTMKeyHandlerClient {
     public static final KeyMapping KEY_CHIME_PREV = new KeyMapping("key.rtm.chime_prev", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT, CATG_RTM);
     public static final KeyMapping KEY_ROLE_UP = new KeyMapping("key.rtm.role_up", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UP, CATG_RTM);
     public static final KeyMapping KEY_ROLE_DOWN = new KeyMapping("key.rtm.role_down", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_DOWN, CATG_RTM);
-    // KaizPatchX behavior (user decision 2026-11-11): K's pantograph and destination prev/next keys, same names and
-    // defaults as K (RTMKeyHandlerClient.java:41-44: Keyboard.KEY_NONE = unbound)
+    // KaizPatchX's pantograph and destination prev/next keys, same names and defaults as KaizPatchX
+    // (RTMKeyHandlerClient.java:41-44: Keyboard.KEY_NONE = unbound)
     public static final KeyMapping KEY_PANTOGRAPH = new KeyMapping("key.rtm.pantograph", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, CATG_RTM);
     public static final KeyMapping KEY_DEST_PREV = new KeyMapping("key.rtm.destination_prev", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, CATG_RTM);
     public static final KeyMapping KEY_DEST_NEXT = new KeyMapping("key.rtm.destination_next", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, CATG_RTM);
@@ -103,7 +103,7 @@ public final class RTMKeyHandlerClient {
         boolean keyBindBackPressed = mc.options.keyDown.consumeClick();
         boolean keyBindForwardPressed = mc.options.keyUp.consumeClick();
 
-        // KaizPatchX behavior (user decision 2026-11-11): K's onTickStart is one if / else-if chain (jump, sneak, then the
+        // KaizPatchX's onTickStart is one if / else-if chain (jump, sneak, then the
         // train notch keys), so holding jump (the jump + A/D door keys in keyDown) leaves the notch alone
         boolean jumpDown = mc.options.keyJump.isDown();
         if (jumpDown) {
@@ -207,7 +207,7 @@ public final class RTMKeyHandlerClient {
         } else if (KEY_CHIME.consumeClick()) {
             this.playSound(player, RTMCore.KEY_Chime);
         } else if (mc.options.keyInventory.isDown()) {
-            // KaizPatchX behavior (user decision 2026-11-11): the control panel key only works in a train (K: riding
+            // KaizPatchX behavior: the control panel key only works in a train (KaizPatchX: riding
             // instanceof EntityTrainBase; AppleExtended: any EntityVehicleBase)
             if (player.isPassenger() && riding instanceof EntityTrainBase) {
                 mc.options.keyInventory.consumeClick();
@@ -222,7 +222,7 @@ public final class RTMKeyHandlerClient {
         if (player.isPassenger() && (riding instanceof EntityTrainBase)) {
             EntityTrainBase train = (EntityTrainBase) riding;
             if (KEY_EB.consumeClick()) {
-                // port (user decision 2026-12-10): the car's own EB notch (1.12: -8, B8 on a car with 8 service brakes)
+                // the car's own EB notch (1.12: -8, B8 on a car with 8 service brakes)
                 train.syncVehicleState(TrainStateType.Notch, (byte) train.getResourceState().getResourceSet().getConfig().getEmergencyNotch());
                 this.playSound(player, RTMCore.KEY_Horn);
                 NGTLog.showChatMessage(Component.literal("Push EB"));
@@ -253,7 +253,7 @@ public final class RTMKeyHandlerClient {
                 if (next >= type.getMin(train)) {
                     this.playReversalSound(player, train);
                     train.syncVehicleState(type, (byte) next);
-                    train.syncVehicleState(TrainStateType.Notch, (byte) train.getResourceState().getResourceSet().getConfig().getEmergencyNotch()); // port: the car's EB (1.12: -8)
+                    train.syncVehicleState(TrainStateType.Notch, (byte) train.getResourceState().getResourceSet().getConfig().getEmergencyNotch()); // the car's EB (1.12: -8)
                     NGTLog.showChatMessage(Component.literal("Reverser: " + TrainState.getState(type, (byte) next).stateName));
                 }
             } else if (KEY_ROLE_DOWN.consumeClick()) {
@@ -263,18 +263,18 @@ public final class RTMKeyHandlerClient {
                 if (next <= type.getMax(train)) {
                     this.playReversalSound(player, train);
                     train.syncVehicleState(type, (byte) next);
-                    train.syncVehicleState(TrainStateType.Notch, (byte) train.getResourceState().getResourceSet().getConfig().getEmergencyNotch()); // port: the car's EB (1.12: -8)
+                    train.syncVehicleState(TrainStateType.Notch, (byte) train.getResourceState().getResourceSet().getConfig().getEmergencyNotch()); // the car's EB (1.12: -8)
                     NGTLog.showChatMessage(Component.literal("Reverser: " + TrainState.getState(type, (byte) next).stateName));
                 }
             } else if (KEY_PANTOGRAPH.consumeClick()) {
-                // KaizPatchX behavior (user decision 2026-11-11): K RTMKeyHandlerClient.java:216-221
+                // KaizPatchX RTMKeyHandlerClient.java:216-221
                 TrainStateType type = TrainStateType.State_Pantograph;
                 int state = train.getTrainStateData(type.id);
                 state ^= 0x1;
                 train.syncTrainStateData(type.id, (byte) state);
                 NGTLog.showChatMessage(Component.literal("Pantograph " + (state == 0 ? "Down" : "Up")));
             } else if (KEY_DEST_PREV.consumeClick()) {
-                // KaizPatchX behavior (user decision 2026-11-11): K RTMKeyHandlerClient.java:222-233
+                // KaizPatchX RTMKeyHandlerClient.java:222-233
                 TrainStateType type = TrainStateType.State_Destination;
                 ModelSetTrain modelset = train.getResourceState().getResourceSet();
                 String[] rollsignNames = modelset != null ? modelset.getConfig().rollsignNames : null;
@@ -288,7 +288,7 @@ public final class RTMKeyHandlerClient {
                 train.syncTrainStateData(type.id, (byte) state);
                 NGTLog.showChatMessage(Component.literal("Destination : " + rollsignNames[state]));
             } else if (KEY_DEST_NEXT.consumeClick()) {
-                // KaizPatchX behavior (user decision 2026-11-11): K RTMKeyHandlerClient.java:234-245
+                // KaizPatchX RTMKeyHandlerClient.java:234-245
                 TrainStateType type = TrainStateType.State_Destination;
                 ModelSetTrain modelset = train.getResourceState().getResourceSet();
                 String[] rollsignNames = modelset != null ? modelset.getConfig().rollsignNames : null;
@@ -301,33 +301,25 @@ public final class RTMKeyHandlerClient {
                 }
                 train.syncTrainStateData(type.id, (byte) state);
                 NGTLog.showChatMessage(Component.literal("Destination : " + rollsignNames[state]));
-            } else if (mc.options.keyJump.isDown()) {
-                // KaizPatchX behavior (user decision 2026-11-11): jump + D / A toggles the right / left doors as seen from
-                // the cab (K RTMKeyHandlerClient.java:246-278); opening is refused while the train moves
+            } else if (jp.ngt.rtm.RTMConfig.jumpDoorKeys && mc.options.keyJump.isDown()) {
+                // Train/jumpDoorKeys turns these keys off
+                // KaizPatchX behavior: jump + D / A toggles the right / left doors as seen from
+                // the cab (KaizPatchX RTMKeyHandlerClient.java:246-278); opening is refused while the train moves
+                // the value sent is the car's own state (DoorSides), KaizPatchX's turn into
+                // the direction 0 frame opened the other side of a car running direction 1 with the port's Formation
                 byte data = train.getTrainStateData(TrainStateType.State_Door.id);
-                boolean trainDir = train.getTrainDirection() == 0;
-                boolean cabDir = train.getCabDirection() == 0;
                 String side;
-                int right = data & 1;
-                int left = (data >> 1);
+                boolean rightKey;
                 if (mc.options.keyRight.consumeClick() && mc.options.keyRight.isDown()) {
-                    if (cabDir) {
-                        left ^= 1;
-                    } else {
-                        right ^= 1;
-                    }
+                    rightKey = true;
                     side = "Right";
                 } else if (mc.options.keyLeft.consumeClick() && mc.options.keyLeft.isDown()) {
-                    if (cabDir) {
-                        right ^= 1;
-                    } else {
-                        left ^= 1;
-                    }
+                    rightKey = false;
                     side = "Left";
                 } else {
                     return;
                 }
-                byte newData = (byte) (trainDir ? (left << 1 | right) : (right << 1 | left));
+                byte newData = (byte) tw.com.c_trec.rtmr.train.DoorSides.keyToggle(data, train.getCabDirection(), rightKey);
                 boolean open = newData > data;
                 if (open && train.getSpeed() != 0) {
                     return;
@@ -345,9 +337,9 @@ public final class RTMKeyHandlerClient {
     }
 
     /**
-     * KaizPatchX behavior (user decision 2026-11-11): the reverser plays sound_Reversal (K RTMKeyHandlerClient.java:177,
-     * 186). Additive: K falls back to "rtm:train.lever" when the key is absent, AppleExtended plays nothing, so only
-     * trains that set sound_Reversal make a sound (1.12 packs keep their silent reverser).
+     * KaizPatchX behavior: the reverser plays sound_Reversal (KaizPatchX RTMKeyHandlerClient.java:177, 186). Additive:
+     * KaizPatchX falls back to "rtm:train.lever" when the key is absent, AppleExtended plays nothing, so only trains
+     * that set sound_Reversal make a sound (1.12 packs keep their silent reverser).
      */
     private void playReversalSound(Player player, EntityTrainBase train) {
         ModelSetTrain modelset = train.getResourceState().getResourceSet();

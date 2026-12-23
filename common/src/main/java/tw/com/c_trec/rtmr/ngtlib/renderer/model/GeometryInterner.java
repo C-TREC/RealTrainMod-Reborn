@@ -13,15 +13,15 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * port (memory, user decision 2026-11-22 "D"): identical geometry of pack models is stored once. The arrays of
+ * identical geometry of pack models is stored once. The arrays of
  * {@link PackedGeometry} (the vertex / texture coordinate values of a model and the per-group face arrays) are
  * immutable once built, so two models whose arrays have equal contents - the same model file shipped by several packs
  * under different names or paths, the variants of a car that copy one bogie file - can use the same array objects.
  * Only the arrays are shared: every model keeps its own PolygonModel, GroupObjects, FaceLists and its own inflated
- * Face / Vertex objects (PackedGeometry's vObj / tObj), so scripts that change a model still change only that model,
- * as before. Equality is checked element by element (Arrays.equals), never by hash alone.
+ * Face / Vertex objects (PackedGeometry's vObj / tObj), so scripts that change a model still change only that model.
+ * Equality is checked element by element (Arrays.equals), never by hash alone.
  * <p>
- * Entries are weak: arrays no model uses any more (sets replaced by a pack reload) are collected as before.
+ * Entries are weak: arrays no model uses any more (sets replaced by a pack reload) are collected.
  * -Drtm.mem.dedupe=false turns it off (every model keeps its own arrays, the previous behaviour).
  */
 @Environment(EnvType.CLIENT)

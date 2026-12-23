@@ -33,7 +33,7 @@ import net.minecraft.world.level.Level;
  * 1.12 ClientProxy#spawnModParticle created it and called {@code setParticleTexture(getIcon("rtm:blocks/meltedMetal"))}
  * before adding it. 1.12 {@code Particle#setParticleTexture} throws {@code RuntimeException("Invalid call to
  * Particle.setTex, use coordinate methods")} for any layer other than 1, so the particle was never added and the
- * exception escaped the converter's tile entity tick (client crash). port (1.12 crash -&gt; log): {@link #spawn} does
+ * exception escaped the converter's tile entity tick (client crash). Here {@link #spawn} does
  * the same calls, logs that exception once and drops the particle. (1.7.10 / KaizPatchX accepted the icon on layer 2.)
  */
 @Environment(EnvType.CLIENT)

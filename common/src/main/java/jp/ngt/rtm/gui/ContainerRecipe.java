@@ -33,7 +33,7 @@ import java.util.List;
 
 /**
  * Client-only container of the workbench item list (page 1) and recipe (page 2).
- * port: the item on the cursor belongs to the workbench menu (1.12: one per player, InventoryPlayer#getItemStack).
+ * the item on the cursor belongs to the workbench menu (1.12: one per player, InventoryPlayer#getItemStack).
  */
 @Environment(EnvType.CLIENT)
 public class ContainerRecipe extends LegacyContainer {

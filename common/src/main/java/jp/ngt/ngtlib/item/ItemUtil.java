@@ -38,7 +38,7 @@ public final class ItemUtil {
     // items get a durability bar). Stacks with meta 0 carry no tag, like a fresh 1.12 stack.
 
     /**
-     * 1.12 {@code new ItemStack(item, count, meta)}. port (item flattening, docs/ItemFlattening.md): for an item of a
+     * 1.12 {@code new ItemStack(item, count, meta)}. With item flattening (docs/ItemFlattening.md): for an item of a
      * flattened family (the RTMItem / RTMBlock field or any kind of it) the item of that meta, without Damage.
      */
     public static ItemStack create(ItemLike item, int count, int meta) {
@@ -54,7 +54,7 @@ public final class ItemUtil {
     }
 
     /**
-     * 1.12 {@code ItemStack#getItemDamage} / {@code getMetadata}. port (item flattening): a flattened kind reports its
+     * 1.12 {@code ItemStack#getItemDamage} / {@code getMetadata}. a flattened kind reports its
      * 1.12 meta (the 1.12 code that switches on the meta works unchanged)
      */
     public static int getMetadata(ItemStack stack) {
@@ -67,7 +67,7 @@ public final class ItemUtil {
 
     /** 1.12 {@code ItemStack#setItemDamage} */
     public static void setMetadata(ItemStack stack, int meta) {
-        // port (item flattening): the meta of a kind is its item; it is never written into the tag
+        // the meta of a kind is its item; it is never written into the tag
         tw.com.c_trec.rtmr.item.flattening.ItemFlattening.Kind kind = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.kind(stack.getItem());
         if (kind != null) {
             if (kind.meta() != meta) {
@@ -141,7 +141,7 @@ public final class ItemUtil {
         if (damage != 0 && tw.com.c_trec.rtmr.item.flattening.ItemFlattening.kind(item) == null) {
             itemstack.setDamageValue(damage);
         }
-        // port (item flattening): RTM's own stack format does not go through ItemStack.of; old id + Damage -> new item
+        // RTM's own stack format does not go through ItemStack.of; old id + Damage -> new item
         return item == Items.AIR ? ItemStack.EMPTY : tw.com.c_trec.rtmr.item.flattening.ItemFlattening.convertStack(itemstack);
     }
 

@@ -87,7 +87,7 @@ public final class RailMapTurntable extends RailMapBasic {
         }
     }
 
-    /** K and AE build the same turntable list */
+    /** KaizPatchX and AppleExtended build the same turntable list */
     @Override
     protected void createLegacyRailList(ResourceStateRail prop) {
         this.createRailList(prop);

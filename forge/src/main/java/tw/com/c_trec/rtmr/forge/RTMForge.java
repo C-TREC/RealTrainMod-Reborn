@@ -34,7 +34,6 @@ public final class RTMForge {
     }
 
     private static void init() {
-        tw.com.c_trec.rtmr.devtest.DevHooks.site("init.begin"); // dev-only (DevExitGuard)
         ForgePlatformEvents.register();
         // RTM creates and registers its blocks / items / entity types / ... during its init and uses them right away
         // (recipes, Block#asItem, pack script fields), as in 1.12 (GameRegistry in preInit) and on Fabric: the registries
@@ -52,8 +51,6 @@ public final class RTMForge {
             closeRegistries.run();
         }
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> RTMForgeClient::init);
-        // dev-only: runServer -PrtmAll -> the first step of the self-test chain (the later ones: DevExitGuard)
-        tw.com.c_trec.rtmr.devtest.DevHooks.site("init.end");
     }
 
     /** unfreezes the vanilla registries (Forge registry + vanilla wrapper); the result freezes them again */

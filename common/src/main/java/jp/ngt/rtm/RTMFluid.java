@@ -31,7 +31,7 @@ import net.minecraft.world.level.material.FluidState;
 /**
  * 1.12 RTMFluid (Forge FluidRegistry + BlockFluidClassic blocks).
  * <p>
- * port: the 1.12 {@code Fluid} objects become {@link LegacyLiquidFluid} (registered as 1.20 fluids with the same names,
+ * the 1.12 {@code Fluid} objects become {@link LegacyLiquidFluid} (registered as 1.20 fluids with the same names,
  * {@code rtm:furnace_fire} ...); the blocks keep the 1.12 registry names and their ItemBlock (1.12 NGTRegHandler
  * registered one, no creative tab). Textures as in 1.12: still {@code rtm:blocks/<still>}, flowing
  * {@code rtm:blocks/<flow>} (see {@link #initClient}).

@@ -26,7 +26,7 @@ import java.util.zip.DeflaterOutputStream;
 import java.util.zip.InflaterInputStream;
 
 /**
- * port (memory, user decision 2026-11-22 "A"): the arrays of a packed model ({@link PackedGeometry}) are released from
+ * the arrays of a packed model ({@link PackedGeometry}) are released from
  * the heap once the model's geometry is on the GPU, and read back when something needs them again.
  * <p>
  * A model becomes a candidate when {@code Parts} compiled one of its display lists ({@link #noteUploaded}); from then on
@@ -108,7 +108,7 @@ public final class GeometryRelease {
                 sweep();
             } catch (InterruptedException e) {
                 return;
-            } catch (Throwable t) {
+            } catch (IOException | RuntimeException t) {
                 LOGGER.error("[RTM memory] geometry release stopped; models stay in memory", t);
                 disabled = true;
             }
@@ -157,6 +157,7 @@ public final class GeometryRelease {
                     try {
                         raf.close();
                     } catch (IOException ignored) {
+                        // the JVM is exiting: the file is deleted next whether or not the close worked
                     }
                 }
                 //noinspection ResultOfMethodCallIgnored
@@ -189,7 +190,7 @@ public final class GeometryRelease {
             }
             SPILLED_BYTES.addAndGet(bytes.length);
             return s;
-        } catch (Throwable t) {
+        } catch (IOException | RuntimeException t) {
             LOGGER.error("[RTM memory] cannot write the geometry spill file; models stay in memory", t);
             disabled = true;
             return null;

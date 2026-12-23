@@ -75,8 +75,52 @@ public final class BBModel extends PolygonModel {
     private double resolutionW = 16.0, resolutionH = 16.0;
     private double[] texUvW, texUvH;
     private int defaultTexture;
-    private Affine conversion;
+    /** Blockbench pixels to model coordinates (blocks, RTM orientation) */
+    Affine conversion;
     private final Map<String, GroupObject> groupsByName = new LinkedHashMap<>();
+
+    // animation (bone-rig formats): the groups as bones, the locators, the animations of the file
+    /** the bones in outliner order (a parent before its children) */
+    final java.util.List<Bone> bones = new java.util.ArrayList<>();
+    private final Map<String, Integer> boneByName = new HashMap<>(), boneByLowerName = new HashMap<>();
+    final java.util.List<Locator> locators = new java.util.ArrayList<>();
+    private java.util.List<BBAnimation> animations = java.util.List.of();
+    /** Blockbench "variable placeholders" (animation_variable_placeholders): preview values of variables / queries */
+    private String placeholders = "";
+    /** the bone the walk is in (-1: none) */
+    private int curBone = -1;
+
+    /** a Blockbench group of a bone-rig format: its rest transform in Blockbench pixels */
+    static final class Bone {
+        final String name, uuid;
+        final int parent;
+        /** origin (pivot) and rotation (degrees) as in the file */
+        final double[] origin, rotation;
+        /** the group's frame at rest: parent frame * translate(origin - parent origin) * rotate(rotation) */
+        final Affine rest;
+
+        Bone(String name, String uuid, int parent, double[] origin, double[] rotation, Affine rest) {
+            this.name = name;
+            this.uuid = uuid;
+            this.parent = parent;
+            this.origin = origin;
+            this.rotation = rotation;
+            this.rest = rest;
+        }
+    }
+
+    /** a locator (effects are placed there): its bone and its position in Blockbench pixels */
+    static final class Locator {
+        final String name;
+        final int bone;
+        final double[] position;
+
+        Locator(String name, int bone, double[] position) {
+            this.name = name;
+            this.bone = bone;
+            this.position = position;
+        }
+    }
 
     public BBModel(InputStream[] is, String name, VecAccuracy accuracy, float[] rotation) throws ModelFormatException {
         super(name, GL11.GL_TRIANGLES, accuracy);
@@ -114,6 +158,32 @@ public final class BBModel extends PolygonModel {
     public float[] getPivot(String group) {
         float[] p = this.pivots.get(group);
         return p == null ? null : p.clone();
+    }
+
+    /** the animations in the file (Blockbench "animations"), in file order */
+    public java.util.List<BBAnimation> getAnimations() {
+        return this.animations;
+    }
+
+    /** the file's variable placeholders text (Blockbench preview values), "" if none */
+    public String getPlaceholders() {
+        return this.placeholders;
+    }
+
+    /** whether the model has bones animations can move (groups of a bone-rig format) */
+    public boolean hasBones() {
+        return !this.bones.isEmpty();
+    }
+
+    /** the first bone of the group name (exact, then ignoring case), -1 if none */
+    public int boneIndex(String name) {
+        Integer i = this.boneByName.get(name);
+        if (i == null && name != null) i = this.boneByLowerName.get(name.toLowerCase(java.util.Locale.ROOT));
+        return i == null ? -1 : i;
+    }
+
+    public String formatName() {
+        return this.format;
     }
 
     public Set<String> getPivotNames() {
@@ -156,6 +226,8 @@ public final class BBModel extends PolygonModel {
             this.conversion.translate(-8.0, 0.0, -8.0);
         }
 
+        this.animations = BBAnimation.fromBBModel(arr(root, "animations"), this.fileName);
+        this.placeholders = str(root, "animation_variable_placeholders", "");
         this.readTextures(root.has("textures") && root.get("textures").isJsonArray() ? root.getAsJsonArray("textures") : new JsonArray());
 
         // elements by uuid; the old key "cubes" (Blockbench B6 upgrade)
@@ -194,6 +266,7 @@ public final class BBModel extends PolygonModel {
         // elements the outliner does not list are at the root (Blockbench Outliner.loadJSON)
         for (Map.Entry<String, JsonObject> e : elementsByUuid.entrySet()) {
             if (!placed.contains(e.getKey())) {
+                this.curBone = -1;
                 this.addElement(e.getValue(), null, new Affine(), new double[3]);
             }
         }
@@ -227,6 +300,15 @@ public final class BBModel extends PolygonModel {
                 m.rotate(rot[0], rot[1], rot[2]);
                 o = origin;
             }
+            int bone = -1;
+            if (this.boneRig && export) {
+                bone = this.bones.size();
+                this.bones.add(new Bone(name == null ? "" : name, str(data, "uuid", str(g, "uuid", "")), this.curBone, origin, rot, m.copy()));
+                if (name != null) {
+                    this.boneByName.putIfAbsent(name, bone);
+                    this.boneByLowerName.putIfAbsent(name.toLowerCase(java.util.Locale.ROOT), bone);
+                }
+            }
             if (name != null && !this.pivots.containsKey(name)) {
                 double[] p = this.boneRig ? m.apply(0.0, 0.0, 0.0) : origin;
                 double[] c = this.conversion.apply(p[0], p[1], p[2]);
@@ -240,7 +322,10 @@ public final class BBModel extends PolygonModel {
                 markPlaced(children, placed, groups);
                 continue;
             }
+            int savedBone = this.curBone;
+            if (bone >= 0) this.curBone = bone;
             this.walk(children, name, m, o, elements, groups, placed, flipGroupZ);
+            this.curBone = savedBone;
         }
     }
 
@@ -264,6 +349,10 @@ public final class BBModel extends PolygonModel {
             this.addCube(el, this.group(name, el), this.boneRig ? parent : new Affine(), this.boneRig ? parentOrigin : new double[3]);
         } else if ("mesh".equals(type)) {
             this.addMesh(el, this.group(name, el), this.boneRig ? parent : new Affine(), this.boneRig ? parentOrigin : new double[3]);
+        }
+        if ("locator".equals(type)) {
+            // (no geometry: kept where animation effects are placed)
+            this.locators.add(new Locator(str(el, "name", "locator"), this.curBone, vec(el, "position", 0.0)));
         }
         // locator, null_object, texture_mesh, billboard, armature...: no geometry RTM draws
     }
@@ -643,7 +732,7 @@ public final class BBModel extends PolygonModel {
     }
 
     /** a 3x4 affine transform; each call multiplies on the right (applied to points before the earlier ones) */
-    private static final class Affine {
+    static final class Affine {
         private final double[] m = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
 
         Affine copy() {
@@ -693,6 +782,72 @@ public final class BBModel extends PolygonModel {
                 this.m[row * 4 + 1] = a0 * r[1] + a1 * r[4] + a2 * r[7];
                 this.m[row * 4 + 2] = a0 * r[2] + a1 * r[5] + a2 * r[8];
             }
+        }
+
+        double[] raw() {
+            return this.m;
+        }
+
+        /** this * b (b applied first) */
+        Affine mul(Affine b) {
+            Affine r = new Affine();
+            for (int row = 0; row < 3; ++row) {
+                for (int col = 0; col < 4; ++col) {
+                    double v = this.m[row * 4] * b.m[col] + this.m[row * 4 + 1] * b.m[4 + col] + this.m[row * 4 + 2] * b.m[8 + col];
+                    if (col == 3) v += this.m[row * 4 + 3];
+                    r.m[row * 4 + col] = v;
+                }
+            }
+            return r;
+        }
+
+        /** multiplies by a 3x3 rotation (row major) on the right */
+        void mulMatrix3(double[] r) {
+            for (int row = 0; row < 3; ++row) {
+                double a0 = this.m[row * 4], a1 = this.m[row * 4 + 1], a2 = this.m[row * 4 + 2];
+                this.m[row * 4] = a0 * r[0] + a1 * r[3] + a2 * r[6];
+                this.m[row * 4 + 1] = a0 * r[1] + a1 * r[4] + a2 * r[7];
+                this.m[row * 4 + 2] = a0 * r[2] + a1 * r[5] + a2 * r[8];
+            }
+        }
+
+        /** the inverse (identity when singular) */
+        Affine inverse() {
+            double a = this.m[0], b = this.m[1], c = this.m[2], d = this.m[4], e = this.m[5], f = this.m[6], g = this.m[8], h = this.m[9], i = this.m[10];
+            double A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g;
+            double det = a * A + b * B + c * C;
+            Affine r = new Affine();
+            if (Math.abs(det) < 1e-300) return r;
+            double inv = 1.0 / det;
+            double[] n = {A * inv, -(b * i - c * h) * inv, (b * f - c * e) * inv,
+                    B * inv, (a * i - c * g) * inv, -(a * f - c * d) * inv,
+                    C * inv, -(a * h - b * g) * inv, (a * e - b * d) * inv};
+            for (int row = 0; row < 3; ++row) {
+                r.m[row * 4] = n[row * 3];
+                r.m[row * 4 + 1] = n[row * 3 + 1];
+                r.m[row * 4 + 2] = n[row * 3 + 2];
+                r.m[row * 4 + 3] = -(n[row * 3] * this.m[3] + n[row * 3 + 1] * this.m[7] + n[row * 3 + 2] * this.m[11]);
+            }
+            return r;
+        }
+
+        /** the rotation part with the scale taken out of each column (row major 3x3) */
+        double[] rotationPart() {
+            double[] r = new double[9];
+            for (int col = 0; col < 3; ++col) {
+                double len = Math.sqrt(this.m[col] * this.m[col] + this.m[4 + col] * this.m[4 + col] + this.m[8 + col] * this.m[8 + col]);
+                if (len == 0) len = 1;
+                for (int row = 0; row < 3; ++row) r[row * 3 + col] = this.m[row * 4 + col] / len;
+            }
+            return r;
+        }
+
+        /** the transform as a column-major 4x4 (OpenGL / JOML order) */
+        void toColumnMajor(float[] out) {
+            out[0] = (float) this.m[0]; out[1] = (float) this.m[4]; out[2] = (float) this.m[8]; out[3] = 0;
+            out[4] = (float) this.m[1]; out[5] = (float) this.m[5]; out[6] = (float) this.m[9]; out[7] = 0;
+            out[8] = (float) this.m[2]; out[9] = (float) this.m[6]; out[10] = (float) this.m[10]; out[11] = 0;
+            out[12] = (float) this.m[3]; out[13] = (float) this.m[7]; out[14] = (float) this.m[11]; out[15] = 1;
         }
 
         double[] apply(double x, double y, double z) {

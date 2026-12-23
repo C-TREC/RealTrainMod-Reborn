@@ -40,8 +40,12 @@ public abstract class TileEntityConnectorBase extends TileEntityElectricalWiring
     private Vec3 wirePos = Vec3.ZERO;
     /**
      * モデルの更新確認用
+     * the config the wire end was worked out from (1.12 kept the model name). A set changes under the same name:
+     * before the server's packs are loaded (server packs, or a model this client lacks) the name gives fixRTM's missing
+     * model set, which is not a dummy set and has the default wire position; after a pack reload the set is new. With the
+     * name the wire end kept the missing model's position until the insulator was changed by hand.
      */
-    private String modelName = "";
+    private Object wireConfig;
 
     public TileEntityConnectorBase(BlockEntityType<?> type, BlockPos pos, BlockState blockState) {
         super(type, pos, blockState);
@@ -51,7 +55,7 @@ public abstract class TileEntityConnectorBase extends TileEntityElectricalWiring
     public void readFromNBT(CompoundTag nbt) {
         super.readFromNBT(nbt);
         this.getResourceState().readFromNBT(nbt.getCompound("State"));
-        // KaizPatchX behavior (user decision 2026-11-11, consistent with placeable transform order): K recomputes the
+        // KaizPatchX behavior (consistent with placeable transform order): KaizPatchX recomputes the
         // wire end after every NBT read (readFromNBT -> setModelName drops the model set -> getModelSet ->
         // updateWirePos), so a synced yaw / pitch / roll reaches the client's wire end. Here TileEntityPlaceable reads the
         // offset (setOffset -> updateWirePos) before the rotation, so recompute once everything is read.
@@ -76,9 +80,9 @@ public abstract class TileEntityConnectorBase extends TileEntityElectricalWiring
 
     private final void checkWireUpdate() {
         ResourceSet set = this.getResourceState().getResourceSet();
-        if (!set.isDummy() && !set.getConfig().getName().equals(this.modelName)) {
+        if (!set.isDummy() && set.getConfig() != this.wireConfig) {
             this.updateWirePos();//Clientで更新するすべがここしかないため
-            this.modelName = set.getConfig().getName();
+            this.wireConfig = set.getConfig();
         }
     }
 
@@ -88,10 +92,10 @@ public abstract class TileEntityConnectorBase extends TileEntityElectricalWiring
     }
 
     //元はgetModelSet()内で更新
-    // KaizPatchX behavior (user decision 2026-11-11, consistent with placeable transform order):
-    //  K TileEntityConnectorBase#updateWirePos: the attachment side rotation, then rotateAroundX(pitch),
+    // KaizPatchX behavior (consistent with placeable transform order):
+    //  KaizPatchX TileEntityConnectorBase#updateWirePos: the attachment side rotation, then rotateAroundX(pitch),
     //  rotateAroundY(yaw), rotateAroundZ(roll), then the offset; no scale. (AppleExtended scaled wirePos and rotated
-    //  X -> Z -> Y.) Reproduced exactly, including K's differences from its own renderer (RenderElectricalWiring:
+    //  X -> Z -> Y.) Reproduced exactly, including KaizPatchX's differences from its own renderer (RenderElectricalWiring:
     //  S * Rz(roll) * Rx(pitch) * Ry(yaw) * side): NGT Vec3#rotateAroundX / Z turn the opposite way to glRotatef, and
     //  scale is not applied, so the wire end follows the model only for yaw + offset (pitch, roll, scale move it off).
     public void updateWirePos() {
@@ -120,10 +124,10 @@ public abstract class TileEntityConnectorBase extends TileEntityElectricalWiring
                 vec = vec.rotateAroundY(90.0F);
                 break;
         }
-        // KaizPatchX behavior (user decision 2026-11-11, consistent with placeable transform order)
-        vec = vec.rotateAroundX(this.getRotationX());//K getRotationPitch
-        vec = vec.rotateAroundY(this.getRotation());//K getRotationYaw
-        vec = vec.rotateAroundZ(this.getRotationZ());//K getRotationRoll
+        // KaizPatchX behavior (consistent with placeable transform order)
+        vec = vec.rotateAroundX(this.getRotationX());// KaizPatchX getRotationPitch
+        vec = vec.rotateAroundY(this.getRotation());// KaizPatchX getRotationYaw
+        vec = vec.rotateAroundZ(this.getRotationZ());// KaizPatchX getRotationRoll
         vec = vec.add(this.getOffsetX(), this.getOffsetY(), this.getOffsetZ());
 
         this.wirePos = vec;
@@ -147,11 +151,11 @@ public abstract class TileEntityConnectorBase extends TileEntityElectricalWiring
     }
 
     /**
-     * KaizPatchX behaviour (user rule 2026-11-15: wires are limited only by the render distance, never culled by the
-     * view angle): K commented the 1.12 box out (INFINITE, TileEntityConnector/TileEntityInsulator), so a connector is
-     * drawn whenever it is within getMaxRenderDistanceSquared (the renderer is a global renderer). AppleExtended 1.12
-     * used a box of +-32 / +-16 blocks around the connector: a wire span whose owner and box were off screen vanished
-     * while the wire was in view.
+     * KaizPatchX behaviour: wires are limited only by the render distance, never culled by the view angle. KaizPatchX
+     * commented the 1.12 box out (INFINITE, TileEntityConnector/TileEntityInsulator), so a connector is drawn whenever
+     * it is within getMaxRenderDistanceSquared (the renderer is a global renderer). AppleExtended 1.12 used a box of
+     * +-32 / +-16 blocks around the connector: a wire span whose owner and box were off screen vanished while the wire
+     * was in view.
      */
     @Override
     @Environment(EnvType.CLIENT)

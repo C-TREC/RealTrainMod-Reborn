@@ -35,7 +35,7 @@ import java.util.stream.Stream;
 
 @Environment(EnvType.CLIENT)
 public abstract class PolygonModel implements IModelNGT {
-    public String fileName; // port: public (was protected)
+    public String fileName; // public (protected in 1.12)
     protected int drawMode;
     public VecAccuracy accuracy;
     protected float[] sizeBox = new float[6];
@@ -75,7 +75,7 @@ public abstract class PolygonModel implements IModelNGT {
         BufferedReader bufferedreader = new BufferedReader(new InputStreamReader(inputStream, pair.component1()));
         Stream<String> stream = bufferedreader.lines();
         stream.forEachOrdered(line -> {
-            line = ParseText.collapseSpacesTrim(line); // port: = repS.matcher(line).replaceAll(" ").trim(), no regex
+            line = ParseText.collapseSpacesTrim(line); // = repS.matcher(line).replaceAll(" ").trim(), no regex
             this.parseLine(line, ++this.lineCount);
         });
         stream.close();
@@ -123,7 +123,7 @@ public abstract class PolygonModel implements IModelNGT {
             GL11.glShadeModel(GL11.GL_SMOOTH);
         }
 
-        // port (perf): outside a display list, the model is replayed from its own list (ModelListCache)
+        // outside a display list, the model is replayed from its own list (ModelListCache)
         if (!tw.com.c_trec.rtmr.ngtlib.renderer.compat.ModelListCache.render(this, smoothing)) {
             this.tessellateAndDraw(smoothing);
         }
@@ -133,7 +133,7 @@ public abstract class PolygonModel implements IModelNGT {
         }
     }
 
-    /** port: renderAll's tessellation and draw (1.12 body between the shade model calls) */
+    /** renderAll's tessellation and draw (1.12 body between the shade model calls) */
     public final void tessellateAndDraw(boolean smoothing) {
         NGTTessellator tessellator = NGTTessellator.instance;
         tessellator.startDrawing(this.drawMode);

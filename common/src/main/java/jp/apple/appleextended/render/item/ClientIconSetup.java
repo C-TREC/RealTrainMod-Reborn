@@ -28,7 +28,7 @@ import java.util.Set;
 
 /**
  * 1.12: every ItemWithModel (its constructor, client side) got the custom icon TileEntityItemStackRenderer.
- * port: Fabric registers built-in item renderers per item after registration, so {@link #applyAll()} (client init,
+ * Fabric registers built-in item renderers per item after registration, so {@link #applyAll()} (client init,
  * after every mod's main entrypoint registered its items) gives every registered ItemWithModel the renderer.
  */
 @Environment(EnvType.CLIENT)

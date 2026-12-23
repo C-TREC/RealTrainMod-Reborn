@@ -38,10 +38,10 @@ public class TextureSetSignboard extends TextureSetBase<SignboardConfig> {
 
         SignboardConfig cfg = this.getConfig();
         if (cfg.texture.contains("textures")) {
-            this.texture = PackPaths.toMinecraft(new ResourceLocationCustom(cfg.texture)); // port: was new ResourceLocation(String)
+            this.texture = PackPaths.toMinecraftTexture(new ResourceLocationCustom(cfg.texture)); // 1.12: new ResourceLocation(String)
         } else {
             //1.7.10.31互換性
-            this.texture = PackPaths.toMinecraft(new ResourceLocationCustom("textures/signboard/" + cfg.texture + ".png")); // port: was new ResourceLocation(String)
+            this.texture = PackPaths.toMinecraftTexture(new ResourceLocationCustom("textures/signboard/" + cfg.texture + ".png")); // 1.12: new ResourceLocation(String)
         }
     }
 

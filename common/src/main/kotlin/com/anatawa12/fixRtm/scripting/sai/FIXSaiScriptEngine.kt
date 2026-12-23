@@ -51,11 +51,11 @@ class FIXSaiScriptEngine : ScriptEngine, Invocable {
     }
 
     override fun put(key: String, value: Any?) {
-        // port: wrapped like every Java value a script gets (SaiCompat wrap factory)
+        // wrapped like every Java value a script gets (SaiCompat wrap factory)
         usingContext { cx -> scope.put(key, scope, cx.wrapFactory.wrap(cx, scope, value, null)) }
     }
 
-    // port: values as Nashorn's engine returns them (undefined -> null, JS strings -> String, wrapped Java objects
+    // values as Nashorn's engine returns them (undefined -> null, JS strings -> String, wrapped Java objects
     //  unwrapped; SaiCompat.toJavaResult); 1.12 returned sai's own values (ConsString, Undefined, NativeJavaObject)
     override fun get(key: String): Any? = usingContext {
         tw.com.c_trec.rtmr.compat.script.SaiCompat.toJavaResult(ScriptableObject.getProperty(scope, key).takeIf { it != Scriptable.NOT_FOUND })
@@ -79,10 +79,10 @@ class FIXSaiScriptEngine : ScriptEngine, Invocable {
 
     override fun invokeFunction(name: String?, vararg args: Any?): Any? {
         usingContext { ctx ->
-            // port: the function looked up through the scope chain (1.12: own properties only) like Nashorn's global
+            // the function looked up through the scope chain (1.12: own properties only) like Nashorn's global
             val func = (ScriptableObject.getProperty(scope, name) as? Function)
                 ?: throw NoSuchMethodException("No such function $name")
-            // port: the Java primitive wrapping is the context's (SaiCompat.WRAP_FACTORY, never wrapped); 1.12 switched
+            // the Java primitive wrapping is the context's (SaiCompat.WRAP_FACTORY, never wrapped); 1.12 switched
             //  the shared wrap factory here. `this` is the script's global like a Nashorn invokeFunction (1.12: null).
             val wrapped = arrayOfNulls<Any>(args.size)
             for (i in args.indices) wrapped[i] = ctx.wrapFactory.wrap(ctx, scope, args[i], null)

@@ -6,7 +6,7 @@ import dev.architectury.platform.Platform;
  * Script stand-in for Forge's {@code net.minecraftforge.fml.common.Loader} (1.12) and
  * {@code cpw.mods.fml.common.Loader} (1.7.10); registered as an alias of both names in LegacyMappings.
  * <p>
- * KaizPatchX behavior (user decision 2026-11-11): {@code isModLoaded("fix-rtm")} is true (this port contains
+ * KaizPatchX behavior: {@code isModLoaded("fix-rtm")} is true (RTMR contains
  * fixRTM, and 14 scripts take their fixRTM / KaizPatchX path only when it reports as loaded); other ids are
  * answered from the Fabric mod list.
  */

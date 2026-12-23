@@ -65,7 +65,7 @@ public class TileEntityLight extends TileEntityMachineBase implements jp.ngt.rtm
         return RTMResource.MACHINE_LIGHT;
     }
 
-    // KaizPatchX behavior (user decision 2026-11-11): K TileEntityLight implements DataFormProvider
+    // KaizPatchX TileEntityLight implements DataFormProvider
     @Override
     public jp.ngt.rtm.modelpack.cfg.DataFormConfig getDataFormConfig() {
         return this.getResourceState().getResourceSet().getConfig().customForm;

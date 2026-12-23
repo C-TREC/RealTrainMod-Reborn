@@ -16,10 +16,10 @@ import net.minecraft.world.level.block.entity.BlockEntity;
  * Client-only halves of classes that both sides load (NGTUtil, ItemCustom, TileEntityMiniature, EntityEditor,
  * MSIMS, AppleGuiHelper).
  * <p>
- * These calls used to be private nested classes of the common classes. A nested class is still listed by
+ * These calls are not private nested classes of the common classes because a nested class is still listed by
  * {@link Class#getClasses()}, and the script engine (dynalink) calls it when a pack script uses a class statically,
  * e.g. {@code NGTUtil.getField(...)}: on a dedicated server Forge / Fabric refuse to load the client-only nested
- * class, the static linker is not cached and every call of the script failed again. Kept in a top-level class, the
+ * class, the static linker is not cached and every call of the script fails again. Kept in a top-level class, the
  * common classes have no client-only member classes left.
  */
 @Environment(EnvType.CLIENT)

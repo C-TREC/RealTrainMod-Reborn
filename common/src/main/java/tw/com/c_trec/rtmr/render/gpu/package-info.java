@@ -1,5 +1,5 @@
 /**
- * port (user decision 2026-12-05): the GPU backend seam. Every call into the graphics API made by RTMR's own code
+ * the GPU backend seam. Every call into the graphics API made by RTMR's own code
  * (buffer / vertex array objects, draws, queries, textures, programs, state queries) goes through the classes of this
  * package; outside it no class refers to {@code org.lwjgl.opengl} or to the raw {@code _gl*} functions of Mojang's
  * {@code com.mojang.blaze3d.platform.GlStateManager} ({@code tools/check-gpu-seam.sh}). The two exceptions are the

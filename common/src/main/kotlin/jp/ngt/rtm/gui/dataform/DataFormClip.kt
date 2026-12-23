@@ -25,7 +25,7 @@ import org.lwjgl.opengl.GL11
 import java.util.function.IntConsumer
 import java.util.function.IntSupplier
 
-// KaizPatchX behavior (user decision 2026-11-11): K DataFormClip.kt (DataForm GUI), on the port's 1.12 GUI compat layer.
+// KaizPatchX DataFormClip.kt (DataForm GUI), on the port's 1.12 GUI compat layer.
 
 internal data class DataFormClip(
     val left: Int,
@@ -39,9 +39,9 @@ internal data class DataFormClip(
         x < right && x + width > left && y < bottom && y + height > top
 
     /**
-     * K: glPushAttrib(GL_SCISSOR_BIT), enable + glScissor, draw, glPopAttrib. The port's GL11 shim does not keep the
-     * scissor state in its attrib stack (and the compat GUI draws immediately), so the previous scissor enable / box is
-     * saved and restored on the real GL state here.
+     * KaizPatchX: glPushAttrib(GL_SCISSOR_BIT), enable + glScissor, draw, glPopAttrib. The port's GL11 shim does not
+     * keep the scissor state in its attrib stack (and the compat GUI draws immediately), so the previous scissor enable
+     * / box is saved and restored on the real GL state here.
      */
     inline fun withScissor(mc: Minecraft, draw: () -> Unit) {
         val scale = ScaledResolution(mc).scaleFactor

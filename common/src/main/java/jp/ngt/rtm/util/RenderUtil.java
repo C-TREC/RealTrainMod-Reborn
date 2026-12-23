@@ -29,8 +29,6 @@ import net.fabricmc.api.Environment;
 @Environment(EnvType.CLIENT)
 public final class RenderUtil {
     private static float[] COLOR_BUF = {0.0F, 0.0F, 0.0F};
-    /** dev test only (-PrtmGapstest): draw as before the port of the custom lights (no point lights) */
-    public static boolean testDisablePointLights;
 
     /**
      * id:0~3
@@ -38,7 +36,7 @@ public final class RenderUtil {
      */
     public static void enableCustomLighting(int id, float x, float y, float z, float r, float g, float b) {
         int light = getLight(id);
-        if (light < 0 || testDisablePointLights) {
+        if (light < 0) {
             return;
         }
 

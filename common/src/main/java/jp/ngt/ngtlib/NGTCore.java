@@ -55,7 +55,7 @@ public class NGTCore {
 
     private static boolean initialized;
 
-    /** port: the 1.12 preInit / init parts that are ported; called first from RTMCore#onInitialize */
+    /** the 1.12 preInit / init parts that are ported; called first from RTMCore#onInitialize */
     public static void preInit() {
         if (initialized) return;
         initialized = true;

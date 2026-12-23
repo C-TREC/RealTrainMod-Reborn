@@ -26,7 +26,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
 /**
- * 1.12 RTMGuiHandler. port: the client elements are created by {@link RTMGuiHandlerClient} (client-only class, so a
+ * 1.12 RTMGuiHandler. Here: the client elements are created by {@link RTMGuiHandlerClient} (client-only class, so a
  * dedicated server never loads GUI classes); ids and branches are the 1.12 ones.
  */
 public class RTMGuiHandler implements IGuiHandler {
@@ -44,7 +44,7 @@ public class RTMGuiHandler implements IGuiHandler {
             }
         } else if (ID == RTMCore.guiIdTrainControlPanel) {
             Entity entity0 = world.getEntity(x);
-            // KaizPatchX behavior (user decision 2026-11-11): the control panel is for trains only (K RTMGuiHandler:
+            // KaizPatchX behavior: the control panel is for trains only (KaizPatchX RTMGuiHandler:
             //  entity0 instanceof EntityTrainBase); AppleExtended accepted any EntityVehicleBase
             if (entity0 instanceof jp.ngt.rtm.entity.train.EntityTrainBase) {
                 EntityVehicleBase vehicle = (EntityVehicleBase) entity0;
@@ -61,7 +61,7 @@ public class RTMGuiHandler implements IGuiHandler {
                 return new jp.ngt.rtm.gui.vendor.ContainerTicketVendor(player.getInventory(), (jp.ngt.rtm.electric.TileEntityTicketVendor) tile);
             }
         } else if (ID == tw.com.c_trec.rtmr.KaizGuiIds.guiIdRailItemSettings) {
-            // KaizPatchX behavior (user decision 2026-11-11): K rail item settings container
+            // KaizPatchX rail item settings container
             return new ContainerRailItemSettings(player.getInventory());
         } else if (ID == RTMCore.guiIdNPC) {
             return new ContainerNPC(player, (jp.ngt.rtm.entity.npc.EntityNPC) world.getEntity(x));

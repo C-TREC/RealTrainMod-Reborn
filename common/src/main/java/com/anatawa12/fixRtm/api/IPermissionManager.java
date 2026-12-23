@@ -17,6 +17,6 @@ public abstract class IPermissionManager {
 
    public abstract void registerPermission(String permission);
 
-   // port: ICommandSender -> CommandSource
+   // ICommandSender in 1.12
    public abstract void hasPermission(CommandSource player, String permission);
 }

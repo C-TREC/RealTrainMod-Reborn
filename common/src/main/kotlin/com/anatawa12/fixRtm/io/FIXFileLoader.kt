@@ -25,7 +25,7 @@ import java.nio.charset.Charset
 import java.util.zip.ZipFile
 
 object FIXFileLoader {
-    // port (pack manager): the pack list can be scanned again (rescan) for an in-game pack reload; readers see the
+    // the pack list can be scanned again (rescan) for an in-game pack reload; readers see the
     // whole old or the whole new list (both replaced at once)
     @Volatile
     var allModelPacks: Set<FIXModelPack> = emptySet()
@@ -34,7 +34,7 @@ object FIXFileLoader {
     private var packs: Map<String, Set<FIXModelPack>> = emptyMap()
 
     /**
-     * port (pack manager): [PackLoadMode.RESOURCEPACKS] only: what NGTFileLoader.findFile scans instead of the mods
+     * [PackLoadMode.RESOURCEPACKS] only: what NGTFileLoader.findFile scans instead of the mods
      * directories, in model registration order (RTM built-in content first, then the enabled packs from the lowest to
      * the highest priority: a later registration of the same model name replaces an earlier one, so the top pack
      * wins). null in [PackLoadMode.MODS] (the 1.12 scan of the mods directories).
@@ -60,7 +60,7 @@ object FIXFileLoader {
     private val retired = ArrayList<FIXModelPack>()
     private var builtins: List<BuiltinModelPack> = emptyList()
     private var builtinSearched = false
-    /** port (resource reload skip): folder packs by absolute path with their fingerprint (see [folderFingerprint]) */
+    /** folder packs by absolute path with their fingerprint (see [folderFingerprint]) */
     private val openedDirs = HashMap<String, OpenedDir>()
 
     init {
@@ -91,16 +91,28 @@ object FIXFileLoader {
         val used = HashSet<String>()
         val ordered = ArrayList<FIXModelPack>()
 
-        for (file in files) {
-            val pack = obtainPack(file, used) ?: continue
+        // RTMR server packs: on a client the packs received from the server it is connected to (held in memory,
+        // tw.com.c_trec.rtmr.serverpack), the ones the player did not turn off; in "mods" mode on top of every other pack,
+        // in "resourcepacks" mode where the player put them among the local packs (on top unless moved). On a dedicated
+        // server the packs of rtm_server_packs/, on top.
+        val virtual = tw.com.c_trec.rtmr.serverpack.ServerPacks.activeModelPacks()
+        val serverFolder = tw.com.c_trec.rtmr.serverpack.ServerPacks.serverFolderPacks()
+        // top first: FIXModelPack (received) or File (opened here)
+        val entries: List<Any> = if (mode == PackLoadMode.MODS) virtual + serverFolder + files
+        else serverFolder + tw.com.c_trec.rtmr.serverpack.ServerPacks.loadOrder(files)
+        // the packs in load order with the scan root of each (packScanRoots)
+        val rootsTopFirst = ArrayList<File>()
+        for (entry in entries) {
+            val pack = if (entry is FIXModelPack) entry else obtainPack(entry as File, used) ?: continue
             ordered += pack
+            rootsTopFirst += if (entry is FIXModelPack) tw.com.c_trec.rtmr.serverpack.ServerPacks.scanRoot(entry) else entry as File
 
             for (domain in pack.domains) {
                 packs.computeIfAbsent(domain) { if (mode == PackLoadMode.MODS) HashSet() else LinkedHashSet() }.add(pack)
             }
         }
 
-        // port: RTM/NGTLib built-in assets (see BuiltinModelPack); after the packs = lowest priority in RESOURCEPACKS mode
+        // RTM/NGTLib built-in assets (see BuiltinModelPack); after the packs = lowest priority in RESOURCEPACKS mode
         if (!builtinSearched) {
             builtins = BuiltinModelPack.findAll()
             builtinSearched = true
@@ -123,7 +135,7 @@ object FIXFileLoader {
 
         this.packs = packs
 
-        allModelPacks = if (mode == PackLoadMode.MODS) packs.flatMapTo(mutableSetOf()) { it.value } else {
+        allModelPacks = if (mode == PackLoadMode.MODS) packs.flatMapTo(LinkedHashSet(virtual)) { it.value } else {
             // priority order (top first, built-in last), whatever domains the packs have
             val set = LinkedHashSet<FIXModelPack>(ordered.filter { it.domains.isNotEmpty() })
             set += builtins
@@ -132,7 +144,7 @@ object FIXFileLoader {
         packScanRoots = if (mode == PackLoadMode.MODS) null else {
             val roots = ArrayList<File>()
             for (b in builtins) roots += b.file
-            roots += files.asReversed()
+            roots += rootsTopFirst.asReversed()
             roots
         }
         loadedMode = mode
@@ -143,11 +155,11 @@ object FIXFileLoader {
     }
 
     /**
-     * port (pack manager, 0.0.16 start-up bug): builds the pack list again when it was built for another
-     * [PackLoadMode] than the one now in effect. The list is first built when this object is initialized (FixRtm
-     * construct); if that happened before config/rtm.cfg was read, a `packLoadMode=resourcepacks` start-up scanned
-     * mods/ and never loaded the enabled packs of resourcepacks/rtm. Called by the model pack load thread before the
-     * packs are counted / registered. Packs dropped here are closed by the next [closeRetired] (pack reload).
+     * builds the pack list again when it was built for another [PackLoadMode] than the one now in effect. The list is
+     * first built when this object is initialized (FixRtm construct); if that happened before config/rtm.cfg was read,
+     * a `packLoadMode=resourcepacks` start-up scanned mods/ and never loaded the enabled packs of resourcepacks/rtm.
+     * Called by the model pack load thread before the packs are counted / registered. Packs dropped here are closed by
+     * the next [closeRetired] (pack reload).
      */
     @JvmStatic
     @Synchronized
@@ -160,9 +172,9 @@ object FIXFileLoader {
     }
 
     /**
-     * port (pack manager, resource reload skip): folder packs by absolute path with the fingerprint of their files
-     * (path, size, modification time of every file); an unchanged folder keeps its instance, as an unchanged zip does,
-     * so that a reload does not treat it as a removed pack (whose textures are released and loaded again)
+     * folder packs by absolute path with the fingerprint of their files (path, size, modification time of every file);
+     * an unchanged folder keeps its instance, as an unchanged zip does, so that a reload does not treat it as a removed
+     * pack (whose textures are released and loaded again)
      */
     private class OpenedDir(val pack: FIXModelPack, val fingerprint: Long)
 
@@ -180,7 +192,7 @@ object FIXFileLoader {
     private fun obtainPack(file: File, used: MutableSet<String>): FIXModelPack? {
         if (!file.isFile) {
             // folder packs hold no handle and read their files when asked: a new instance sees the current folder
-            // port (resource reload skip): the same instance while no file of the folder changed
+            // the same instance while no file of the folder changed
             if (!file.isDirectory) return loadModelPack(file)
             val key = file.absolutePath
             val fp = folderFingerprint(file)
@@ -248,7 +260,7 @@ object FIXFileLoader {
                 return when (url.protocol) {
                     "zip", "jar" -> File(URI(url.path.substringBefore('!')))
                     "file" -> File(URI(url.toString().dropLast(relative.length)))
-                    // port (Forge): mod jar contents, "union:/C:/.../x.jar%23215!/<relative>" (the module index after %23)
+                    // Forge: mod jar contents, "union:/C:/.../x.jar%23215!/<relative>" (the module index after %23)
                     "union" -> File(URI("file:" + url.path.substringBefore('!').let { p ->
                         p.lastIndexOf("%23").let { i -> if (i >= 0) p.substring(0, i) else p } }))
                     else -> error("unsupported protocol: ${url.protocol}")
@@ -256,10 +268,10 @@ object FIXFileLoader {
             }
             fun zipUrlToFile(loader: ClassLoader, relative: String): File? = loader.getResource(relative)?.let { urlToFile(it, relative) }
             // add fixRTM, rtm and
-            // port (Architectury): the dev classes and resources come from one transformed jar in the system temp
+            // the dev classes and resources come from one transformed jar in the system temp
             // folder, like the production jar in mods/ (NGTFileLoader#getModsDir does not use its folder)
             zipUrlToFile(loader, FIXFileLoader::class.java.name.replace('.', '/') + ".class")?.let { files += it }
-            // port: built-in RTM/NGTLib assets live under rtm_builtin/ (see BuiltinModelPack); add-ons with their own
+            // built-in RTM/NGTLib assets live under rtm_builtin/ (see BuiltinModelPack); add-ons with their own
             //  marker (dev runs: their resources folder) are scanned the same way
             for (url in loader.getResources(BuiltinModelPack.MARKER)) {
                 val f = urlToFile(url, BuiltinModelPack.MARKER)
@@ -288,7 +300,7 @@ object FIXFileLoader {
                     return DirectoryModelPack(file)
                 }
             } catch (e: Exception) {
-                // port: Java 8 threw IllegalArgumentException for entry names that are not valid UTF-8, Java 17 throws
+                // Java 8 threw IllegalArgumentException for entry names that are not valid UTF-8, Java 17 throws
                 // ZipException ("invalid CEN header (bad entry name)") when opening: both retry with MS932
                 if (e !is IllegalArgumentException && e !is java.util.zip.ZipException) throw e
                 if (file.isFile) {
@@ -307,8 +319,8 @@ object FIXFileLoader {
         // non-UTF-8 packs: the ZipFile object other readers of the same archive use too (SharedZipFile)
         private val zipFile = tw.com.c_trec.rtmr.ngtlib.io.SharedZipFile.open(file, charset)
 
-        // port (load-time optimization): lazy. fixRTM keyed its model cache with it (not ported); hashing every pack
-        // file (~1 GB here) at start-up only delayed the loading. Same value whenever it is read.
+        // lazy. fixRTM keyed its model cache with it (not ported); hashing every pack
+        // file at start-up would only delay the loading. Same value whenever it is read.
         override val sha1Hash: String by lazy { file.inputStream().buffered().use { DigestUtils.sha1Hex(it) } }
 
         override val domains: Set<String>
@@ -353,7 +365,7 @@ object FIXFileLoader {
             }
         }
 
-        // port (resource reload skip): size and CRC of the entry (central directory, nothing is read)
+        // size and CRC of the entry (central directory, nothing is read)
         override fun entryStamp(name: String): Long {
             if (closed) return -1L
             return try {
@@ -371,7 +383,7 @@ object FIXFileLoader {
     }
 
     private class DirectoryModelPack(override val file: File) : FIXModelPack {
-        override val sha1Hash: String by lazy { DigestUtils.sha1Hex(file.directoryDigestBaseStream()) } // port: lazy, see ZipModelPack
+        override val sha1Hash: String by lazy { DigestUtils.sha1Hex(file.directoryDigestBaseStream()) } // lazy, see ZipModelPack
 
         override val domains: Set<String>
 
@@ -383,7 +395,7 @@ object FIXFileLoader {
             }
             this.domains = domains
             if ("minecraft" in domains) {
-                // port: 1.12.2 did Launch.classLoader.addURL(file.toURI().toURL()) so that vanilla's classpath based
+                // 1.12.2 did Launch.classLoader.addURL(file.toURI().toURL()) so that vanilla's classpath based
                 //  DefaultResourcePack could see assets/minecraft/* of folder packs. Superseded: every pack (zip, jar and
                 //  folder, all namespaces) reaches Minecraft through tw.com.c_trec.rtmr.compat.pack.RTMPackResources (entryNames).
             }
@@ -406,7 +418,7 @@ object FIXFileLoader {
             }
         }
 
-        // port (resource reload skip): size and modification time of the file
+        // size and modification time of the file
         override fun entryStamp(name: String): Long {
             val f = file.resolve(name)
             if (!f.isFile) return -1L

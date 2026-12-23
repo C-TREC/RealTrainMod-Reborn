@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * port: 1.12 paulscode software linear attenuation (AL_GAIN = distance gain * volume) for RTM sounds with a
+ * 1.12 paulscode software linear attenuation (AL_GAIN = distance gain * volume) for RTM sounds with a
  * multi-channel buffer, which OpenAL would not attenuate at all. See {@link LegacyAttenuation}. Channels that never
  * get {@link #rtm$enableLegacyAttenuation} (every non-RTM sound, every mono buffer) behave exactly as vanilla.
  */

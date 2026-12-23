@@ -26,7 +26,7 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * 1.12 CommandProtection ("/protect &lt;code&gt;", permission level 3, no tab completion): drops a protection key for
- * the code at the player. port: a Brigadier command via {@link LegacyCommand}.
+ * the code at the player. Here: a Brigadier command via {@link LegacyCommand}.
  */
 public class CommandProtection {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {

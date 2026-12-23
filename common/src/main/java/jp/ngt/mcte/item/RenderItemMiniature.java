@@ -46,7 +46,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 1.12 RenderItemMiniature (IItemRendererCustom through NGTLib's TileEntityItemStackRenderer). port: a Fabric
+ * 1.12 RenderItemMiniature (IItemRendererCustom through NGTLib's TileEntityItemStackRenderer). Here: a Fabric
  * builtin item renderer (item_miniature.json is "builtin/entity" as in 1.12); the 1.12 GL code runs in a LegacyGL
  * section on the item pose.
  * Worn miniatures (ItemMiniature#isValidArmor: head or chest, see InventoryArmorSlotMixin): the head slot is drawn by
@@ -57,11 +57,6 @@ import java.util.Map;
 @Environment(EnvType.CLIENT)
 public class RenderItemMiniature implements RtmClientPlatform.DynamicItemRenderer {
     public final static RenderItemMiniature INSTANCE = new RenderItemMiniature();
-
-    /** dev test counter (-PrtmGapstest): worn chest miniatures drawn */
-    public static int WORN_RENDERS;
-    /** dev test counter (-PrtmGapstest): miniatures drawn by the head layer (ItemDisplayContext.HEAD) */
-    public static int HEAD_RENDERS;
 
     private Map<ItemStack, RenderProp> propMap = new HashMap<ItemStack, RenderProp>();
 
@@ -75,9 +70,6 @@ public class RenderItemMiniature implements RtmClientPlatform.DynamicItemRendere
 
     @Override
     public void render(ItemStack stack, ItemDisplayContext mode, PoseStack matrices, MultiBufferSource vertexConsumers, int light, int overlay) {
-        if (mode == ItemDisplayContext.HEAD) {
-            ++HEAD_RENDERS;
-        }
         LegacyGL.begin(matrices.last().pose(), matrices.last().normal());
         try {
             GL11.glEnable(GL11.GL_TEXTURE_2D);
@@ -233,7 +225,7 @@ public class RenderItemMiniature implements RtmClientPlatform.DynamicItemRendere
      * 1.12 onRenderPlayer (RenderPlayerEvent.Pre, {@code mob} false) and onRenderLiving (RenderLivingEvent.Specials.Pre
      * for an EntityLiving drawn by a RenderBiped, {@code mob} true): the miniature in the chest slot.
      * {@code poseStack} is at the entity's render origin.
-     * port: 1.12 drew the player's miniature in the frame of the event without translating to the player (the camera
+     * 1.12 drew the player's miniature in the frame of the event without translating to the player (the camera
      * position: the miniature followed the viewer, not the wearer); here it is drawn at the player, like the mob one.
      */
     public void renderWorn(net.minecraft.world.entity.LivingEntity living, boolean mob, PoseStack poseStack, int packedLight) {
@@ -242,7 +234,6 @@ public class RenderItemMiniature implements RtmClientPlatform.DynamicItemRendere
             return;
         }
 
-        ++WORN_RENDERS;
         LegacyGL.begin(poseStack.last().pose(), poseStack.last().normal());
         try {
             GL11.glEnable(GL11.GL_TEXTURE_2D);

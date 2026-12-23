@@ -37,7 +37,7 @@ public class EntityAITravelByTrain extends LegacyEntityAIBase {
     private float moveSpeed;
 
     private LegacyEntityAIBase activeTask;
-    /** port: game tick of the previous shouldExecute call (see shouldExecute) */
+    /** game tick of the previous shouldExecute call (see shouldExecute) */
     private int lastEvalTick = -1;
     private int evalTicks;
     private int count;
@@ -54,7 +54,7 @@ public class EntityAITravelByTrain extends LegacyEntityAIBase {
 
     @Override
     public boolean shouldExecute() {
-        // port: 1.12 EntityAITasks called shouldExecute of a waiting task every 3 ticks and count is in those calls
+        // 1.12 EntityAITasks called shouldExecute of a waiting task every 3 ticks and count is in those calls
         // (TO_MINUTES = 60 * 20 / 3); 1.20 calls canUse every 2 ticks, so count goes down once per 3 elapsed ticks.
         int now = this.npc.tickCount;
         int elapsed = this.lastEvalTick < 0 ? 3 : now - this.lastEvalTick;

@@ -11,7 +11,7 @@
 package tw.com.c_trec.rtmr.fixrtm.utils
 
 /**
- * port: Forge 1.12 `net.minecraftforge.common.util.TextTable` (LGPL 2.1), the subset fixRTM's crash report uses,
+ * Forge 1.12 `net.minecraftforge.common.util.TextTable` (LGPL 2.1), the subset fixRTM's crash report uses,
  * producing the same text.
  */
 class TextTable(private val columns: List<Column>) {

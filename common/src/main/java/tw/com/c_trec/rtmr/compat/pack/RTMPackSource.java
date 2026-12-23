@@ -26,7 +26,7 @@ public final class RTMPackSource {
     }
 
     /**
-     * port (pack manager): the bridge serves the current pack list (after FIXFileLoader#rescan) from now on; the same
+     * the bridge serves the current pack list (after FIXFileLoader#rescan) from now on; the same
      * instance stays in the resource manager (resource reload skip, RTMPackResources#changesSince).
      *
      * @return what the bridge served before (null if none was built yet)

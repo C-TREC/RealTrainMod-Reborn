@@ -397,8 +397,8 @@ public class GuiSignboard extends GuiScreenCustom {
         }*/
         else if (button.id == 200)//font
         {
-            // port: macOS (client stays headless, RTMCore.onInitialize): the same Swing window in the helper process
-            //  (user decision 2026-11-14, SwingHelperClient); Windows / Linux: in this JVM as 1.12
+            // macOS (client stays headless, RTMCore.onInitialize): the same Swing window in the helper process
+            //  (SwingHelperClient); Windows / Linux: in this JVM as 1.12
             if (tw.com.c_trec.rtmr.gui.SwingHelperClient.useHelper()) {
                 this.openFontGuiHelper(this.currentTextObj.getText().getFont());
             } else {
@@ -458,12 +458,12 @@ public class GuiSignboard extends GuiScreenCustom {
     }
 
     private void openFontGui(String prevFont) {
-        // port: window code in tw.com.c_trec.rtmr.gui.swing.SwingWindows (shared with the macOS helper process), as 1.12
+        // window code in tw.com.c_trec.rtmr.gui.swing.SwingWindows (shared with the macOS helper process), as 1.12
         //  (1.12 openListGui / ComboItemFont moved there)
         tw.com.c_trec.rtmr.gui.swing.SwingWindows.openFontList(prevFont, false, GuiSignboard.this::setFont);
     }
 
-    /** port: macOS, the font list in the Swing helper process; the choice applied on the client thread */
+    /** macOS, the font list in the Swing helper process; the choice applied on the client thread */
     private void openFontGuiHelper(String prevFont) {
         tw.com.c_trec.rtmr.gui.SwingHelperClient.open("font", tw.com.c_trec.rtmr.gui.swing.SwingHelperMain.enc(prevFont), (cmd, args, reply) -> {
             if (cmd.equals("OK")) {

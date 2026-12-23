@@ -4,6 +4,7 @@ import jp.ngt.rtm.RTMCore;
 import dev.architectury.platform.Platform;
 
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Field;
@@ -63,7 +64,7 @@ final class MojmapIndex {
                 }
             }
             RTMCore.LOGGER.info("Loaded Mojang name index: {} classes, {} members", METHODS.size() + FIELDS.size(), n);
-        } catch (Exception e) {
+        } catch (IOException e) {
             RTMCore.LOGGER.error("Failed to load " + res, e);
         }
     }

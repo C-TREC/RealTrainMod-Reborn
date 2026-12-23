@@ -13,7 +13,7 @@ import java.util.List;
  * of the first render call (1.12 compileDisplayList, later scales are ignored as in 1.12), and drawn with the 1.12
  * transform order: offset, rotation point * scale, then rotateAngleZ, Y, X (degrees = radians * 180 / PI).
  * <p>
- * port: the 1.12 display list is a {@link LegacyGL.StaticMesh} (one GPU buffer for all quads of this renderer); a draw
+ * the 1.12 display list is a {@link LegacyGL.StaticMesh} (one GPU buffer for all quads of this renderer); a draw
  * inside a display list being compiled by the caller is recorded into it like glCallList was.
  */
 @Environment(EnvType.CLIENT)
@@ -208,7 +208,7 @@ public class ModelRenderer {
 
     private void compileDisplayList(float scale) {
         if (LegacyGL.isSelecting()) {
-            // port: GL_SELECT picking draws no GPU geometry; compile on the next normal frame
+            // GL_SELECT picking draws no GPU geometry; compile on the next normal frame
             return;
         }
         LegacyGL.Mesh mesh = LegacyGL.begin(GL11.GL_QUADS);

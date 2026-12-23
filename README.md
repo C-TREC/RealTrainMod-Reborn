@@ -40,6 +40,7 @@ RealTrainMod:Reborn（RTMR）是將 NGT-5479 的 RealTrainMod（RTM）移植到 
 給追加包作者的說明文件：
 
 - [Blockbench 模型（.bbmodel）](docs/BBModel.md#繁體中文)：不經轉換直接使用 Blockbench 模型，以及在腳本中以群組的旋轉中心轉動部件的方法。
+- [手旗的手勢](docs/SignalFlags.md#繁體中文)：用 Blockbench 製作動畫，在手旗輪盤中加入自己的手勢。
 
 ### 安裝
 
@@ -223,6 +224,7 @@ Fabric と Forge 47 に対応しており、NeoForge 1.20.1 でも Forge 版を�
 アドオン制作者向けのドキュメント：
 
 - [Blockbench モデル（.bbmodel）](docs/BBModel.md#日本語)：Blockbench のモデルを変換せずに使う方法と、スクリプトでグループの回転の中心を軸に部品を回転させる方法。
+- [手旗の合図](docs/SignalFlags.md#日本語)：Blockbench で作成したアニメーションを使って、手旗のホイールに独自の合図を追加する方法。
 
 ### 導入
 
@@ -357,6 +359,7 @@ Also:
 Documentation for add-on pack authors:
 
 - [Blockbench models (.bbmodel)](docs/BBModel.md#english): using Blockbench models without conversion, and rotating parts about group pivots in scripts.
+- [Hand signals for the signal flags](docs/SignalFlags.md#english): adding your own signals to the flag wheel with animations made in Blockbench.
 
 ### Installation
 

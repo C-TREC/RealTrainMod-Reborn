@@ -82,7 +82,7 @@ final class ReflectiveCall {
         if (v instanceof Boolean && w == Boolean.class) return 2;
         if (v instanceof CharSequence && (w == String.class || w == Object.class)) return 2;
         if (w == String.class) return 0; // Nashorn would call toString
-        // port: Nashorn also converts strings / booleans to number parameters (JS ToNumber), as a last resort
+        // Nashorn also converts strings / booleans to number parameters (JS ToNumber), as a last resort
         if ((v instanceof CharSequence || v instanceof Boolean) && Number.class.isAssignableFrom(w)) return 0;
         return -1;
     }

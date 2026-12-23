@@ -22,7 +22,7 @@ import java.io.InputStream
 
 
 fun loadModel(resource: ResourceLocation, par1: VecAccuracy, vararg args: Any?): PolygonModel? {
-    // port (bbmodel support): Blockbench models are not cached (the cache keeps geometry only, not their embedded
+    // Blockbench models are not cached (the cache keeps geometry only, not their embedded
     // textures and group pivots; parsing the json is quick)
     if (!MainConfig.cachedPolygonModel || FileType.BBMODEL.match(resource.path))
         return ModelLoader.loadModel__NGTLIB(resource, par1, *args)
@@ -30,8 +30,12 @@ fun loadModel(resource: ResourceLocation, par1: VecAccuracy, vararg args: Any?):
     try {
         val (pack, streams) = inputStreams(resource)
 
+        // RTMR server packs: nothing of a pack received from the server is written to disk, the parsed geometry either
+        if (tw.com.c_trec.rtmr.serverpack.ServerPacks.isVirtual(pack))
+            return ModelLoader.loadModel(streams, fileName, par1, *args)
+
         CachedPolygonModel.getCachedModel(pack, resource, par1)?.let { cached ->
-            // port: the unused streams are closed (1.12 left them open)
+            // the unused streams are closed (1.12 left them open)
             streams.forEach { runCatching { it?.close() } }
             return cached
         }
@@ -51,7 +55,7 @@ private fun inputStreams(resource: ResourceLocation): Pair<FIXModelPack, Array<I
     val mainStream: InputStream? = mainResource.inputStream
     if (FileType.OBJ.match(resource.path)) {
         val mtlFileName = resource.path.replace(".obj", ".mtl")
-        // port: ResourceLocationCustom, as in ModelLoader.loadModel__NGTLIB (1.12 accepted any pack path)
+        // ResourceLocationCustom, as in ModelLoader.loadModel__NGTLIB (1.12 accepted any pack path)
         val mtlFile = ResourceLocationCustom(resource.namespace, mtlFileName)
         var is2: InputStream? = null
         try {

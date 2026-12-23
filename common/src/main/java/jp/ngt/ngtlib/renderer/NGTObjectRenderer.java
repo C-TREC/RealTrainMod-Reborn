@@ -63,7 +63,7 @@ import java.util.Set;
 /**
  * Draws an {@link NGTObject} (blocks of a fake world) through the legacy GL layer.
  * <p>
- * port: 1.12 filled a BLOCK-format BufferBuilder with BlockRendererDispatcher#renderBlock and uploaded it (inside the
+ * 1.12 filled a BLOCK-format BufferBuilder with BlockRendererDispatcher#renderBlock and uploaded it (inside the
  * caller's display list). Here the 1.20 block renderer ({@link BlockRenderDispatcher#renderBatched} for MODEL blocks,
  * {@link BlockRenderDispatcher#renderLiquid} for liquid blocks) writes into one {@link LegacyGL.Mesh} with the same
  * attributes: position, vertex colour (face shade, AO, tint), block atlas uv, per-vertex lightmap from the fake world.
@@ -263,7 +263,7 @@ public class NGTObjectRenderer {
             // ENTITYBLOCK_ANIMATED (chests ...), INVISIBLE: nothing, as 1.12 renderBlock
         } catch (Exception e) {
             // 1.12 renderBlock threw a ReportedException (crash) here
-            // port: 1.12 crashed with "Tesselating block in world"; logged once per block class and skipped here
+            // 1.12 crashed with "Tesselating block in world"; logged once per block class and skipped here
             if (LOGGED.add(state.getBlock().getClass())) {
                 NGTLog.debug("[NGTLib] NGTObjectRenderer: failed to render %s", state);
                 e.printStackTrace();
@@ -416,11 +416,10 @@ public class NGTObjectRenderer {
 
         for (BlockEntity tile : par1.getTileEntityList()) {
             BlockPos pos = tile.getBlockPos();
-            // port (deviation from 1.12, user decision 2026-12-01): every block entity starts from the GL state the
-            // caller set (lightmap coordinates, lighting, colour ...). 1.12 drew them one after another in the same
-            // state, so a renderer that left its own state behind changed the next one: the rail renderer sets the
-            // lightmap per rail section and leaves the last one (0 for a section outside the miniature), which drew the
-            // line poles / signal posts after it black.
+            // unlike 1.12, every block entity starts from the GL state the caller set (lightmap coordinates, lighting,
+            // colour ...). 1.12 drew them one after another in the same state, so a renderer that left its own state
+            // behind changed the next one: the rail renderer sets the lightmap per rail section and leaves the last one
+            // (0 for a section outside the miniature), which drew the line poles / signal posts after it black.
             LegacyGL.pushAttrib();
             try {
                 this.renderTileEntityByRenderer(tile, pos.getX(), pos.getY(), pos.getZ(), par8, pass);
@@ -473,7 +472,7 @@ public class NGTObjectRenderer {
                 LegacyGL.restoreVanillaState();
             }
         } catch (Exception e) {
-            // 1.12: e.printStackTrace() every frame; port: once per tile entity class
+            // 1.12: e.printStackTrace() every frame; here: once per tile entity class
             if (LOGGED.add(tile.getClass())) {
                 e.printStackTrace();
             }

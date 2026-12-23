@@ -1,5 +1,6 @@
 package tw.com.c_trec.rtmr.compat.script;
 
+import tw.com.c_trec.rtmr.compat.pack.PackFileNames;
 import tw.com.c_trec.rtmr.compat.pack.RtmPackManager;
 
 import java.io.File;
@@ -71,8 +72,7 @@ public final class KaizPatchXPacks {
                     });
                 }
             }
-            String n = file.getName().toLowerCase(java.util.Locale.ROOT);
-            if (!n.endsWith(".zip") && !n.endsWith(".jar")) return false;
+            if (!PackFileNames.hasArchiveExtension(file.getName())) return false;
             try {
                 return scanZip(file, StandardCharsets.UTF_8);
             } catch (IllegalArgumentException e) {
@@ -95,6 +95,11 @@ public final class KaizPatchXPacks {
             }
         }
         return false;
+    }
+
+    /** whether this script checks for KaizPatchX (server packs: their scripts one by one) */
+    public static boolean checks(byte[] js) {
+        return check(js);
     }
 
     private static boolean check(byte[] js) {

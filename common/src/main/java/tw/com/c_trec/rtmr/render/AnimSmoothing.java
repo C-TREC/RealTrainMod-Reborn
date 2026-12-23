@@ -1,11 +1,11 @@
 package tw.com.c_trec.rtmr.render;
 
 /**
- * port (user decision 2026-12-01): RTM vehicles advance their animation values (doors, pantographs, wheels, seats,
+ * RTM vehicles advance their animation values (doors, pantographs, wheels, seats,
  * rollsign) once per game tick, in whole steps, and model scripts draw them as they are, so these animations move 20
  * times a second whatever the frame rate. While the level is being rendered, the render thread reads them interpolated
  * between the last two ticks (the frame's partial tick); every other reader - game logic, server, tick-time scripts,
- * saving - gets the tick values as before. The end positions are exact (both ticks equal there). rtm.cfg
+ * saving - gets the tick values. The end positions are exact (both ticks equal there). rtm.cfg
  * Render/smoothVehicleAnimation (default on). No client classes here: the vehicle getters (common code) read it.
  */
 public final class AnimSmoothing {

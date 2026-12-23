@@ -16,8 +16,8 @@ import java.util.function.Consumer;
 
 /**
  * Add-on extension point: callbacks around RTM's trains. Nothing is registered by RTM itself; without add-ons every
- * method of RTM behaves as before. A handler that throws is logged once per handler and skipped (it never breaks the
- * game). Register once, at mod initialization (both sides where it makes sense).
+ * method of RTM behaves as it does without this API. A handler that throws is logged once per handler and skipped (it
+ * never breaks the game). Register once, at mod initialization (both sides where it makes sense).
  * <ul>
  * <li>{@link #onPlace}: before RTM places a train from a train item (ItemTrain, server)</li>
  * <li>{@link #onBreak}: before a player breaks a car (server)</li>
@@ -171,6 +171,7 @@ public final class TrainEvents {
         }
     }
 
+    /** handlers are foreign code (add-on mods, pack scripts): whatever one throws is reported and the game goes on */
     static void report(Object handler, Throwable t) {
         if (REPORTED.add(handler)) {
             RTMCore.LOGGER.error("[RTM] add-on train hook {} failed (reported once, skipped)", handler, t);

@@ -250,7 +250,7 @@ public abstract class TileEntitySignalConverter extends TileEntityCustom impleme
     }
 
     /**
-     * port: the chunk loader uses {@link ForgeChunkManager} (1.20 region tickets). 1.12 validate / invalidate are 1.20
+     * the chunk loader uses {@link ForgeChunkManager} (1.20 region tickets). 1.12 validate / invalidate are 1.20
      * clearRemoved / setRemoved; setRemoved is also called when the chunk unloads (1.12 onChunkUnload kept the
      * ticket), which only happens once the ticket is gone anyway (the loader forces its own chunk).
      */

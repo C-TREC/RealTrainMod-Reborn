@@ -13,7 +13,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * The item under an old flattened id ({@code rtm:installed_object}, {@code rtm:material}, ...; user decision Q2): kept
+ * The item under an old flattened id ({@code rtm:installed_object}, {@code rtm:material}, ...): kept
  * registered as a safety net for stacks that got past the load hook (other mods' item formats, ItemStack.CODEC).
  * Not in a creative tab; shows the name of the item it stands for; becomes that item in a player's inventory.
  */

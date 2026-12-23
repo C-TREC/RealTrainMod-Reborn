@@ -28,7 +28,7 @@ import java.util.UUID;
 /**
  * NPCで使用->Itemの引数に
  * <p>
- * port: never added to the world (as in 1.12); 1.20 Player needs a position at construction (the NPC moves it).
+ * never added to the world (as in 1.12); 1.20 Player needs a position at construction (the NPC moves it).
  */
 public class EntityDummyPlayer extends Player {
     public final EntityNPC npc;

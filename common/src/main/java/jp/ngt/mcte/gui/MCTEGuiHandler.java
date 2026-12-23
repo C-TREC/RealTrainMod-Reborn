@@ -24,7 +24,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
 /**
- * 1.12 MCTEGuiHandler. port: the client elements are created by {@link MCTEGuiHandlerClient} (client-only class, so a
+ * 1.12 MCTEGuiHandler. Here: the client elements are created by {@link MCTEGuiHandlerClient} (client-only class, so a
  * dedicated server never loads GUI classes); ids and branches are the 1.12 ones.
  */
 public class MCTEGuiHandler implements IGuiHandler {

@@ -29,9 +29,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * KaizPatchX behavior (user decision 2026-11-11): K {@code PacketRailItemSettings} (client -> server): applies the rail
- * item settings screen (ballast block from the container, "No Ballast", height) to the rail item in the locked hotbar
- * slot. Registered after the 1.12 RTM packets.
+ * KaizPatchX {@code PacketRailItemSettings} (client -> server): applies the rail item settings screen (ballast block
+ * from the container, "No Ballast", height) to the rail item in the locked hotbar slot. Registered after the 1.12 RTM
+ * packets.
  */
 public class PacketRailItemSettings implements IMessage, IMessageHandler<PacketRailItemSettings, IMessage> {
     private float height;
@@ -80,7 +80,7 @@ public class PacketRailItemSettings implements IMessage, IMessageHandler<PacketR
         updateCurrentItem(player);
     }
 
-    /** K S2FPacketSetSlot for the selected hotbar slot of the player's inventory container */
+    /** KaizPatchX S2FPacketSetSlot for the selected hotbar slot of the player's inventory container */
     private static void updateCurrentItem(ServerPlayer player) {
         int slot = 36 + player.getInventory().selected;
         player.connection.send(new ClientboundContainerSetSlotPacket(player.inventoryMenu.containerId,

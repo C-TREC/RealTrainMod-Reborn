@@ -56,15 +56,15 @@ public abstract class ModelSetVehicleBase<T extends VehicleBaseConfig> extends M
 
         if (this.isDummy()) {
             this.modelObj = ModelObject.getDummy();
-            this.buttonTexture = PackPaths.toMinecraft(ModelPackManager.INSTANCE.getResource("textures/train/hoge.png"));
+            this.buttonTexture = PackPaths.toMinecraftTexture(ModelPackManager.INSTANCE.getResource("textures/train/hoge.png"));
             this.rollsignTexture = null;
         } else {
             PartsRenderer renderer = (!PartsRenderer.validPath(cfg.getModel().rendererPath)) ? new BasicVehiclePartsRenderer(String.valueOf(true)) : null;
             this.modelObj = new ModelObject(cfg.getModel(), this, renderer, "vehicle");
 
-            this.buttonTexture = PackPaths.toMinecraft(ModelPackManager.INSTANCE.getResource(cfg.buttonTexture));
-            this.rollsignTexture = cfg.rollsignTexture == null ? null : PackPaths.toMinecraft(ModelPackManager.INSTANCE.getResource(cfg.rollsignTexture));
-            tw.com.c_trec.rtmr.compat.pack.PackTextures.notePreload(this.rollsignTexture); // port (async pack textures): preload candidate
+            this.buttonTexture = PackPaths.toMinecraftTexture(ModelPackManager.INSTANCE.getResource(cfg.buttonTexture));
+            this.rollsignTexture = cfg.rollsignTexture == null ? null : PackPaths.toMinecraftTexture(ModelPackManager.INSTANCE.getResource(cfg.rollsignTexture));
+            tw.com.c_trec.rtmr.compat.pack.PackTextures.notePreload(this.rollsignTexture); // preload candidate
 
             if (this.cfg.soundScriptPath != null) {
                 this.soundSE = ScriptLoader.load(this.getConfig().soundScriptPath);

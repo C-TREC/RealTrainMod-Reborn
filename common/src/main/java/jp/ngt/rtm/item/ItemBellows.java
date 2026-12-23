@@ -47,8 +47,8 @@ public class ItemBellows extends ItemCustom {
                 int y = holder.getBlockPos().getY();
                 int z = holder.getBlockPos().getZ();
                 int sx = x - ia[0];
-                // port (user decision 2026-11-14: fix): 1.12 used x for all three (sy = x - ia[1], sz = x - ia[2]), so the bellows
-                // only heated anything for a slot at x = y = z; now the block behind the clicked face (+2 above), as intended
+                // 1.12 used x for all three (sy = x - ia[1], sz = x - ia[2]), so the bellows only heated anything for a
+                // slot at x = y = z; here the block behind the clicked face (+2 above), as intended
                 int sy = y - ia[1];
                 int sz = z - ia[2];
                 this.blow(holder.getWorld(), sx, sy, sz, sx, sy, sz);

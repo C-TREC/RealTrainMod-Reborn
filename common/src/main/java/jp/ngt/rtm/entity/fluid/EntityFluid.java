@@ -59,7 +59,7 @@ import java.util.List;
 /**
  * Molten metal / coke / ore blob (1.12 Entity).
  * <p>
- * port notes: the 1.12 collision box (R cube centered R above the position, solid for other entities) is
+ * The 1.12 collision box (R cube centered R above the position, solid for other entities) is
  * {@link ILegacyCollisionBox} (used by Entity#collide through EntityCollisionMixin; 1.20 would use the 0.25 entity
  * box). 1.12 Material.WATER = the water block. 1.12 crash kept as a logged error: an empty fluid type (e.g. summoned
  * without NBT: FluidType.valueOf("") threw) is read as STEEL; the hacksaw "too hot" chat message was a client-only
@@ -514,7 +514,7 @@ public class EntityFluid extends Entity implements ILegacyCollisionBox {
                     } else if (this.getFluidType() == FluidType.SLAG) {
                         item = Items.COBBLESTONE;
                     } else if (this.getFluidType() == FluidType.IRON_ORE) {
-                        item = Items.IRON_ORE; // also for deepslate ore / raw iron (user decision 2026-11-14)
+                        item = Items.IRON_ORE; // also for deepslate ore / raw iron
                     }
                 } else {
                     String msg = String.format("Temperture is too hot ! (%5.1f)", this.getTemperature());

@@ -31,7 +31,7 @@ public class NGTZ {
 
     public NGTZ(ResourceLocation par1) {
         try {
-            // port: 1.12 IResourceManager#getResource; pack files go through the fixRTM file loader as the other models
+            // 1.12 IResourceManager#getResource; pack files go through the fixRTM file loader as the other models
             this.load(NGTFileLoader.getInputStream(par1));
         } catch (IOException e) {
             throw new ModelFormatException("IO Exception reading model", e);

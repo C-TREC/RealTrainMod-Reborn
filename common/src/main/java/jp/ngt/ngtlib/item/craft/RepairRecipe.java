@@ -31,7 +31,7 @@ import net.minecraft.world.level.Level;
 /**
  * 1.12 "rtm:repair" (shapeless): a damaged tool (magazine) and the material (bullet) anywhere in the grid -> the tool
  * with damage - 1. Other items in the grid do not prevent the match (1.12).
- * <p>Data pack format (port): {@code {"type": "rtm:repair", "tool": item id, "material": {"item": id, "damage": n (optional, default 0)}}};
+ * <p>Data pack format: {@code {"type": "rtm:repair", "tool": item id, "material": {"item": id, "damage": n (optional, default 0)}}};
  * the material is compared by item + metadata (1.12; a flattened kind item has its meta in its id).
  */
 public class RepairRecipe extends LegacyRecipe {
@@ -70,7 +70,6 @@ public class RepairRecipe extends LegacyRecipe {
         return new RepairRecipe(tool, stack);
     }
 
-    /** port (data export) */
     public com.google.gson.JsonObject toJson() {
         com.google.gson.JsonObject o = new com.google.gson.JsonObject();
         o.addProperty("type", "rtm:repair");
@@ -157,7 +156,7 @@ public class RepairRecipe extends LegacyRecipe {
     }
 
     /**
-     * port: 1.12 left the other cells null, which made the workbench recipe page throw a NullPointerException while
+     * 1.12 left the other cells null, which made the workbench recipe page throw a NullPointerException while
      * drawing (crash); they are EMPTY here.
      */
     public ItemStack[] getToolAndMaterial(int par1) {
@@ -167,7 +166,7 @@ public class RepairRecipe extends LegacyRecipe {
         return stacks;
     }
 
-    /** port: recipe viewers (jp.ngt.rtm.compat.recipeview) */
+    /** recipe viewers (jp.ngt.rtm.compat.recipeview) */
     public Item getToolItem() {
         return this.toolItem;
     }

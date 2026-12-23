@@ -25,7 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * (the lever is the effective notch, as before).
  */
 public final class ControlTicker {
-    /** the channel of RTM's own ATS (user decision 2026-12-10: protection EB instead of moving the lever) */
+    /** the channel of RTM's own ATS (protection EB instead of moving the lever) */
     public static final String RTM_ATS = "rtm:ats";
 
     private ControlTicker() {
@@ -103,6 +103,7 @@ public final class ControlTicker {
             }
             return request(car, scriptChannel(car, channel), k, command, ttl);
         } catch (Throwable t) {
+            // called by pack scripts, which never crash the game
             reportOnce("err:" + channel, "a pack script's train control request failed, ignored: " + channel, t);
             return false;
         }
@@ -114,6 +115,7 @@ public final class ControlTicker {
                 release(car, scriptChannel(car, channel));
             }
         } catch (Throwable t) {
+            // called by pack scripts, which never crash the game
             reportOnce("err:" + channel, "a pack script's train control release failed, ignored: " + channel, t);
         }
     }
@@ -240,6 +242,7 @@ public final class ControlTicker {
                     kind = ch.kind();
                     c = id != null && kind != null ? ch.poll(car) : null;
                 } catch (Throwable t) {
+                    // channels are add-on code, which never breaks the game
                     reportOnce("channel:" + ch.getClass().getName(), "train control channel " + ch.getClass().getName() + " failed, skipped", t);
                 }
                 if (c != null) {
@@ -303,6 +306,7 @@ public final class ControlTicker {
                     ch.onDriverOverride(car);
                 }
             } catch (Throwable t) {
+                // channels are add-on code, which never breaks the game
                 reportOnce("channel:" + ch.getClass().getName(), "train control channel " + ch.getClass().getName() + " failed, skipped", t);
             }
         }

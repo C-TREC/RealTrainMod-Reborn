@@ -56,14 +56,18 @@ public final class NGTFileLoader {
     }
 
     public static ScanResult findFile(FileMatcher... matchers) {
-        ScanResult findFiles = new ScanResult();
-        // port (pack manager, PackLoadMode.RESOURCEPACKS): only RTM's built-in content and the enabled packs of
-        // resourcepacks/rtm, in registration order (see FIXFileLoader.packScanRoots); mods/ is not scanned
+        // PackLoadMode.RESOURCEPACKS: only RTM's built-in content and the enabled packs of
+        // resourcepacks/rtm (and the server packs among them), in registration order (see FIXFileLoader.packScanRoots),
+        // kept in that order (a later pack wins a model name); mods/ is not scanned
         List<File> packRoots = FIXFileLoader.getPackScanRoots();
         if (packRoots != null) {
+            ScanResult findFiles = ScanResult.ordered();
             for (File root : packRoots) {
                 log("[NGTFL] Set search pack : " + root.getAbsolutePath());
                 try {
+                    if (tw.com.c_trec.rtmr.serverpack.ServerPacks.scanIfServerPack(root, findFiles, matchers)) {
+                        continue; // RTMR server pack received from the server, at its place in the order
+                    }
                     if (root.isDirectory()) {
                         findFileInDirectory(findFiles, root, matchers);
                     } else if (root.isFile()) {
@@ -75,6 +79,7 @@ public final class NGTFileLoader {
             }
             return findFiles;
         }
+        ScanResult findFiles = new ScanResult();
         List<File> modsDir = getModsDir();
         for (File dir : modsDir) {
             log("[NGTFL] Set search path : " + dir.getAbsolutePath());
@@ -84,9 +89,23 @@ public final class NGTFileLoader {
                 e.printStackTrace();
             }
         }
-        // port (Architectury dev runs): the mod jar outside mods/, scanned like the production jar inside mods/
+        // Architectury dev runs: the mod jar outside mods/, scanned like the production jar inside mods/
         for (File jar : DEV_JARS) {
             findFileInZip(findFiles, jar, "", matchers);
+        }
+        // RTMR server packs: the packs received from the server (the server's own rtm_server_packs/ is in packScanRoots
+        // in RESOURCEPACKS mode; in MODS mode see below)
+        tw.com.c_trec.rtmr.serverpack.ServerPacks.scanActive(findFiles, matchers);
+        for (File f : tw.com.c_trec.rtmr.serverpack.ServerPacks.serverFolderPacks()) {
+            try {
+                if (f.isDirectory()) {
+                    findFileInDirectory(findFiles, f, matchers);
+                } else {
+                    findFileInZip(findFiles, f, "", matchers);
+                }
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
         }
         return findFiles;
     }
@@ -138,7 +157,7 @@ public final class NGTFileLoader {
             });
             zip.close();
         } catch (IOException e) {
-            // port: Java 17 rejects entry names that are not valid UTF-8 when the zip is opened (ZipException "invalid CEN
+            // Java 17 rejects entry names that are not valid UTF-8 when the zip is opened (ZipException "invalid CEN
             // header (bad entry name)"); Java 8 threw IllegalArgumentException while reading them: same MS932 retry
             if (e instanceof java.util.zip.ZipException && encoding.isEmpty()) {
                 findFileInZip(result, archive, "MS932", matchers);
@@ -192,14 +211,14 @@ public final class NGTFileLoader {
             if (jarOrDir.isDirectory())
                 mods.add(jarOrDir);
             else if (tmp.equals(jarOrDir.getAbsoluteFile().getParentFile()))
-                devJars.add(jarOrDir); // port: the Architectury dev jar (temp folder): scanned itself, not its folder
+                devJars.add(jarOrDir); // the Architectury dev jar (temp folder): scanned itself, not its folder
             else
                 mods.add(jarOrDir.getParentFile());
         }
         DEV_JARS = devJars;
 
         if (mods.isEmpty()) {
-            // port (Architectury dev runs): no pack and the mod itself not in a folder (a transformed jar in the temp
+            // Architectury dev runs: no pack and the mod itself not in a folder (a transformed jar in the temp
             // folder, see FIXFileLoader#getModsOrJars): the game's mods folder, where the production jar would be
             mods.add(dev.architectury.platform.Platform.getGameFolder().resolve("mods").toFile());
         }
@@ -273,6 +292,9 @@ public final class NGTFileLoader {
     }
 
     public static InputStream getInputStreamFromFile(File file) throws IOException {
+        if (tw.com.c_trec.rtmr.serverpack.ServerPacks.isServerPackFile(file)) {
+            return tw.com.c_trec.rtmr.serverpack.ServerPacks.open(file); // RTMR server packs: held in memory
+        }
         String suffix = getArchiveSuffix(file.getAbsolutePath());
         if (!suffix.isEmpty()) {
             return getStreamFromArchive(file, suffix);
@@ -282,13 +304,12 @@ public final class NGTFileLoader {
     }
 
     /**
-     * port (load-time optimization, same result): while {@link jp.ngt.rtm.modelpack.ModelPackManager#load} registers
-     * the model pack json files, every json was read with this method, which opened its archive again and walked all
-     * entries to the first one with the same file name (O(json x entries), ~17 s of the json phase of 4.5k json /
-     * 55 packs). During that phase each archive is opened once and indexed {file name -> first such entry, in entry
-     * order}, so the same entry of the same ZipFile/JarFile type is returned. The archives are not closed explicitly
-     * when the phase ends (a stream may still be read by another thread); as with the ZipFile leaked by the original
-     * method for every call, they are closed by their cleaner once unreachable.
+     * while {@link jp.ngt.rtm.modelpack.ModelPackManager#load} registers the model pack json files, every json is read
+     * with this method. Opening the archive again and walking all entries to the first one with the same file name is
+     * O(json x entries), so during that phase each archive is opened once and indexed {file name -> first such entry,
+     * in entry order}, so the same entry of the same ZipFile/JarFile type is returned. The archives are not closed
+     * explicitly when the phase ends (a stream may still be read by another thread); as with the ZipFile leaked by the
+     * original method for every call, they are closed by their cleaner once unreachable.
      */
     private static volatile java.util.Map<String, ArchiveIndex> archiveIndexes;
 
@@ -307,7 +328,7 @@ public final class NGTFileLoader {
             }
         }
 
-        // port (pack manager): the zip is closed when the index ended and no stream of it is open any more
+        // the zip is closed when the index ended and no stream of it is open any more
         private int openStreams;
         private boolean ended;
 
@@ -334,7 +355,7 @@ public final class NGTFileLoader {
     public static void endArchiveIndex() {
         java.util.Map<String, ArchiveIndex> indexes = archiveIndexes;
         archiveIndexes = null;
-        // port (pack manager): closed now instead of by their cleaner after a GC, so that a pack disabled by a reload is
+        // closed now instead of by their cleaner after a GC, so that a pack disabled by a reload is
         // not held open (Windows refuses to delete / rename an open file). The json files were read completely by
         // the registration that just ended; nothing else got streams from these archives.
         if (indexes != null) {
@@ -345,7 +366,7 @@ public final class NGTFileLoader {
     }
 
     /**
-     * port (pack manager): a stream of a zip that is closed together with the stream (or, for an archive index, once
+     * a stream of a zip that is closed together with the stream (or, for an archive index, once
      * the index ended and its last stream is closed). Same bytes as the plain entry stream.
      */
     private static final class ArchiveStream extends java.io.FilterInputStream {
@@ -417,7 +438,7 @@ public final class NGTFileLoader {
             if (!ze.isDirectory()) {
                 File fileInZip = new File(zipPath, ze.getName());
                 if (fileInZip.getName().equals(file.getName())) {
-                    // port (pack manager): the zip is closed with the stream (it was left to its cleaner, i.e. a GC,
+                    // the zip is closed with the stream (it was left to its cleaner, i.e. a GC,
                     // and kept the pack file open until then)
                     InputStream is = new ArchiveStream(zip.getInputStream(ze), () -> closeQuietly(zip));
                     return new BufferedInputStream(is);
@@ -442,7 +463,7 @@ public final class NGTFileLoader {
             try {
                 return SharedZipFile.open(file.getAbsoluteFile(), Charset.forName(en2)); // non-UTF-8: one shared object (see SharedZipFile)
             } catch (java.util.zip.ZipException e) {
-                // port: Java 17 rejects non-UTF-8 entry names on open (Java 8 opened such zips and found ASCII entries)
+                // Java 17 rejects non-UTF-8 entry names on open (Java 8 opened such zips and found ASCII entries)
                 if (!encoding.isEmpty()) throw e;
                 return SharedZipFile.open(file.getAbsoluteFile(), Charset.forName("MS932"));
             }

@@ -22,6 +22,7 @@
   "rtm.config.groupBlockEntityDrawsByState.tooltip": "配合 crossBlockEntityBatching：相邻 RTM 方块实体的不透明部分按绘制设置分组画出，减少 GPU 调用。\n分组之间的绘制顺序会改变，深度完全相同的面可能显示成另一面。客户端设置，立即生效。",
   "rtm.config.railListPrewarm.tooltip": "还没出现在画面上的轨道，在后台一点一点先做好绘制准备，\n而不是在第一次出现的那一帧一次全部处理（转身、开启光影包时）。\n消除大量轨道同时进入视野时的卡顿，外观不变。客户端设置，立即生效。",
   "rtm.config.railListPrewarmBudgetMs.tooltip": "每一帧平均用来为还没出现在画面上的轨道做绘制准备的时间（毫秒，railListPrewarm）。",
+  "rtm.config.distantHorizonsFarView.tooltip": "安装 Distant Horizons 时，在超过一般视距的远景（LOD）里，\nRTM 轨道显示为道砟，而不是淡淡的细条。\n已经生成远景的地方，要等 Distant Horizons 重新生成时才会改变。",
   "rtm.config.replayUnchangedModels.tooltip": "没有任何变化的模型沿用上次画出的内容，不再每帧执行模型脚本：停着的列车、distantRailScriptNear 格以内的道岔、绝缘子与挂着的电线、装饰、铁路标志、机械、信号机与轨道。\n有变化时（模型、摆放、服务器数据、车门、车灯、信号、红石、周围方块、亮度）立即重画，没有变化也每隔几秒重画；读取时间、镜头或 tick 计数，或自己会动画的脚本仍每帧绘制。\n脚本内部的计数更新频率会降低。物体多时快很多，使用光影包时尤其明显。客户端设置，立即生效。",
   "rtm.config.replayRegionMerge.tooltip": "沿用上次画出内容的绝缘子、装饰、铁路标志、机械、信号机与轨道（replayUnchangedModels），不再一个一个画，\n而是每 16×16 格范围合并成一次绘制。画面相同；使用光影包时快很多。\n有变化的物体会立刻改为单独绘制。客户端设置，立即生效。",
   "rtm.config.kaizPatchXPersonaPacks.tooltip": "让指定追加包的脚本以为自己运行在 KaizPatchX 上（RTMCore.VERSION 读到“2.4.24 KaizPatchX/1.10.4”，走包内的 KaizPatchX 分支）；其他包照旧是“2.4.24”。\n点按钮打开“KaizPatchX 兼容”界面，只列出脚本里有 KaizPatchX 判断的已安装追加包。\n下次加载追加包时生效（重新启动或重新加载追加包）。在服务器上以服务器的设置为准。",
@@ -42,6 +43,7 @@
   "rtm.config.packLoadMode.tooltip": "追加包的加载位置（立即生效：会重新加载追加包）。\nmods：mods 文件夹内的所有追加包（同 1.12）。\nresourcepacks：只加载 resourcepacks/rtm/ 中已启用的追加包（config/rtm_modelpacks.json），按其顺序；\nmods 内的追加包不加载。RTM 内置内容始终加载。"
   ,"rtm.config.preloadTextures.tooltip": "在加载模型包时预先解码并上传追加包的所有模型贴图（加载窗口会等到全部完成才关闭），模型第一次进入画面时就不会短暂缺少贴图。\n关闭时贴图在第一次使用时才在后台加载，加载期间使用它的部分暂时不绘制（一瞬间，非常大的贴图会久一点）。\n每张模型贴图都会占用显存（最多一半，其余第一次使用时才加载）。在游戏中开启会在后台预先加载。客户端设置。"
   ,"rtm.config.lazyModelConstruct.tooltip": "节省内存：追加包的模型在第一次需要时（放置、显示、选择）才构建，而不是在加载追加包时全部构建。加载更快、内存占用更少；模型第一次出现时在后台构建，会晚一点才显示（游戏不会停顿）。下次加载追加包时生效（重新启动或重新加载追加包）。"
+  ,"rtm.config.newModelScreen.tooltip": "使用新版的选模型界面：模型按追加包分组并可搜索，鼠标所指的模型以 3D 预览（拖动旋转、滚轮缩放、可切换全屏），名称、参数、颜色与 DataMap 在界面右侧的抽屉和游戏内的面板设置。\n关闭 = RTM 原本的选模型界面。客户端设置，下次打开选模型界面时生效。默认关闭。"
   ,"rtm.texpreload.over_budget": "§e[RTM] 预加载贴图：模型贴图需要 %1$s MB 显存，超过预加载上限 %2$s MB；有 %3$s 张贴图会在第一次使用时才加载。"
   ,"rtm.packmgr.button": "RTM 追加包"
   ,"key.rtm.packmanager": "RTM 追加包管理"
@@ -74,10 +76,15 @@
   ,"rtm.packmgr.cmd.mode": "追加包加载模式：%s"
   ,"rtm.packmgr.cmd.mods_mode": "追加包由 mods 文件夹加载；要在这里管理，请把 config/rtm.cfg 的 ModelPack/packLoadMode 设为 resourcepacks。"
   ,"rtm.packmgr.cmd.unknown": "resourcepacks/rtm 中没有追加包 %s"
+  ,"rtm.packmgr.cmd.server_pack": "%s 是 rtm_server_packs/ 里的服务器追加包，请改用 /rtm serverpack %s %s"
   ,"rtm.packmgr.cmd.already": "%s 已经启用"
   ,"rtm.packmgr.cmd.not_enabled": "%s 未启用"
   ,"rtm.packmgr.cmd.enabled": "已启用 %s（最高优先）。执行 /rtm packs reload 应用。"
   ,"rtm.packmgr.cmd.disabled": "已停用 %s。执行 /rtm packs reload 应用。"
+  ,"rtm.packmgr.cmd.all_already": "所有追加包都已启用"
+  ,"rtm.packmgr.cmd.none_enabled": "没有已启用的追加包"
+  ,"rtm.packmgr.cmd.enabled_all": "已启用其余 %s 个追加包（排在原本已启用的追加包之后）。执行 /rtm packs reload 应用。"
+  ,"rtm.packmgr.cmd.disabled_all": "已停用全部 %s 个追加包。执行 /rtm packs reload 应用。"
   ,"rtm.packmgr.cmd.busy": "追加包正在重新加载中"
   ,"rtm.packmgr.cmd.reloading": "正在重新加载 RTM 追加包…"
   ,"rtm.packmgr.cmd.reloaded": "RTM 追加包重新加载完成（%s ms）：%s 个追加包文件、%s 个模型组、跳过 %s 个"
@@ -199,4 +206,164 @@
   ,"rtm.renderdiag.switch.vdepth": "车辆半透明部分写入深度 (CR400AF 修正)"
   ,"rtm.gui.model_constructing": "模型构建中"
   ,"rtm.gui.model_loading_texture": "贴图读取中"
+  ,"rtmr.serverpack.hud.connecting": "[RTM] 服务器追加包：连接中…"
+  ,"rtmr.serverpack.hud.queued": "[RTM] 服务器追加包：等待下载名额（第 %s 位）"
+  ,"rtmr.serverpack.hud.progress": "[RTM] 服务器追加包：%s%%（%s / %s MB）%s，剩余 %s"
+  ,"rtmr.serverpack.loaded": "[RTM] 已加载 %s 个服务器追加包。"
+  ,"rtmr.serverpack.update.ready": "[RTM] 服务器已更新追加包，新版本已下载完成（新增 %s 个包、移除 %s 个、变更 %s 个文件，%s MB）。"
+  ,"rtmr.serverpack.update.now": "现在重载"
+  ,"rtmr.serverpack.update.now.hover": "立即重新加载追加包（游戏可能会短暂停顿）"
+  ,"rtmr.serverpack.update.later": "下次进服再套用"
+  ,"rtmr.serverpack.update.later.hover": "继续使用现在的追加包，下次进入这个服务器时才加载新版本"
+  ,"rtmr.serverpack.update.toast.title": "RTM 服务器追加包已更新"
+  ,"rtmr.serverpack.update.toast": "请在聊天栏选择何时加载。"
+  ,"rtmr.serverpack.update.none": "[RTM] 目前没有等待套用的追加包新版本。"
+  ,"rtmr.serverpack.update.loading": "[RTM] 正在加载新的服务器追加包……"
+  ,"rtmr.serverpack.update.deferred": "[RTM] 新的服务器追加包会在下次进入这个服务器时加载。"
+  ,"rtmr.serverpack.reload.dedicated": "只有专用服务器能重新加载服务器追加包。"
+  ,"rtmr.serverpack.reload.start": "正在重新扫描 rtm_server_packs/……"
+  ,"rtmr.serverpack.reload.failed": "服务器追加包重新加载失败：%s"
+  ,"rtmr.serverpack.reload.unchanged": "服务器追加包没有变更（%s 个包），没有发送任何东西。"
+  ,"rtmr.serverpack.reload.done": "服务器追加包已重新加载：%s 个包（新增 %s、移除 %s），新增或变更 %s 个文件、移除 %s 个，需发送 %s MB；已提供给 %s 名玩家。"
+  ,"rtmr.serverpack.reload.terms": "  条款已变更：玩家需要重新同意。"
+  ,"rtmr.serverpack.disable.unknown": "rtm_server_packs/ 里没有 %s。"
+  ,"rtmr.serverpack.disable.already": "%s 已经停用。"
+  ,"rtmr.serverpack.disable.comma": "%s 的名称含有逗号，无法记入 rtm.cfg，请先改名。"
+  ,"rtmr.serverpack.disable.done": "已停用 %s（记在 rtm.cfg 的 disabledPacks，重启后仍保留）。重新加载完成后即可替换或删除其文件。"
+  ,"rtmr.serverpack.enable.not_disabled": "%s 没有被停用。"
+  ,"rtmr.serverpack.enable.done": "已重新启用 %s。"
+  ,"rtmr.serverpack.failed": "[RTM] 无法下载服务器追加包：%s"
+  ,"rtmr.serverpack.notused": "[RTM] 此服务器提供追加包，但你的设置为不接收（config/rtm.cfg 中 useServerPacks=false），这些模型将无法显示。"
+  ,"rtmr.serverpack.consent.title": "服务器追加包"
+  ,"rtmr.serverpack.consent.intro": "%s 提供 %s 个 RTM 追加包（%s MB），会下载到这个游戏的文件夹中。"
+  ,"rtmr.serverpack.consent.scripts": "这些追加包含有 %s 个脚本。脚本会像模组一样在你的电脑上以程序代码运行，请只在信任这台服务器时同意。"
+  ,"rtmr.serverpack.consent.pack_scripts": "%s 个脚本"
+  ,"rtmr.serverpack.consent.terms": "服务器条款："
+  ,"rtmr.serverpack.consent.accept": "同意并下载"
+  ,"rtmr.serverpack.consent.decline": "拒绝"
+  ,"rtmr.serverpack.consent.next": "同意，下一页"
+  ,"rtmr.serverpack.consent.docs_next": "接下来会逐一显示 %s 个追加包的说明文件，全部同意后才会开始下载。"
+  ,"rtmr.serverpack.consent.docs": "追加包说明文件（点击展开或收起）："
+  ,"rtmr.serverpack.consent.doc_title": "追加包说明文件（%s/%s）"
+  ,"rtmr.serverpack.protocol": "[RTM] 此服务器使用另一版本的追加包传送方式。请使用与服务器相同的 RTM:Reborn 版本以获取追加包。"
+  ,"rtm.packmgr.server_pack": "服务器追加包：%s 个模型"
+  ,"rtm.packmgr.server_pack_off": "服务器追加包：已下载，未加载"
+  ,"rtm.packmgr.server_required": "服务器指定为必需"
+  ,"rtm.packmgr.server_required_tip": "服务器指定这个包为必需，无法停用。\n仍可在你的追加包之间调整顺序。"
+  ,"rtm.packmgr.covered_line": "%s 个模型被你的追加包覆盖"
+  ,"rtm.packmgr.covered_tip": "排在这个服务器追加包上面的包覆盖了它的这些模型："
+  ,"rtm.packmgr.kpx_differs": "与服务器的设置不同（服务器对这个包使用 %s）。\n脚本的行为可能与服务器预期的不一样。"
+  ,"rtm.config.jumpDoorKeys.tooltip": "驾驶时按住跳跃（空格键）再按 A / D，开关从驾驶台看左侧 / 右侧的车门。\n关闭 = 这组按键不起作用（车门仍可从控制面板开关）。客户端设置，立即生效。",
+  "item.rtm:signal_flag_red.name": "红色手旗",
+  "item.rtm:signal_flag_green.name": "绿色手旗",
+  "rtm.signal_flag.wheel": "手旗",
+  "rtm.signal_flag.wheel.unfurl": "展开%s",
+  "rtm.signal_flag.wheel.furl": "收起%s",
+  "rtm.signal_flag.wheel.unfurl_both": "两面都展开",
+  "rtm.signal_flag.wheel.furl_both": "两面都收起",
+  "rtm.signal_flag.wheel.main_hand": "%s（主手）",
+  "rtm.signal_flag.wheel.off_hand": "%s（副手）",
+  "rtm.signal_flag.action.none": "待机",
+  "rtm.signal_flag.action.couple_notice": "连挂通告",
+  "rtm.signal_flag.action.inch_forward": "微量靠近",
+  "rtm.signal_flag.action.stop": "停车",
+  "item.rtm:formation_tool.name": "编组工具",
+  "rtmr.formation.title": "编组",
+  "rtmr.formation.button.prev": "上一节",
+  "rtmr.formation.button.next": "下一节",
+  "rtmr.formation.button.first": "视角移到编组最前端",
+  "rtmr.formation.button.last": "视角移到编组最后端",
+  "rtmr.formation.button.delete": "删除这节 (Delete)",
+  "rtmr.formation.button.copy": "复制这节 (Ctrl+D)",
+  "rtmr.formation.button.flip": "反转这节的方向",
+  "rtmr.formation.button.zoom_in": "放大",
+  "rtmr.formation.button.zoom_out": "缩小",
+  "key.rtm.formation_prev": "编组工具：上一节",
+  "key.rtm.formation_next": "编组工具：下一节",
+  "rtmr.formation.button.data_all": "整列资料",
+  "rtmr.formation.button.save": "储存为范本",
+  "rtmr.formation.button.load": "载入范本",
+  "rtmr.formation.button.add": "新增车厢",
+  "rtmr.formation.kind.EC": "电车 (EC)",
+  "rtmr.formation.kind.DC": "柴联车 (DC)",
+  "rtmr.formation.kind.CC": "货车 (CC)",
+  "rtmr.formation.kind.TC": "特殊车 (TC)",
+  "rtmr.formation.kind.Test": "测试",
+  "rtmr.formation.search": "搜索",
+  "rtmr.model_list.builtin": "RTM 内置",
+  "rtmr.formation.empty_hint": "按 + 新增第一节车厢",
+  "rtmr.formation.missing_model": "缺少的模型：%s",
+  "rtmr.formation.loading": "载入中…",
+  "rtmr.formation.info.empty_slot": "空位：按 + 新增车厢",
+  "rtmr.formation.info.missing": "没有载入的包含有这个模型；要放置编组，请换掉或删除这节。",
+  "rtmr.formation.info.kind_length": "%s  长度 %s m",
+  "rtmr.formation.info.speed": "最高速度 %s km/h",
+  "rtmr.formation.info.notches": "动力 %s 段、制动 %s 段",
+  "rtmr.formation.info.shift": "按住 Shift 查看更多",
+  "rtmr.formation.kind.ec": "电车",
+  "rtmr.formation.kind.dc": "柴油车",
+  "rtmr.formation.kind.cc": "货车",
+  "rtmr.formation.kind.tc": "油罐车",
+  "rtmr.formation.kind.test": "测试车",
+  "rtmr.formation.panel.car": "%s 号车：%s",
+  "rtmr.formation.panel.light": "头灯",
+  "rtmr.formation.panel.interior_light": "室内灯",
+  "rtmr.formation.panel.pantograph": "集电弓",
+  "rtmr.formation.panel.chunk_loader": "区块加载",
+  "rtmr.formation.panel.custom_buttons": "自定义按钮（%s）",
+  "rtmr.formation.panel.mixed": "（不一致）",
+  "rtmr.formation.panel.apply_all": "套用到全部车厢",
+  "rtmr.formation.panel.settings": "车辆设置",
+  "rtmr.formation.panel.button": "按钮 %s",
+  "rtmr.formation.panel.group": "%s–%s 号车：%s",
+  "rtmr.formation.panel.group_others": "其他：%s",
+  "rtmr.formation.template.save_title": "储存为范本",
+  "rtmr.formation.template.name": "范本名称",
+  "rtmr.formation.template.save": "储存",
+  "rtmr.formation.template.replace": "会覆盖同名的范本",
+  "rtmr.formation.template.load_title": "载入范本",
+  "rtmr.formation.template.entry": "%s（%s 节）",
+  "rtmr.formation.template.delete": "删除这个范本",
+  "rtmr.formation.template.delete_confirm": "再按一次即删除",
+  "rtmr.formation.template.none": "还没有范本",
+  "rtmr.formation.placed": "[RTM] 已放置 %s 节编组。",
+  "rtmr.formation.short": "[RTM] 轨道不够长，还差 %s 米，未放置。",
+  "rtmr.formation.missing": "[RTM] 没有载入的包含有这些模型：%s，未放置。",
+  "rtmr.formation.too_many": "[RTM] %s 节超过上限 %s 节。",
+  "rtmr.formation.no_rail": "[RTM] 这里没有轨道。",
+  "rtmr.formation.empty": "[RTM] 编组工具里还没有车厢。",
+  "rtmr.formation.creative_only": "[RTM] 编组工具只能在创造模式或由 OP 放置列车。",
+  "rtmr.formation.read": "[RTM] 已把 %s 节编组读入工具。",
+  "rtmr.formation.tooltip.empty": "右键编辑编组",
+  "rtmr.formation.tooltip.cars": "%s 节，%s 米",
+  "rtmr.formation.rail_loading": "[RTM] 轨道前方的区域还没载入，未放置。请稍后再试。",
+  "rtmr.mcte.permission": "/mcte %s 需要管理员权限（等级 2）。",
+  "rtmr.speaker.op_only": "只有管理员可以修改扬声器的音效列表。",
+  "rtm.config.distantHorizonsFarTrainRange.tooltip": "玩家装有 Distant Horizons 时，本服务器告诉玩家远景列车位置的最远距离（方块）。\n0 = 不告诉（远处的列车不会显示）。任何玩家都能请求，所以调小可以不公开远处列车的位置。\n服务器端，立即生效。",
+  "rtmr.selectmodel.search": "搜索",
+  "rtmr.selectmodel.done_close": "完成并关闭",
+  "rtmr.selectmodel.name": "名称",
+  "rtmr.selectmodel.args": "自定义参数",
+  "rtmr.selectmodel.color": "颜色",
+  "rtmr.selectmodel.edit_datamap": "编辑 DataMap…",
+  "rtmr.selectmodel.done": "完成",
+  "rtmr.selectmodel.cancel": "取消",
+  "rtmr.selectmodel.disable_auto_split": "停用自动分割",
+  "rtmr.selectmodel.dm.key": "键",
+  "rtmr.selectmodel.dm.type": "类型",
+  "rtmr.selectmodel.dm.value": "值",
+  "rtmr.selectmodel.dm.add": "＋ 新增",
+  "rtmr.selectmodel.dm.err_key": "需要填写键（不能含 = 或 ,）",
+  "rtmr.selectmodel.dm.err_same_key": "这个键已经在列表里了",
+  "rtmr.selectmodel.dm.err_value": "这个键不接受这个值",
+  "rtmr.selectmodel.color.new": "新",
+  "rtmr.selectmodel.color.original": "原本",
+  "rtmr.selectmodel.color.hex": "色码",
+  "rtmr.selectmodel.color.preview": "预览",
+  "rtmr.selectmodel.color.favorites": "常用",
+  "rtmr.selectmodel.color.favorites_hint": "右键移除・拖拽排序",
+  "rtmr.selectmodel.color.recent": "最近",
+  "rtmr.selectmodel.color.err_rgb": "R、G、B 要是 0 到 255 的整数",
+  "rtmr.selectmodel.color.err_hex": "色码格式是 0xRRGGBB",
+  "rtmr.selectmodel.color.err_dup": "这个颜色已经在常用里了"
 }

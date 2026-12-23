@@ -16,7 +16,4 @@ public interface LegacyScreen {
     void setWorldAndResolution(Minecraft mc, int width, int height);
 
     void drawHoveringText(java.util.List<String> textLines, int x, int y);
-
-    /** the 1.12 buttonList (debugging / dev GUI test) */
-    java.util.List<GuiButton> legacyButtons();
 }

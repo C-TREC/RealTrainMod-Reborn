@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * port: what the MCTE pictorial generator needs of a 1.12 {@code Biome}: the name written to mcte.cfg
+ * what the MCTE pictorial generator needs of a 1.12 {@code Biome}: the name written to mcte.cfg
  * ({@code Biome#getBiomeName}, e.g. "Extreme Hills"), its {@code topBlock} / {@code fillerBlock} fields, the base
  * temperature (ice instead of water below sea level when &lt; 0.15) and the 1.20 biome stored in the chunk.
  * <p>
@@ -67,7 +67,6 @@ public final class LegacyBiome {
 
     private static final Map<String, LegacyBiome> BY_NAME = new LinkedHashMap<>();
     private static final Map<ResourceKey<Biome>, LegacyBiome> BY_KEY = new HashMap<>();
-    private static final Map<Integer, LegacyBiome> BY_ID = new HashMap<>();
     public static final LegacyBiome PLAINS;
     public static final LegacyBiome OCEAN;
 
@@ -75,7 +74,6 @@ public final class LegacyBiome {
         ResourceKey<Biome> key = ResourceKey.create(Registries.BIOME, upgrade(name117));
         LegacyBiome b = new LegacyBiome(name, key, top, filler, temp, legacyId);
         BY_NAME.put(name, b);
-        BY_ID.put(id, b);
         BY_KEY.putIfAbsent(key, b); // the first (lowest id) 1.12 biome stands for its 1.20 biome
     }
 
@@ -184,18 +182,13 @@ public final class LegacyBiome {
         return PLAINS;
     }
 
-    /** a 1.20 biome chosen in the port: the values of the 1.12 biome that upgrades to it, else Biome defaults */
+    /** a 1.20 biome: the values of the 1.12 biome that upgrades to it, else Biome defaults */
     public static LegacyBiome forModern(ResourceKey<Biome> key, float temperature) {
         LegacyBiome old = BY_KEY.get(key);
         if (old != null) {
             return new LegacyBiome(key.location().toString(), key, old.topBlock, old.fillerBlock, old.temperature, old.legacyId);
         }
         return new LegacyBiome(key.location().toString(), key, Blocks.GRASS_BLOCK.defaultBlockState(), Blocks.DIRT.defaultBlockState(), temperature, null);
-    }
-
-    /** a 1.12 biome by numeric id (tests: biome arrays of 1.12 chunks), null when unknown */
-    public static LegacyBiome byLegacyId(int id) {
-        return BY_ID.get(id);
     }
 
     /** the 1.12 biome names (GUI order = 1.12 registry order) */

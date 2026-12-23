@@ -16,7 +16,7 @@ import java.nio.file.Path;
 
 /**
  * old level.dat with generatorName "pictorial" / "script" -> the MCTE generator ({@link LegacyWorldGenerators}).
- * port (1.20.1): the level.dat reader of {@code LevelStorageSource#getLevelData} (lambda {@code method_29582}, given the
+ * the level.dat reader of {@code LevelStorageSource#getLevelData} (lambda {@code method_29582}, given the
  * file path) fixes the Data tag and hands it to {@code readWorldGenSettings}; the generator is put in before that, on
  * the same fixed tag that 1.20.4's {@code readLevelDataTagFixed} returned.
  */

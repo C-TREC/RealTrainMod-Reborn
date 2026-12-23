@@ -11,14 +11,13 @@ import tw.com.c_trec.rtmr.train.VehicleInteractReach;
 import net.minecraftforge.common.ForgeMod;
 
 /**
- * port addition (user decision 2026-11-30, {@link VehicleInteractReach}): Forge's reach test of an entity click also
+ * {@link VehicleInteractReach}: Forge's reach test of an entity click also
  * passes for an RTM vehicle / bogie / seat whose box, moved back along its car's path of the ticks the client draws it
  * behind, is within that reach. Every other check of handleInteract is unchanged (vanilla: the fabric project's mixin).
  * <p>The test differs between Forge 1.20.1 builds: 47.3 calls canReach(entity, 3.0) (entity reach attribute + creative
  * bonus + 3), 47.4 calls canReachRaw(entity, 3.0) (the attribute value + 3); both = the entity box inflated by its pick
  * radius within that distance of the eye. One handler per name, each optional (require = 0): only the one the running
- * Forge has applies, and a later Forge that calls neither just loses this addition instead of failing to start
- * (0.3.0 / 0.3.1 required canReach and did not start on Forge 47.4).
+ * Forge has applies, and a later Forge that calls neither just loses this addition instead of failing to start.
  */
 @Mixin(ServerGamePacketListenerImpl.class)
 public abstract class ServerGamePacketListenerInteractMixin {

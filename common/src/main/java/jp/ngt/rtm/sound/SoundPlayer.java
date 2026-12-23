@@ -42,6 +42,8 @@ public class SoundPlayer {
 
     private static class SoundPlayerClient extends SoundPlayer {
         private MovingSoundTileEntity sound;
+        /** SoundEngineState#generation when the sound was started */
+        private int generation;
 
         @Override
         public void playSound(BlockEntity tile, String sound, boolean repeat) {
@@ -50,6 +52,7 @@ public class SoundPlayer {
             }
 
             this.sound = MovingSoundMaker.create(tile, sound, repeat);
+            this.generation = tw.com.c_trec.rtmr.ngtlib.sound.SoundEngineState.generation();
             if (this.sound != null) {
                 ClientProxy.playSound(this.sound, 4.0F, 1.0F);
             }
@@ -65,6 +68,11 @@ public class SoundPlayer {
 
         @Override
         public boolean isPlaying() {
+            // a restart of the sound engine (resource reload) dropped the sound; not playing any more, so the block
+            // entity starts it again (1.12: silent until it changed)
+            if (this.sound != null && this.generation != tw.com.c_trec.rtmr.ngtlib.sound.SoundEngineState.generation()) {
+                this.sound = null;
+            }
             return this.sound != null;
         }
     }

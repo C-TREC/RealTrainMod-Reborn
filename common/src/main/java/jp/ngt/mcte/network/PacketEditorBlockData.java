@@ -50,8 +50,7 @@ public class PacketEditorBlockData implements IMessage, IMessageHandler<PacketEd
     }
 
     /**
-     * port (security, user decision 2026-11-14): only into the sender's own editor (1.12 loaded the blocks into any
-     * player's editor, ready to be pasted there). Public for the server self-test.
+     * only into the sender's own editor (1.12 loaded the blocks into any player's editor, ready to be pasted there).
      */
     public boolean onGetPacket(net.minecraft.world.entity.player.Player sender) {
         int id = this.nbtData.getInt("EntityId");
@@ -67,7 +66,7 @@ public class PacketEditorBlockData implements IMessage, IMessageHandler<PacketEd
 
     @Override
     public IMessage onMessage(PacketEditorBlockData message, MessageContext ctx) {
-        // port: on the server thread (1.12: network thread)
+        // on the server thread (1.12: network thread)
         net.minecraft.world.entity.player.Player sender = ctx.getServerHandler().player;
         ctx.getServerHandler().player.server.execute(() -> message.onGetPacket(sender));
         return null;

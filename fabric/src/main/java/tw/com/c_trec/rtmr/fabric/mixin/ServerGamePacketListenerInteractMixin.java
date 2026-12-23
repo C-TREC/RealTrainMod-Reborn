@@ -14,11 +14,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import tw.com.c_trec.rtmr.train.VehicleInteractReach;
 
 /**
- * port addition (user decision 2026-11-30, {@link VehicleInteractReach}): vanilla's reach test of an entity click
- * (eye to the entity box &lt; MAX_INTERACTION_DISTANCE, 6 blocks) also passes for an RTM vehicle / bogie / seat whose
- * box, moved back along its car's path of the ticks the client draws it behind, is within that reach. Every other
- * check of handleInteract (world border, the target entity, the interaction itself) is unchanged. Forge 47 replaces
- * this test with canReach(entity, 3.0): its own mixin in the forge project.
+ * {@link VehicleInteractReach}: vanilla's reach test of an entity click (eye to the entity box &lt;
+ * MAX_INTERACTION_DISTANCE, 6 blocks) also passes for an RTM vehicle / bogie / seat whose box, moved back along its
+ * car's path of the ticks the client draws it behind, is within that reach. Every other check of handleInteract (world
+ * border, the target entity, the interaction itself) is unchanged. Forge 47 replaces this test with canReach(entity,
+ * 3.0): its own mixin in the forge project.
  */
 @Mixin(ServerGamePacketListenerImpl.class)
 public abstract class ServerGamePacketListenerInteractMixin {

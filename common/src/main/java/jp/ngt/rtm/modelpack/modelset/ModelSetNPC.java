@@ -31,14 +31,14 @@ public class ModelSetNPC extends ModelSetBase<NPCConfig> {
 
     public ModelSetNPC() {
         super();
-        this.texture = PackPaths.toMinecraft(ModelPackManager.INSTANCE.getResource("textures/container/19g_JRF_0.png"));
+        this.texture = PackPaths.toMinecraftTexture(ModelPackManager.INSTANCE.getResource("textures/container/19g_JRF_0.png"));
         this.lightTexture = null;
     }
 
     public ModelSetNPC(NPCConfig cfg) {
         super(cfg);
-        this.texture = cfg.texture != null ? PackPaths.toMinecraft(ModelPackManager.INSTANCE.getResource(cfg.texture)) : null;
-        this.lightTexture = cfg.lightTexture != null ? PackPaths.toMinecraft(ModelPackManager.INSTANCE.getResource(cfg.lightTexture)) : null;
+        this.texture = cfg.texture != null ? PackPaths.toMinecraftTexture(ModelPackManager.INSTANCE.getResource(cfg.texture)) : null;
+        this.lightTexture = cfg.lightTexture != null ? PackPaths.toMinecraftTexture(ModelPackManager.INSTANCE.getResource(cfg.lightTexture)) : null;
     }
 
     @Environment(EnvType.CLIENT)
@@ -48,13 +48,13 @@ public class ModelSetNPC extends ModelSetBase<NPCConfig> {
 
         if (this.isDummy()) {
             this.modelObj = ModelObject.getDummy();
-            this.buttonTexture = PackPaths.toMinecraft(ModelPackManager.INSTANCE.getResource("textures/container/button_19g_JRF_0.png"));
+            this.buttonTexture = PackPaths.toMinecraftTexture(ModelPackManager.INSTANCE.getResource("textures/container/button_19g_JRF_0.png"));
         } else {
             NPCConfig cfg = this.getConfig();
             if (cfg.model != null) {
                 this.modelObj = new ModelObject(cfg.model, this, null);
             }
-            this.buttonTexture = PackPaths.toMinecraft(ModelPackManager.INSTANCE.getResource(cfg.buttonTexture));
+            this.buttonTexture = PackPaths.toMinecraftTexture(ModelPackManager.INSTANCE.getResource(cfg.buttonTexture));
         }
     }
 

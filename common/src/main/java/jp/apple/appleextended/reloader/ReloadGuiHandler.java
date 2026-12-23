@@ -26,7 +26,7 @@ import net.minecraft.network.chat.Component;
 
 /**
  * "ReLoad Packs" button at the top right of the title screen ({@link PackReloader}).
- * port: Forge GuiScreenEvent InitGuiEvent.Post / DrawScreenEvent.Post / ActionPerformedEvent.Post on GuiMainMenu
+ * Forge GuiScreenEvent InitGuiEvent.Post / DrawScreenEvent.Post / ActionPerformedEvent.Post on GuiMainMenu
  * -> Fabric ScreenEvents.AFTER_INIT / afterRender and the button's press action on {@link TitleScreen}.
  */
 @Environment(EnvType.CLIENT)
@@ -39,7 +39,7 @@ public class ReloadGuiHandler {
 
     private Button reloadButton;
 
-    /** port: 1.12.2 ClientProxy registered an instance on the Forge event bus */
+    /** 1.12.2 ClientProxy registered an instance on the Forge event bus */
     public static void register() {
         ReloadGuiHandler handler = new ReloadGuiHandler();
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> handler.onGuiInit(screen));
@@ -85,7 +85,7 @@ public class ReloadGuiHandler {
         }
     }
 
-    /** port (self-test): the button on the current title screen, null if there is none */
+    /** the button on the current title screen, null if there is none */
     public static Button findButton(Screen gui) {
         if (!(gui instanceof TitleScreen)) return null;
         for (net.minecraft.client.gui.components.AbstractWidget w : Screens.getButtons(gui)) {

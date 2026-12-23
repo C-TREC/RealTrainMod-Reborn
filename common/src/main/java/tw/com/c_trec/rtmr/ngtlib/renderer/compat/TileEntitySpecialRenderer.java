@@ -29,13 +29,11 @@ public abstract class TileEntitySpecialRenderer<T extends BlockEntity> implement
         // 1.12 rendered block entities in pass 0 (opaque) and, when TileEntity#shouldRenderInPass(1), in pass 1
         // (after the translucent terrain: blend on, SRC_ALPHA / ONE_MINUS_SRC_ALPHA, no depth writes); pass 1 is drawn
         // in that slot of the frame by LegacyTranslucentPass
-        // port (perf, retained renderer P2): a call whose region is already drawn in this pass sets up no GL state at all
-        // port (perf, T4): and, with nothing to queue for pass 1 either, returns before it works out its position / matrix
-        // (a dispatcher mixin skipping the call itself, light lookup included, measured no faster: not done)
-        long profS = RenderProfiler.ON ? System.nanoTime() : 0L;
+        // a call whose region is already drawn in this pass sets up no GL state at all
+        // and, with nothing to queue for pass 1 either, returns before it works out its position / matrix
+        // (a dispatcher mixin skipping the call itself, light lookup included, is no faster)
         boolean skip0 = shouldRenderInPass(te, 0) && tw.com.c_trec.rtmr.render.retained.BlockEntityKinds.skipSection(te, partialTicks);
         if (skip0 && (!shouldRenderInPass(te, 1) || tw.com.c_trec.rtmr.render.retained.BlockEntityKinds.skipEmptyPass1(te, partialTicks))) {
-            if (RenderProfiler.ON) RenderProfiler.byClass(te.getClass(), System.nanoTime() - profS, 0L, distSq(te));
             return;
         }
         Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
@@ -44,10 +42,7 @@ public abstract class TileEntitySpecialRenderer<T extends BlockEntity> implement
         double y = (double) pos.getY() - cam.y;
         double z = (double) pos.getZ() - cam.z;
         Matrix4f base = new Matrix4f(poseStack.last().pose()).translate((float) -x, (float) -y, (float) -z);
-        if (skip0 && RenderProfiler.ON) RenderProfiler.byClass(te.getClass(), System.nanoTime() - profS, 0L, x * x + y * y + z * z);
         if (shouldRenderInPass(te, 0) && !skip0) {
-            RenderProfiler.sectionBegin(); // measurement only (-Drtm.renderprofile=true)
-            long profT0 = RenderProfiler.ON ? System.nanoTime() : 0L, profIn = 0L;
             LegacyGL.begin(base, true); // crossbatch: a block entity section (RenderPerf.crossbatch)
             try {
                 MinecraftForgeClient.setRenderPass(0);
@@ -62,21 +57,17 @@ public abstract class TileEntitySpecialRenderer<T extends BlockEntity> implement
                 LegacyGL.setLightmapEnabled(true); // 1.12 EntityRenderer#enableLightmap before block entity rendering
                 GLHelper.setBrightness(packedLight);
                 GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-                long profT1 = RenderProfiler.ON ? System.nanoTime() : 0L;
-                // port (perf, retained renderer P1): kinds drawn from records (BlockEntityKinds), others as before
+                // kinds drawn from records (BlockEntityKinds), others by their renderer
                 tw.com.c_trec.rtmr.render.retained.RetainedCache<T> retained = tw.com.c_trec.rtmr.render.retained.BlockEntityKinds.cacheFor(te);
                 if (retained != null) retained.render(te, 0, x, y, z, partialTicks, () -> this.render(te, x, y, z, partialTicks, -1, 1.0F));
                 else this.render(te, x, y, z, partialTicks, -1, 1.0F);
-                if (RenderProfiler.ON) profIn = System.nanoTime() - profT1;
             } finally {
                 MinecraftForgeClient.setRenderPass(-1);
                 LegacyGL.end();
                 LegacyGL.restoreVanillaState();
-                RenderProfiler.sectionEnd();
-                if (RenderProfiler.ON) RenderProfiler.byClass(te.getClass(), System.nanoTime() - profT0, profIn, x * x + y * y + z * z);
             }
         }
-        // port (perf, P2): a pass 1 call whose stable record draws nothing is not queued (replaying it draws nothing)
+        // a pass 1 call whose stable record draws nothing is not queued (replaying it draws nothing)
         if (shouldRenderInPass(te, 1) && !tw.com.c_trec.rtmr.render.retained.BlockEntityKinds.skipEmptyPass1(te, partialTicks)) {
             LegacyTranslucentPass.renderOrDefer(LegacyTranslucentPass.Group.BLOCK_ENTITY, base, packedLight, () -> {
                 tw.com.c_trec.rtmr.render.retained.RetainedCache<T> retained = tw.com.c_trec.rtmr.render.retained.BlockEntityKinds.cacheFor(te);
@@ -84,13 +75,6 @@ public abstract class TileEntitySpecialRenderer<T extends BlockEntity> implement
                 else this.render(te, x, y, z, partialTicks, -1, 1.0F);
             });
         }
-    }
-
-    /** squared distance block - camera (measurement only) */
-    private static double distSq(BlockEntity te) {
-        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        BlockPos p = te.getBlockPos();
-        return cam.distanceToSqr(p.getX(), p.getY(), p.getZ());
     }
 
     /** 1.12 TileEntity#shouldRenderInPass (TileEntityCustom keeps the 1.12 overrides; others: pass 0) */
@@ -107,7 +91,7 @@ public abstract class TileEntitySpecialRenderer<T extends BlockEntity> implement
     }
 
     /**
-     * 1.12 isGlobalRenderer, or (port, {@link BlockEntityCulling.Mode#EXTENDED}) a culling box reaching outside the
+     * 1.12 isGlobalRenderer, or ({@link BlockEntityCulling.Mode#EXTENDED}) a culling box reaching outside the
      * block entity's own section: drawn even when that section is off screen, culled by the box (see
      * {@link BlockEntityCulling})
      */
@@ -136,7 +120,7 @@ public abstract class TileEntitySpecialRenderer<T extends BlockEntity> implement
     }
 
     /**
-     * port: the box {@link BlockEntityCulling} tests in {@link BlockEntityCulling.Mode#EXTENDED} (world coordinates;
+     * the box {@link BlockEntityCulling} tests in {@link BlockEntityCulling.Mode#EXTENDED} (world coordinates;
      * INFINITE = never culled). Default: the 1.12 render bounding box. Renderers whose 1.12 box did not cover the
      * model (machines, ornaments) override it. Called about once a second per block entity (cached), may allocate.
      */

@@ -11,7 +11,7 @@ import tw.com.c_trec.rtmr.train.standing.CarPose;
 import tw.com.c_trec.rtmr.train.standing.Standing;
 
 /**
- * The view of the own player standing on a car (user decision 2026-11-28; replaces AppleExtended's PlayerCameraTrain
+ * The view of the own player standing on a car (replaces AppleExtended's PlayerCameraTrain
  * yaw following and the standing case of PlayerCameraCant). The look direction is kept relative to the car: the mouse
  * turns it in the car, and the car's yaw, slope and cant (AppleExtended option enableCantCamera; off: yaw only) turn
  * it with the car. Every frame, before the camera is set up (GameRenderer#renderLevel, mixin GameRendererCameraMixin):

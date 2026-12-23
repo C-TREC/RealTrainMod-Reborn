@@ -15,33 +15,45 @@ public class RTMClient {
 		// fixRTM client init: test train texture generator, fix-rtm:test renderer (sound channels: SoundLibraryMixin)
 		com.anatawa12.fixRtm.FixRtm.INSTANCE.initClient();
 		tw.com.c_trec.rtmr.ngtlib.renderer.compat.BlockEntityCulling.init();
-		jp.ngt.rtm.electric.RenderElectricalWiring.init(); // port: wires drawn whenever within the render distance
+		jp.ngt.rtm.electric.RenderElectricalWiring.init(); // wires drawn whenever within the render distance
 		tw.com.c_trec.rtmr.rail.RailBallastInvalidator.init();
-		// port (perf): static rail lists of loaded rails compiled before they are first on screen (tw.com.c_trec.rtmr.render.RailListPrewarm)
+		// static rail lists of loaded rails compiled before they are first on screen (tw.com.c_trec.rtmr.render.RailListPrewarm)
 		tw.com.c_trec.rtmr.platform.client.WorldRenderEvents.END.register(ctx -> tw.com.c_trec.rtmr.render.RailListPrewarm.frame(ctx.tickDelta()));
+		// the colours of rails from above for the Distant Horizons far view (tw.com.c_trec.rtmr.compat.dh)
+		tw.com.c_trec.rtmr.platform.client.WorldRenderEvents.END.register(ctx -> tw.com.c_trec.rtmr.compat.dh.RailTopColors.frame());
+		tw.com.c_trec.rtmr.platform.client.WorldRenderEvents.END.register(ctx -> tw.com.c_trec.rtmr.compat.dh.FarModels.frame());
+		tw.com.c_trec.rtmr.platform.client.ClientChunkEvents.CHUNK_LOAD.register(tw.com.c_trec.rtmr.compat.dh.FarModels::chunkLoaded);
+		dev.architectury.event.events.client.ClientTickEvent.CLIENT_POST.register(mc -> {
+			tw.com.c_trec.rtmr.compat.dh.FarModels.tick();
+			tw.com.c_trec.rtmr.compat.dh.FarTrains.tick();
+		});
+		tw.com.c_trec.rtmr.platform.client.WorldRenderEvents.END.register(ctx -> tw.com.c_trec.rtmr.compat.dh.FarTrains.frame());
 		tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyTranslucentPass.init();
-		// port (perf diagnostics): window / framebuffer size, GL renderer and the draw batching path, once at start-up
+		// window / framebuffer size, GL renderer and the draw batching path, once at start-up
 		dev.architectury.event.events.client.ClientLifecycleEvent.CLIENT_STARTED.register(mc -> tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.logStartup());
 		tw.com.c_trec.rtmr.compat.script.LegacyMappingsClient.init();
-		// port (perf): chunks that may hold conveyor scaffolds (tw.com.c_trec.rtmr.util.EntityPerfIndex)
+		// chunks that may hold conveyor scaffolds (tw.com.c_trec.rtmr.util.EntityPerfIndex)
 		tw.com.c_trec.rtmr.platform.client.ClientChunkEvents.CHUNK_LOAD.register(tw.com.c_trec.rtmr.util.EntityPerfIndex::onChunkLoad);
 		tw.com.c_trec.rtmr.platform.client.ClientChunkEvents.CHUNK_UNLOAD.register(tw.com.c_trec.rtmr.util.EntityPerfIndex::onChunkUnload);
-		// port addition: the server settings (PacketServerSettings) end with the connection
+		// rail base blocks waiting for a chunk before their client setup can go on (tw.com.c_trec.rtmr.rail.RailBaseTicking)
+		tw.com.c_trec.rtmr.platform.client.ClientChunkEvents.CHUNK_LOAD.register(tw.com.c_trec.rtmr.rail.RailBaseTicking::onClientChunkLoad);
+		// the server settings (PacketServerSettings) end with the connection
 		tw.com.c_trec.rtmr.platform.client.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> jp.ngt.rtm.RTMConfig.clearServerSettings());
-		// dev-only: the -Prtm...test client self tests (common/src/dev, tw.com.c_trec.rtmr.devtest.DevSites)
-		tw.com.c_trec.rtmr.devtest.DevHooks.site("client");
+		tw.com.c_trec.rtmr.platform.client.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> tw.com.c_trec.rtmr.compat.dh.FarModels.left());
 		// NGTEventHandler#onTick(ClientTickEvent): phase END, when a client world exists
 		dev.architectury.event.events.client.ClientTickEvent.CLIENT_POST.register(mc -> {
 			if (mc.level != null) {
 				jp.ngt.ngtlib.event.TickProcessQueue.getInstance(net.fabricmc.api.EnvType.CLIENT).onTick(mc.level);
 			}
 		});
+		// one-shot sounds due while the client stood still are dropped (SoundEngineState)
+		dev.architectury.event.events.client.ClientTickEvent.CLIENT_PRE.register(mc -> tw.com.c_trec.rtmr.ngtlib.sound.SoundEngineState.onClientTick());
 		// fixRTM ThreadUtil: TickEvent.ClientTickEvent without a phase check (START and END)
-		dev.architectury.event.events.client.ClientTickEvent.CLIENT_PRE.register(mc -> com.anatawa12.fixRtm.ThreadUtil.INSTANCE.onClientTick());
-		// port (perf): rail map samples kept for the render thread (tw.com.c_trec.rtmr.rail.RailSampleMemo)
+		dev.architectury.event.events.client.ClientTickEvent.CLIENT_PRE.register(mc -> com.anatawa12.fixRtm.ThreadUtil.INSTANCE.onClientTick(mc.level != null));
+		// rail map samples kept for the render thread (tw.com.c_trec.rtmr.rail.RailSampleMemo)
 		dev.architectury.event.events.client.ClientTickEvent.CLIENT_PRE.register(mc -> tw.com.c_trec.rtmr.rail.RailSampleMemo.onClientTick());
-		dev.architectury.event.events.client.ClientTickEvent.CLIENT_POST.register(mc -> com.anatawa12.fixRtm.ThreadUtil.INSTANCE.onClientTick());
-		// port (user decision 2026-11-11): models skipped by a failed construct are noticed once per game start, on the
+		dev.architectury.event.events.client.ClientTickEvent.CLIENT_POST.register(mc -> com.anatawa12.fixRtm.ThreadUtil.INSTANCE.onClientTick(mc.level != null));
+		// models skipped by a failed construct are noticed once per game start, on the
 		// first world join after the model load; the full list is in the log (PackLoadReport#logFailures)
 		// (AppleExtended pack reload: once more after each reload, PackLoadReport#getLoadGeneration)
 		final int[] packNoticeDone = {-1};
@@ -55,13 +67,13 @@ public class RTMClient {
 				mc.gui.getChat().addMessage(net.minecraft.network.chat.Component.translatable("rtm.packload.incomplete",
 						tw.com.c_trec.rtmr.compat.pack.PackLoadReport.failedPackCount(), models));
 			}
-			// port (user decision 2026-11-13): -Xmx below the estimate for the packs, or the load was throttled for low memory
+			// -Xmx below the estimate for the packs, or the load was throttled for low memory
 			Object[] memory = tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.PackLoadMemory.takeNotice();
 			if (memory != null) {
 				mc.gui.getChat().addMessage(net.minecraft.network.chat.Component.translatable((String) memory[0],
 						java.util.Arrays.copyOfRange(memory, 1, memory.length)));
 			}
-			// port (async pack textures): the texture preload left textures out (video memory limit)
+			// the texture preload left textures out (video memory limit)
 			Object[] tex = tw.com.c_trec.rtmr.compat.pack.PackTextures.takeNotice();
 			if (tex != null) {
 				mc.gui.getChat().addMessage(net.minecraft.network.chat.Component.translatable((String) tex[0],
@@ -81,12 +93,15 @@ public class RTMClient {
 		tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandlerClient.register();
 		// AppleExtended ClientProxy: MinecraftForge.EVENT_BUS.register(new ReloadGuiHandler()) (title screen "ReLoad Packs")
 		jp.apple.appleextended.reloader.ReloadGuiHandler.register();
-		tw.com.c_trec.rtmr.compat.pack.PackReloadClient.register(); // port (pack manager): client side of the staged pack reload
+		tw.com.c_trec.rtmr.compat.pack.PackReloadClient.register(); // client side of the staged pack reload
+		tw.com.c_trec.rtmr.serverpack.ServerPackHud.register(); // RTMR server packs: leave = unload, download HUD
 		tw.com.c_trec.rtmr.compat.pack.gui.PackManagerEntryPoints.register(); // pack manager screen: pause menu, title screen, key
 		jp.ngt.rtm.RTMItem.initClient();
+		tw.com.c_trec.rtmr.item.flag.client.SignalFlagClient.init();
+		tw.com.c_trec.rtmr.formation.client.FormationClient.init();
 		jp.ngt.rtm.RTMBlock.initClient2();
 		jp.ngt.rtm.RTMItem.initClient2();
-		// port (wip/port-gui): decoration block renderers, screenshot camera hooks
+		// decoration block renderers, screenshot camera hooks
 		tw.com.c_trec.rtmr.gui.RTMGuiClientInit.init();
 		// AppleExtended (ARTPE preInit, client): SoundGuard (the AppleLibs blocks themselves were removed)
 		jp.apple.appleextended.train.SoundGuard.register();
@@ -156,7 +171,7 @@ public class RTMClient {
 		dev.architectury.registry.client.rendering.BlockEntityRendererRegistry.register((net.minecraft.world.level.block.entity.BlockEntityType) NGTRegHandler.getTileEntityType(jp.ngt.rtm.electric.TileEntityTicketVendor.class), ctx -> jp.ngt.rtm.block.tileentity.RenderMachine.INSTANCE);
 		dev.architectury.registry.client.rendering.BlockEntityRendererRegistry.register((net.minecraft.world.level.block.entity.BlockEntityType) NGTRegHandler.getTileEntityType(jp.ngt.rtm.block.tileentity.TileEntityLight.class), ctx -> jp.ngt.rtm.block.tileentity.RenderMachine.INSTANCE);
 		dev.architectury.registry.client.rendering.BlockEntityRendererRegistry.register((net.minecraft.world.level.block.entity.BlockEntityType) NGTRegHandler.getTileEntityType(jp.ngt.rtm.electric.TileEntitySpeaker.class), ctx -> jp.ngt.rtm.block.tileentity.RenderMachine.INSTANCE);
-		// KaizPatchX behavior (user decision 2026-11-11): K RenderStation (station frame while holding the station block)
+		// KaizPatchX behavior: K RenderStation (station frame while holding the station block)
 		dev.architectury.registry.client.rendering.BlockEntityRendererRegistry.register((net.minecraft.world.level.block.entity.BlockEntityType) NGTRegHandler.getTileEntityType(jp.ngt.rtm.block.tileentity.TileEntityStation.class), ctx -> jp.ngt.rtm.block.tileentity.RenderStation.INSTANCE);
 		dev.architectury.registry.client.rendering.BlockEntityRendererRegistry.register((net.minecraft.world.level.block.entity.BlockEntityType) NGTRegHandler.getTileEntityType(jp.ngt.rtm.block.tileentity.TileEntityMovingMachine.class), ctx -> jp.ngt.rtm.block.tileentity.RenderMovingMachine.INSTANCE);
 		dev.architectury.registry.client.rendering.BlockEntityRendererRegistry.register((net.minecraft.world.level.block.entity.BlockEntityType) NGTRegHandler.getTileEntityType(jp.ngt.rtm.block.tileentity.TileEntityMechanism.class), ctx -> jp.ngt.rtm.block.tileentity.RenderMechanism.INSTANCE);

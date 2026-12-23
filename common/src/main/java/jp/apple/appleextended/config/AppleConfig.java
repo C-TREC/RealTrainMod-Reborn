@@ -21,7 +21,7 @@ import java.io.File;
 
 /**
  * config/appleextended.cfg (Forge's suggested configuration file of mod id "appleextended"), same categories, names,
- * defaults, ranges and comments as 1.12. port: Forge {@code Configuration} is {@link LegacyConfiguration} (same text
+ * defaults, ranges and comments as 1.12. Here: Forge {@code Configuration} is {@link LegacyConfiguration} (same text
  * format, so a 1.12 file is read as is); the Forge getInt / getFloat / getBoolean helpers with their comment suffixes
  * and range clamping are reproduced below ({@link #getInt}, {@link #getFloat}, {@link #getBoolean}).
  */
@@ -37,14 +37,14 @@ public class AppleConfig {
     public static float hornSoundRange = 16.0F;
 
     public static int notchRepeatInterval = 1;
-    /** port (user decision 2026-11-28): off by default (1.12: on); a config file that already has the key keeps its value */
+    /** off by default (1.12: on); a config file that already has the key keeps its value */
     public static boolean enableBlockChangeLog = false;
 
     public static boolean enableJointSound = true;
     public static boolean enableNotchSound = true;
 
     public static boolean enableCantCamera = true;
-    /** read, but KaizPatchX behavior (user decision 2026-11-11, item 3): the port has no per-car light gradient */
+    /** read, but KaizPatchX behavior: the port has no per-car light gradient */
     public static boolean enableSmoothLight = true;
 
     private static LegacyConfiguration config;
@@ -87,15 +87,15 @@ public class AppleConfig {
                     "Tilt the player's view along with the train's cant");
             enableSmoothLight = getBoolean(cfg, "enableSmoothLight", CATEGORY_RENDER, true,
                     "Smooth the per-car brightness gradient between blocks");
-            // port (user decision 2026-11-28): the car body sway was removed; its option is dropped from old files
+            // the car body sway was removed; its option is dropped from old files
             cfg.getCategory(CATEGORY_RENDER).remove("enableBodySway");
-            // port: the block change logger starts once the option is on (game start or the config screen)
+            // the block change logger starts once the option is on (game start or the config screen)
             jp.apple.appleextended.log.AppleLogger.init();
 
         } catch (Exception e) {
             e.printStackTrace();
         } finally {
-            // port: LegacyConfiguration has no hasChanged(); Forge saved when a property was created or its comment /
+            // LegacyConfiguration has no hasChanged(); Forge saved when a property was created or its comment /
             // value changed (first start, after the GUI changed a value). Rewriting identical content is harmless.
             cfg.save();
         }

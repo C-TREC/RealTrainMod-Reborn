@@ -28,10 +28,9 @@ import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
 /**
- * port (load-time memory, no behaviour change): the geometry of a loaded pack MQO model kept in arrays instead of
- * ~300 bytes of objects per face (Face, its Vertex[] / TextureCoordinate[] arrays, a Vertex per normal, a
- * TextureCoordinate per face corner). The bench pack set held 8.3M faces = ~3 GB of such objects, which made the
- * 4.6k model sets need more than 4 GB of heap.
+ * The geometry of a loaded pack MQO model kept in arrays instead of ~300 bytes of objects per face (Face, its
+ * Vertex[] / TextureCoordinate[] arrays, a Vertex per normal, a TextureCoordinate per face corner), so large pack sets
+ * do not need gigabytes of heap for these objects. The behaviour is unchanged.
  * <p>
  * Every {@link GroupObject#faces} list of the model is replaced by a {@link FaceList}. Rendering (GroupObject.render,
  * NGTRenderHelper.renderCustomModelEveryParts, the culling bounds) reads the arrays and issues exactly the calls the
@@ -39,16 +38,15 @@ import java.util.function.UnaryOperator;
  * renderers, ...) first makes it "inflate": the list then holds Face objects equal to the originals - same classes,
  * same stored field values (raw float bits / shorts), and the same sharing between them (a vertex used by several
  * faces or groups is one object again, a normal shared inside a face stays shared) - and from then on it is a plain
- * ArrayList whose objects are used by everything, as before. Nothing outside the model can hold one of the original
+ * ArrayList whose objects are used by everything. Nothing outside the model can hold one of the original
  * objects: models are packed right after parsing, before any set sees them.
  * <p>
  * Only models whose every group is well-formed are packed (plain Face objects with normals, one Vertex /
- * TextureCoordinate class each); others keep their objects. The render calls, bounds and the
- * inflated object graph were checked against the originals for every model of the test packs (2026-11).
+ * TextureCoordinate class each); others keep their objects.
  * <p>
- * port (memory, 2026-11-22): the arrays ({@link Data}) are immutable once built. Models with equal arrays share them
- * ({@link GeometryInterner}, "D"), and the arrays of a model whose display lists are compiled can leave the heap and
- * come back unchanged when read again ({@link GeometryRelease}, "A"); every reader goes through {@link #data()}.
+ * The arrays ({@link Data}) are immutable once built. Models with equal arrays share them
+ * ({@link GeometryInterner}), and the arrays of a model whose display lists are compiled can leave the heap and
+ * come back unchanged when read again ({@link GeometryRelease}); every reader goes through {@link #data()}.
  */
 @Environment(EnvType.CLIENT)
 public final class PackedGeometry {
@@ -199,7 +197,7 @@ public final class PackedGeometry {
     /** Packs every group of the model, or leaves it unchanged when one group cannot be packed exactly. */
     public static void pack(PolygonModel model) {
         List<GroupObject> groups = model.groupObjects;
-        // port (perf): identity maps to int without boxing (was IdentityHashMap<_, Integer>); the same numbering (first
+        // identity maps to int without boxing (was IdentityHashMap<_, Integer>); the same numbering (first
         // appearance in traversal order)
         Reference2IntOpenHashMap<Vertex> vIndex = new Reference2IntOpenHashMap<>();
         Reference2IntOpenHashMap<TextureCoordinate> tIndex = new Reference2IntOpenHashMap<>();

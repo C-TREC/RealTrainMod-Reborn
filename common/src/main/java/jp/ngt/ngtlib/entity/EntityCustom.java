@@ -24,7 +24,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * 1.12 NGTLib EntityCustom on the 1.20 entity API.
  * <p>
- * port: the 1.12 entry points RTM entities override are kept as methods with the 1.12 names and called from the
+ * the 1.12 entry points RTM entities override are kept as methods with the 1.12 names and called from the
  * 1.20 hooks: {@link #tick()} -> {@link #onUpdate()} (1.12 Entity#onUpdate = onEntityUpdate = 1.20 baseTick),
  * {@link #remove} (kill / discard) -> {@link #setDead()}. {@code super.setDead()} in a subclass marks the entity
  * removed (1.12 isDead = true), the same as 1.12 Entity#setDead.

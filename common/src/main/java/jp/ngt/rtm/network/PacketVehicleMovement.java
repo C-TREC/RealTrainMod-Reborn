@@ -42,7 +42,7 @@ public class PacketVehicleMovement implements IMessage, IMessageHandler<PacketVe
     public float vehicleYaw, vehiclePitch, vehicleRoll, vehicleSpeed;
     public long serverTick;
 
-    /** port: "removed" marker; 1.12 sent -1 and treated every y < 0 as removed, but 1.20 entities can be below y = 0 */
+    /** "removed" marker; 1.12 sent -1 and treated every y < 0 as removed, but 1.20 entities can be below y = 0 */
     public static final int DEAD_Y = Integer.MIN_VALUE;
 
     public PacketVehicleMovement() {
@@ -66,7 +66,7 @@ public class PacketVehicleMovement implements IMessage, IMessageHandler<PacketVe
         }
 
         if (onDead) {
-            this.vehicleY = DEAD_Y; // port: was -1 (y < 0 is a valid height in 1.20)
+            this.vehicleY = DEAD_Y; // 1.12: -1 (y < 0 is a valid height in 1.20)
         }
     }
 
@@ -100,7 +100,7 @@ public class PacketVehicleMovement implements IMessage, IMessageHandler<PacketVe
 
     @Override
     public IMessage onMessage(PacketVehicleMovement message, MessageContext ctx) {
-        // port: 1.12 handled this on the network thread; 1.20 client entity storage is not thread safe
+        // 1.12 handled this on the network thread; 1.20 client entity storage is not thread safe
         ThreadUtil.runOnClientThread(() -> apply(message));
         return null;
     }
@@ -133,7 +133,7 @@ public class PacketVehicleMovement implements IMessage, IMessageHandler<PacketVe
                 ((EntityBogie) entity).setRoll(message.vehicleRoll);
             }
         } else {
-            NGTLog.trace("[PVM] Entity is null or dead %d", message.entityId); // port: 1.12 debug (INFO); a packet can still race the spawn/despawn
+            NGTLog.trace("[PVM] Entity is null or dead %d", message.entityId); // 1.12 debug (INFO); a packet can still race the spawn/despawn
         }
     }
 

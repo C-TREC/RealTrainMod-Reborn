@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * fixRTM: OreDictionary.getOreIDs without the exception 1.12 threw for an empty stack.
- * port: 1.20 has no ore dictionary; its counterpart are item tags. Each item tag gets a stable int id (in the order
+ * 1.20 has no ore dictionary; its counterpart are item tags. Each item tag gets a stable int id (in the order
  * the ids are first asked for, as OreDictionary numbered ore names in registration order), and the ids of the
  * stack's tags are returned, so callers comparing ore ids (NGTLib ShapedRecipes55) keep working.
  */

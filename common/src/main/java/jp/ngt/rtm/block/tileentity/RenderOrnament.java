@@ -42,7 +42,7 @@ public class RenderOrnament<T extends TileEntityOrnament> extends TileEntitySpec
         OrnamentConfig cfg = modelSet.getConfig();
         int pass = MinecraftForgeClient.getRenderPass();
 
-        // KaizPatchX behavior (user decision 2026-11-11, placeable transform order = K; K RenderOrnament#renderOrnament):
+        // KaizPatchX behavior (placeable transform order = KaizPatchX RenderOrnament#renderOrnament):
         // offset, then roll (Z) -> pitch (X) -> yaw (Y). AppleExtended rotated yaw -> X (if != 0) -> Z (if != 0).
         GL11.glTranslatef(par1.getOffsetX(), par1.getOffsetY(), par1.getOffsetZ());
         float roll = par1.getRotationZ();
@@ -53,7 +53,7 @@ public class RenderOrnament<T extends TileEntityOrnament> extends TileEntitySpec
         GL11.glRotatef(yaw, 0.0F, 1.0F, 0.0F);
 
         // AppleExtended: the random scale (OrnamentConfig#minRandomScale) of models without a render script
-        // (K stored RandomScale but never applied it). Uniform scales commute with the rotations above.
+        // (KaizPatchX stored RandomScale but never applied it). Uniform scales commute with the rotations above.
         if (modelSet.modelObj.renderer.getScript() == null) {
             float scale = par1.getRandomScale();
             GL11.glScalef(scale, scale, scale);
@@ -68,7 +68,7 @@ public class RenderOrnament<T extends TileEntityOrnament> extends TileEntitySpec
     }
 
     /**
-     * port (deviation from 1.12, see BlockEntityCulling): 1.12 TileEntityOrnament#getRenderBoundingBox was the JSON
+     * see BlockEntityCulling. 1.12 TileEntityOrnament#getRenderBoundingBox was the JSON
      * renderAABB (default: the block) without the rotation, offset or scale, and ignoring the model's size
      * (KaizPatchX: turned by yaw / pitch / roll in XZ only, plus the offset). Here: the 1.12 box ∪ (renderAABB ∪ the
      * model's geometry moved by the JSON offset) through the transform of {@link #renderOrnament}.

@@ -39,7 +39,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * port: 1.12 EntityAI tasks → the 1.20 vanilla goals with the same mutex bits (Goal.Flag) and logic:
+ * 1.12 EntityAI tasks → the 1.20 vanilla goals with the same mutex bits (Goal.Flag) and logic:
  * EntityAISwimming = FloatGoal, EntityAIWander = RandomStrollGoal, EntityAIWatchClosest = LookAtPlayerGoal,
  * EntityAILookIdle = RandomLookAroundGoal, EntityAILeapAtTarget = LeapAtTargetGoal, EntityAIAttackMelee =
  * MeleeAttackGoal, EntityAIOwnerHurtByTarget / EntityAIOwnerHurtTarget = OwnerHurtByTargetGoal / OwnerHurtTargetGoal,

@@ -63,8 +63,8 @@ public abstract class BlockMachineBase extends BlockContainerCustomWithMeta {
                 tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandler.openGui(player, jp.ngt.rtm.RTMCore.MODID, jp.ngt.rtm.RTMCore.guiIdSelectTileEntityModel, player.level(), x, y, z);
                 return true;
             }
-            // KaizPatchX behavior (user decision 2026-11-11): K BlockMachineBase#clickMachine - a plain right click opens
-            // the DataForm GUI when the tile entity has a valid customForm (otherwise the 1.12 behaviour below: nothing)
+            // KaizPatchX BlockMachineBase#clickMachine - a plain right click opens the DataForm GUI when the tile
+            // entity has a valid customForm (otherwise the 1.12 behaviour below: nothing)
             net.minecraft.world.level.block.entity.BlockEntity tile = world.getBlockEntity(new net.minecraft.core.BlockPos(x, y, z));
             if (tile instanceof jp.ngt.rtm.modelpack.DataFormProvider provider
                     && provider.getDataFormConfig() != null && provider.getDataFormConfig().isValid()) {

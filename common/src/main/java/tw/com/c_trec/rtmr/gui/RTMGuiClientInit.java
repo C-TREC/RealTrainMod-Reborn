@@ -15,7 +15,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 
 /**
- * port: the client registrations of the 1.12 decoration block / screenshot camera (1.12 ClientProxy#init,
+ * the client registrations of the 1.12 decoration block / screenshot camera (1.12 ClientProxy#init,
  * RTMBlock#initClient, RTMEventHandlerClient).
  */
 @Environment(EnvType.CLIENT)

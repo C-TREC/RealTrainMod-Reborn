@@ -61,7 +61,7 @@ public class ItemPainter extends ItemCustom {
             {
                 BlockState state = world.getBlockState(pos);
                 Block block = state.getBlock();
-                // port: 1.12 name / metadata of the state (pre-flattening for vanilla blocks)
+                // 1.12 name / metadata of the state (pre-flattening for vanilla blocks)
                 BlockSet set = BlockSet.ofState(0, -1, 0, state, null);
                 int meta = set.metadata;
                 ItemStack stack = new ItemStack(block, 1);
@@ -110,7 +110,7 @@ public class ItemPainter extends ItemCustom {
                     if ((i * i + j * j + k * k) <= size * size) {
                         BlockState targetState = BlockUtil.getBlockState(world, x0, y0, z0);
                         Block targetBlock = targetState.getBlock();
-                        // port: the 1.12 metadata of the world block (LegacyBlocks for vanilla blocks)
+                        // the 1.12 metadata of the world block (LegacyBlocks for vanilla blocks)
                         int targetMetadata = EntityEditor.getLegacyMetadata(targetState);
 
                         boolean flag1 = setting.fill && targetBlock == Blocks.AIR;
@@ -130,7 +130,7 @@ public class ItemPainter extends ItemCustom {
 						/*
 						終わり
 						 */
-                            // port: 1.12 BlockUtil.setBlock(..., block, meta, 2) with the exact state; + UPDATE_KNOWN_SHAPE
+                            // 1.12 BlockUtil.setBlock(..., block, meta, 2) with the exact state; + UPDATE_KNOWN_SHAPE
                             //  (1.12 flag 2 changed no neighbour)
                             world.setBlock(new BlockPos(x0, y0, z0), setting.fillBlock.toBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                         }

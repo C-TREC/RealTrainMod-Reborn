@@ -51,7 +51,7 @@ public class ItemDecoration extends ItemCustom {
             BlockUtil.setBlock(holder.getWorld(), pos, RTMBlock.decoration, 0, 3);
             TileEntityDecoration tile = (TileEntityDecoration) holder.getWorld().getBlockEntity(pos);
             tile.setModelName(getModelName(holder.getItemStack()));
-            // port: user decision 2026-11-13: placing consumes the item outside creative (1.12 never consumed it);
+            // placing consumes the item outside creative (1.12 never consumed it);
             // BlockDecoration drops it again with its model
             if (!holder.getPlayer().getAbilities().instabuild) {
                 holder.getItemStack().shrink(1);

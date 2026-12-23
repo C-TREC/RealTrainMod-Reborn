@@ -61,8 +61,8 @@ public final class MPLAdButton extends JButton {
         this.addActionListener((event) -> {
             this.onClick();
         });
-        // port: the ads are fetched in the background (1.12 fetched them here, on the thread starting the game: where the ad
-        // server cannot be reached the game waited for the connection to fail, 16 s in a user's log). The button stays
+        // the ads are fetched in the background (1.12 fetched them here, on the thread starting the game: where the ad
+        // server cannot be reached the game waited for the connection to fail). The button stays
         // empty until they are there, as it did when they could not be fetched
         Thread t = new Thread(() -> this.initAd(scale), "RTM ModelPack Ads");
         t.setDaemon(true);
@@ -86,11 +86,6 @@ public final class MPLAdButton extends JButton {
      * jsonから広告を取得
      */
     private Advertisement[] getAds() {
-        // dev-only (self-test chains, -Drtm.noAds): no ad instead of waiting for the network (a slow dropbox answer
-        // held a pack reload for 5 minutes)
-        if (Boolean.getBoolean("rtm.noAds")) {
-            return null;
-        }
         try {
             URL url = new URL(RTMCore.AD_URL);
             URLConnection c = url.openConnection();

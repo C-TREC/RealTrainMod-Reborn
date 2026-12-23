@@ -22,6 +22,7 @@
   "rtm.config.groupBlockEntityDrawsByState.tooltip": "crossBlockEntityBatching 使用時：隣り合う RTM ブロックエンティティの不透明部分を描画設定ごとにまとめ、GPU 呼び出しを減らします。\nグループ間の描画順が変わるため、まったく同じ深さの面は別の面が見えることがあります。クライアント側、すぐに反映されます。",
   "rtm.config.railListPrewarm.tooltip": "まだ画面に映っていないレールの描画準備を、最初に映ったフレームでまとめて行うのではなく、\n裏で少しずつ済ませておきます（振り向いたとき、シェーダーパックを有効にしたとき）。\n多くのレールが一度に視界に入るときのカクつきがなくなります。見た目は変わりません。クライアント側、すぐに反映されます。",
   "rtm.config.railListPrewarmBudgetMs.tooltip": "まだ画面に映っていないレールの描画準備に使う、1 フレームあたりの平均時間（ミリ秒、railListPrewarm）。",
+  "rtm.config.distantHorizonsFarView.tooltip": "Distant Horizons が入っているとき、通常の描画距離より遠くの景色（LOD）で\nRTM の線路を薄い帯ではなく道床として表示します。\nすでに遠景になっている場所は、Distant Horizons が作り直したときに変わります。",
   "rtm.config.replayUnchangedModels.tooltip": "何も変わっていないモデルは、毎フレームモデルスクリプトを実行せず、前回描いた内容をそのまま描きます：停車中の車両、distantRailScriptNear ブロック以内の分岐器、碍子とそれが持つ架線、装飾・踏切標識・機械・信号機・レール。\n変化があれば（モデル、設置、サーバーのデータ、ドア、灯火、信号、レッドストーン、周りのブロック、明るさ）すぐに、そうでなくても数秒ごとに描き直します。時刻・カメラ・tick カウンターを読むスクリプトや、自らアニメーションするものは毎フレーム描きます。\nスクリプト内部のカウンターの更新頻度は下がります。物が多いと大幅に速くなり、シェーダーパック使用時は特に効果があります。クライアント側、すぐに反映されます。",
   "rtm.config.replayRegionMerge.tooltip": "前回の描画内容をそのまま描く碍子・装飾・踏切標識・機械・信号機・レール（replayUnchangedModels）を、1 つずつではなく\n16×16 ブロックの範囲ごとにまとめて一度に描きます。見た目は同じで、シェーダーパック使用時に大幅に速くなります。\n変化したものはすぐに単独で描かれます。クライアント側、すぐに反映されます。",
   "rtm.config.kaizPatchXPersonaPacks.tooltip": "指定したアドオンパックのスクリプトには KaizPatchX 上で動いているように見せます（RTMCore.VERSION が「2.4.24 KaizPatchX/1.10.4」になり、パック内の KaizPatchX 用の分岐が動きます）。ほかのパックは今まで通り「2.4.24」です。\nボタンで「KaizPatchX 互換」画面を開きます。スクリプトに KaizPatchX の判定があるインストール済みパックだけが表示されます。\n次にパックを読み込んだときに反映されます（再起動またはパックの再読み込み）。サーバーではサーバーの設定が使われます。",
@@ -42,6 +43,7 @@
   "rtm.config.packLoadMode.tooltip": "アドオンパックの読み込み場所（すぐに反映：パックを再読み込みします）。\nmods：mods フォルダ内のすべてのパック（1.12 と同じ）。\nresourcepacks：resourcepacks/rtm/ で有効にしたパックだけを、その順番で読み込みます（config/rtm_modelpacks.json）。\nmods 内のパックは読み込みません。RTM 内蔵コンテンツは常に読み込みます。"
   ,"rtm.config.preloadTextures.tooltip": "モデルパックの読み込み中にアドオンパックのすべてのモデルテクスチャをデコードして転送します（すべて終わるまで読み込みウィンドウは閉じません）。モデルが初めて画面に入ったときにテクスチャが一瞬欠けることがなくなります。\nオフのときはテクスチャは初めて使われたときにバックグラウンドで読み込まれ、その間それを使う部分は描画されません（一瞬、非常に大きなテクスチャでは少し長く）。\nすべてのモデルテクスチャがビデオメモリを使います（最大で半分、残りは初めて使われたときに読み込み）。ゲーム中にオンにするとバックグラウンドで先読みします。クライアント側の設定です。"
   ,"rtm.config.lazyModelConstruct.tooltip": "メモリ節約：アドオンパックのモデルを、パックの読み込み時にすべて作るのではなく、初めて必要になったとき（設置・表示・選択）に作ります。読み込みが速くなりメモリ使用量も減ります。モデルは初めて表示されるときにバックグラウンドで作られるため、少し遅れて現れます（ゲームは止まりません）。次にパックを読み込んだときに反映されます（再起動またはパックの再読み込み）。"
+  ,"rtm.config.newModelScreen.tooltip": "新しいモデル選択画面を使う：モデルをパックごとにまとめて検索でき、マウスを乗せたモデルを 3D でプレビュー（ドラッグで回転、ホイールで拡大縮小、全画面表示）、名前・パラメータ・色・DataMap は画面右側の引き出しとゲーム内のパネルで設定。\nオフ = RTM 本来のモデル選択画面。クライアント設定、次にモデル選択画面を開いたときから有効。初期値はオフ。"
   ,"rtm.texpreload.over_budget": "§e[RTM] テクスチャの先読み：モデルテクスチャに %1$s MB のビデオメモリが必要で、先読みの上限 %2$s MB を超えています。%3$s 枚のテクスチャは初めて使われたときに読み込みます。"
   ,"rtm.packmgr.button": "RTM パック"
   ,"key.rtm.packmanager": "RTM パック管理"
@@ -74,10 +76,15 @@
   ,"rtm.packmgr.cmd.mode": "パック読み込みモード：%s"
   ,"rtm.packmgr.cmd.mods_mode": "パックは mods フォルダから読み込まれています。ここで管理するには config/rtm.cfg の ModelPack/packLoadMode を resourcepacks にしてください。"
   ,"rtm.packmgr.cmd.unknown": "resourcepacks/rtm にパック %s がありません"
+  ,"rtm.packmgr.cmd.server_pack": "%s は rtm_server_packs/ のサーバー追加パックです。/rtm serverpack %s %s を使ってください"
   ,"rtm.packmgr.cmd.already": "%s はすでに有効です"
   ,"rtm.packmgr.cmd.not_enabled": "%s は有効ではありません"
   ,"rtm.packmgr.cmd.enabled": "%s を有効にしました（最優先）。/rtm packs reload で反映します。"
   ,"rtm.packmgr.cmd.disabled": "%s を無効にしました。/rtm packs reload で反映します。"
+  ,"rtm.packmgr.cmd.all_already": "すべてのパックがすでに有効です"
+  ,"rtm.packmgr.cmd.none_enabled": "有効なパックはありません"
+  ,"rtm.packmgr.cmd.enabled_all": "%s 個のパックを有効にしました（有効だったパックの下に追加）。/rtm packs reload で反映します。"
+  ,"rtm.packmgr.cmd.disabled_all": "%s 個のパックをすべて無効にしました。/rtm packs reload で反映します。"
   ,"rtm.packmgr.cmd.busy": "パックの再読み込みがすでに実行中です"
   ,"rtm.packmgr.cmd.reloading": "RTM パックを再読み込みしています…"
   ,"rtm.packmgr.cmd.reloaded": "RTM パックを再読み込みしました（%s ms）：パックファイル %s 個、モデルセット %s 個、スキップ %s 個"
@@ -185,4 +192,164 @@
   ,"rtm.renderdiag.switch.vdepth": "車両の半透明部分の深度書き込み (CR400AF の修正)"
   ,"rtm.gui.model_constructing": "モデル構築中"
   ,"rtm.gui.model_loading_texture": "テクスチャ読み込み中"
+  ,"rtmr.serverpack.hud.connecting": "[RTM] サーバーパック：接続中…"
+  ,"rtmr.serverpack.hud.queued": "[RTM] サーバーパック：ダウンロード待ち（%s 番目）"
+  ,"rtmr.serverpack.hud.progress": "[RTM] サーバーパック：%s%%（%s / %s MB）%s、残り %s"
+  ,"rtmr.serverpack.loaded": "[RTM] サーバーパックを %s 個読み込みました。"
+  ,"rtmr.serverpack.update.ready": "[RTM] サーバーのパックが更新され、新しい版をダウンロードしました（追加 %s 個、削除 %s 個、変更ファイル %s 個、%s MB）。"
+  ,"rtmr.serverpack.update.now": "今すぐ読み込む"
+  ,"rtmr.serverpack.update.now.hover": "パックを今すぐ読み込み直します（少しの間止まることがあります）"
+  ,"rtmr.serverpack.update.later": "次の接続時"
+  ,"rtmr.serverpack.update.later.hover": "今のパックのまま遊び、次にこのサーバーへ接続したときに新しい版を読み込みます"
+  ,"rtmr.serverpack.update.toast.title": "RTM サーバーパック更新"
+  ,"rtmr.serverpack.update.toast": "読み込むタイミングをチャットで選んでください。"
+  ,"rtmr.serverpack.update.none": "[RTM] 待機中のサーバーパックの新しい版はありません。"
+  ,"rtmr.serverpack.update.loading": "[RTM] 新しいサーバーパックを読み込んでいます..."
+  ,"rtmr.serverpack.update.deferred": "[RTM] 新しいサーバーパックは次にこのサーバーへ接続したときに読み込まれます。"
+  ,"rtmr.serverpack.reload.dedicated": "サーバーパックの再読み込みは専用サーバーでのみ使えます。"
+  ,"rtmr.serverpack.reload.start": "rtm_server_packs/ を読み直しています..."
+  ,"rtmr.serverpack.reload.failed": "サーバーパックの再読み込みに失敗しました: %s"
+  ,"rtmr.serverpack.reload.unchanged": "サーバーパックに変更はありません（%s 個）。何も送っていません。"
+  ,"rtmr.serverpack.reload.done": "サーバーパックを再読み込みしました: %s 個（追加 %s、削除 %s）、新規・変更ファイル %s 個、削除ファイル %s 個、送信量 %s MB。%s 人に配布を始めました。"
+  ,"rtmr.serverpack.reload.terms": "  利用規約が変わったため、プレイヤーにもう一度同意を求めます。"
+  ,"rtmr.serverpack.disable.unknown": "rtm_server_packs/ に %s はありません。"
+  ,"rtmr.serverpack.disable.already": "%s はすでに無効です。"
+  ,"rtmr.serverpack.disable.comma": "%s は名前にカンマを含むため rtm.cfg に記録できません。先に名前を変えてください。"
+  ,"rtmr.serverpack.disable.done": "%s を無効にしました（rtm.cfg の disabledPacks に記録、再起動後も無効のまま）。再読み込みが終わればファイルを差し替え・削除できます。"
+  ,"rtmr.serverpack.enable.not_disabled": "%s は無効になっていません。"
+  ,"rtmr.serverpack.enable.done": "%s を再び有効にしました。"
+  ,"rtmr.serverpack.failed": "[RTM] サーバーパックをダウンロードできませんでした：%s"
+  ,"rtmr.serverpack.notused": "[RTM] このサーバーは追加パックを配布していますが、設定で受け取らないようになっています（config/rtm.cfg の useServerPacks=false）。それらのモデルは表示されません。"
+  ,"rtmr.serverpack.consent.title": "サーバーパック"
+  ,"rtmr.serverpack.consent.intro": "%s は RTM のパックを %s 個（%s MB）配布しています。このゲームのフォルダーにダウンロードされます。"
+  ,"rtmr.serverpack.consent.scripts": "これらのパックには %s 個のスクリプトが含まれます。スクリプトは MOD と同じようにあなたのコンピューターでプログラムとして実行されます。このサーバーを信頼できる場合のみ同意してください。"
+  ,"rtmr.serverpack.consent.pack_scripts": "スクリプト %s 個"
+  ,"rtmr.serverpack.consent.terms": "サーバーの規約："
+  ,"rtmr.serverpack.consent.accept": "同意してダウンロード"
+  ,"rtmr.serverpack.consent.decline": "拒否"
+  ,"rtmr.serverpack.consent.next": "同意して次へ"
+  ,"rtmr.serverpack.consent.docs_next": "続いて %s 個のパックの説明ファイルを順に表示します。すべてに同意するとダウンロードが始まります。"
+  ,"rtmr.serverpack.consent.docs": "パックの説明ファイル（クリックで開閉）："
+  ,"rtmr.serverpack.consent.doc_title": "パックの説明ファイル（%s/%s）"
+  ,"rtmr.serverpack.protocol": "[RTM] このサーバーは別のバージョンのサーバーパック配信を使っています。サーバーと同じ RTM:Reborn のバージョンを使うとパックを受け取れます。"
+  ,"rtm.packmgr.server_pack": "サーバーパック：%s モデル"
+  ,"rtm.packmgr.server_pack_off": "サーバーパック：ダウンロード済み、未読み込み"
+  ,"rtm.packmgr.server_required": "サーバーが必須に指定"
+  ,"rtm.packmgr.server_required_tip": "サーバーが必須に指定しているため、無効にできません。\n自分のパックの間で順番は変えられます。"
+  ,"rtm.packmgr.covered_line": "%s モデルが自分のパックで置き換え"
+  ,"rtm.packmgr.covered_tip": "このサーバーパックより上のパックが、次のモデルを置き換えています："
+  ,"rtm.packmgr.kpx_differs": "サーバーの設定と異なります（サーバーはこのパックに %s を使用）。\nスクリプトがサーバーの想定と違う動きをすることがあります。"
+  ,"rtm.config.jumpDoorKeys.tooltip": "運転中、ジャンプ（スペース）を押しながら A / D で、運転台から見て左 / 右のドアを開閉します。\nオフ = このキー操作は無効になります（ドアは操作パネルから開閉できます）。クライアントの設定で、すぐに反映されます。",
+  "item.rtm:signal_flag_red.name": "赤色手旗",
+  "item.rtm:signal_flag_green.name": "緑色手旗",
+  "rtm.signal_flag.wheel": "手旗",
+  "rtm.signal_flag.wheel.unfurl": "%sを広げる",
+  "rtm.signal_flag.wheel.furl": "%sを巻く",
+  "rtm.signal_flag.wheel.unfurl_both": "両方広げる",
+  "rtm.signal_flag.wheel.furl_both": "両方巻く",
+  "rtm.signal_flag.wheel.main_hand": "%s（利き手）",
+  "rtm.signal_flag.wheel.off_hand": "%s（オフハンド）",
+  "rtm.signal_flag.action.none": "待機",
+  "rtm.signal_flag.action.couple_notice": "連結通告",
+  "rtm.signal_flag.action.inch_forward": "少し前へ",
+  "rtm.signal_flag.action.stop": "止まれ",
+  "item.rtm:formation_tool.name": "編成ツール",
+  "rtmr.formation.title": "編成",
+  "rtmr.formation.button.prev": "前の車両",
+  "rtmr.formation.button.next": "次の車両",
+  "rtmr.formation.button.first": "編成の先頭を表示",
+  "rtmr.formation.button.last": "編成の最後尾を表示",
+  "rtmr.formation.button.delete": "この車両を削除 (Delete)",
+  "rtmr.formation.button.copy": "この車両を複製 (Ctrl+D)",
+  "rtmr.formation.button.flip": "この車両の向きを反転",
+  "rtmr.formation.button.zoom_in": "拡大",
+  "rtmr.formation.button.zoom_out": "縮小",
+  "key.rtm.formation_prev": "編成ツール：前の車両",
+  "key.rtm.formation_next": "編成ツール：次の車両",
+  "rtmr.formation.button.data_all": "編成全体のデータ",
+  "rtmr.formation.button.save": "テンプレートとして保存",
+  "rtmr.formation.button.load": "テンプレートを読み込む",
+  "rtmr.formation.button.add": "車両を追加",
+  "rtmr.formation.kind.EC": "電車 (EC)",
+  "rtmr.formation.kind.DC": "気動車 (DC)",
+  "rtmr.formation.kind.CC": "貨車 (CC)",
+  "rtmr.formation.kind.TC": "特殊車 (TC)",
+  "rtmr.formation.kind.Test": "テスト",
+  "rtmr.formation.search": "検索",
+  "rtmr.model_list.builtin": "RTM 内蔵",
+  "rtmr.formation.empty_hint": "＋で最初の車両を追加",
+  "rtmr.formation.missing_model": "モデルがありません: %s",
+  "rtmr.formation.loading": "読み込み中…",
+  "rtmr.formation.info.empty_slot": "空き: ＋で車両を追加",
+  "rtmr.formation.info.missing": "このモデルを含むパックがありません。設置するには差し替えるか削除してください。",
+  "rtmr.formation.info.kind_length": "%s  長さ %s m",
+  "rtmr.formation.info.speed": "最高速度 %s km/h",
+  "rtmr.formation.info.notches": "力行 %s 段、ブレーキ %s 段",
+  "rtmr.formation.info.shift": "Shift で詳細",
+  "rtmr.formation.kind.ec": "電車",
+  "rtmr.formation.kind.dc": "気動車",
+  "rtmr.formation.kind.cc": "貨車",
+  "rtmr.formation.kind.tc": "タンク車",
+  "rtmr.formation.kind.test": "テスト車両",
+  "rtmr.formation.panel.car": "%s号車: %s",
+  "rtmr.formation.panel.light": "前照灯",
+  "rtmr.formation.panel.interior_light": "室内灯",
+  "rtmr.formation.panel.pantograph": "パンタグラフ",
+  "rtmr.formation.panel.chunk_loader": "チャンクロード",
+  "rtmr.formation.panel.custom_buttons": "カスタムボタン (%s)",
+  "rtmr.formation.panel.mixed": "（混在）",
+  "rtmr.formation.panel.apply_all": "全車両に適用",
+  "rtmr.formation.panel.settings": "車両設定",
+  "rtmr.formation.panel.button": "ボタン %s",
+  "rtmr.formation.panel.group": "%s-%s号車: %s",
+  "rtmr.formation.panel.group_others": "その他: %s",
+  "rtmr.formation.template.save_title": "テンプレートとして保存",
+  "rtmr.formation.template.name": "テンプレート名",
+  "rtmr.formation.template.save": "保存",
+  "rtmr.formation.template.replace": "同じ名前のテンプレートを上書きします",
+  "rtmr.formation.template.load_title": "テンプレートを読み込む",
+  "rtmr.formation.template.entry": "%s (%s両)",
+  "rtmr.formation.template.delete": "このテンプレートを削除",
+  "rtmr.formation.template.delete_confirm": "もう一度クリックで削除",
+  "rtmr.formation.template.none": "テンプレートはまだありません",
+  "rtmr.formation.placed": "[RTM] %s両編成を設置しました。",
+  "rtmr.formation.short": "[RTM] 線路が足りません。あと %s m 必要です。設置しませんでした。",
+  "rtmr.formation.missing": "[RTM] 次のモデルを含むパックがありません: %s。設置しませんでした。",
+  "rtmr.formation.too_many": "[RTM] %s両は上限の %s 両を超えています。",
+  "rtmr.formation.no_rail": "[RTM] ここに線路がありません。",
+  "rtmr.formation.empty": "[RTM] 編成ツールに車両がありません。",
+  "rtmr.formation.creative_only": "[RTM] 編成ツールで設置できるのはクリエイティブモードかOPのみです。",
+  "rtmr.formation.read": "[RTM] %s両の編成をツールに読み込みました。",
+  "rtmr.formation.tooltip.empty": "右クリックで編成を作成",
+  "rtmr.formation.tooltip.cars": "%s両、%s m",
+  "rtmr.formation.rail_loading": "[RTM] 線路の先がまだ読み込まれていません。設置しませんでした。少し待ってからもう一度試してください。",
+  "rtmr.mcte.permission": "/mcte %s には OP 権限（レベル 2）が必要です。",
+  "rtmr.speaker.op_only": "スピーカーの音声リストを変更できるのは OP だけです。",
+  "rtm.config.distantHorizonsFarTrainRange.tooltip": "プレイヤー側に Distant Horizons があるとき、このサーバーが遠景に列車の位置を教える最大距離（ブロック）。\n0 = 教えない（遠くの列車は表示されません）。どのプレイヤーでも要求できるので、小さくすると遠くの列車の位置を伏せられます。\nサーバー側、すぐに反映されます。",
+  "rtmr.selectmodel.search": "検索",
+  "rtmr.selectmodel.done_close": "完了して閉じる",
+  "rtmr.selectmodel.name": "名前",
+  "rtmr.selectmodel.args": "カスタムパラメータ",
+  "rtmr.selectmodel.color": "色",
+  "rtmr.selectmodel.edit_datamap": "DataMap を編集…",
+  "rtmr.selectmodel.done": "完了",
+  "rtmr.selectmodel.cancel": "キャンセル",
+  "rtmr.selectmodel.disable_auto_split": "自動分割を無効にする",
+  "rtmr.selectmodel.dm.key": "キー",
+  "rtmr.selectmodel.dm.type": "型",
+  "rtmr.selectmodel.dm.value": "値",
+  "rtmr.selectmodel.dm.add": "＋ 追加",
+  "rtmr.selectmodel.dm.err_key": "キーが必要です（= と , は使えません）",
+  "rtmr.selectmodel.dm.err_same_key": "このキーはすでにあります",
+  "rtmr.selectmodel.dm.err_value": "このキーに使えない値です",
+  "rtmr.selectmodel.color.new": "新",
+  "rtmr.selectmodel.color.original": "元",
+  "rtmr.selectmodel.color.hex": "色コード",
+  "rtmr.selectmodel.color.preview": "プレビュー",
+  "rtmr.selectmodel.color.favorites": "よく使う色",
+  "rtmr.selectmodel.color.favorites_hint": "右クリックで削除・ドラッグで並べ替え",
+  "rtmr.selectmodel.color.recent": "最近",
+  "rtmr.selectmodel.color.err_rgb": "R・G・B は 0〜255 の整数です",
+  "rtmr.selectmodel.color.err_hex": "色コードは 0xRRGGBB の形式です",
+  "rtmr.selectmodel.color.err_dup": "この色はすでによく使う色にあります"
 }

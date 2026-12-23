@@ -136,11 +136,13 @@ public class Connection {
                 if (world.isClientSide || !isUnloaded((TileEntityElectricalWiring) this.connectedObject)) {
                     return (TileEntityElectricalWiring) this.connectedObject;
                 }
-                // port: the cached other end was unloaded (see isUnloaded): look it up again, without loading its chunk
+                // the cached other end was unloaded (see isUnloaded): look it up again, without loading its chunk
                 this.connectedObject = null;
-                if (!this.isTargetLoaded(world)) {
-                    return null;
-                }
+            }
+            // not looked up (nor its chunk loaded) while its chunk is not loaded: reading it would make the server
+            // thread wait for that chunk. A signal sent meanwhile is delivered once it has loaded (pendingSignal)
+            if (!world.isClientSide && !this.isTargetLoaded(world)) {
+                return null;
             }
             {
                 if (this.type == ConnectionType.TO_ENTITY) {
@@ -200,7 +202,7 @@ public class Connection {
         }
 
         if (!world.isClientSide && (this.type == ConnectionType.WIRE || this.type == ConnectionType.TO_ENTITY)) {
-            // port: 1.12 World#getTileEntity loaded the chunk of the other end, and unloading a chunk neither invalidated
+            // 1.12 World#getTileEntity loaded the chunk of the other end, and unloading a chunk neither invalidated
             // its tile entities nor killed its entities, so a wire was only cut when the other end was really gone (block
             // broken, entity killed). 1.20 removes the block entities / entities of an unloaded chunk (setRemoved,
             // RemovalReason UNLOADED_*) and loads entities after their chunk: an unloaded or not yet loaded other end cut
@@ -231,7 +233,7 @@ public class Connection {
     }
 
     /**
-     * port: whether the cached other end went away with its chunk: a removed block entity (a broken one is looked up
+     * whether the cached other end went away with its chunk: a removed block entity (a broken one is looked up
      * again too, and then not found), an entity removed with an UNLOADED_* reason (a killed one is not: it cuts the wire)
      */
     private static boolean isUnloaded(TileEntityElectricalWiring tile) {
@@ -244,13 +246,27 @@ public class Connection {
     }
 
     /**
-     * port: whether the other end can be looked up without loading anything (server): its chunk is loaded (TO_ENTITY:
+     * whether the other end can be looked up without loading anything (server): its chunk is loaded (TO_ENTITY:
      * the entities of its chunk are loaded)
      */
-    private boolean isTargetLoaded(Level world) {
+    /**
+     * a signal sent to the other end while its chunk was not loaded ({@link #getElectricalWiring} found nothing),
+     * delivered by the sending wire once that chunk has loaded; NO_SIGNAL when none. 1.12 loaded the chunk and
+     * delivered it at once.
+     */
+    public int pendingSignal = NO_SIGNAL;
+    public static final int NO_SIGNAL = Integer.MIN_VALUE;
+
+    boolean isTargetLoaded(Level world) {
         BlockPos pos = new BlockPos(this.x, this.y, this.z);
         if (this.type == ConnectionType.TO_ENTITY) {
             return !(world instanceof ServerLevel) || ((ServerLevel) world).areEntitiesLoaded(ChunkPos.asLong(pos));
+        }
+        if (world instanceof ServerLevel) {
+            // hasChunkAt only says the chunk has a ticket for a full chunk; one still loading (a train coming into
+            // a new area) made the getBlockEntity below wait on the main thread until it had loaded (seconds on a busy
+            // server). Such an end counts as not loaded yet: the connection stays and is looked up once its chunk is in.
+            return ((ServerLevel) world).getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null;
         }
         return world.hasChunkAt(pos);
     }

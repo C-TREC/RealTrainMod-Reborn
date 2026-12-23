@@ -97,7 +97,7 @@ public class Editor {
 
         int[] start = this.getEntity().getPos(EntityEditor.START_POS);
         int[] end = this.getEntity().getPos(EntityEditor.END_POS);
-        // 1.20 world bottom instead of 1.12 y<=0 (user decision 2026-11-11):
+        // 1.20 world bottom instead of 1.12 y<=0:
         // the unset position is (0, world bottom - 1, 0) (EntityEditor#getUnsetPos; 1.12: 0, 0, 0)
         int u = this.getEntity().getUnsetY();
         if ((start[0] == 0 && start[1] == u && start[2] == 0) || (end[0] == 0 && end[1] == u && end[2] == 0)) {
@@ -194,7 +194,7 @@ public class Editor {
                     int meta0 = this.getEntity().getSlotBlockMetadata(0);
                     int meta1 = this.getEntity().getSlotBlockMetadata(1);
                     boolean flag0 = (BlockUtil.getBlock(world, rx, ry, rz) == block0);
-                    // port: 1.12 metadata of the world block (LegacyBlocks for vanilla blocks)
+                    // 1.12 metadata of the world block (LegacyBlocks for vanilla blocks)
                     boolean flag1 = (EntityEditor.getLegacyMetadata(BlockUtil.getBlockState(world, rx, ry, rz)) == meta0);
                     if (flag0 && flag1) {
                         this.setBlock(rx, ry, rz, block1, meta1, true);
@@ -295,7 +295,7 @@ public class Editor {
             }
 
             int index2 = (x1 * ySizeF * zSizeF) + (y1 * zSizeF) + z1;
-            // port: the exact rotated / mirrored 1.20 state (1.12: block + getMetaFromState(state))
+            // the exact rotated / mirrored 1.20 state (1.12: block + getMetaFromState(state))
             blocks[index2] = BlockSet.ofState(0, -1, 0, state, set.nbt);
         });
 
@@ -342,7 +342,7 @@ public class Editor {
                     block = Block.byItem(stack.getItem());
                 }
 
-                // port: 1.12 stack.getItemDamage() (legacy metadata of a 1.20 vanilla block item, see EntityEditor)
+                // 1.12 stack.getItemDamage() (legacy metadata of a 1.20 vanilla block item, see EntityEditor)
                 meta = EntityEditor.getLegacyItemMetadata(stack, block);
             }
         }
@@ -378,14 +378,14 @@ public class Editor {
 		/*
 		終わり
 		 */
-        // port: the exact 1.20 state of the set (BlockSet keeps it; 1.12: block.getStateFromMeta(meta))
+        // the exact 1.20 state of the set (BlockSet keeps it; 1.12: block.getStateFromMeta(meta))
         BlockState state = blockSet.toBlockState();
         if (blockSet.block instanceof LeavesBlock && state.hasProperty(LeavesBlock.PERSISTENT)) {
             //4~7:手置き, 8~11:コピペ(消える): 1.12 meta (meta & 3) + 4 = decayable false = 1.20 persistent
             state = state.setValue(LeavesBlock.PERSISTENT, true);
         }
         // flag 1:Update, 2:Client同期, 4:再描画防止
-        // port: + UPDATE_KNOWN_SHAPE: 1.12 without flag 1 changed no neighbour; 1.20 would also run shape updates
+        // + UPDATE_KNOWN_SHAPE: 1.12 without flag 1 changed no neighbour; 1.20 would also run shape updates
         //  (torches / fences / stairs next to the edit). Light is updated by 1.20 setBlock (1.12 checkLight).
         int flag = (syncClient ? Block.UPDATE_CLIENTS : 0) | Block.UPDATE_KNOWN_SHAPE;
         world.setBlock(new BlockPos(px, py, pz), state, flag);
@@ -414,7 +414,7 @@ public class Editor {
             if (tile instanceof TileEntityCustom) {
                 ((TileEntityCustom) tile).readFromNBT(nbt0);
             } else {
-                // port: vanilla block entity NBT (1.12 data of imported NGTO files is upgraded first)
+                // vanilla block entity NBT (1.12 data of imported NGTO files is upgraded first)
                 tile.load(jp.ngt.ngtlib.world.NGTWorld.fixTileEntityNBT(nbt0));
             }
         }

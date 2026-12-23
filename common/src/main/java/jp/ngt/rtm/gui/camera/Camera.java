@@ -49,7 +49,7 @@ import java.nio.IntBuffer;
  * Screenshot camera (item held in the main hand, first person = view mode 4): zoom, "sensitivity" (the previous
  * frame blended over the screen) and depth of field.
  * <p>
- * port: 1.12 used legacy GLSL (gl_TexCoord, ftransform, ARB shader objects) and fixed-function quads; 1.20 runs a
+ * 1.12 used legacy GLSL (gl_TexCoord, ftransform, ARB shader objects) and fixed-function quads; 1.20 runs a
  * core profile, so the two passes are drawn as full-screen quads with GLSL 150 programs (the same maths as
  * assets/rtm/shaders/dof.fsh, which stays in the jar for reference). GL bindings go through GlStateManager so the
  * vanilla state cache stays valid. Everything else (depth read-back and its curve, gaussian weights, 8 depth slices,
@@ -156,7 +156,7 @@ public final class Camera {
     private Camera() {
     }
 
-    /** 1.12 constructor (GL objects; port: created on first use on the render thread) */
+    /** 1.12 constructor (GL objects; here: created on first use on the render thread) */
     private void createGlObjects() {
         if (this.glCreated) {
             return;
@@ -243,7 +243,7 @@ public final class Camera {
     //   ココ
     //   renderHelmet
     public void onRenderGameOverlayPre() {
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl(); // port: raw GL after the pending batched legacy draws
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl(); // raw GL after the pending batched legacy draws
         if (!this.isActive) {
             return;
         }
@@ -261,7 +261,7 @@ public final class Camera {
 
     /** 1.12 RenderWorldLastEvent (end of the world pass, before the hand) */
     public void onRenderWorldPost() {
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl(); // port: raw GL after the pending batched legacy draws
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl(); // raw GL after the pending batched legacy draws
         if (!this.isActive) {
             return;
         }
@@ -277,7 +277,7 @@ public final class Camera {
         int w = fb.width;
         int h = fb.height;
         if (w != this.texW || h != this.texH) {
-            return;// port: resized while active (1.12 copied with the old size: GL error); re-initialised by render()
+            return;// resized while active (1.12 copied with the old size: GL error); re-initialised by render()
         }
         this.mcTexRendered = true;
 
@@ -353,7 +353,7 @@ public final class Camera {
 
     /** 1.12 RenderGameOverlayEvent.Pre(HELMET) while the camera is the view mode */
     public void render(Minecraft mc, int guiW, int guiH) {
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl(); // port: raw GL after the pending batched legacy draws
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl(); // raw GL after the pending batched legacy draws
         RenderTarget fb = mc.getMainRenderTarget();
         int w = fb.width;
         int h = fb.height;

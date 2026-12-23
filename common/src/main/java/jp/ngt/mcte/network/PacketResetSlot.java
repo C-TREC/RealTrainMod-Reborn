@@ -59,7 +59,7 @@ public class PacketResetSlot implements IMessage, IMessageHandler<PacketResetSlo
 
     @Override
     public IMessage onMessage(PacketResetSlot message, MessageContext ctx) {
-        // port (security, user decision 2026-11-14): only the sender's own menu (1.12 used the name in the packet, i.e.
+        // only the sender's own menu (1.12 used the name in the packet, i.e.
         // any player's), and a slot number inside it (getSlot threw on the network thread otherwise)
         Player player = ctx.getServerHandler().player;
         if (jp.ngt.mcte.editor.EditorManager.getName(player).equals(message.playerName)

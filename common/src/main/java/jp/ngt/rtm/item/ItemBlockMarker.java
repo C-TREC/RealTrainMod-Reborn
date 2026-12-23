@@ -32,7 +32,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * KaizPatchX behavior (user decision 2026-11-11): K {@code ItemBlockMarker} (Kotlin), the item of the rail markers.
+ * KaizPatchX {@code ItemBlockMarker} (Kotlin), the item of the rail markers.
  * Right click in the air opens the marker item settings screen (marker height 0..15, item NBT byte "MarkerHeight");
  * a placed marker gets that height (BlockMarker#setPlacedBy); the tooltip shows the height and the item glints when
  * it is above 0. Otherwise the 1.12 ItemColored block item.
@@ -46,7 +46,7 @@ public class ItemBlockMarker extends ItemColoredBlock {
         super(block);
     }
 
-    /** port (item flattening): the diagonal / merged marker items, see ItemColoredBlock#ItemColoredBlock(Block, boolean) */
+    /** the diagonal / merged marker items, see ItemColoredBlock#ItemColoredBlock(Block, boolean) */
     public ItemBlockMarker(Block block, boolean extraKind) {
         super(block, extraKind);
     }

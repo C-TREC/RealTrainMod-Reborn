@@ -1,9 +1,7 @@
 package tw.com.c_trec.rtmr.platform;
 
-import com.mojang.authlib.GameProfile;
 import dev.architectury.injectables.annotations.ExpectPlatform;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
@@ -19,24 +17,6 @@ import java.util.Collection;
  */
 public final class RtmPlatform {
     private RtmPlatform() {
-    }
-
-    /** a fake server player of the level (dev self tests; Fabric: FakePlayer.get, Forge: FakePlayerFactory) */
-    @ExpectPlatform
-    public static ServerPlayer fakePlayer(ServerLevel level) {
-        throw new AssertionError();
-    }
-
-    /** a fake server player with this profile */
-    @ExpectPlatform
-    public static ServerPlayer fakePlayer(ServerLevel level, GameProfile profile) {
-        throw new AssertionError();
-    }
-
-    /** a connection that drops every packet, for a fake server player made by a dev self test */
-    @ExpectPlatform
-    public static net.minecraft.server.network.ServerGamePacketListenerImpl fakeConnection(ServerPlayer player) {
-        throw new AssertionError();
     }
 
     /**

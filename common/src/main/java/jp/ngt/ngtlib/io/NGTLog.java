@@ -68,7 +68,7 @@ public final class NGTLog {
 
     @Environment(EnvType.CLIENT)
     public static void showChatMessage(Component component) {
-        Minecraft.getInstance().gui.getChat().addMessage(component); // port: NGTUtilClient.getMinecraft() == Minecraft.getInstance()
+        Minecraft.getInstance().gui.getChat().addMessage(component); // NGTUtilClient.getMinecraft() == Minecraft.getInstance()
     }
 
     @Environment(EnvType.CLIENT)

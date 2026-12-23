@@ -20,11 +20,11 @@ import java.net.URLConnection;
 import java.util.Iterator;
 
 /**
- * Port addition (user decision 2026-11-13, "只加強大小限制與圖片檢查"): byte size and pixel size limits for the images
+ * byte size and pixel size limits for the images
  * the media monitors load from a URL (Picture, and the http GIFs of AnimatedPicture / EBB), and a decode check, so a
  * huge or non-image response is rejected instead of exhausting memory or crashing the client (1.12: ImageIO.read null
  * -> NPE). Nothing else of the 1.12 loading is changed (same URL schemes, synchronous on the render thread, no
- * timeouts, network errors retried as before). The limits are set from config/rtm.cfg (RTMConfig, "Media").
+ * timeouts, network errors retried the same way). The limits are set from config/rtm.cfg (RTMConfig, "Media").
  */
 public final class MediaLimits {
     /** maximum bytes read from one URL (rtm.cfg Media/maxDownloadKB, default 4096 KB) */
@@ -44,7 +44,7 @@ public final class MediaLimits {
 
     /**
      * Reads the URL as the 1.12 code did (URL#openConnection + getInputStream, no timeouts) but at most
-     * {@link #maxBytes}. IOExceptions (404, refused connection, ...) are thrown as before.
+     * {@link #maxBytes}. IOExceptions (404, refused connection, ...) are thrown as in 1.12.
      */
     public static byte[] readLimited(URL url) throws IOException, RejectedException {
         long max = maxBytes;
@@ -78,6 +78,7 @@ public final class MediaLimits {
             try {
                 conn.getInputStream().close();
             } catch (IOException ignored) {
+                // the fetch is rejected either way; closing only frees the connection sooner
             }
         }
     }

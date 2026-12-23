@@ -45,7 +45,7 @@ import java.util.Optional;
  * Entries are only meaningful while the block at that position is still a placeholder; breaking / replacing / restoring
  * the placeholder moves its entry to the region file's {@code Restored} list (archive: {X, Y, Z, Name, Meta, Source,
  * TileEntity?, Reason, Time}, or for placeholders restored together {CX, CZ, Name, Meta, Source, Reason, Time, Blocks:
- * int[]}; never deleted, user decision 2026-11-14). A port of the other mod restores its content with {@link #chunk} + {@link #remove}
+ * int[]}; never deleted). A port of the other mod restores its content with {@link #chunk} + {@link #remove}
  * (e.g. when a chunk loads: set its own block / block entity from each entry, then remove it).
  */
 public final class LegacyPlaceholderStore {
@@ -83,20 +83,11 @@ public final class LegacyPlaceholderStore {
             return t == null ? null : t.copy();
         });
         if (c == null) return out;
-        boolean loaded = level.hasChunk(pos.x, pos.z);
+        boolean loaded = LegacyRestore.loaded(level, pos.x, pos.z); // not hasChunk: true while still loading
         for (Entry e : decode(c, pos.x, pos.z)) {
             if (!loaded || LegacyPlaceholders.isPlaceholder(level.getBlockState(e.pos()))) out.add(e);
         }
         return out;
-    }
-
-    /** every entry the store has for a chunk, whether or not its block is still a placeholder (dev checks) */
-    static List<Entry> chunkRaw(ServerLevel level, ChunkPos pos) {
-        CompoundTag c = withRegion(root(level), level.dimension(), pos.x, pos.z, r -> {
-            CompoundTag t = r.chunk(pos.x, pos.z);
-            return t == null ? null : t.copy();
-        });
-        return c == null ? new ArrayList<>() : decode(c, pos.x, pos.z);
     }
 
     /**
@@ -115,7 +106,7 @@ public final class LegacyPlaceholderStore {
         });
         List<Entry> out = new ArrayList<>();
         if (c == null) return out;
-        boolean loaded = level.hasChunk(pos.x, pos.z);
+        boolean loaded = LegacyRestore.loaded(level, pos.x, pos.z); // not hasChunk: true while still loading
         for (Entry e : decode(c, pos.x, pos.z)) {
             if (names.test(e.name()) && (!loaded || LegacyPlaceholders.isPlaceholder(level.getBlockState(e.pos())))) out.add(e);
         }
@@ -124,7 +115,7 @@ public final class LegacyPlaceholderStore {
 
     /**
      * Forget the placeholder at {@code pos} (restored, or the block was replaced). Its original data is not deleted:
-     * it moves to the region file's {@code Restored} list (user decision 2026-11-14: never drop old-world data).
+     * it moves to the region file's {@code Restored} list, so old-world data is never dropped.
      */
     public static void remove(ServerLevel level, BlockPos pos) {
         remove(root(level), level.dimension(), pos, "removed");
@@ -400,6 +391,7 @@ public final class LegacyPlaceholderStore {
                 try {
                     v.visit(dim, Integer.parseInt(k.substring(0, c)), Integer.parseInt(k.substring(c + 1)), chunks.getCompound(k));
                 } catch (NumberFormatException ignored) {
+                    // not an "x,z" key this store wrote: skipped like a key without a comma
                 }
             }
         }

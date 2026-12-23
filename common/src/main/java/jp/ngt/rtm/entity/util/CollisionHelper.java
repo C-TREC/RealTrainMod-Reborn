@@ -41,15 +41,15 @@ public final class CollisionHelper {
                     modelSet.getCollisionObj().syncCollisionObj(type, modelSet, this);
                 }
             };
-            tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.lower(thread); // port (user decision 2026-11-13)
+            tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.lower(thread);
             thread.start();
         }
     }
 
     /**
      * 1.12 onCollison(GetCollisionBoxesEvent): event.getEntity() / getAabb() / getCollisionBoxesList().
-     * port: called from tw.com.c_trec.rtmr.mixin.CollisionPartsMixin with the box of Entity#collide (the entity box expanded by
-     * the movement, as 1.12 World#getCollisionBoxes in Entity#move); the boxes added here join the collision shapes.
+     * called from tw.com.c_trec.rtmr.mixin.CollisionPartsMixin with the box of Entity#collide (the entity box expanded
+     * by the movement, as 1.12 World#getCollisionBoxes in Entity#move); the boxes added here join the collision shapes.
      */
     public void onCollison(Entity eventEntity, AABB box, List<AABB> aabbList) {
         if (eventEntity == null || !(eventEntity instanceof Player)) {
@@ -58,7 +58,7 @@ public final class CollisionHelper {
 
         double range = 10.5D;//通常0.25
         AABB area = box.inflate(range);
-        // port (perf): skip the scan when no IResourceSelector entity of the level near enough has a collision object
+        // skip the scan when no IResourceSelector entity of the level near enough has a collision object
         // (the scan would not change anything); else the same scan over the instances of the class those entities
         // share: the same entities that matter, in the same order
         Class<? extends Entity> cls = EntityPerfIndex.collisionCandidateClass(eventEntity.level(), area);

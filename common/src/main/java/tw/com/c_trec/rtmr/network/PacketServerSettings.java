@@ -7,12 +7,12 @@ import tw.com.c_trec.rtmr.compat.net.IMessageHandler;
 import tw.com.c_trec.rtmr.compat.net.MessageContext;
 
 /**
- * port addition (server -> client, sent when a player joins): the server's settings a client must use instead of its
+ * Server to client, sent when a player joins: the server's settings a client must use instead of its
  * own config, so what the client shows matches what the server does.
  * <ul>
- * <li>Rail/disableAutoSplitByDefault (user decision 2026-11-28): the default of "Disable Auto Split" on rail items
+ * <li>Rail/disableAutoSplitByDefault: the default of "Disable Auto Split" on rail items
  *     whose player never chose it; the server lays the rail, the client's model screen shows the check box.</li>
- * <li>Script/kaizPatchXPersonaPacks (user decision 2026-11-30): the packs whose scripts get the KaizPatchX persona;
+ * <li>Script/kaizPatchXPersonaPacks: the packs whose scripts get the KaizPatchX persona;
  *     scripts run on both sides, so a client on a server sets its scripts up with the server's list (PackPersona) and
  *     says so when it differs from its own (applies at its next pack load).</li>
  * </ul>

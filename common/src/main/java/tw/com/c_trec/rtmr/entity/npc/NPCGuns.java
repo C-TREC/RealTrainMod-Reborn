@@ -12,7 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 /**
- * port: the 1.12 EntityNPC / Role / NPCPartsRenderer / RenderNPC calls on the held ItemGun in one place
+ * the 1.12 EntityNPC / Role / NPCPartsRenderer / RenderNPC calls on the held ItemGun in one place
  * ({@code item instanceof ItemGun}, getMaxItemUseDuration, onPlayerStoppedUsing, onUsingTick, useItemRightClick).
  */
 public final class NPCGuns {

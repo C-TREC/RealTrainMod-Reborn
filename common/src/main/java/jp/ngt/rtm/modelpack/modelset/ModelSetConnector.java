@@ -40,11 +40,11 @@ public class ModelSetConnector extends ModelSetBase<ConnectorConfig> {
 
         if (this.isDummy()) {
             this.modelObj = ModelObject.getDummy();
-            this.buttonTexture = PackPaths.toMinecraft(ModelPackManager.INSTANCE.getResource("textures/container/button_19g_JRF_0.png"));
+            this.buttonTexture = PackPaths.toMinecraftTexture(ModelPackManager.INSTANCE.getResource("textures/container/button_19g_JRF_0.png"));
         } else {
             ConnectorConfig cfg = this.getConfig();
             this.modelObj = new ModelObject(cfg.model, this, null);
-            this.buttonTexture = PackPaths.toMinecraft(ModelPackManager.INSTANCE.getResource(cfg.buttonTexture));
+            this.buttonTexture = PackPaths.toMinecraftTexture(ModelPackManager.INSTANCE.getResource(cfg.buttonTexture));
         }
     }
 

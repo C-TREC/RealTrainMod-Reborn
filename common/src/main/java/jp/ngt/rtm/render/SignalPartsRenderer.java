@@ -30,7 +30,7 @@ public class SignalPartsRenderer extends TileEntityPartsRenderer<ModelSetSignal>
     }
 
     public int getTick(BlockEntity par1) {
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // input a record cannot hold
         return par1 == null ? 0 : ((TileEntitySignal) par1).tick;
     }
 
@@ -42,7 +42,7 @@ public class SignalPartsRenderer extends TileEntityPartsRenderer<ModelSetSignal>
     }
 
     /**
-     * KaizPatchX addition (add-only, user decision 2026-11-11; RTM-Machine-v2.0 scripts call it): the X rotation
+     * KaizPatchX addition (add-only, RTM-Machine-v2.0 scripts call it): the X rotation
      * (AppleExtended TileEntityPlaceable#getRotationX)
      */
     public float getPitch(BlockEntity par1) {
@@ -53,7 +53,7 @@ public class SignalPartsRenderer extends TileEntityPartsRenderer<ModelSetSignal>
     }
 
     /**
-     * KaizPatchX addition (add-only, user decision 2026-11-11): the Z rotation (AppleExtended
+     * KaizPatchX addition (add-only): the Z rotation (AppleExtended
      * TileEntityPlaceable#getRotationZ)
      */
     public float getRoll(BlockEntity par1) {

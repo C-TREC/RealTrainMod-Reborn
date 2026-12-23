@@ -12,7 +12,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
-/** port addition (pack manager): the models of one pack that failed to load, with the reason (PackLoadReport) */
+/** the models of one pack that failed to load, with the reason (PackLoadReport) */
 @Environment(EnvType.CLIENT)
 public class FailedModelsScreen extends Screen {
     private final Screen parent;
@@ -45,14 +45,14 @@ public class FailedModelsScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(g); // port (1.20.1): Screen#render does not draw the background
+        this.renderBackground(g); // Screen#render does not draw the background
         super.render(g, mouseX, mouseY, partialTick);
         g.drawCenteredString(this.font, this.title, this.width / 2, 10, 0xFFFFFF);
     }
 
     private final class Lines extends ObjectSelectionList<Lines.Line> {
         Lines() {
-            // port (1.20.1): (width, height, y0, y1, itemHeight); no dirt bands above / below (1.20.4 lists have none)
+            // (width, height, y0, y1, itemHeight); no dirt bands above / below (1.20.4 lists have none)
             super(FailedModelsScreen.this.minecraft, FailedModelsScreen.this.width, FailedModelsScreen.this.height - 64, 28,
                     FailedModelsScreen.this.height - 36, 11);
             this.setRenderTopAndBottom(false);

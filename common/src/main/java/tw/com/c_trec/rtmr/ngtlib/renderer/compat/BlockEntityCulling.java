@@ -57,8 +57,6 @@ public final class BlockEntityCulling {
 
     private static Frustum frustum;
     private static int frame;
-    /** counters of the frame being rendered / the last finished frame (tests, F3-free diagnostics) */
-    private static int tested, culled, lastTested, lastCulled;
     private static boolean errorLogged;
 
     private BlockEntityCulling() {
@@ -68,10 +66,6 @@ public final class BlockEntityCulling {
         WorldRenderEvents.AFTER_SETUP.register(ctx -> {
             frustum = ctx.frustum();
             ++frame;
-            lastTested = tested;
-            lastCulled = culled;
-            tested = 0;
-            culled = 0;
         });
         // block entity renderers called outside the level pass (item / GUI previews) are never culled
         WorldRenderEvents.END.register(ctx -> frustum = null);
@@ -80,15 +74,6 @@ public final class BlockEntityCulling {
     /** frames rendered so far (a block entity whose legacyCullFrame equals it was tested this frame) */
     public static int frame() {
         return frame;
-    }
-
-    public static int getLastTested() {
-        return lastTested;
-    }
-
-    /** block entities whose box was outside the frustum in the last frame (not drawn) */
-    public static int getLastCulled() {
-        return lastCulled;
     }
 
     /** {@code shouldRenderOffScreen} (evaluated when the section is compiled, on a section compile thread) */
@@ -132,12 +117,7 @@ public final class BlockEntityCulling {
         }
         tile.legacyCullFrame = frame;
         AABB box = getBox(renderer, tile, te);
-        ++tested;
-        if (box != TileEntityCustom.INFINITE_EXTENT_AABB && !f.isVisible(box)) {
-            ++culled;
-            return false;
-        }
-        return true;
+        return box == TileEntityCustom.INFINITE_EXTENT_AABB || f.isVisible(box);
     }
 
     private static <T extends BlockEntity> AABB getBox(TileEntitySpecialRenderer<T> renderer, TileEntityCustom tile, T te) {

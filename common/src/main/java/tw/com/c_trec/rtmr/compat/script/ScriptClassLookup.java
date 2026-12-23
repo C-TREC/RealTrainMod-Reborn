@@ -6,12 +6,11 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * port (load-time optimization, same result): Nashorn's Context#findClass ends in
+ * Load-time optimization with the same result. Nashorn's Context#findClass ends in
  * {@code Class.forName(name, true, appLoader)}. Scripts that use importPackage / JavaImporter resolve every free name
  * by trying each imported package, so most lookups are misses; for a miss the JVM calls the loader each time, and Knot
  * serializes it per class name (getClassLoadingLock) while it searches every mod jar before throwing
- * ClassNotFoundException. With the model sets constructed on all cores the threads queued on those locks (JFR: ~12 s
- * blocked per load of 4.6k model sets).
+ * ClassNotFoundException. With the model sets constructed on all cores the threads queue on those locks.
  * <p>
  * A name that a loader did not find is remembered and answered with a new ClassNotFoundException (the same exception
  * type and message: Knot uses the class name), which is the only way the lookup can end again: Fabric's class loader

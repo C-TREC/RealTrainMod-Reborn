@@ -13,9 +13,9 @@ import tw.com.c_trec.rtmr.compat.net.MessageContext
 /**
  * The packet to notify the entity was unloaded on client.
  *
- * port (bug fix 2026-11-15; user report: after a train left the view and came back, its cars flickered between the
- * default 223 and the selected model, or a "ghost train" stayed where the client last saw it; the same race is in
- * 1.12 fixRTM): clients no longer send this, and the server ignores it (clients of older versions still send it).
+ * clients do not send this, and the server ignores it (clients of older versions still send it). Otherwise a
+ * train that left the view and came back could flicker between the default 223 and the selected model, or leave a
+ * "ghost train" where the client last saw it; the same race is in 1.12 fixRTM.
  * 1.12 sent it when the client unloaded an RTM vehicle by itself (client chunk unload) while the server still
  * tracked it, and the server dropped the player from the tracking set so the entity was spawned again later. In
  * 1.20 the client removes an entity only on the server's orders (ClientLevel#removeEntity: the remove packet, or a

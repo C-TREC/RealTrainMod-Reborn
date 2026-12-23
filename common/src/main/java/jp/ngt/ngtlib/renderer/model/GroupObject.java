@@ -85,7 +85,7 @@ public final class GroupObject {
 
     public void render(IRenderer tessellator, boolean smoothing) {
         if (!this.faces.isEmpty()) {
-            // port: a packed model (PackedGeometry) issues the same calls from its arrays
+            // a packed model (PackedGeometry) issues the same calls from its arrays
             if (this.faces instanceof PackedGeometry.FaceList packed && packed.render(tessellator, smoothing, -1)) {
                 return;
             }
@@ -96,7 +96,7 @@ public final class GroupObject {
     }
 
     /**
-     * port: NGTRenderHelper.renderCustomModelEveryParts' face loop (faces of one material, NGTRenderHelper.addFace),
+     * NGTRenderHelper.renderCustomModelEveryParts' face loop (faces of one material, NGTRenderHelper.addFace),
      * from the arrays of a packed model without creating its Face objects.
      */
     public void renderMaterial(IRenderer tessellator, byte matId, boolean smoothing) {
@@ -112,7 +112,7 @@ public final class GroupObject {
     }
 
     /**
-     * port: min / max of every face vertex in order, extending b (null: starts at the first vertex) - the loop of
+     * min / max of every face vertex in order, extending b (null: starts at the first vertex) - the loop of
      * BlockEntityCulling.getModelBounds, from the arrays of a packed model without creating its Face objects.
      */
     public float[] accumulateVertexBounds(float[] b) {

@@ -24,7 +24,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * port (perf, user decision 2026-12-02, RenderPerf.replaybake): a replayed record ({@link LegacyDrawRecorder}) draws each
+ * a replayed record ({@link LegacyDrawRecorder}) draws each
  * run of consecutive draws that share state, texture matrix, mesh flags, vertex format, primitive mode and modelview
  * from one mesh: the recorded meshes' vertices read back once and put one after the other, unchanged, drawn under the
  * modelview a replay gives the run's first draw. Every vertex is drawn with the matrix and the data it had, so a baked
@@ -41,15 +41,13 @@ final class ReplayBake {
     private ReplayBake() {
     }
 
-    /** statistics */
-    static long BAKES, BAKE_NANOS, BAKED_RUN_DRAWS, BAKE_SKIPPED;
     /** bytes of vertices held by bakes now */
     static long bytes;
     /** at most this many bytes of baked vertices (video memory) */
     static final long MAX_BYTES = Long.getLong("rtm.perf.replaybake.maxMB", 256L) << 20;
     /**
      * the limit under a shader pack: Iris' extended vertex format takes about twice the bytes per vertex, so the same
-     * geometry gets twice the bytes (retained renderer P2, stress bench 2026-12-05: 301 MB with every region made)
+     * geometry gets twice the bytes
      */
     static final long MAX_BYTES_IRIS = Long.getLong("rtm.perf.replaybake.irisMaxMB", (MAX_BYTES >> 20) * 2L) << 20;
 
@@ -156,7 +154,6 @@ final class ReplayBake {
     static long passNanos = System.nanoTime();
     /** a bake not drawn for this long may be freed for a new one when the budget is full */
     private static final long EVICT_NANOS = Long.getLong("rtm.perf.replaybake.evictMs", 2000L) * 1_000_000L;
-    static long EVICTED, EVICTED_BYTES;
 
     /**
      * room for {@code need} more bytes (0: below the limit at all), made by freeing the bakes drawn least recently (not in
@@ -187,10 +184,7 @@ final class ReplayBake {
             if (o instanceof Baked b) {
                 evict(b);
             } else {
-                RegionBake.Mesh m = (RegionBake.Mesh) o;
-                EVICTED++;
-                EVICTED_BYTES += m.bytes;
-                RegionBake.free(m);
+                RegionBake.free((RegionBake.Mesh) o);
             }
         }
         boolean ok = need <= 0L ? bytes < max : bytes + need <= max;
@@ -202,8 +196,6 @@ final class ReplayBake {
 
     private static void evict(Baked b) {
         LegacyDrawRecorder.Record r = b.owner == null ? null : b.owner.get();
-        EVICTED++;
-        EVICTED_BYTES += b.bytes;
         free(b);
         if (r != null && r.baked == b) {
             r.baked = null;
@@ -259,12 +251,11 @@ final class ReplayBake {
      * the bake of {@code r}, or null when no run of two or more draws can be baked (the record is then replayed as
      * recorded). Inside a legacy section, before the replay draws anything.
      * <p>
-     * port (fix, 0.3.6, reported on 0.3.5): a run only takes draws made under the same modelview as its first one, and
-     * its vertices are the recorded ones unchanged, drawn under the matrix a replay gives that first draw. Before, a run
-     * of draws under different modelviews was moved into one frame on the CPU: the positions came out rounded
-     * differently from the same mesh drawn on its own, so a light pass (texture "Light", drawn over the normal pass at
-     * the same depth) whose draws fell into other runs than the normal pass' flickered against it (E231-0 doors, moved
-     * by glTranslatef in both passes). Now a baked replay draws every pixel at the depth the unbaked one does.
+     * A run only takes draws made under the same modelview as its first one, and its vertices are the recorded ones
+     * unchanged, drawn under the matrix a replay gives that first draw. Moving draws under different modelviews into
+     * one frame on the CPU would round the positions differently from the same mesh drawn on its own, and a light pass
+     * (texture "Light", drawn over the normal pass at the same depth) would flicker against the normal pass. This way a
+     * baked replay draws every pixel at the depth the unbaked one does.
      */
     static Baked bake(LegacyDrawRecorder.Record r, int n, GpuMesh[] mesh, int[] flags, LegacyGL.State[] st, Matrix4f[] tex) {
         long t0 = System.nanoTime();
@@ -296,10 +287,7 @@ final class ReplayBake {
                 ops++;
                 i = j;
             }
-            if (!any || !makeRoom(total)) {
-                BAKE_SKIPPED++;
-                return null;
-            }
+            if (!any || !makeRoom(total)) return null;
             LegacyGL.flushBatch(); // arena growth (new runs) rebinds the chunk's vertex array
             Baked b = new Baked();
             b.ops = ops;
@@ -328,12 +316,10 @@ final class ReplayBake {
                     if (baked == null) {
                         // cannot upload: free what was made, replay as recorded
                         for (int q = 0; q < k; ++q) if (b.orig[q] < 0) b.mesh[q].close();
-                        BAKE_SKIPPED++;
                         return null;
                     }
                     b.orig[k] = -1;
                     b.mesh[k] = baked;
-                    BAKED_RUN_DRAWS += j - i;
                     for (int q = i; q < j; ++q) b.bytes += (long) mesh[q].bakeCount() * mesh[q].bakeFormat().getVertexSize();
                 }
             } finally {
@@ -346,12 +332,9 @@ final class ReplayBake {
             b.srcSt = st;
             b.srcTex = tex;
             own(r, b);
-            BAKES++;
             return b;
         } finally {
-            long dt = System.nanoTime() - t0;
-            passSpent += dt;
-            BAKE_NANOS += dt;
+            passSpent += System.nanoTime() - t0;
         }
     }
 

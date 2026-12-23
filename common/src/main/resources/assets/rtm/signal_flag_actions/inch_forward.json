@@ -1,0 +1,8 @@
+{
+	"name": "rtm.signal_flag.action.inch_forward",
+	"order": 20,
+	"needs": ["red", "green"],
+	"red": "furled",
+	"green": "unfurled",
+	"animation": {"file": "rtm:animations/signal_flags.animation.json", "name": "animation.signal_flag.inch_forward"}
+}

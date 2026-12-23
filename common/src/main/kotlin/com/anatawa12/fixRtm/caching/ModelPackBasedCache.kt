@@ -33,6 +33,8 @@ class ModelPackBasedCache(
         val caches = mutableMapOf<FIXModelPack, FileCache<Any>>()
 
         for (modelPack in FIXFileLoader.allModelPacks) {
+            // RTMR server packs: no disk cache of anything from a pack received from the server
+            if (tw.com.c_trec.rtmr.serverpack.ServerPacks.isVirtual(modelPack)) continue
             val cache = FileCache(
                 baseDir = baseDir.resolve(modelPack.file.name),
                 baseDigest = modelPack.sha1Hash,
@@ -41,11 +43,11 @@ class ModelPackBasedCache(
                 deserialize = taggedFileManager::deserialize,
                 withTwoCharDir = false
             )
-            // port (memory, same values): 1.12 called cache.loadAll() here, which deserialized EVERY cached file on the
+            // 1.12 called cache.loadAll() here, which deserialized EVERY cached file on the
             //  common executor while the packs loaded; the unpacked models (full Face / Vertex objects, also those of
-            //  models no set asks for) then stayed in the FileCache map: with the regress pack set (58 packs) the heap
-            //  after loading grew from 2.9 GB to 4.9 GB and 4 GB clients ran out of memory. Each file is now read when its
-            //  model is asked for (FileCache.getCachedValue reads it then; the same file, so the same model).
+            //  models no set asks for) then stayed in the FileCache map, which can exhaust the heap of a client with
+            //  many packs. Each file is read when its model is asked for instead (FileCache.getCachedValue reads it
+            //  then; the same file, so the same model).
             caches[modelPack] = cache
         }
 

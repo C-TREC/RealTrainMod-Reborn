@@ -53,7 +53,7 @@ public abstract class VehicleBaseConfig extends ModelConfig {
     public Light[] interiorLights;
 
     private float[][] seatPosF;
-    /** 1.7.10 / KaizPatchX name of seatPosF (K cfg/VehicleBaseConfig.java:104); read only when seatPosF is absent */
+    /** 1.7.10 / KaizPatchX name of seatPosF (KaizPatchX cfg/VehicleBaseConfig.java:104); read only when seatPosF is absent */
     private float[][] slotPos;
     @Deprecated
     private int[][] seatPos;
@@ -88,9 +88,9 @@ public abstract class VehicleBaseConfig extends ModelConfig {
             }
         }
 
-        // KaizPatchX behavior (user decision 2026-11-11): seatPosF (AppleExtended) when present, otherwise the
-        // 1.7.10 / KaizPatchX key slotPos (float[][] {x, y, z, type}, K cfg/VehicleBaseConfig.java:104), otherwise
-        // the old int seatPos (1/16 block units)
+        // KaizPatchX behavior: seatPosF (AppleExtended) when present, otherwise the 1.7.10 / KaizPatchX key slotPos
+        // (float[][] {x, y, z, type}, KaizPatchX cfg/VehicleBaseConfig.java:104), otherwise the old int seatPos (1/16
+        // block units)
         if (this.seatPosF == null && this.slotPos != null) {
             this.seatPosF = this.slotPos;
         }

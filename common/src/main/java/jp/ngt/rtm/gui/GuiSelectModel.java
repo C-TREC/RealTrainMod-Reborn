@@ -43,6 +43,19 @@ import net.fabricmc.api.Environment;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Keyboard;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Mouse;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Project;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderHelper;
+import tw.com.c_trec.rtmr.modelpack.LazyConstruct;
+import tw.com.c_trec.rtmr.render.gpu.GpuState;
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.Minecraft;
+import jp.ngt.rtm.modelpack.modelset.ModelSetConnector;
+import jp.ngt.rtm.modelpack.modelset.ModelSetRail;
+import jp.ngt.rtm.modelpack.modelset.ModelSetSignal;
+import jp.ngt.rtm.modelpack.modelset.ModelSetVehicleBase;
+import jp.ngt.rtm.modelpack.modelset.ModelSetWire;
 
 import javax.swing.*;
 import java.awt.*;
@@ -77,10 +90,10 @@ public class GuiSelectModel extends GuiScreenCustom {
 
         ResourceState state = par2.getResourceState();
         if (state.type.subType == null) {
-            this.modelListAll = ModelPackManager.INSTANCE.getModelListUnconstructed(state.type); // port (memory): the buttons construct what they draw
+            this.modelListAll = ModelPackManager.INSTANCE.getModelListUnconstructed(state.type); // the buttons construct what they draw
         } else {
             String subType = state.type.subType;
-            List<ResourceSet> list = ModelPackManager.INSTANCE.getModelListUnconstructed(state.type); // port (memory): the buttons construct what they draw
+            List<ResourceSet> list = ModelPackManager.INSTANCE.getModelListUnconstructed(state.type); // the buttons construct what they draw
             this.modelListAll = new ArrayList<>();
             for (ResourceSet modelSet : list) {
                 if (((IConfigWithType) modelSet.getConfig()).getSubType().equals(subType)) {
@@ -124,7 +137,7 @@ public class GuiSelectModel extends GuiScreenCustom {
             this.modelListSelect.addAll(this.modelListAll);
         } else {
             for (ResourceSet set : this.modelListAll) {
-                // KaizPatchX behavior (user decision 2026-11-11): case-insensitive tag search (K GuiSelectModel:114)
+                // KaizPatchX behavior: case-insensitive tag search (KaizPatchX GuiSelectModel:114)
                 if (set.getConfig().tags.toLowerCase().contains(keyword.toLowerCase())) {
                     this.modelListSelect.add(set);
                 }
@@ -151,7 +164,7 @@ public class GuiSelectModel extends GuiScreenCustom {
         }
         this.resetButtonPos();
 
-        // KaizPatchX behavior (user decision 2026-11-11): K's label "cancel" (still at width + 36, off screen, as in K)
+        // KaizPatchX's label "cancel" (still at width + 36, off screen, as in KaizPatchX)
         this.buttonList.add(new GuiButton(10900, this.width + 36, this.height - 20, 100, 20, "cancel"));
     }
 
@@ -188,7 +201,7 @@ public class GuiSelectModel extends GuiScreenCustom {
 
     @Override
     public void drawScreen(int par1, int par2, float par3) {
-        // KaizPatchX behavior (user decision 2026-11-11): K's scroll bar drag (GuiSelectModel:170-178): a press on the bar
+        // KaizPatchX's scroll bar drag (GuiSelectModel:170-178): a press on the bar
         // keeps scrolling while the button is held, also when the cursor leaves the bar
         boolean clickIsAvailable = par1 < this.width && par1 >= this.width - 16;
         if (Mouse.isButtonDown(0) && (this.wasClicking || clickIsAvailable)) {
@@ -274,8 +287,8 @@ public class GuiSelectModel extends GuiScreenCustom {
     protected void keyTyped(char par1, int par2) throws IOException {
         super.keyTyped(par1, par2);
 
-        // KaizPatchX behavior (user decision 2026-11-11): K GuiSelectModel#keyTyped: the list is rebuilt only when the
-        // search text changed, and Home / End / Page Up / Page Down / Up / Down scroll the list
+        // KaizPatchX GuiSelectModel#keyTyped: the list is rebuilt only when the search text changed, and Home / End /
+        // Page Up / Page Down / Up / Down scroll the list
         if (this.searchField != null && !this.searchField.getText().equals(this.lastSearch)) {
             this.lastSearch = this.searchField.getText();
 
@@ -324,8 +337,8 @@ public class GuiSelectModel extends GuiScreenCustom {
                 this.mc.setScreen(null);
             }
         } else if (button.id == 10000) {
-            // port: macOS (client stays headless, RTMCore.onInitialize): the same Swing window in the helper process
-            //  (user decision 2026-11-14, SwingHelperClient); Windows / Linux: in this JVM as 1.12
+            // macOS (client stays headless, RTMCore.onInitialize): the same Swing window in the helper process
+            //  (SwingHelperClient); Windows / Linux: in this JVM as 1.12
             if (SwingHelperClient.useHelper()) {
                 this.openColorChooserHelper();
             } else {
@@ -361,14 +374,14 @@ public class GuiSelectModel extends GuiScreenCustom {
     }
 
     private void openColorChooser() {
-        // port: window code in tw.com.c_trec.rtmr.gui.swing.SwingWindows (shared with the macOS helper process), as 1.12
+        // window code in tw.com.c_trec.rtmr.gui.swing.SwingWindows (shared with the macOS helper process), as 1.12
         tw.com.c_trec.rtmr.gui.swing.SwingWindows.openColorChooser(this.modelColor, color -> {
             this.setColorToButton(color);
             this.resetColor();
         });
     }
 
-    /** port: macOS, the colour chooser in the Swing helper process; every change applied on the client thread */
+    /** macOS, the colour chooser in the Swing helper process; every change applied on the client thread */
     private void openColorChooserHelper() {
         SwingHelperClient.open("color", tw.com.c_trec.rtmr.gui.swing.SwingHelperMain.enc(String.valueOf(this.modelColor)), (cmd, args, reply) -> {
             if (cmd.equals("COLOR")) {
@@ -382,7 +395,7 @@ public class GuiSelectModel extends GuiScreenCustom {
     }
 
     private void openDataMapEditor() {
-        // port: DataMapEditor is Minecraft-free (shared with the macOS helper process); the OK action is the 1.12 one
+        // DataMapEditor is Minecraft-free (shared with the macOS helper process); the OK action is the 1.12 one
         //  and still runs on the Swing thread, as 1.12
         ResourceState state = this.selector.getResourceState();
         String[][] rowData = this.dataMapRows(state);
@@ -394,7 +407,7 @@ public class GuiSelectModel extends GuiScreenCustom {
                 rows -> this.applyDataMap(state, rows));
     }
 
-    /** port: macOS, the DataMap editor in the Swing helper process; filter checks answered here, OK applied on the client thread */
+    /** macOS, the DataMap editor in the Swing helper process; filter checks answered here, OK applied on the client thread */
     private void openDataMapEditorHelper() {
         ResourceState state = this.selector.getResourceState();
         String[][] rowData = this.dataMapRows(state);
@@ -498,70 +511,85 @@ public class GuiSelectModel extends GuiScreenCustom {
     }
 
     /**
-     * KaizPatchX behavior (user decision 2026-11-11): K GuiSelectModel#renderModel with K's fixed preview pose per model
-     * type (the transforms at the start of K's ModelSet*Client#renderModelInGui), instead of AppleExtended's rotating,
-     * size-fitted preview. The modelview matrix is reset as in K, so the model sits at the same place for every button.
+     * KaizPatchX GuiSelectModel#renderModel with KaizPatchX's fixed preview pose per model type (the transforms at the
+     * start of KaizPatchX's ModelSet*Client#renderModelInGui), instead of AppleExtended's rotating, size-fitted
+     * preview. The modelview matrix is reset as in KaizPatchX, so the model sits at the same place for every button.
      */
-    public static void renderModel(ModelSetBase par1, net.minecraft.client.Minecraft par2) {
-        if (!tw.com.c_trec.rtmr.modelpack.LazyConstruct.readyOrRequest(par1)) {
-            return; // port (memory, lazy construct option): constructed on first use, skipped when that failed
+    public static void renderModel(ModelSetBase par1, Minecraft par2) {
+        // the viewport is the whole window: its own aspect keeps the model's proportions. KaizPatchX's place is kept
+        // as it is: KaizPatchX put the model's origin beyond the right edge and showed the part from the middle of the screen
+        // rightwards, so widening the place by the aspect would push that part off the screen as well
+        float aspect = par2.getWindow().getWidth() / (float) Math.max(1, par2.getWindow().getHeight());
+        drawPreview(par1, par2, PREVIEW_FOV, aspect, () -> applyPreviewTransform(par1));
+    }
+
+    /** {@link #renderModel}'s GL setup around {@code pose}, with the projection's view angle and aspect ratio */
+    public static void drawPreview(ModelSetBase par1, Minecraft par2, float fov, float aspect, Runnable pose) {
+        if (!LazyConstruct.readyOrRequest(par1)) {
+            return; // constructed on first use, skipped when that failed
         }
-        // port: some model scripts leave depth writes / face culling off (seen in render diagnostics); restore the GUI's values
-        boolean prevDepthMask = tw.com.c_trec.rtmr.render.gpu.GpuState.getBoolean(GL11.GL_DEPTH_WRITEMASK);
-        boolean prevCull = tw.com.c_trec.rtmr.render.gpu.GpuState.isEnabled(GL11.GL_CULL_FACE);
-        // port: the preview's legacy GL state (a script's brightness, lightmap, colour, lighting) does not stay in the GUI
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.pushAttrib();
+        // some model scripts leave depth writes / face culling off (seen in render diagnostics); restore the GUI's values
+        boolean prevDepthMask = GpuState.getBoolean(GL11.GL_DEPTH_WRITEMASK);
+        boolean prevCull = GpuState.isEnabled(GL11.GL_CULL_FACE);
+        // the preview's legacy GL state (a script's brightness, lightmap, colour, lighting) does not stay in the GUI
+        LegacyGL.pushAttrib();
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         GL11.glPushMatrix();
         GL11.glMatrixMode(GL11.GL_PROJECTION);
         GL11.glPushMatrix();
         GL11.glLoadIdentity();
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.Project.gluPerspective(80.0F, 1.0F, 5.0F, 1000.0F);//視野角,アスペクト比,奥行きのmin, max
+        Project.gluPerspective(fov, aspect, 5.0F, 1000.0F);//視野角,アスペクト比,奥行きのmin, max
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glLoadIdentity();
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderHelper.enableStandardItemLighting();
+        RenderHelper.enableStandardItemLighting();
         GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glEnable(tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12.GL_RESCALE_NORMAL);
+        GL11.glEnable(GL12.GL_RESCALE_NORMAL);
 
-        applyPreviewTransform(par1);
+        pose.run();
         par1.renderModelInGui(par2);
-        GL11.glDisable(tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12.GL_RESCALE_NORMAL);
+        GL11.glDisable(GL12.GL_RESCALE_NORMAL);
         GL11.glDisable(GL11.GL_DEPTH_TEST);
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderHelper.disableStandardItemLighting();
+        RenderHelper.disableStandardItemLighting();
         GL11.glMatrixMode(GL11.GL_PROJECTION);
         GL11.glViewport(0, 0, par2.getWindow().getWidth(), par2.getWindow().getHeight());
         GL11.glPopMatrix();
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPopMatrix();
-        com.mojang.blaze3d.systems.RenderSystem.depthMask(prevDepthMask);
-        if (prevCull) com.mojang.blaze3d.systems.RenderSystem.enableCull(); else com.mojang.blaze3d.systems.RenderSystem.disableCull();
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderHelper.disableStandardItemLighting();
+        RenderSystem.depthMask(prevDepthMask);
+        if (prevCull) RenderSystem.enableCull(); else RenderSystem.disableCull();
+        RenderHelper.disableStandardItemLighting();
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.popAttrib();
+        LegacyGL.popAttrib();
     }
 
-    /** the first lines of K's renderModelInGui of each ModelSet*Client */
-    private static void applyPreviewTransform(ModelSetBase modelSet) {
-        if (modelSet instanceof jp.ngt.rtm.modelpack.modelset.ModelSetVehicleBase) {
-            GL11.glTranslatef(11.0F, -1.0F, -12.0F);//X:右が+, Z:手前が+
-            GL11.glRotatef(-65.0F, 0.0F, 1.0F, 0.0F);
-            GL11.glScalef(1.2F, 1.2F, 1.2F);
-        } else if (modelSet instanceof jp.ngt.rtm.modelpack.modelset.ModelSetRail
-                || modelSet instanceof jp.ngt.rtm.modelpack.modelset.ModelSetWire
-                || modelSet instanceof jp.ngt.rtm.modelpack.modelset.ModelSetConnector) {
-            GL11.glTranslatef(3.0F, -2.0F, -6.0F);
-            GL11.glRotatef(10.0F, 0.0F, 0.0F, 1.0F);
-            GL11.glRotatef(-50.0F, 0.0F, 1.0F, 0.0F);
-            float scale = 1.5F;
-            GL11.glScalef(scale, scale, scale);
-        } else if (modelSet instanceof jp.ngt.rtm.modelpack.modelset.ModelSetSignal) {
-            GL11.glTranslatef(3.0F, -2.0F, -10.0F);
-            GL11.glRotatef(-50.0F, 0.0F, 1.0F, 0.0F);
-            GL11.glScalef(5.0F, 5.0F, 5.0F);
-        } else {
-            // machine, ornament, container, firearm, NPC (K ModelSetMachineClient etc.)
-            GL11.glTranslatef(3.0F, -1.0F, -10.0F);
-            GL11.glRotatef(-60.0F, 0.0F, 1.0F, 0.0F);
+    /** the preview's view angle (KaizPatchX's) */
+    public static final float PREVIEW_FOV = 80.0F;
+
+    /** KaizPatchX's pose of a model type: where it is put (tx right +, tz toward the viewer +), turned and scaled */
+    public record PreviewPose(float tx, float ty, float tz, float roll, float yaw, float scale) {
+        public void turn() {
+            if (this.roll != 0.0F) GL11.glRotatef(this.roll, 0.0F, 0.0F, 1.0F);
+            GL11.glRotatef(this.yaw, 0.0F, 1.0F, 0.0F);
+            if (this.scale != 1.0F) GL11.glScalef(this.scale, this.scale, this.scale);
         }
+    }
+
+    /** the first lines of KaizPatchX's renderModelInGui of each ModelSet*Client */
+    public static PreviewPose previewPose(ModelSetBase modelSet) {
+        if (modelSet instanceof ModelSetVehicleBase) {
+            return new PreviewPose(11.0F, -1.0F, -12.0F, 0.0F, -65.0F, 1.2F);
+        } else if (modelSet instanceof ModelSetRail || modelSet instanceof ModelSetWire || modelSet instanceof ModelSetConnector) {
+            return new PreviewPose(3.0F, -2.0F, -6.0F, 10.0F, -50.0F, 1.5F);
+        } else if (modelSet instanceof ModelSetSignal) {
+            return new PreviewPose(3.0F, -2.0F, -10.0F, 0.0F, -50.0F, 5.0F);
+        }
+        // machine, ornament, container, firearm, NPC (KaizPatchX ModelSetMachineClient etc.)
+        return new PreviewPose(3.0F, -1.0F, -10.0F, 0.0F, -60.0F, 1.0F);
+    }
+
+    private static void applyPreviewTransform(ModelSetBase modelSet) {
+        PreviewPose p = previewPose(modelSet);
+        GL11.glTranslatef(p.tx, p.ty, p.tz);
+        p.turn();
     }
 }

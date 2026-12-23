@@ -27,7 +27,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * port: the NBT keeps the 1.12 format ("BlockName" = 1.12 registry name, "BlockMetadata" = 1.12 meta), also for
+ * the NBT keeps the 1.12 format ("BlockName" = 1.12 registry name, "BlockMetadata" = 1.12 meta), also for
  * states created on 1.20, so a converted 1.12 world and a 1.20 world store the same thing. Vanilla 1.12 names
  * (stone:1, carpet:14, snow, ...) are resolved through the flattening table ({@link LegacyBlocks}); {@link #block}
  * is the resolved 1.20 block (for vanilla blocks the flattened one, e.g. red_carpet).
@@ -61,7 +61,7 @@ public class ResourceStateWithBlock<T extends ModelSetBase> extends ResourceStat
     }
 
     /**
-     * port: 1.12 {@code setBlock(Block.getBlockFromName(name), meta)} for a 1.12 block name (pack configs, NBT).
+     * 1.12 {@code setBlock(Block.getBlockFromName(name), meta)} for a 1.12 block name (pack configs, NBT).
      * Unknown names give air, as Block.getBlockFromName returned null there.
      */
     public void setLegacyBlock(String name, int par3) {

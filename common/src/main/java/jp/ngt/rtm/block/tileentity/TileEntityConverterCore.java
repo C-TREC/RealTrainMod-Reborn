@@ -82,7 +82,7 @@ public class TileEntityConverterCore extends TileEntityConverter {
         this.powered = false;
         this.prevMode = this.mode;
 
-        // port addition (RtmSteelmaking): with RTM's steelmaking disabled by an add-on, no pig iron is taken in, no reaction
+        // with RTM's steelmaking disabled by an add-on, no pig iron is taken in, no reaction
         if (!this.prevPowered && this.pitch == 0.0F && tw.com.c_trec.rtmr.api.RtmSteelmaking.isEnabled()) {
             int x = this.getX();
             int y = this.getY();
@@ -159,7 +159,7 @@ public class TileEntityConverterCore extends TileEntityConverter {
                         int x1 = NGTMath.floor(x + vec3.getX() + 0.5D);
                         int y1 = NGTMath.floor(y + vec3.getY());
                         int z1 = NGTMath.floor(z + vec3.getZ() + 0.5D);
-                        // port (user decision 2026-11-13: fix): 1.12 decremented y instead of y1 in this loop (server hang
+                        // 1.12 decremented y instead of y1 in this loop (server hang
                         // as soon as the spout was over air, so 1.12 never poured); KaizPatchX 1.7.10 lowers the pour
                         // point (y1) to the first block that is neither air nor liquid steel, as here. Below the world
                         // bottom (1.7.10: air, endless loop) nothing is poured.

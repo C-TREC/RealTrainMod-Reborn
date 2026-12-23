@@ -22,7 +22,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.levelgen.presets.WorldPreset;
 
 /**
- * 1.12 {@code WorldType "pictorial"}. port: a world preset ({@code data/mcte/worldgen/world_preset/pictorial.json},
+ * 1.12 {@code WorldType "pictorial"}. Here: a world preset ({@code data/mcte/worldgen/world_preset/pictorial.json},
  * listed in the create-world "World Type" button through the {@code minecraft:normal} preset tag).
  * <ul>
  * <li>getBiomeProvider: {@link ChunkManagerPictorialCustom}; getBiomeLayer: {@link GenLayerPictorialCustom}</li>

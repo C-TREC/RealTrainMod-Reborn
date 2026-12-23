@@ -10,4 +10,8 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 public interface ChunkMapChunksInvoker {
     @Invoker("getChunks")
     Iterable<ChunkHolder> rtmr$getChunks();
+
+    /** the holder {@link #rtmr$getChunks()} lists for this chunk, or null */
+    @Invoker("getVisibleChunkIfPresent")
+    ChunkHolder rtmr$getVisibleChunk(long chunkPos);
 }

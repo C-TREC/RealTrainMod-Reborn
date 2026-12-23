@@ -1,7 +1,7 @@
 // RealTrainMod:Reborn, Minecraft 1.20.1, Architectury layout:
 //   common/  loader independent code + assets (Architectury API, @ExpectPlatform / jp.ngt.rtm.platform services)
-//   fabric/  Fabric glue, fabric.mod.json, the dev runs (-Prtm... self tests) and the release jar
-// Phase 2 adds forge/ next to fabric/ (settings.gradle + enabled_platforms in gradle.properties).
+//   fabric/  Fabric glue, fabric.mod.json and the Fabric jar
+//   forge/   Forge glue, mods.toml and the Forge jar
 plugins {
 	id 'architectury-plugin' version "${architectury_plugin_version}"
 	id 'dev.architectury.loom' version "${loom_version}" apply false
@@ -44,6 +44,11 @@ allprojects {
 		maven { url "https://maven.blamejared.com/" }
 		maven { url "https://maven.shedaniel.me/" }
 		maven { url "https://maven.architectury.dev/" }
+		// Distant Horizons API (compile-only, far view of rails and trains)
+		exclusiveContent {
+			forRepository { maven { name = "Modrinth"; url = "https://api.modrinth.com/maven" } }
+			filter { includeGroup "maven.modrinth" }
+		}
 	}
 
 	tasks.withType(JavaCompile).configureEach {

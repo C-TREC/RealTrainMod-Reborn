@@ -27,7 +27,7 @@ class GuiHandler : IGuiHandler {
     }
 }
 
-/** port: client GUI classes are only referenced from here (dedicated servers never load it) */
+/** client GUI classes are only referenced from here (dedicated servers never load it) */
 @net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)
 internal object GuiHandlerClient {
     fun changeOffset(tile: TileEntityPlaceable): Any = GuiChangeOffset(tile)

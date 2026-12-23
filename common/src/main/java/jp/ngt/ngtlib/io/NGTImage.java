@@ -90,7 +90,7 @@ public final class NGTImage {
 
             this.image = thumb;
             this.glID = TextureUtil.generateTextureId();
-            // port: 1.12.2 TextureUtil.uploadTextureImage(id, img) = allocate (mip level 0) + upload
+            // 1.12.2 TextureUtil.uploadTextureImage(id, img) = allocate (mip level 0) + upload
             // with blur=false (GL_NEAREST) and clamp=false (GL_REPEAT). Same via NativeImage on 1.20.4.
             TextureUtil.prepareImage(this.glID, width, height);
             try (NativeImage nativeImage = new NativeImage(width, height, false)) {
@@ -107,7 +107,7 @@ public final class NGTImage {
         }
 
         public void bindTexture() {
-            // port: through the legacy GL state (LegacyGL), which the NGTTessellator draws with; a raw GL bind was ignored
+            // through the legacy GL state (LegacyGL), which the NGTTessellator draws with; a raw GL bind was ignored
             // (the thumbnail was drawn with the previously bound GUI texture)
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, this.glID);
         }

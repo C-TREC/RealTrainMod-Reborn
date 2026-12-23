@@ -79,26 +79,26 @@ public final class RTMItem {
     public static Item coke;
 
     /**
-     * port (user decision 2026-11-14): steel ingots of other mods. #rtm:steel_ingots = rtm:ingot_steel + #c:steel_ingots
+     * steel ingots of other mods. #rtm:steel_ingots = rtm:ingot_steel + #c:steel_ingots
      * (the Fabric 1.20.4 common tag, which also lists rtm:ingot_steel) + #c:ingots/steel (the later common name)
      * + #forge:ingots/steel (the Forge 1.20.1 name, which also lists rtm:ingot_steel, as does #forge:ingots); the
      * RTM recipes accept it (1.12 ore name "ingot_steel" had no other member)
      */
     public static final net.minecraft.tags.TagKey<Item> STEEL_INGOTS = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, new ResourceLocation("rtm", "steel_ingots"));
-    /** port: coke of other mods. #rtm:coke = rtm:coke + #c:coal_coke + #c:coke (both list rtm:coke); see {@link #isCoke} */
+    /** coke of other mods. #rtm:coke = rtm:coke + #c:coal_coke + #c:coke (both list rtm:coke); see {@link #isCoke} */
     public static final net.minecraft.tags.TagKey<Item> COKE = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, new ResourceLocation("rtm", "coke"));
 
-    /** 1.12 {@code stack.getItem() == RTMItem.coke}; port: any item of #rtm:coke */
+    /** 1.12 {@code stack.getItem() == RTMItem.coke}; here: any item of #rtm:coke */
     public static boolean isCoke(net.minecraft.world.item.ItemStack stack) {
         return !stack.isEmpty() && (stack.getItem() == coke || stack.is(COKE));
     }
     /**
-     * port (user decision 2026-11-14): the iron that melts in hot coke / furnace fire. 1.12 took only the iron ore block;
+     * the iron that melts in hot coke / furnace fire. 1.12 took only the iron ore block;
      * #rtm:smeltable_iron = iron ore + deepslate iron ore + raw iron (+ #c:iron_ores, #c:raw_iron_ores), each item as one 1.12 ore
      */
     public static final net.minecraft.tags.TagKey<Item> SMELTABLE_IRON = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, new ResourceLocation("rtm", "smeltable_iron"));
 
-    /** 1.12 {@code stack.getItem() == Item.getItemFromBlock(Blocks.IRON_ORE)}; port: any item of #rtm:smeltable_iron */
+    /** 1.12 {@code stack.getItem() == Item.getItemFromBlock(Blocks.IRON_ORE)}; here: any item of #rtm:smeltable_iron */
     public static boolean isSmeltableIron(net.minecraft.world.item.ItemStack stack) {
         return !stack.isEmpty() && (stack.getItem() == net.minecraft.world.item.Items.IRON_ORE || stack.is(SMELTABLE_IRON));
     }
@@ -106,7 +106,7 @@ public final class RTMItem {
     public static Item paintTool;
 
     public static void init() {
-        // port (item flattening, docs/ItemFlattening.md): one item per 1.12 meta, registered here in meta order; the field is the
+        // one item per 1.12 meta (docs/ItemFlattening.md), registered here in meta order; the field is the
         // family representative (meta 0 / the smallest meta), ItemUtil.create(field, n, meta) gives the kind of a meta
         installedObject = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerItems("installed_object", ItemInstalledObject::new, "rtm:installed_object", CreativeTabRTM.RAILWAY);
         itemtrain = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerItems("item_train", ItemTrain::new, "rtm:item_train", CreativeTabRTM.RAILWAY);
@@ -116,7 +116,7 @@ public final class RTMItem {
         itemVehicle = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerItems("item_vehicle", ItemVehicle::new, "rtm:item_vehicle", CreativeTabRTM.RAILWAY);
         itemWire = NGTRegHandler.register(new ItemWire(), "item_wire", "rtm:item_wire", CreativeTabRTM.RAILWAY, RTMCore.MODID);
         crowbar = NGTRegHandler.register(new ItemCrowbar(), "crowbar", "rtm:crowbar", CreativeTabRTM.TOOLS, RTMCore.MODID);
-        // port (user request 2026-11-18): a tool, not stackable (1.12: stacks to 64)
+        // a tool, not stackable (1.12: stacks to 64)
         wrench = NGTRegHandler.register(new Item(new Item.Properties().stacksTo(1)), "wrench", "rtm:wrench", null, RTMCore.MODID);
         bucketLiquid = NGTRegHandler.register(new ItemBucketLiquid(), "bucket_liquid", "rtm:bucket_liquid", CreativeTabRTM.INDUSTRY, RTMCore.MODID);
         iron_hacksaw = NGTRegHandler.register(new ItemHacksaw(), "iron_hacksaw", "rtm:iron_hacksaw", CreativeTabRTM.INDUSTRY, RTMCore.MODID);
@@ -151,8 +151,11 @@ public final class RTMItem {
         magazine_smg = NGTRegHandler.register(new ItemMagazine(GunType.smg), "magazine_smg", "rtm:magazine_smg", CreativeTabRTM.TOOLS, RTMCore.MODID);
         magazine_amr = NGTRegHandler.register(new ItemMagazine(GunType.amr), "magazine_amr", "rtm:magazine_amr", CreativeTabRTM.TOOLS, RTMCore.MODID);
         bullet = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerItems("bullet", ItemAmmunition::new, "rtm:bullet", CreativeTabRTM.TOOLS);
-        // the old ids of the non-block families: hidden safety net (user decision Q2)
+        // the old ids of the non-block families: hidden safety net
         tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerLegacyItems();
+        // red / green hand signal flags
+        tw.com.c_trec.rtmr.item.flag.SignalFlags.init();
+        tw.com.c_trec.rtmr.formation.ItemFormationTool.init();
 
         // 1.12 OreDictionary "ingot_steel" / "fuel_coke" -> item tags #rtm:steel_ingots / #rtm:coke (data/rtm/tags/items; see STEEL_INGOTS / COKE, RTMRecipe)
     }

@@ -225,8 +225,8 @@ public final class RailLayer {
     @Nullable
     private static TileEntityLargeRailCore findCore(Level level, LaidRail rail) {
         for (BlockPos p : rail.cores()) {
-            if (!level.isLoaded(p)) {
-                continue;
+            if (level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) {
+                continue; // not isLoaded: true while the chunk is still loading, and the read would wait for it
             }
             BlockEntity be = level.getBlockEntity(p);
             if (be instanceof TileEntityLargeRailCore core && matches(core, rail.start(), rail.end())) {

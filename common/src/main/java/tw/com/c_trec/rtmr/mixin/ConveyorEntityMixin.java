@@ -1,7 +1,6 @@
 package tw.com.c_trec.rtmr.mixin;
 
 import jp.ngt.rtm.block.BlockScaffold;
-import tw.com.c_trec.rtmr.util.EntityPerfIndex;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -36,15 +35,7 @@ public abstract class ConveyorEntityMixin {
     private void rtm$conveyor(CallbackInfo ci) {
         Entity self = (Entity) (Object) this;
         boolean inWater = this.wasTouchingWater;
-        boolean conveyor;
-        if (EntityPerfIndex.TIME) {
-            long t0 = System.nanoTime();
-            conveyor = BlockScaffold.handleConveyors(self);
-            EntityPerfIndex.CONVEYOR_NS[self.level().isClientSide ? 1 : 0].add(System.nanoTime() - t0);
-            EntityPerfIndex.CONVEYOR_CALLS[self.level().isClientSide ? 1 : 0].increment();
-        } else {
-            conveyor = BlockScaffold.handleConveyors(self);
-        }
+        boolean conveyor = BlockScaffold.handleConveyors(self);
         if (conveyor) {
             if (!inWater && !this.firstTick) {
                 this.doWaterSplashEffect();

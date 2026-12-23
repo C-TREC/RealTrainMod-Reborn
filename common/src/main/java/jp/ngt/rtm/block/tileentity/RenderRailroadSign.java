@@ -81,6 +81,8 @@ public class RenderRailroadSign extends TileEntitySpecialRenderer<TileEntityRail
 
     @Override
     public void render(TileEntityRailroadSign par1, double par2, double par4, double par6, float par8, int par9, float aplha) {
+        // a stand-in (set still being built / coming with the server packs) draws nothing, like the models
+        if (tw.com.c_trec.rtmr.modelpack.LazyConstruct.isStandIn(par1.getResourceState().getResourceSet())) return;
         this.renderRailroadSignAt(par1, par2, par4, par6, par8);
     }
 }

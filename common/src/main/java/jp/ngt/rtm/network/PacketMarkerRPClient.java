@@ -83,11 +83,11 @@ public class PacketMarkerRPClient extends PacketCustom implements IMessageHandle
     }
 
     /**
-     * port (security, user decision 2026-11-12): how far from the player a marker the packet edits may be. The two
-     * senders are GuiRailMarker (opened by right-clicking the marker, so within reach) and RenderMarkerBlock anchor
-     * dragging, which sends the group's core marker after the player dragged the anchor of any marker of the group
-     * that is rendered: markers render up to the 1.12 TileEntity#getMaxRenderDistanceSquared (64 blocks from the
-     * camera), plus slack for the third-person camera and movement while the packet travels.
+     * how far from the player a marker the packet edits may be. The two senders are GuiRailMarker (opened by
+     * right-clicking the marker, so within reach) and RenderMarkerBlock anchor dragging, which sends the group's core
+     * marker after the player dragged the anchor of any marker of the group that is rendered: markers render up to the
+     * 1.12 TileEntity#getMaxRenderDistanceSquared (64 blocks from the camera), plus slack for the third-person camera
+     * and movement while the packet travels.
      */
     public static final double EDIT_RANGE = 64.0D + 8.0D;
 
@@ -96,7 +96,7 @@ public class PacketMarkerRPClient extends PacketCustom implements IMessageHandle
     /**
      * 1.12 wrote every RailPosition of the packet into the marker at its coordinates and recomputed the rail maps of
      * the target marker, for any coordinates (loading/generating chunks) and with no distance or permission check.
-     * port (security, user decision 2026-11-12): the target must be a marker in a loaded chunk that the player may
+     * the target must be a marker in a loaded chunk that the player may
      * modify (spawn protection / world border as vanilla block interaction, and not locked uneditable by NGTLib
      * protection); a RailPosition is written only into a loaded, modifiable marker at its own position that can be
      * in the target's marker group (searchAllMarker: ±railGeneratingDistance and below railGeneratingHeight from

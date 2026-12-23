@@ -17,7 +17,6 @@ import me.shedaniel.rei.api.common.entry.EntryIngredient;
 import me.shedaniel.rei.api.common.entry.comparison.ItemComparatorRegistry;
 import me.shedaniel.rei.api.common.util.EntryIngredients;
 import me.shedaniel.rei.api.common.util.EntryStacks;
-import me.shedaniel.rei.plugin.common.BuiltinPlugin;
 import me.shedaniel.rei.plugin.common.displays.crafting.DefaultCraftingDisplay;
 import me.shedaniel.rei.plugin.common.displays.crafting.DefaultCustomShapedDisplay;
 import me.shedaniel.rei.plugin.common.displays.crafting.DefaultCustomShapelessDisplay;
@@ -29,7 +28,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * port: optional REI plugin (fabric.mod.json entrypoint "rei_client", only loaded by REI; compiled against the REI
+ * optional REI plugin (fabric.mod.json entrypoint "rei_client", only loaded by REI; compiled against the REI
  * API + default plugin). Same content as the JEI plugin ({@code compat.jei.RTMJeiPlugin}): RTM workbench / rail
  * workbench categories, the 3x3-fitting RTM recipes in REI's crafting category, click area on the workbench arrow,
  * RTM items compared by damage (1.12 metadata). REI's own filler turns every crafting recipe it does not know into a
@@ -39,12 +38,6 @@ import java.util.Optional;
 public class RTMReiPlugin implements REIClientPlugin {
     public static final CategoryIdentifier<WorkbenchDisplay> WORKBENCH = CategoryIdentifier.of(RTMCore.MODID, "workbench");
     public static final CategoryIdentifier<WorkbenchDisplay> RAIL_WORKBENCH = CategoryIdentifier.of(RTMCore.MODID, "rail_workbench");
-
-    /** dev self test (-PrtmReitest): what this plugin registered */
-    public static volatile int registeredWorkbench = -1;
-    public static volatile int registeredRail = -1;
-    public static volatile int registeredVanilla = -1;
-    public static volatile int hiddenDefault = 0;
 
     @Override
     public void registerCategories(CategoryRegistry registry) {
@@ -72,7 +65,7 @@ public class RTMReiPlugin implements REIClientPlugin {
                 // no recipe holder: the holder of the id is the input-less default display hidden below; the id is kept
                 // as the display location (the default displays take it from the holder, the location argument is unused)
                 Optional<ResourceLocation> displayId = Optional.of(view.id()); // not "location": BasicDisplay has a field of that name
-                // port: two statements instead of a ?: of the two anonymous classes, so the bytecode needs no common
+                // two statements instead of a ?: of the two anonymous classes, so the bytecode needs no common
                 // super class of them (the Architectury dev transformer recomputes frames without REI on the class path)
                 if (view.vanilla().shapeless()) {
                     registry.add(new DefaultCustomShapelessDisplay(view.id(), null, inputs, outputs) {
@@ -95,14 +88,10 @@ public class RTMReiPlugin implements REIClientPlugin {
         registry.registerVisibilityPredicate((category, display) -> {
             if (display instanceof DefaultCraftingDisplay<?> crafting && crafting.getOptionalRecipe().isPresent()
                     && crafting.getOptionalRecipe().get() instanceof LegacyRecipe) {
-                ++hiddenDefault;
                 return EventResult.interruptFalse();
             }
             return EventResult.pass();
         });
-        registeredWorkbench = workbench;
-        registeredRail = rail;
-        registeredVanilla = vanilla;
         RTMCore.LOGGER.info("[recipeview] REI: {} workbench, {} rail workbench, {} crafting table recipes", workbench, rail, vanilla);
     }
 
@@ -113,30 +102,14 @@ public class RTMReiPlugin implements REIClientPlugin {
                 GuiRTMWorkBench.class, WORKBENCH, RAIL_WORKBENCH);
     }
 
-    /** dev self test: entries removed by registerEntries */
-    public static volatile int hiddenEntries = -1;
-
     /** legacy safety-net items, placeholder, rifle_5_56mm kinds: not in the creative tabs, not in the entry list */
     @Override
     public void registerEntries(me.shedaniel.rei.api.client.registry.entry.EntryRegistry registry) {
-        int[] n = {0};
-        registry.removeEntryIf(entry -> {
-            if (entry.getValue() instanceof ItemStack stack && RTMRecipeViews.isHiddenItem(stack.getItem())) {
-                ++n[0];
-                return true;
-            }
-            return false;
-        });
-        hiddenEntries = n[0];
+        registry.removeEntryIf(entry -> entry.getValue() instanceof ItemStack stack && RTMRecipeViews.isHiddenItem(stack.getItem()));
     }
 
     @Override
     public void registerItemComparators(ItemComparatorRegistry registry) {
         RTMRecipeViews.forEachMetaItem(item -> registry.register((context, stack) -> stack.getDamageValue(), item));
-    }
-
-    /** dev self test: the BuiltinPlugin crafting category id (keeps the default plugin class referenced here only) */
-    public static CategoryIdentifier<?> craftingCategory() {
-        return BuiltinPlugin.CRAFTING;
     }
 }

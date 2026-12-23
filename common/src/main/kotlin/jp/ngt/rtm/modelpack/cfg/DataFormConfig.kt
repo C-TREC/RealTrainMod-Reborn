@@ -18,7 +18,7 @@ import jp.ngt.ngtlib.io.NGTLog
 import jp.ngt.rtm.modelpack.state.DataType
 import jp.ngt.rtm.modelpack.state.DataTypeHandlers
 
-// KaizPatchX behavior (user decision 2026-11-11): K DataFormConfig.kt (MachineConfig / SignalConfig `customForm`), unchanged.
+// KaizPatchX DataFormConfig.kt (MachineConfig / SignalConfig `customForm`), unchanged.
 class DataFormConfig {
     @JvmField
     var title: String? = ""

@@ -32,7 +32,7 @@ public class VehiclePartsRenderer extends EntityPartsRenderer<ModelSetVehicleBas
     private boolean isvehicle;
 
     static {
-        // port (extension point): scripts that read entity.pantograph_F / _B directly see an add-on's smooth value
+        // scripts that read entity.pantograph_F / _B directly see an add-on's smooth value
         // (interpolated between ticks, RTM's 0..40 scale); without one (NaN) exactly the integer field as before
         tw.com.c_trec.rtmr.compat.script.LegacyMembers.field(EntityVehicleBase.class, v -> scriptPantograph(v, 0),
                 (v, x) -> v.pantograph_F = tw.com.c_trec.rtmr.compat.script.LegacyMembers.toInt32(x), "pantograph_F");
@@ -53,7 +53,7 @@ public class VehiclePartsRenderer extends EntityPartsRenderer<ModelSetVehicleBas
     }
 
     /**
-     * port (extension point): the pantograph values past 1 (lower than RTM's lowest) an add-on drives, as last handed
+     * the pantograph values past 1 (lower than RTM's lowest) an add-on drives, as last handed
      * to the renderer / a script; PartsRenderer#sigmoid carries on past 1 only for these values (render thread)
      */
     private static final float[] BEYOND = {Float.NaN, Float.NaN};
@@ -103,12 +103,12 @@ public class VehiclePartsRenderer extends EntityPartsRenderer<ModelSetVehicleBas
             EntityBogie bogie = (EntityBogie) entity;
             EntityTrainBase train = bogie.getTrain();
             if (train != null) {
-                float f0 = (id == 0) ? train.getWheelRotationL() : train.getWheelRotationR(); // port: interpolated while rendering (AnimSmoothing)
+                float f0 = (id == 0) ? train.getWheelRotationL() : train.getWheelRotationR(); // interpolated while rendering (AnimSmoothing)
                 return f0 * (bogie.getBogieId() == 0 ? 1.0F : -1.0F);
             }
         } else if (entity instanceof EntityVehicleBase) {
             EntityVehicleBase vehicle = (EntityVehicleBase) entity;
-            return (id == 0) ? vehicle.getWheelRotationL() : vehicle.getWheelRotationR(); // port: interpolated while rendering
+            return (id == 0) ? vehicle.getWheelRotationL() : vehicle.getWheelRotationR(); // interpolated while rendering
         }
         return 0.0F;
     }
@@ -127,7 +127,7 @@ public class VehiclePartsRenderer extends EntityPartsRenderer<ModelSetVehicleBas
     private float getDoorMovement(Entity entity, int id) {
         if (this.isvehicle && entity instanceof EntityVehicleBase) {
             EntityVehicleBase vehicle = (EntityVehicleBase) entity;
-            float f0 = (id == 0) ? vehicle.getDoorMoveL() : vehicle.getDoorMoveR(); // port: interpolated while rendering
+            float f0 = (id == 0) ? vehicle.getDoorMoveL() : vehicle.getDoorMoveR(); // interpolated while rendering
             return f0 / (float) EntityVehicleBase.MAX_DOOR_MOVE;
         }
         return 0.0F;
@@ -147,7 +147,7 @@ public class VehiclePartsRenderer extends EntityPartsRenderer<ModelSetVehicleBas
     private float getPantographMovement(Entity entity, int id) {
         if (this.isvehicle && entity instanceof EntityVehicleBase) {
             EntityVehicleBase vehicle = (EntityVehicleBase) entity;
-            // port (extension point): an add-on's smooth value, interpolated between ticks
+            // an add-on's smooth value, interpolated between ticks
             float smooth = vehicle.pantographSmooth[id];
             if (!Float.isNaN(smooth)) {
                 float prev = vehicle.pantographSmoothPrev[id];
@@ -155,7 +155,7 @@ public class VehiclePartsRenderer extends EntityPartsRenderer<ModelSetVehicleBas
                 noteBeyond(id, m);
                 return m;
             }
-            float f0 = (id == 0) ? vehicle.getPantograph_F() : vehicle.getPantograph_B(); // port: interpolated while rendering
+            float f0 = (id == 0) ? vehicle.getPantograph_F() : vehicle.getPantograph_B(); // interpolated while rendering
             return f0 / (float) EntityVehicleBase.MAX_PANTOGRAPH_MOVE;
         }
         return 0.0F;

@@ -17,9 +17,9 @@ package jp.ngt.rtm.modelpack.state
 import jp.ngt.ngtlib.math.Vec3
 import jp.ngt.rtm.modelpack.cfg.ResourceConfig
 
-// KaizPatchX behavior (user decision 2026-11-11): K DataTypeHandler.kt (DataTypeHandlers), used by the DataForm
-// (DataFormConfig / DataFormValidator), DataEntryList and the LIST defaults / checks in DataFormatter. The 1.12 types keep
-// their AppleExtended DataFormatter filters; only DataForm validation and lists go through these handlers.
+// KaizPatchX DataTypeHandler.kt (DataTypeHandlers), used by the DataForm (DataFormConfig / DataFormValidator),
+// DataEntryList and the LIST defaults / checks in DataFormatter. The 1.12 types keep their AppleExtended DataFormatter
+// filters; only DataForm validation and lists go through these handlers.
 
 data class DataTypeValidationResult(
     val entry: DataEntry<*>? = null,
@@ -425,8 +425,9 @@ private object ListDataTypeHandler : DataTypeHandler {
 }
 
 /**
- * K DataEntryVec.fromString (trim, split on whitespace, exactly three components). The port's DataEntryVec keeps the
- * AppleExtended parser (split on " ", "" -> 0 0 0) for the 1.12 DataMap paths; only these handlers use K's.
+ * KaizPatchX DataEntryVec.fromString (trim, split on whitespace, exactly three components). The port's DataEntryVec
+ * keeps the AppleExtended parser (split on " ", "" -> 0 0 0) for the 1.12 DataMap paths; only these handlers use
+ * KaizPatchX's.
  */
 private fun strictVecFromString(value: String): Vec3 {
     val sa = value.trim().split(Regex("\\s+"))

@@ -117,8 +117,8 @@ public final class LegacyMappings {
         LegacyClassAliases.register("net.minecraft.entity.Entity", () -> Entity.class);
         LegacyClassAliases.register("net.minecraft.tileentity.TileEntity", () -> BlockEntity.class);
         LegacyClassAliases.register("net.minecraft.world.World", () -> Level.class);
-        // KaizPatchX behavior (user decision 2026-11-11): Forge Loader shim (1.12 and 1.7.10 names).
-        // ATSAssistMod is intentionally not provided (user instruction 2026-11-11): packs that need it behave as on
+        // KaizPatchX behavior: Forge Loader shim (1.12 and 1.7.10 names).
+        // ATSAssistMod is intentionally not provided: packs that need it behave as on
         // a 1.7.10 server without ATSAssistMod.
         LegacyClassAliases.register("net.minecraftforge.fml.common.Loader", () -> tw.com.c_trec.rtmr.compat.script.shim.LegacyForgeLoader.class);
         LegacyClassAliases.register("cpw.mods.fml.common.Loader", () -> tw.com.c_trec.rtmr.compat.script.shim.LegacyForgeLoader.class);

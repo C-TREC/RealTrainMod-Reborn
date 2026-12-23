@@ -138,7 +138,7 @@ public class RenderBullet extends LegacyEntityRenderer<EntityBullet> {
 
     /**
      * 1.12 RTMEventHandlerClient: RenderPlayerEvent.Post (firstPersonView false) and RenderHandEvent (true).
-     * port: {@code viewOrigin} is the 1.12 GL modelview of those events: the camera rotation with the origin at the
+     * {@code viewOrigin} is the 1.12 GL modelview of those events: the camera rotation with the origin at the
      * interpolated feet of the view entity (1.12 RenderManager.renderPosX/Y/Z). Note that 1.12 drew the third person
      * flash at that origin for every player (x, y, z = 0), so another player's flash appears at the viewer (kept).
      */
@@ -168,7 +168,7 @@ public class RenderBullet extends LegacyEntityRenderer<EntityBullet> {
         onShooterRender(npc, x, y, z, heldItem, itemUseCount, false);
     }
 
-    /** port: the 1.12 view origin (see {@link #onPlayerRender}) from a pose that has the camera rotation and origin */
+    /** the 1.12 view origin (see {@link #onPlayerRender}) from a pose that has the camera rotation and origin */
     public static Matrix4f viewOrigin(Matrix4f cameraPose, float partialTicks) {
         Minecraft mc = Minecraft.getInstance();
         Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();

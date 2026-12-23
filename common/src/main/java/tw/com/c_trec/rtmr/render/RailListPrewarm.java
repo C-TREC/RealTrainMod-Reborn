@@ -16,14 +16,14 @@ import java.util.ArrayDeque;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
- * port (perf, user decision 2026-12-05): the static display list of a rail (its renderRailStatic, or the parts of a rail
+ * the static display list of a rail (its renderRailStatic, or the parts of a rail
  * without a script) is compiled the first time the rail is drawn. A rail core that was never on screen since its chunk
  * loaded therefore compiles in the frame that first shows it: turning the camera, or enabling a shader pack (its shadow
  * pass draws the rails all around), compiled many at once (hundreds of milliseconds). After the level is rendered, the
  * loaded rail cores whose lists are missing are compiled here in turns, within {@link #budgetMs} per frame on average
  * (one compile may take longer: the time is carried over), with the same inputs as the first draw would use; nothing is
  * drawn. A rail whose brightness cannot be read yet (neighbouring chunk not loaded) is tried again later. Renderers
- * whose static drawing is not RTM's own (pack renderer classes) are left to their first draw, as before. Render thread
+ * whose static drawing is not RTM's own (pack renderer classes) are left to their first draw. Render thread
  * only. Settings: rtm.cfg Render/railListPrewarm, railListPrewarmBudgetMs.
  */
 @Environment(EnvType.CLIENT)
@@ -34,12 +34,9 @@ public final class RailListPrewarm {
     public static boolean enabled = true;
     public static double budgetMs = 1.0;
 
-    /** statistics: cores done, list compiles, time spent (ns) */
-    public static long CORES, COMPILES, NANOS;
-
     /** a core is tried again after this many frames when it could not be done yet */
     private static final int RETRY_FRAMES = 20;
-    /** ... and given up after this many tries (its first draw compiles it, as before) */
+    /** ... and given up after this many tries (its first draw compiles it) */
     private static final int MAX_TRIES = 150;
     /** carried time is not allowed to grow past this many budgets */
     private static final double MAX_CARRY = 8.0D;
@@ -93,17 +90,9 @@ public final class RailListPrewarm {
                     section = true;
                 }
                 long t0 = System.nanoTime();
-                long c0 = RailPartsRendererBase.STATIC_COMPILES;
                 int r = prewarm(te, partialTicks);
-                long dt = System.nanoTime() - t0;
-                allowance -= dt;
-                NANOS += dt;
-                COMPILES += RailPartsRendererBase.STATIC_COMPILES - c0;
-                if (r == DONE) {
-                    CORES++;
-                } else if (r == AGAIN && ++te.prewarmTries < MAX_TRIES) {
-                    LATER.add(te);
-                }
+                allowance -= System.nanoTime() - t0;
+                if (r == AGAIN && ++te.prewarmTries < MAX_TRIES) LATER.add(te);
             }
         } finally {
             if (section) {
@@ -144,13 +133,5 @@ public final class RailListPrewarm {
             if (!GLHelper.isValid(te.glLists[i])) return AGAIN;
         }
         return DONE;
-    }
-
-    /** statistics since the last call: cores, compiles, ms */
-    public static String stats() {
-        String s = String.format(java.util.Locale.ROOT, "on=%b budget=%.2fms queued=%d later=%d cores=%d compiles=%d ms=%.1f",
-                enabled, budgetMs, QUEUE.size() + ADDED.size(), LATER.size(), CORES, COMPILES, NANOS / 1e6);
-        CORES = COMPILES = NANOS = 0L;
-        return s;
     }
 }

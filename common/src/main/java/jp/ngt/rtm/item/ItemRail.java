@@ -53,6 +53,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import tw.com.c_trec.rtmr.gui.selectmodel.ModelScreens;
 
 @SuppressWarnings({"rawtypes", "unchecked"})
 public class ItemRail extends ItemWithModel {
@@ -62,8 +63,8 @@ public class ItemRail extends ItemWithModel {
     }
 
     /**
-     * KaizPatchX behavior (user decision 2026-11-11): K ItemRail#onItemRightClick: sneak + right click in creative opens
-     * the rail item settings screen (server container, ballast / height); otherwise the model selection.
+     * KaizPatchX ItemRail#onItemRightClick: sneak + right click in creative opens the rail item settings screen (server
+     * container, ballast / height); otherwise the model selection.
      */
     @Override
     protected InteractionResultHolder<ItemStack> onItemRightClick(ItemArgHolder holder) {
@@ -127,7 +128,7 @@ public class ItemRail extends ItemWithModel {
             return;
         }
 
-        List<ResourceSet> rails = ModelPackManager.INSTANCE.getModelListUnconstructed(RTMResource.RAIL); // port (memory): configs only
+        List<ResourceSet> rails = ModelPackManager.INSTANCE.getModelListUnconstructed(RTMResource.RAIL); // configs only
         for (ResourceSet modelSet : rails) {
             RailConfig cfg = (RailConfig) modelSet.getConfig();
             if (cfg.defaultBallast == null) {
@@ -160,7 +161,7 @@ public class ItemRail extends ItemWithModel {
         }
 
         String localizedName = "";
-        // 1.12 I18n.canTranslate. port: unlocalizedName keeps the 1.12 ".name" suffix (scripts read it), but 1.20 lang
+        // 1.12 I18n.canTranslate. Here: unlocalizedName keeps the 1.12 ".name" suffix (scripts read it), but 1.20 lang
         // keys have none ("block.minecraft.gravel"), so the ballast name was never shown; try both forms
         String key = state.unlocalizedName;
         // a rail item without a ballast name (fresh item) has key null: 1.12 I18n.canTranslate(null) was false
@@ -208,8 +209,8 @@ public class ItemRail extends ItemWithModel {
     @net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)
     @Override
     public tw.com.c_trec.rtmr.compat.gui.GuiScreen newGuiScreen(ItemArgHolder holder) {
-        // KaizPatchX behavior (user decision 2026-11-11): K GuiSelectRailModel (model selection + "Disable Auto Split")
-        return new jp.ngt.rtm.gui.GuiSelectRailModel(holder.getWorld(), new ResourceSelector(holder));
+        // KaizPatchX GuiSelectRailModel (model selection + "Disable Auto Split")
+        return ModelScreens.selectRail(holder.getWorld(), new ResourceSelector(holder));
     }
 
     public int getGuiId(ItemStack stack) {

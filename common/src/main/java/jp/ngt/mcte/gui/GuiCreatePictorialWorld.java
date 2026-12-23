@@ -70,7 +70,7 @@ import java.util.TreeMap;
  * "Customize" screen of the pictorial world type: terrain / biome image, base block, minY, yScale, sea level,
  * biome per color of the biome image (only listed for PNGs with alpha, as 1.12).
  * <p>
- * port: 1.12 kept the settings in {@code GuiCreateWorld.chunkProviderSettingsJson} (the path of a temporary
+ * 1.12 kept the settings in {@code GuiCreateWorld.chunkProviderSettingsJson} (the path of a temporary
  * mcte.cfg, which became the world's generatorOptions); 1.20 keeps it in the overworld generator of the screen's
  * world settings ({@link ChunkProviderPictorialCustom} "options"), set the same way whenever this screen closes.
  * Kept from 1.12: every time this screen closes (also when it opens the block / biome list) the settings are saved
@@ -102,7 +102,7 @@ public class GuiCreatePictorialWorld extends GuiScreenCustom {
         this.createWorldGui = par1;
     }
 
-    // ------------------------------------------------------------------ port: GuiCreateWorld.chunkProviderSettingsJson
+    // ------------------------------------------------------------------ GuiCreateWorld.chunkProviderSettingsJson
 
     private ChunkProviderPictorialCustom currentGenerator() {
         ChunkGenerator g = this.createWorldGui.getUiState().getSettings().selectedDimensions().overworld();
@@ -116,7 +116,7 @@ public class GuiCreatePictorialWorld extends GuiScreenCustom {
 
     private void setSettingsPath(String path) {
         ChunkProviderPictorialCustom cur = this.currentGenerator();
-        String layout = cur != null ? cur.layout() : ChunkProviderPictorialCustom.LAYOUT_1710; // new worlds: 1.7.10 (user decision 2026-11-13)
+        String layout = cur != null ? cur.layout() : ChunkProviderPictorialCustom.LAYOUT_1710; // new worlds: 1.7.10
         this.createWorldGui.getUiState().updateDimensions((frozen, dims) -> dims.replaceOverworldGenerator(frozen,
                 new ChunkProviderPictorialCustom(frozen.lookupOrThrow(Registries.BIOME), frozen.lookupOrThrow(Registries.NOISE),
                         frozen.registryOrThrow(Registries.NOISE_SETTINGS).getHolderOrThrow(NoiseGeneratorSettings.OVERWORLD),
@@ -208,7 +208,7 @@ public class GuiCreatePictorialWorld extends GuiScreenCustom {
     protected void keyTyped(char par1, int par2) {
         if (par2 == 1 || par2 == legacyKeyCode(this.mc.options.keyInventory) || par2 == legacyKeyCode(MCTEKeyHandlerClient.keyEditMenu))//1:Esc
         {
-            // port: 1.12 called mc.player.closeScreen() here; there is no player on the create-world screen, so 1.12
+            // 1.12 called mc.player.closeScreen() here; there is no player on the create-world screen, so 1.12
             // crashed (NPE). Returns to the create-world screen like "Done" instead.
             this.mc.setScreen(this.createWorldGui);
             return;
@@ -224,7 +224,7 @@ public class GuiCreatePictorialWorld extends GuiScreenCustom {
         }
     }
 
-    /** port: the LWJGL2 key code of a key binding (1.12 KeyBinding#getKeyCode) */
+    /** the LWJGL2 key code of a key binding (1.12 KeyBinding#getKeyCode) */
     private static int legacyKeyCode(net.minecraft.client.KeyMapping key) {
         return tw.com.c_trec.rtmr.ngtlib.renderer.compat.Keyboard.fromGlfw(tw.com.c_trec.rtmr.platform.client.RtmClientPlatform.getBoundKeyOf(key).getValue());
     }
@@ -262,7 +262,7 @@ public class GuiCreatePictorialWorld extends GuiScreenCustom {
 
     /**
      * 1.12: every registered block with an item, its meta-0 stack, without a tile entity.
-     * port: 1.20 blocks (one item per state already).
+     * 1.20 blocks (one item per state already).
      */
     private void selectBlock() {
         List<ItemStack> list1 = new ArrayList<ItemStack>();
@@ -310,7 +310,7 @@ public class GuiCreatePictorialWorld extends GuiScreenCustom {
         try {
             BufferedImage image = ImageIO.read(file);
             if (image == null) {
-                return; // port: ImageIO cannot decode it (1.12: NPE in the Thumbnail)
+                return; // ImageIO cannot decode it (1.12: NPE in the Thumbnail)
             }
             if (this.thumbnail[index] != null) {
                 this.thumbnail[index].deleteTexture();
@@ -380,7 +380,7 @@ public class GuiCreatePictorialWorld extends GuiScreenCustom {
         this.seaLevelTF.setText(String.valueOf(this.worldData.seaLevel));
     }
 
-    /** port: 1.12 Biome#getBiomeName: the 1.12 name of biomes read from an old file, else the 1.20 biome name */
+    /** 1.12 Biome#getBiomeName: the 1.12 name of biomes read from an old file, else the 1.20 biome name */
     static String biomeName(LegacyBiome biome) {
         if (biome.cfgName.indexOf(':') < 0) {
             return biome.cfgName;

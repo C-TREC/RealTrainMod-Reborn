@@ -35,7 +35,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * port: 1.12 Entity#startRiding(this) without force: 1.20 also refuses riders that cannot ride (e.g. vehicles with a
+ * 1.12 Entity#startRiding(this) without force: 1.20 also refuses riders that cannot ride (e.g. vehicles with a
  * passenger as their vehicle). 1.12 "returns false" on the server when nothing was found (the click then falls
  * through to the item use, as 1.12).
  */

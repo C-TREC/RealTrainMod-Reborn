@@ -65,6 +65,11 @@ public final class RenderBogie extends EntityRenderer<EntityBogie> {
         }
     }
 
+    /** formation tool, client: a preview bogie drawn at x, y, z into the legacy GL section of the caller */
+    public void renderForPreview(EntityBogie bogie, double x, double y, double z, float partialTicks) {
+        this.renderBogie(bogie, x, y, z, bogie.getYRot(), partialTicks);
+    }
+
     private final void renderBogie(EntityBogie bogie, double par2, double par4, double par6, float entityYaw, float partialTick) {
         GL11.glPushMatrix();
         GL11.glDisable(GL11.GL_CULL_FACE);
@@ -75,7 +80,7 @@ public final class RenderBogie extends EntityRenderer<EntityBogie> {
         double x = par2;
         double y = par4;
         double z = par6;
-        if (bogie.getTrain() != null && !bogie.isDetached()) { // port addition: a detached bogie is drawn where it is
+        if (bogie.getTrain() != null && !bogie.isDetached()) { // a detached bogie is drawn where it is
             EntityTrainBase train = bogie.getTrain();
             //RenderMngで足されてる補完値を引く
             double bogieFX = bogie.xOld + (bogie.getX() - bogie.xOld) * (double) partialTick;

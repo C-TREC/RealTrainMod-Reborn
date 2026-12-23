@@ -85,6 +85,19 @@ public class TileEntityLargeRailBase extends TileEntityCustom implements ILargeR
         }
     }
 
+    /**
+     * the chunk of the core (at the start point, possibly 100+ blocks away) is loaded, so {@link #getRailCore}
+     * does not make the server thread wait for it (always true on a client)
+     */
+    public boolean isCoreLoaded() {
+        return tw.com.c_trec.rtmr.chunk.LoadedChunks.has(this.getWorld(), this.startPoint[0], this.startPoint[2]);
+    }
+
+    /** {@link #isCoreLoaded}, having the core's chunk loaded off the server thread when it is not */
+    public boolean requestCore() {
+        return tw.com.c_trec.rtmr.chunk.LoadedChunks.request(this.getWorld(), this.startPoint[0], this.startPoint[2]);
+    }
+
     public boolean isTrainOnRail() {
         TileEntityLargeRailCore tile = this.getRailCore();
         if (tile != null) {
@@ -98,7 +111,7 @@ public class TileEntityLargeRailBase extends TileEntityCustom implements ILargeR
         RTMCore.NETWORK_WRAPPER.sendToAll(new PacketLargeRailBase(this));
     }
 
-    /** port (perf): the client-side setup of update() is done (see RailBaseTicking) */
+    /** the client-side setup of update() is done (see RailBaseTicking) */
     public boolean isClientSetupDone() {
         return this.finishSetupBlockBounds;
     }
@@ -106,7 +119,7 @@ public class TileEntityLargeRailBase extends TileEntityCustom implements ILargeR
     @Override
     public void setLevel(Level level) {
         super.setLevel(level);
-        // port (perf): no vanilla ticker for base blocks, the client setup runs from RailBaseTicking
+        // no vanilla ticker for base blocks, the client setup runs from RailBaseTicking
         if (level != null && level.isClientSide && RailBaseTicking.ENABLED && RailBaseTicking.isBaseType(this.getType())
                 && !this.finishSetupBlockBounds) {
             RailBaseTicking.onClientLevelSet(this);
@@ -160,16 +173,16 @@ public class TileEntityLargeRailBase extends TileEntityCustom implements ILargeR
     }
 
     /**
-     * 1.7.10 / KaizPatchX signature (K TileEntityLargeRailBase.java:118): searches down to the bottom of the world
-     * (1.7.10 y = 0, here getMinBuildHeight() as in getRailMapFromCoordinates).
-     * KaizPatchX behavior (user decision 2026-11-11): script-callable alias
+     * 1.7.10 / KaizPatchX signature (KaizPatchX TileEntityLargeRailBase.java:118): searches down to the bottom of the
+     * world (1.7.10 y = 0, here getMinBuildHeight() as in getRailMapFromCoordinates).
+     * KaizPatchX behavior: script-callable alias
      */
     public static TileEntityLargeRailBase getRailFromCoordinates(Level world, double px, double py, double pz) {
         return getRailFromCoordinates(world, px, py, pz, world.getMinBuildHeight());
     }
 
     public static RailMap getRailMapFromCoordinates(Level world, Entity entity, double px, double py, double pz) {
-        // port: 1.12 searched down to y = 0, the bottom of the world; 1.20 worlds start at getMinBuildHeight()
+        // 1.12 searched down to y = 0, the bottom of the world; 1.20 worlds start at getMinBuildHeight()
         TileEntityLargeRailBase rail = TileEntityLargeRailBase.getRailFromCoordinates(world, px, py, pz, world.getMinBuildHeight());
         if (rail != null) {
             return rail.getRailMap(entity);
@@ -247,8 +260,8 @@ public class TileEntityLargeRailBase extends TileEntityCustom implements ILargeR
                     double len = Math.sqrt((rpos[1] - x0) * (rpos[1] - x0) + (rpos[0] - z0) * (rpos[0] - z0));
                     boolean dirFlag = NGTMath.wrapAngle(yaw2 - yaw) > 0.0F;
                     double h2 = NGTMath.sin(cant) * len * (dirFlag ? -1.0F : 1.0F);
-                    // port (user decision 2026-11-12: K): + defaultHeight - 0.0625 (ballast height above the rail; the
-                    // marker no longer raises the rail as AE did). Collision bounds pass 0.0625, so they are unchanged.
+                    // + defaultHeight - 0.0625 (ballast height above the rail; the marker no longer raises the rail as
+                    // AppleExtended did). Collision bounds pass 0.0625, so they are unchanged.
                     fa[i] = (float) (height - (double) y + h2 + defaultHeight - 0.0625);
                 }
             }

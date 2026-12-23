@@ -27,14 +27,14 @@ public final class PackLoadReport {
 	private static final Map<String, Failure> FAILED_MODELS = Collections.synchronizedMap(new LinkedHashMap<>());
 	private static final Pattern IN_ARCHIVE = Pattern.compile("(?i)^(.*?\\.(?:zip|jar))[\\\\/](.*)$");
 
-	/** a model set that failed to construct and was skipped (user decision 2026-11-11: listed in the log, noticed on join) */
+	/** a model set that failed to construct and was skipped (listed in the log, noticed on join) */
 	public record Failure(String pack, String file, String model, String type, String reason) {
 	}
 
 	private PackLoadReport() {
 	}
 
-	/** port: incremented when a pack reload (AppleExtended PackReloader) starts a new model load; the join notice is per load */
+	/** incremented when a pack reload (AppleExtended PackReloader) starts a new model load; the join notice is per load */
 	private static volatile int loadGeneration;
 
 	/** a pack reload starts: errors and skipped models of the previous load no longer apply */

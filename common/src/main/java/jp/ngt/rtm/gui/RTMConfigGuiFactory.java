@@ -35,14 +35,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * KaizPatchX behavior (user decision 2026-11-11): K {@code RTMConfigGuiFactory}: the mod's config screen, a Forge
+ * KaizPatchX {@code RTMConfigGuiFactory}: the mod's config screen, a Forge
  * {@code GuiConfig} listing every property of every category of the RTM config in one list (title "RealTrainMod"),
  * here reimplemented on the compat screens with GuiConfig's layout: label column, value control (boolean button
  * "true"/"false" in green/red, text field for numbers / strings), per-row undo (↶) and reset-to-default (☄) buttons, and
  * "Done" / "Undo changes" / "Reset to default" / "Apply globally" at the bottom. Done writes config/rtm.cfg and re-syncs
- * the values (K: OnConfigChangedEvent -> RTMConfig.syncConfig). The properties are the port's RTM config (the 1.12.2
- * RTM.cfg set, see {@link RTMConfig}); K's own RTM.cfg had other 1.7.10 properties.
- * Opened from Mod Menu's config button (K: Forge's mod list "Config"), see tw.com.c_trec.rtmr.client.RTMModMenu.
+ * the values (KaizPatchX: OnConfigChangedEvent -> RTMConfig.syncConfig). The properties are the port's RTM config (the
+ * 1.12.2 RTM.cfg set, see {@link RTMConfig}); KaizPatchX's own RTM.cfg had other 1.7.10 properties.
+ * Opened from Mod Menu's config button (KaizPatchX: Forge's mod list "Config"), see tw.com.c_trec.rtmr.client.RTMModMenu.
  */
 @Environment(EnvType.CLIENT)
 public final class RTMConfigGuiFactory {
@@ -76,12 +76,12 @@ public final class RTMConfigGuiFactory {
         private GuiCheckBox chkApplyGlobally;
 
         public RTMConfigGui(Screen parentScreen) {
-            this(parentScreen, "RealTrainMod", null, withFixRtm(allProperties(RTMConfig.cfg)), () -> {
+            this(parentScreen, "RealTrainMod", null, modelScreenFirst(withFixRtm(allProperties(RTMConfig.cfg))), () -> {
                 RTMConfig.syncConfig();
                 com.anatawa12.fixRtm.asm.config.MainConfig.save();
                 jp.apple.appleextended.config.AppleConfigHandler.onConfigChanged();
             }, RTMConfigGui::rtmTooltip);
-            // port (user decision 2026-12-06): the AppleExtended options (config/appleextended.cfg) on this screen under
+            // the AppleExtended options (config/appleextended.cfg) on this screen under
             // a heading, after the RTM rows, instead of their own screen from a pause menu button; the "security"
             // category (block change log) stays file only, as the 1.12 AppleExtended screen left it out
             this.headerIndex = this.entries.size();
@@ -97,7 +97,7 @@ public final class RTMConfigGuiFactory {
         }
 
         /**
-         * port addition: fixRTM's script runtime (config/fix-rtm.cfg model_loading.scriptingMode) as the last row;
+         * fixRTM's script runtime (config/fix-rtm.cfg model_loading.scriptingMode) as the last row;
          * Done writes both files
          */
         private static List<LegacyConfiguration.Property> withFixRtm(List<LegacyConfiguration.Property> list) {
@@ -106,7 +106,7 @@ public final class RTMConfigGuiFactory {
         }
 
         /**
-         * port: the screen over any list of properties (title line 2 = Forge GuiConfig#titleLine2 of a child screen);
+         * the screen over any list of properties (title line 2 = Forge GuiConfig#titleLine2 of a child screen);
          * Done with changed values sets them and runs {@code sync}
          */
         public RTMConfigGui(Screen parentScreen, String title, String titleLine2, java.util.Collection<LegacyConfiguration.Property> properties,
@@ -121,6 +121,17 @@ public final class RTMConfigGuiFactory {
             }
         }
 
+        /** the switch of the redesigned model screen is the first row, where players look first */
+        private static List<LegacyConfiguration.Property> modelScreenFirst(List<LegacyConfiguration.Property> list) {
+            for (int i = 0; i < list.size(); ++i) {
+                if (RTMConfig.NEW_MODEL_SCREEN_KEY.equals(list.get(i).name)) {
+                    list.add(0, list.remove(i));
+                    break;
+                }
+            }
+            return list;
+        }
+
         private static List<LegacyConfiguration.Property> allProperties(LegacyConfiguration cfg) {
             List<LegacyConfiguration.Property> list = new ArrayList<>();
             if (cfg != null) {
@@ -132,9 +143,9 @@ public final class RTMConfigGuiFactory {
         }
 
         /**
-         * port addition (user request 2026-11-30): the description lines wrapped so the box stays on the screen at any
-         * GUI scale / window size: at most half the screen wide (320 px at most), and no wider than the room right of
-         * the mouse (1.12 drawHoveringText puts the box right of the mouse, or left of it when it does not fit)
+         * the description lines wrapped so the box stays on the screen at any GUI scale / window size: at most half the
+         * screen wide (320 px at most), and no wider than the room right of the mouse (1.12 drawHoveringText puts the
+         * box right of the mouse, or left of it when it does not fit)
          */
         private List<String> wrapTooltip(List<String> lines, int mouseX) {
             int room = Math.max(this.width - mouseX - 24, mouseX - 24);
@@ -150,7 +161,7 @@ public final class RTMConfigGuiFactory {
             return out;
         }
 
-        /** port addition: translated description of the port's own properties ("rtm.config.<name>.tooltip") */
+        /** translated description of the port's own properties ("rtm.config.<name>.tooltip") */
         private static List<String> rtmTooltip(LegacyConfiguration.Property p) {
             String key = "rtm.config." + p.name + ".tooltip";
             return I18n.exists(key) ? java.util.Arrays.asList(I18n.get(key).split("\n")) : null;
@@ -161,7 +172,7 @@ public final class RTMConfigGuiFactory {
             this.buttonList.clear();
             FontRenderer fr = this.fontRenderer;
             this.top = this.titleLine2 != null ? 33 : 23;
-            this.bottom = this.height - 44; // port: one line kept free for the restart legend
+            this.bottom = this.height - 44; // one line kept free for the restart legend
 
             int maxLabel = 0;
             for (Entry e : this.entries) {
@@ -234,7 +245,7 @@ public final class RTMConfigGuiFactory {
             if (this.titleLine2 != null) {
                 this.drawCenteredString(this.fontRenderer, this.titleLine2, this.width / 2, 18, 16777215);
             }
-            // port addition (user request 2026-11-11): legend for settings that only apply after a restart
+            // legend for settings that only apply after a restart
             if (this.entries.stream().anyMatch(e -> e.prop.requiresMcRestart())) {
                 this.drawString(this.fontRenderer, net.minecraft.client.resources.language.I18n.get("rtm.config.restart_note"), this.labelX, this.height - 40, 0xAAAAAA);
             }
@@ -311,8 +322,8 @@ public final class RTMConfigGuiFactory {
             }
         }
 
-        /** property name, with a red * when it only takes effect after a restart (port addition, user request 2026-11-11) */
-        /** port addition: properties edited on a screen of their own (a button instead of a text field) */
+        /** property name, with a red * when it only takes effect after a restart  */
+        /** properties edited on a screen of their own (a button instead of a text field) */
         static boolean isScreenButton(LegacyConfiguration.Property p) {
             return "kaizPatchXPersonaPacks".equals(p.name);
         }
@@ -321,7 +332,7 @@ public final class RTMConfigGuiFactory {
             return p.requiresMcRestart() ? p.name + " §c*" : p.name;
         }
 
-        /** Done: changed values into the config, save, sync (K: GuiConfig + OnConfigChangedEvent) */
+        /** Done: changed values into the config, save, sync (KaizPatchX: GuiConfig + OnConfigChangedEvent) */
         public void saveAll() {
             boolean changed = false;
             boolean restart = false;
@@ -336,7 +347,7 @@ public final class RTMConfigGuiFactory {
                 this.sync.run();
             }
             if (restart) {
-                // port addition: tell the player that some changed values need a restart
+                // tell the player that some changed values need a restart
                 net.minecraft.client.gui.components.toasts.SystemToast.add(this.mc.getToasts(),
                         net.minecraft.client.gui.components.toasts.SystemToast.SystemToastIds.PERIODIC_NOTIFICATION,
                         net.minecraft.network.chat.Component.translatable("rtm.config.restart_required.title"),
@@ -367,10 +378,10 @@ public final class RTMConfigGuiFactory {
             }
 
             void init() {
-                if (isScreenButton(this.prop)) { // port addition: a button opening its own screen (KaizPatchX compatibility)
+                if (isScreenButton(this.prop)) { // a button opening its own screen (KaizPatchX compatibility)
                     this.valueButton = new GuiButton(0, RTMConfigGui.this.controlX, 0, RTMConfigGui.this.controlWidth, 18, I18n.get("rtm.kpx.open"));
                     this.field = null;
-                } else if (this.prop.getType() == 'B' || this.prop.getValidValues() != null) { // port: valid values = cycle button
+                } else if (this.prop.getType() == 'B' || this.prop.getValidValues() != null) { // valid values = cycle button
                     this.valueButton = new GuiButton(0, RTMConfigGui.this.controlX, 0, RTMConfigGui.this.controlWidth, 18, this.value);
                     this.field = null;
                 } else {

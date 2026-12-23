@@ -237,7 +237,7 @@ public final class LegacyPlaceholders {
         @Override
         public void inventoryTick(net.minecraft.world.item.ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
             if (level.isClientSide || !(entity instanceof Player player) || !stack.hasTag()) return;
-            // MappedId: every tick (as before); RTM content ported since the conversion / other mods' restorers: once a second
+            // MappedId: every tick; RTM content ported since the conversion / other mods' restorers: once a second
             CompoundTag t = LegacyConverter.mappedStack(stack.getTag(), stack.getCount());
             net.minecraft.world.item.ItemStack mapped;
             if (t != null) mapped = net.minecraft.world.item.ItemStack.of(t);

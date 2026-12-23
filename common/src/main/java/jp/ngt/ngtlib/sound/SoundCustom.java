@@ -25,7 +25,7 @@ import net.minecraft.util.valueproviders.ConstantFloat;
 
 /**
  * A sound played straight from an ogg file (no sounds.json entry).
- * port: 1.12 Sound(String, volume, pitch, weight, type, streaming) -> 1.20 Sound(String, SampledFloat volume,
+ * 1.12 Sound(String, volume, pitch, weight, type, streaming) -> 1.20 Sound(String, SampledFloat volume,
  * SampledFloat pitch, weight, type, stream, preload, attenuationDistance) with the 1.12 implicit values
  * (no preload, attenuation distance 16). 1.12 getSoundAsOggLocation fed the sound system directly; on 1.20 the
  * engine loads {@link #getPath()}, which is the same file translated through {@link PackPaths#toMinecraft}.
@@ -63,7 +63,7 @@ public class SoundCustom extends Sound {
     }
 
     /**
-     * port: the file the 1.20 sound engine loads (1.12: getSoundAsOggLocation through the sound system)
+     * the file the 1.20 sound engine loads (1.12: getSoundAsOggLocation through the sound system)
      */
     @Override
     public ResourceLocation getPath() {

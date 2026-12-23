@@ -27,7 +27,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 
 /**
- * port: registerItemModel / registerEntityRender / registerBuildinModel / registerNoModelBlockAsItem (Forge
+ * registerItemModel / registerEntityRender / registerBuildinModel / registerNoModelBlockAsItem (Forge
  *  ModelLoader / RenderingRegistry) are intentionally omitted: the 1.20 registration is done in RTMBlock / RTMItem
  *  initClient, RTMClient (renderers) and the item model JSONs.
  */
@@ -43,11 +43,11 @@ public final class NGTUtilClient {
 
     /**
      * 1.12 TextureManager#bindTexture: binds the (loaded on demand) texture for the following legacy GL draws.
-     * Raw pack names (ResourceLocationCustom) are mapped with PackPaths.toMinecraft.
+     * Raw pack names (ResourceLocationCustom) are mapped with PackPaths.toMinecraftTexture.
      */
     public static void bindTexture(ResourceLocation par1) {
-        ResourceLocation rl = MC_LOCATIONS.computeIfAbsent(par1, tw.com.c_trec.rtmr.compat.pack.PackPaths::toMinecraft);
-        // port (user decision 2026-11-14, async pack textures): pack textures load in the background (PackTextures);
+        ResourceLocation rl = MC_LOCATIONS.computeIfAbsent(par1, tw.com.c_trec.rtmr.compat.pack.PackPaths::toMinecraftTexture);
+        // pack textures load in the background (PackTextures);
         // until loaded the placeholder is bound. In a display list the id is looked up at replay, so a list compiled
         // while the texture was loading binds the loaded texture later (and the current one after a resource reload).
         if (LegacyGL.isRecording()) {
@@ -57,7 +57,7 @@ public final class NGTUtilClient {
         }
     }
 
-    /** raw pack location -> sanitized Minecraft location (PackPaths.toMinecraft), render thread only */
+    /** raw pack location -> sanitized Minecraft location (PackPaths.toMinecraftTexture), render thread only */
     private static final java.util.Map<ResourceLocation, ResourceLocation> MC_LOCATIONS = new java.util.HashMap<>();
 
     public static int getLightValue(Level world, int x, int y, int z) {
@@ -75,7 +75,7 @@ public final class NGTUtilClient {
      */
     public static boolean usingShader() {
         // 1.12 searched the reparseable coremods for NGTCore.shaderModName ("ShadersModCore"); callers turn off the effects
-        // shaders draw themselves (vehicle light effect, AE head light). port (user decision 2026-11-14): a shader pack
+        // shaders draw themselves (vehicle light effect, AppleExtended head light). a shader pack
         // in use under Iris (Iris without a pack renders like vanilla, so those effects stay on)
         return tw.com.c_trec.rtmr.ngtlib.renderer.compat.IrisCompat.isShaderPackInUse();
     }

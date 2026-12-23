@@ -7,7 +7,7 @@ import net.fabricmc.api.Environment;
 import tw.com.c_trec.rtmr.render.gpu.GpuTextures;
 
 /**
- * port (perf, retained renderer P0): glTexParameteri of pack scripts (LegacyGL#texParameter) without binding the texture:
+ * glTexParameteri of pack scripts (LegacyGL#texParameter) without binding the texture:
  * direct state access (OpenGL 4.5 / ARB_direct_state_access), and only when the value is not the one LegacyGL last set
  * on that texture. A script that sets the same filter / wrap mode every frame then makes no GL call at all, does not end
  * the Iris program carry and stays recordable (LegacyDrawRecorder keeps the call in its record and repeats it on replay,
@@ -21,8 +21,6 @@ public final class TexParams {
 
     /** (texture << 32 | pname) -> value LegacyGL set */
     private static final Long2IntOpenHashMap KNOWN = new Long2IntOpenHashMap();
-    /** statistics: calls, GL calls made */
-    public static long CALLS, SET;
 
     static {
         KNOWN.defaultReturnValue(Integer.MIN_VALUE);
@@ -35,7 +33,6 @@ public final class TexParams {
 
     /** sets {@code pname} of texture {@code tex} to {@code param} unless LegacyGL set that value last */
     static void apply(int tex, int pname, int param) {
-        CALLS++;
         long key = ((long) tex << 32) | (pname & 0xFFFFFFFFL);
         if (KNOWN.get(key) == param) return;
         // the pending batched draws come before it (they may sample this texture)
@@ -43,7 +40,6 @@ public final class TexParams {
         GpuTextures.parameterOf(tex, pname, param);
         if (KNOWN.size() > 4096) KNOWN.clear();
         KNOWN.put(key, param);
-        SET++;
     }
 
     /** a texture parameter set / a texture deleted by something else (GlStateManager): the known values may be stale */

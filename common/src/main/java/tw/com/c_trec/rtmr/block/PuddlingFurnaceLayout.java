@@ -9,8 +9,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * port (guide book): the recommended puddling furnace ("copy this" build of the guide page and its Patchouli preview),
- * also what SurvivalServerSelfTest builds and runs end to end, so the template is known to work.
+ * The recommended puddling furnace ("copy this" build of the guide page and its Patchouli preview).
  * Positions are relative to the pig iron cell, heat source east (ItemPaddle FURNACE_PATTERN[0]; the paddle check accepts
  * all 4 directions). Ground level = the top of layer y - 1 (the pig iron lies on the ground).
  * <ul>

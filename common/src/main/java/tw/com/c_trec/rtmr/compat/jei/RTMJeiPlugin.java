@@ -44,7 +44,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * port: optional JEI plugin (fabric.mod.json entrypoint "jei_mod_plugin", only loaded by JEI; compiled against the
+ * optional JEI plugin (fabric.mod.json entrypoint "jei_mod_plugin", only loaded by JEI; compiled against the
  * JEI API only). RTM's 5x5 workbench recipes and the rail workbench recipe get own categories; RTM recipes that also
  * match in a 3x3 grid are added to the vanilla crafting category; the coke smelting recipe is a data pack recipe
  * (data/rtm/recipes/coke.json) JEI shows by itself. RTM items with 1.12 metadata subtypes are told apart by damage.
@@ -54,12 +54,6 @@ import java.util.Optional;
 public class RTMJeiPlugin implements IModPlugin {
     public static final RecipeType<View> WORKBENCH = RecipeType.create(RTMCore.MODID, "workbench", View.class);
     public static final RecipeType<View> RAIL_WORKBENCH = RecipeType.create(RTMCore.MODID, "rail_workbench", View.class);
-
-    /** dev self test (-PrtmJeitest): what this plugin registered */
-    public static volatile int registeredWorkbench = -1;
-    public static volatile int registeredRail = -1;
-    public static volatile int registeredVanilla = -1;
-    public static volatile IJeiRuntime runtime;
 
     /** views of the recipes last registered, by id (the vanilla crafting category extension looks them up) */
     private static final Map<ResourceLocation, View> VIEWS = new HashMap<>();
@@ -115,9 +109,6 @@ public class RTMJeiPlugin implements IModPlugin {
         registration.addRecipes(RAIL_WORKBENCH, rail);
         // JEI skips these in the crafting category by itself: 1.12 getIngredients() is empty (no recipe book entry)
         registration.addRecipes(RecipeTypes.CRAFTING, vanilla);
-        registeredWorkbench = workbench.size();
-        registeredRail = rail.size();
-        registeredVanilla = vanilla.size();
         RTMCore.LOGGER.info("[recipeview] JEI: {} workbench, {} rail workbench, {} crafting table recipes", workbench.size(), rail.size(), vanilla.size());
     }
 
@@ -150,21 +141,11 @@ public class RTMJeiPlugin implements IModPlugin {
 
     @Override
     public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
-        runtime = jeiRuntime;
         // legacy safety-net items, placeholder, rifle_5_56mm kinds: not in the creative tabs, not in the list
         List<net.minecraft.world.item.ItemStack> hidden = RTMRecipeViews.hiddenStacks();
         if (!hidden.isEmpty()) {
             jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, hidden);
         }
-        hiddenItems = hidden.size();
-    }
-
-    /** dev self test: how many items onRuntimeAvailable removed from the ingredient list */
-    public static volatile int hiddenItems = -1;
-
-    @Override
-    public void onRuntimeUnavailable() {
-        runtime = null;
     }
 
     /** RTM recipes in the vanilla crafting category (only the ones registered above: they fit 3x3) */

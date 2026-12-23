@@ -99,9 +99,9 @@ public abstract class TileEntityMachineBase extends TileEntityPlaceable implemen
     }
 
     /**
-     * 1.7.10 / KaizPatchX script API (K TileEntityMachineBase.java:76). The block light follows on the server through
-     * LegacyLight#sync after the tile entity update.
-     * KaizPatchX behavior (user decision 2026-11-11): script-callable alias
+     * 1.7.10 / KaizPatchX script API (KaizPatchX TileEntityMachineBase.java:76). The block light follows on the server
+     * through LegacyLight#sync after the tile entity update.
+     * KaizPatchX behavior: script-callable alias
      */
     public void setGettingPower(boolean par1) {
         if (this.isGettingPower != par1) {

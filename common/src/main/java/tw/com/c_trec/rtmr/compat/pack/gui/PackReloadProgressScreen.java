@@ -13,7 +13,7 @@ import net.minecraft.network.chat.Component;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * port addition (pack manager): progress of a pack reload. Reads {@link RtmPackManager#currentStatus()} on the render
+ * progress of a pack reload. Reads {@link RtmPackManager#currentStatus()} on the render
  * thread (the reload thread only publishes an immutable status), shows the result when the reload finished, Done returns
  * to the parent screen (closes to the game when the parent is null).
  */
@@ -71,7 +71,7 @@ public class PackReloadProgressScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(g); // port (1.20.1): Screen#render does not draw the background
+        this.renderBackground(g); // Screen#render does not draw the background
         super.render(g, mouseX, mouseY, partialTick);
         int cx = this.width / 2;
         int cy = this.height / 2;

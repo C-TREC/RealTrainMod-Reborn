@@ -54,7 +54,7 @@ public class NGTCertificate {
             }
 
             if (list.size() >= 2) {
-                // port: commons-codec Base64.decodeBase64 skipped invalid characters; the MIME decoder does too
+                // commons-codec Base64.decodeBase64 skipped invalid characters; the MIME decoder does too
                 byte[] ba = Base64.getMimeDecoder().decode(list.get(1));
                 String s = new String(ba);
                 if (player.equals(s) || (list.size() == 3 && list.get(2) != null && list.get(2).equals("develop_mode"))) {
@@ -74,7 +74,7 @@ public class NGTCertificate {
      * 1.12: the key list (first line: "available", "unavailable" or the key) read from NGTCore.CERTIFICATION_URL on
      * every "/ngt &lt;key&gt;", blocking the server thread with no timeout. That Dropbox file is gone (HTTP 404, so 1.12
      * answers message.regKey.1 "Failed to connect" with a stack trace every time).
-     * port: fetched at most once per game run, off the server thread, with 5 s connect / read timeouts; the result -
+     * fetched at most once per game run, off the server thread, with 5 s connect / read timeouts; the result -
      * lines or the failure - is kept, so later commands neither connect again nor wait. The messages are the same.
      */
     private static volatile CompletableFuture<Object> FETCH;
@@ -92,21 +92,7 @@ public class NGTCertificate {
         return FETCH;
     }
 
-    private static volatile int attempts;
-
-    /** dev test hook: connections made to the certification site in this game run */
-    public static int downloadAttempts() {
-        return attempts;
-    }
-
-    /** dev test hook: the fetch finished (successfully or not) */
-    public static boolean fetchDone() {
-        CompletableFuture<Object> f = FETCH;
-        return f != null && f.isDone();
-    }
-
     private static Object download() {
-        ++attempts;
         List<String> strings = new ArrayList<String>();
         try {
             URLConnection connection = new URL(NGTCore.CERTIFICATION_URL).openConnection();
@@ -123,7 +109,7 @@ public class NGTCertificate {
             NGTLog.logger.warn("[ngt] certification URL is malformed: {}", e.toString());
             return 0;
         } catch (IOException | RuntimeException e) {
-            // port: one line instead of 1.12's stack trace (the site is gone)
+            // one line instead of 1.12's stack trace (the site is gone)
             NGTLog.logger.warn("[ngt] certification site not reachable ({}); not asked again until restart", e.toString());
             return 1;
         }

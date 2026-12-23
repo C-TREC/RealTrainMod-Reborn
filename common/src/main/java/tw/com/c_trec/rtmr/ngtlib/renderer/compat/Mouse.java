@@ -18,7 +18,6 @@ public final class Mouse {
     private static int eventDWheel;
     private static int eventX, eventY;
     private static int dWheel;
-    private static int simulatedButtons;
 
     private Mouse() {
     }
@@ -37,20 +36,11 @@ public final class Mouse {
     }
 
     /**
-     * port: {@link #isButtonDown} for RTM's own ActionParts outline (its state is in the vehicle replay signature,
+     * {@link #isButtonDown} for RTM's own ActionParts outline (its state is in the vehicle replay signature,
      * VehicleRenderCache#signature): not counted as a script reading the mouse (LegacyDrawRecorder#inputRead)
      */
     public static boolean buttonDown(int button) {
-        return GLFW.glfwGetMouseButton(window(), button) == GLFW.GLFW_PRESS || (simulatedButtons & (1 << button)) != 0;
-    }
-
-    /** dev GUI test (-Drtm.guitest): a button held down for code that polls isButtonDown */
-    public static void setSimulatedButton(int button, boolean down) {
-        if (down) {
-            simulatedButtons |= 1 << button;
-        } else {
-            simulatedButtons &= ~(1 << button);
-        }
+        return GLFW.glfwGetMouseButton(window(), button) == GLFW.GLFW_PRESS;
     }
 
     public static int getX() {

@@ -25,7 +25,7 @@ import dev.architectury.registry.client.level.entity.EntityRendererRegistry;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 
 /**
- * port: item / block models are the generated assets/mcte json files (1.12 ModelLoader.setCustomModelResourceLocation
+ * item / block models are the generated assets/mcte json files (1.12 ModelLoader.setCustomModelResourceLocation
  * names: editor, generator, painter, item_miniature, port_in, port_out, minesweeper_&lt;type&gt;).
  * 1.12 MCTE.metadata for the version check: no mcmod.info entry, so the @Mod name / version and empty urls.
  */
@@ -48,7 +48,6 @@ public class ClientProxy extends CommonProxy {
         MCTEKeyHandlerClient.register();
         RenderItemMiniature.INSTANCE.register();
         FilterManager.INSTANCE.loadFilters();//preInitではdevPathが設定できてないため
-        tw.com.c_trec.rtmr.devtest.DevHooks.site("mcte.client"); // dev-only: -PrtmMctetest, -Dmcte.worldguitest
     }
 
     @Override

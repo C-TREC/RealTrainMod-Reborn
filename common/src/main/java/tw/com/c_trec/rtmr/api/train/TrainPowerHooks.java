@@ -9,7 +9,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Add-on extension point: control power and traction / brake force of RTM's trains. Without add-ons every car is
- * powered and every factor is 1, so RTM behaves as before.
+ * powered and every factor is 1, so RTM behaves as it does without this API.
  *
  * <h2>Control power</h2>
  * A per car flag, saved with the car and synced to the clients. While a car has no control power:
@@ -88,6 +88,7 @@ public final class TrainPowerHooks {
                     f *= v;
                 }
             } catch (Throwable t) {
+                // an add-on's factor, which never breaks the game (TrainEvents#report)
                 TrainEvents.report(factor, t);
             }
         }

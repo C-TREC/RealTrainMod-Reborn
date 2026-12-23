@@ -55,7 +55,7 @@ public class ItemMiniature extends ItemCustom {
     }
 
     /**
-     * 1.12 isValidArmor (Forge SlotArmor#isItemValid): HEAD or CHEST. port: asked by InventoryArmorSlotMixin (the
+     * 1.12 isValidArmor (Forge SlotArmor#isItemValid): HEAD or CHEST. Here: asked by InventoryArmorSlotMixin (the
      * armor slots of the player inventory); shift-click does not equip it, as in 1.12.
      */
     public boolean isValidArmor(ItemStack stack, net.minecraft.world.entity.EquipmentSlot armorType, Entity entity) {
@@ -142,7 +142,7 @@ public class ItemMiniature extends ItemCustom {
                             "MCTE_DEPLOY"
                     );
                     //終わりいい
-                    // port: the exact state of the set (1.12 BlockUtil.setBlock(world, pos, set.block, set.metadata, 3))
+                    // the exact state of the set (1.12 BlockUtil.setBlock(world, pos, set.block, set.metadata, 3))
                     world.setBlock(pos.offset(i, j, k), set.toBlockState(), 3);
                 }
             }
@@ -245,7 +245,7 @@ public class ItemMiniature extends ItemCustom {
 
     /**
      * 武器として使用 (1.12 onLeftClickEntity: called before the attack, returning false lets the attack go on).
-     * port: 1.20 hurtEnemy runs after a successful attack (Item has no pre-attack hook); the extra damage is dealt there.
+     * 1.20 hurtEnemy runs after a successful attack (Item has no pre-attack hook); the extra damage is dealt there.
      */
     @Override
     public boolean hurtEnemy(ItemStack stack, net.minecraft.world.entity.LivingEntity entity, net.minecraft.world.entity.LivingEntity attacker) {
@@ -260,7 +260,7 @@ public class ItemMiniature extends ItemCustom {
             CompoundTag nbt = stack.getTag();
             NGTObject ngto = this.getNGTObject(nbt);
             if (ngto == null) {
-                // port: 1.12 NullPointerException (no BlocksData) -> no extra damage
+                // 1.12 NullPointerException (no BlocksData) -> no extra damage
                 MCTE.LOGGER.warn("[MCTE] miniature item without BlocksData used as a weapon (1.12 crash), ignored");
                 return false;
             }

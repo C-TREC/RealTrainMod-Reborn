@@ -31,13 +31,12 @@ public class RTMCore {
 	public static final String MODID = "rtm";
 	public static final String VERSION = "2.4.24";
 	public static final int BUILD_NO = 43;
-	/** port addition: the RealTrainMod:Reborn version for scripts (VERSION stays the 1.12.2 one; see tw.com.c_trec.rtmr.RTMR) */
+	/** the RealTrainMod:Reborn version for scripts (VERSION stays the 1.12.2 one; see tw.com.c_trec.rtmr.RTMR) */
 	public static final String RTMR_VERSION = tw.com.c_trec.rtmr.RTMR.VERSION;
 	public static final Logger LOGGER = LoggerFactory.getLogger("RTM");
 
 	// 1.12.2 preInit read these from config/RTM.cfg: RTMConfig (loaded at the start of onInitialize)
 	/** "Model / use ServerModelPack", default false */
-	public static boolean useServerModelPack = false;
 	/** "Rail / GeneratingDistance", default 64 */
 	public static short railGeneratingDistance = 64;
 	/** "Rail / GeneratingHeight", default 8 */
@@ -136,17 +135,16 @@ public class RTMCore {
 				&& !System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("mac")) {
 			System.setProperty("java.awt.headless", "false");
 		}
-		// port (pack manager, 0.0.16 start-up bug): config/rtm.cfg is read before fixRTM construct, which builds the model
-		// pack list (FIXFileLoader) for ModelPack/packLoadMode; read later, a resourcepacks start-up scanned mods/ instead.
+		// config/rtm.cfg is read before fixRTM construct, which builds the model pack list (FIXFileLoader) for
+		// ModelPack/packLoadMode; read later, a resourcepacks start-up scanned mods/ instead.
 		// The 1.12 config values are only stored here (same values as when read after NGTLib preInit).
 		RTMConfig.ensureLoaded();
 		// fixRTM @Mod construct (FMLConstructionEvent: before every preInit): fix-rtm.cfg, crash callable, scripting mode
-		tw.com.c_trec.rtmr.compat.script.ScriptModuleAccess.init(); // port (Forge): Nashorn module reads (before any script)
+		tw.com.c_trec.rtmr.compat.script.ScriptModuleAccess.init(); // Forge: Nashorn module reads (before any script)
 		com.anatawa12.fixRtm.FixRtm.INSTANCE.construct();
 		// NGTLib is a separate @Mod in 1.12 that preInits before RTM
 		jp.ngt.ngtlib.NGTCore.preInit();
 		tw.com.c_trec.rtmr.compat.script.LegacyMappings.init();
-		tw.com.c_trec.rtmr.devtest.DevHooks.site("core.scriptSelfTest"); // dev-only: -Drtm.selftest
 
 		// 1.12.2 preInit: config first (RTMConfig), then RTMResource.init()
 		RTMConfig.ensureLoaded();
@@ -159,7 +157,7 @@ public class RTMCore {
 		RTMItem.init();
 		RTMEntity.init();
 		RTMRecipe.init();
-		// port: automatic conversion of 1.7.10 / 1.12.2 RTM worlds (placeholders, server warning, record)
+		// automatic conversion of 1.7.10 / 1.12.2 RTM worlds (placeholders, server warning, record)
 		tw.com.c_trec.rtmr.compat.world.convert.LegacyWorldConversion.init();
 		RTMPacket.init();
 		// 1.12 NetworkRegistry.registerGuiHandler (RTMCore.init, FixRtm.init)
@@ -178,27 +176,30 @@ public class RTMCore {
 		// 1.12.2 init: RTMTooltip.init(); MinecraftForge.EVENT_BUS.register(new RTMEventHandler())
 		RTMTooltip.init();
 		jp.ngt.rtm.event.RTMEventHandler.register();
-		// port (perf): chunks that may hold conveyor scaffolds (tw.com.c_trec.rtmr.util.EntityPerfIndex)
+		// chunks that may hold conveyor scaffolds (tw.com.c_trec.rtmr.util.EntityPerfIndex)
 		tw.com.c_trec.rtmr.platform.event.ServerChunkEvents.CHUNK_LOAD.register(tw.com.c_trec.rtmr.util.EntityPerfIndex::onChunkLoad);
 		tw.com.c_trec.rtmr.platform.event.ServerChunkEvents.CHUNK_UNLOAD.register(tw.com.c_trec.rtmr.util.EntityPerfIndex::onChunkUnload);
 
 		// fixRTM ThreadUtil: subscribed to TickEvent.ServerTickEvent without a phase check (runs at START and END)
 		TickEvent.SERVER_PRE.register(server -> com.anatawa12.fixRtm.ThreadUtil.INSTANCE.onServerTick());
 		TickEvent.SERVER_POST.register(server -> com.anatawa12.fixRtm.ThreadUtil.INSTANCE.onServerTick());
-		// port (network): vehicle movement updates of a tick, one batch per player at its end
+		// vehicle movement updates of a tick, one batch per player at its end
 		tw.com.c_trec.rtmr.network.VehicleMovementSync.register();
-
-		// dev-only: autostop chain step, -PrtmEntityservertest, -PrtmMptest (server half), -PrtmTrainservertest
-		tw.com.c_trec.rtmr.devtest.DevHooks.site("core.server");
 
 		// 1.12 RTMCore#init: ForgeChunkManager.setForcedChunkLoadingCallback(this, RTMChunkManager.INSTANCE)
 		//  (the chunk loader tickets are saved with each level and handed back to the loaders on load)
 		tw.com.c_trec.rtmr.compat.world.ForgeChunkManager.setForcedChunkLoadingCallback(jp.ngt.rtm.world.RTMChunkManager.INSTANCE);
-		tw.com.c_trec.rtmr.devtest.DevHooks.site("core.server2"); // dev-only: -PrtmTickettest, -PrtmWiretest
 
 		// RTMEventHandler#onLoadWorld (WorldEvent.Load): FormationManager.loadData (overworld only)
 		dev.architectury.event.events.common.LifecycleEvent.SERVER_LEVEL_LOAD.register(world ->
 				jp.ngt.rtm.entity.train.util.FormationManager.getInstance().loadData(world));
+		// add-on API tw.com.c_trec.rtmr.api.rail.LoadedRailBlocks drops the level it kept
+		dev.architectury.event.events.common.LifecycleEvent.SERVER_LEVEL_UNLOAD.register(tw.com.c_trec.rtmr.api.rail.LoadedRailBlocks::levelUnloaded);
+
+		// RTMR server packs (replace 1.12 "use ServerModelPack"): rtm_server_packs/ of a dedicated server, sent to every
+		// joining player over an encrypted channel (tw.com.c_trec.rtmr.serverpack). Registered before the model set
+		// names below: the offer reaches the client first, so the models of the packs are not noticed as missing
+		tw.com.c_trec.rtmr.serverpack.ServerPackService.register();
 
 		// RTMEventHandler#onServerConnectionFromClient: send the model set names to clients of a multiplayer / LAN server.
 		// 1.12 fired on the netty thread while the FML handshake ran; the packets are queued the same way here.
@@ -210,30 +211,35 @@ public class RTMCore {
 		// RTMEventHandler#onPlayerLoggedIn: DecorationStore.loadModels (decoration block models saved in the world)
 		tw.com.c_trec.rtmr.platform.event.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
 				jp.ngt.rtm.block.decoration.DecorationStore.INSTANCE.loadModels(handler.player.level()));
-		// port addition: the server settings the client must follow (PacketServerSettings)
+		// the server settings the client must follow (PacketServerSettings)
 		tw.com.c_trec.rtmr.platform.event.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
 				NETWORK_WRAPPER.sendTo(tw.com.c_trec.rtmr.network.PacketServerSettings.fromConfig(), handler.player));
 
-		// port: optional Patchouli guide book rtm:guide (multiblock previews, the book once per player and world)
+		// optional Patchouli guide book rtm:guide (multiblock previews, the book once per player and world)
 		tw.com.c_trec.rtmr.compat.patchouli.RTMGuideBook.init();
+		// RTM rails in the far view of Distant Horizons, when it is installed
+		tw.com.c_trec.rtmr.compat.dh.DistantHorizonsCompat.init();
+		TickEvent.SERVER_POST.register(tw.com.c_trec.rtmr.compat.dh.DistantHorizonsCompat::serverTick);
 
 		// fixRTM: FixRtm.onServerTick rethrows a crash reported by the model pack threads on the server thread
 		TickEvent.SERVER_POST.register(server -> com.anatawa12.fixRtm.FixRtm.INSTANCE.onServerTick());
-		// dev-only: -Drtm.autostop runs "/rtm packs" once model packs are constructed, then stops the server
-		tw.com.c_trec.rtmr.devtest.DevHooks.site("core.autostop");
+		// chunks ahead of trains carrying a player are loaded before they come into view
+		TickEvent.SERVER_POST.register(tw.com.c_trec.rtmr.train.TrainChunkPreload::onServerTick);
 
 		// 1.12 server commands: NGTCore#serverStarting (ngt, protect, permit, usage) and RTMCommand.init (npc, rtm, mctrl,
-		// trec); "/rtm packs" (port addition) and add-on sub commands join the same "/rtm" literal below.
+		// trec); "/rtm packs" and add-on sub commands join the same "/rtm" literal below.
 		// fixRTM FixRtm#preInit: PermissionManager.registerBuiltinPermissions (the /permit tab completion list)
 		com.anatawa12.fixRtm.PermissionManager.registerBuiltinPermissions();
 		CommandRegistrationEvent.EVENT.register((dispatcher, registryAccess, environment) -> {
 			jp.ngt.rtm.command.RTMCommand.initNGT(dispatcher);
 			jp.ngt.rtm.command.RTMCommand.init(dispatcher);
 		});
-		tw.com.c_trec.rtmr.devtest.DevHooks.site("core.commandtest"); // dev-only: -PrtmCommandtest
-		// port: /rtm packs (load summary); pack manager phase 2: list / enable / disable / reload
+		// /rtm packs (load summary); pack manager phase 2: list / enable / disable / reload
 		CommandRegistrationEvent.EVENT.register((dispatcher, registryAccess, environment) ->
 				tw.com.c_trec.rtmr.compat.pack.PackCommands.register(dispatcher));
+		// server packs: /rtm serverpack reload
+		CommandRegistrationEvent.EVENT.register((dispatcher, registryAccess, environment) ->
+				tw.com.c_trec.rtmr.serverpack.ServerPackCommands.register(dispatcher));
 		// pack manager: after a reload of this server's packs, send the model list to the players again
 		tw.com.c_trec.rtmr.compat.pack.RtmPackManager.installServerListResend();
 	}

@@ -25,7 +25,7 @@ import java.util.List;
 /**
  * Blockのポリゴン化用
  * <p>
- * port: 1.12 extended BufferBuilder and unpacked each quad of BLOCK format vertex data (addVertexData) into a face,
+ * 1.12 extended BufferBuilder and unpacked each quad of BLOCK format vertex data (addVertexData) into a face,
  * then moved it by the block position (putPosition). The 1.20 block renderer writes positions that already include
  * the block position (pose translated per block), so this collects every 4 vertices (position, block atlas uv) into
  * a face with the same rounding.

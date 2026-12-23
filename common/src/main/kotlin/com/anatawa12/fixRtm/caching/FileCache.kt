@@ -21,7 +21,7 @@ class FileCache<TValue>(
 ) {
     private val cache = ConcurrentHashMap<String, TValue>()
     private var writings = Collections.newSetFromMap<String>(ConcurrentHashMap())
-    // port (memory): values already returned by getCachedValue are not kept in [cache] (see getCachedValue)
+    // values already returned by getCachedValue are not kept in [cache] (see getCachedValue)
     private val handedOut = Collections.newSetFromMap<String>(ConcurrentHashMap())
     private val baseDigestFile = baseDir.resolve("base-digest")
     val cacheDiscarded: Boolean
@@ -65,7 +65,7 @@ class FileCache<TValue>(
     private fun getCacheValue(sha1: String) = cache[sha1]
 
     /**
-     * port (memory): 1.12 kept every value in [cache] for the whole session, so a model handed to a model set stayed
+     * 1.12 kept every value in [cache] for the whole session, so a model handed to a model set stayed
      * referenced twice and a model of every cached file stayed in memory. Here a value is removed from [cache] when it is
      * returned; asking again reads the same file again (equal value; 1.12 returned the same instance).
      */
@@ -82,7 +82,7 @@ class FileCache<TValue>(
 
     private fun readCache(file: File, sha1: String, keep: Boolean = true): TValue? {
         try {
-            // port: the stream is closed (1.12 left it to the GC, which keeps the file locked on Windows)
+            // the stream is closed (1.12 left it to the GC, which keeps the file locked on Windows)
             return file.inputStream().buffered().use { deserialize(it) }
                 .also { if (keep && sha1 !in handedOut) cache[sha1] = it }
         } catch (e: IOException) {
@@ -93,7 +93,7 @@ class FileCache<TValue>(
     }
 
     /**
-     * port: the value is serialized on the calling thread and only the file is written on [executor] (1.12 serialized
+     * the value is serialized on the calling thread and only the file is written on [executor] (1.12 serialized
      * on the executor too). A model is packed (PackedGeometry) right after loading; serializing it later would read it
      * while it is being packed. Same bytes, same file.
      */

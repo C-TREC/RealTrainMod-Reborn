@@ -18,7 +18,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * state drawn in immediate mode (1.12 BlockModelRenderer#renderModelBrightness: rotated 90 degrees around Y, colour =
  * brightness, tinted quads multiplied by the block colour of tint index 0, normals of the quads, the current lightmap).
  * <p>
- * port: 1.12 drew ENTITYBLOCK_ANIMATED blocks (chests) with the chest renderer; those 1.20 block entity models are
+ * 1.12 drew ENTITYBLOCK_ANIMATED blocks (chests) with the chest renderer; those 1.20 block entity models are
  * not drawn here (limitation).
  */
 @Environment(EnvType.CLIENT)

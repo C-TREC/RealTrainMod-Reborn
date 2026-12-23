@@ -29,7 +29,6 @@ import jp.ngt.rtm.gui.GuiRailItemSettings;
 import jp.ngt.rtm.gui.GuiRailMarker;
 import jp.ngt.rtm.gui.GuiRTMWorkBench;
 import jp.ngt.rtm.gui.GuiSalesperson;
-import jp.ngt.rtm.gui.GuiSelectModel;
 import jp.ngt.rtm.gui.GuiSelectTexture;
 import jp.ngt.rtm.gui.GuiSignalConverter;
 import jp.ngt.rtm.gui.GuiSignboard;
@@ -47,6 +46,7 @@ import jp.ngt.rtm.electric.TileEntitySpeaker;
 import jp.ngt.rtm.entity.train.EntityFreightCar;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import jp.ngt.rtm.modelpack.IResourceSelector;
+import tw.com.c_trec.rtmr.gui.selectmodel.ModelScreens;
 import jp.ngt.rtm.rail.TileEntityMarker;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -64,10 +64,10 @@ public final class RTMGuiHandlerClient {
     public static Object getClientGuiElement(int ID, Player player, Level world, int x, int y, int z) {
         if (ID == RTMCore.guiIdSelectEntityModel) {
             Entity entity = world.getEntity(x);
-            return new GuiSelectModel(world, (IResourceSelector) entity);
+            return ModelScreens.select(world, (IResourceSelector) entity);
         } else if (ID == RTMCore.guiIdSelectTileEntityModel) {
             BlockEntity tile = BlockUtil.getTileEntity(world, x, y, z);
-            return new GuiSelectModel(world, (IResourceSelector) tile);
+            return ModelScreens.select(world, (IResourceSelector) tile);
         } else if (ID == RTMCore.guiIdSelectItemModel) {
             throw new IllegalArgumentException("guiIdSelectItemModel for item is disabled by fixRTM");
         } else if (ID == RTMCore.guiIdSelectTileEntityTexture) {
@@ -86,8 +86,8 @@ public final class RTMGuiHandlerClient {
             }
         } else if (ID == RTMCore.guiIdTrainControlPanel) {
             Entity entity0 = world.getEntity(x);
-            // KaizPatchX behavior (user decision 2026-11-11): the control panel is for trains only (K RTMGuiHandler:
-            //  entity0 instanceof EntityTrainBase); AppleExtended accepted any EntityVehicleBase
+            // KaizPatchX behavior: the control panel is for trains only (K RTMGuiHandler:
+            // entity0 instanceof EntityTrainBase); AppleExtended accepts any EntityVehicleBase
             if (entity0 instanceof jp.ngt.rtm.entity.train.EntityTrainBase) {
                 EntityVehicleBase vehicle = (EntityVehicleBase) entity0;
                 if (vehicle.getFirstPassenger() instanceof Player) {
@@ -146,13 +146,13 @@ public final class RTMGuiHandlerClient {
             }
             return new GuiSignboard(selector);
         } else if (ID == tw.com.c_trec.rtmr.KaizGuiIds.guiIdRailItemSettings) {
-            // KaizPatchX behavior (user decision 2026-11-11): K-only GUIs
+            // KaizPatchX behavior: K-only GUIs
             return new GuiRailItemSettings(player.getInventory());
         } else if (ID == tw.com.c_trec.rtmr.KaizGuiIds.guiIdMarkerItemSettings) {
             return new GuiMarkerItemSettings(player.getInventory());
         } else if (ID == tw.com.c_trec.rtmr.KaizGuiIds.guiIdDataForm) {
-            // KaizPatchX behavior (user decision 2026-11-11): K RTMGuiHandler guiIdDataForm. K: y >= 0 -> tile entity,
-            // else entity id in x; here the port's entity marker (PacketSelectResource.ENTITY_Y) since y < 0 is a block height.
+            // KaizPatchX behavior: K RTMGuiHandler guiIdDataForm. K: y >= 0 -> tile entity,
+            // else entity id in x; here RTMR's entity marker (PacketSelectResource.ENTITY_Y) since y < 0 is a block height.
             Object target = y != jp.ngt.rtm.network.PacketSelectResource.ENTITY_Y
                     ? BlockUtil.getTileEntity(world, x, y, z) : world.getEntity(x);
             if (target instanceof jp.ngt.rtm.modelpack.DataFormProvider) {

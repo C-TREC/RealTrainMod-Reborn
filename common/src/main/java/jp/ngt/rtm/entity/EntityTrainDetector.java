@@ -55,15 +55,22 @@ public class EntityTrainDetector extends EntityElectricalWiring {
     @Override
     public void onUpdate() {
         if (!this.level().isClientSide) {
-            this.findTrain = false;
+            boolean found = false;
             for (int i = 0; i < 8; ++i) {
                 BlockEntity tile = BlockUtil.getTileEntity(this.level(),
                         this.tileEW.getPos().getX(), this.tileEW.getPos().getY() - i, this.tileEW.getPos().getZ());
                 if (tile != null && tile instanceof TileEntityLargeRailBase) {
-                    this.findTrain = ((TileEntityLargeRailBase) tile).isTrainOnRail();
+                    if (!((TileEntityLargeRailBase) tile).requestCore()) {
+                        // the rail's core is in a chunk not loaded yet: the last result until it has loaded
+                        // (reading it would make the server thread wait for that chunk)
+                        found = this.findTrain;
+                    } else {
+                        found = ((TileEntityLargeRailBase) tile).isTrainOnRail();
+                    }
                     break;
                 }
             }
+            this.findTrain = found;
         }
 
         super.onUpdate();

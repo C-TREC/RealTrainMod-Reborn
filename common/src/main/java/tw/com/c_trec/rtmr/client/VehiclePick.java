@@ -30,7 +30,7 @@ import java.util.function.Predicate;
  * During the crosshair pick only, the boxes of RTM vehicles and of the bogies / parts that follow them are moved to
  * where this frame draws them (the same pose math as RenderVehicleBase / RenderBogie / EntityVehiclePart#updatePartPos
  * with the partial tick). Entity positions, boxes, collisions and the server are not touched; at rest the offset is 0
- * (the pick is as before).
+ * (the vanilla pick).
  */
 @Environment(EnvType.CLIENT)
 public final class VehiclePick {
@@ -42,8 +42,6 @@ public final class VehiclePick {
 
     /** the partial tick of the pick running now, NaN outside it */
     private static float pickPartialTick = Float.NaN;
-    /** dev switch (tw.com.c_trec.rtmr.client.PickSpeedSelfTest): false = the plain entity boxes, as before */
-    public static boolean enabled = true;
 
     private VehiclePick() {
     }
@@ -58,7 +56,7 @@ public final class VehiclePick {
     }
 
     public static boolean active() {
-        return enabled && !Float.isNaN(pickPartialTick);
+        return !Float.isNaN(pickPartialTick);
     }
 
     /** RTM vehicles (cars, trains) and what follows them (attached bogies, seats / floors, cargo) */

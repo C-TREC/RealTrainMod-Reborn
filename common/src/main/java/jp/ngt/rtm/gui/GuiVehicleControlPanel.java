@@ -26,7 +26,7 @@ import jp.ngt.rtm.RTMCore;
 import tw.com.c_trec.rtmr.compat.gui.FontRenderer;
 import tw.com.c_trec.rtmr.compat.gui.GuiButton;
 import tw.com.c_trec.rtmr.compat.gui.GuiInventoryCompat;
-import tw.com.c_trec.rtmr.compat.gui.InventoryEffectRenderer;
+import tw.com.c_trec.rtmr.compat.gui.GuiContainer;
 import tw.com.c_trec.rtmr.compat.gui.LegacyGui;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
 import jp.ngt.rtm.entity.train.util.Formation;
@@ -56,25 +56,26 @@ import java.util.stream.Collectors;
 
 /**
  * Train control panel.
- * KaizPatchX behavior (user decision 2026-11-11): K {@code GuiTrainControlPanel} (1.7.10). Differences from the
- * AppleExtended panel this file held before, all following K:
+ * KaizPatchX {@code GuiTrainControlPanel} (1.7.10). Differences from the AppleExtended panel this file held before, all
+ * following KaizPatchX:
  * <ul>
  *   <li>destination / announcement / custom buttons are {@link GuiButtonWithScrollingListBox} (label from the live state,
- *       a click opens the K list box under the button, the list stays open after a pick); the mouse wheel over a
- *       setting button or a custom button switches its value directly (K handleMouseInput); right click only plays the
- *       click sound;</li>
+ *       a click opens the KaizPatchX list box under the button, the list stays open after a pick); the mouse wheel over
+ *       a setting button or a custom button switches its value directly (KaizPatchX handleMouseInput); right click only
+ *       plays the click sound;</li>
  *   <li>the destination row exists only when the train has a rollsign texture, the announcement row only when
  *       {@code sound_Announcement} is set; rows at y 52 / 76 / 100;</li>
- *   <li>no ATS button (K has none; ATSAssistMod is not included);</li>
- *   <li>door buttons: K's left/right mapping from the cab direction (and the train direction when toggling);</li>
- *   <li>F over a custom button copies its value to every car of the formation (K: the hovered button);</li>
+ *   <li>no ATS button (KaizPatchX has none; ATSAssistMod is not included);</li>
+ *   <li>door buttons: KaizPatchX's left/right mapping from the cab direction (and the train direction when toggling);</li>
+ *   <li>F over a custom button copies its value to every car of the formation (KaizPatchX: the hovered button);</li>
  *   <li>the tab page buttons only change the page (A also re-selected the tab);</li>
  *   <li>the panel only opens for trains (EntityTrainBase), see RTMGuiHandler / RTMKeyHandlerClient.</li>
  * </ul>
  */
 @Environment(EnvType.CLIENT)
-public class GuiVehicleControlPanel extends InventoryEffectRenderer {
-    // port (1.20.1): the 1.12-layout copy (vanilla 1.20.1 tabs.png has 26 px wide tabs, 1.12 had 28)
+// GuiContainer, not 1.12's InventoryEffectRenderer: the driving panel lists no potion effects (they sat over its left door button)
+public class GuiVehicleControlPanel extends GuiContainer {
+    // the 1.12-layout copy (vanilla 1.20.1 tabs.png has 26 px wide tabs, 1.12 had 28)
     private static final ResourceLocation tabTexture = tw.com.c_trec.rtmr.compat.gui.LegacyGuiTextures.TABS;
     private static final int CUSTOM_BUTTOM_ID = 2000;
 
@@ -102,7 +103,7 @@ public class GuiVehicleControlPanel extends InventoryEffectRenderer {
      */
     private final GuiButtonDoor[] buttonDoor = new GuiButtonDoor[2];
 
-    /** port addition (add-on tabs, {@link TrainControlPanelTab}): content factories by tab index */
+    /** {@link TrainControlPanelTab} content factories by tab index */
     private static final java.util.Map<Integer, java.util.function.Supplier<? extends TrainControlPanelTab>> TAB_CONTENTS = new java.util.concurrent.ConcurrentHashMap<>();
     /** content of the selected add-on tab, null on RTM's tabs */
     private TrainControlPanelTab tabContent;
@@ -118,7 +119,7 @@ public class GuiVehicleControlPanel extends InventoryEffectRenderer {
         this.train = (EntityTrainBase) par1.vehicle;
         this.vehicle = this.train;
         this.player = par1.player;
-        this.modelset = (ModelSetVehicleBase<VehicleBaseConfig>) par1.vehicle.getResourceState().getResourceSetNow(); // port (lazy construct, 0.3.6): kept
+        this.modelset = (ModelSetVehicleBase<VehicleBaseConfig>) par1.vehicle.getResourceState().getResourceSetNow(); // kept
         this.player.containerMenu = this.inventorySlots;
         this.allowUserInput = true;
     }
@@ -193,7 +194,7 @@ public class GuiVehicleControlPanel extends InventoryEffectRenderer {
             this.buttonList.add(new GuiButton(110, this.guiLeft + 4, this.guiTop + 52, 20, 20, "<"));
             this.buttonList.add(new GuiButton(111, this.guiLeft + 152, this.guiTop + 52, 20, 20, ">"));
 
-            // K: ModelSetVehicleBaseClient#rollsignTexture != null (the train has a rollsign texture)
+            // KaizPatchX: ModelSetVehicleBaseClient#rollsignTexture != null (the train has a rollsign texture)
             if (this.modelset.rollsignTexture != null) {
                 this.buttonDestination = new GuiButtonWithScrollingListBox(128, this.guiLeft + 28, this.guiTop + 76, 120, 20,
                         () -> (int) this.train.getTrainStateData(8),
@@ -254,7 +255,7 @@ public class GuiVehicleControlPanel extends InventoryEffectRenderer {
             }
             //Screen:162*128
         } else if (TAB_CONTENTS.containsKey(tab.getTabIndex())) {
-            // port addition: add-on tab
+            // add-on tab
             this.initInventorySlot(containerTrain);
             this.buttonList.clear();
             this.tabContent = TAB_CONTENTS.get(tab.getTabIndex()).get();
@@ -266,7 +267,7 @@ public class GuiVehicleControlPanel extends InventoryEffectRenderer {
         int state = this.train.getTrainStateData(TrainStateType.State_Door.id);
         boolean r = (state & 1) == 1;
         boolean l = (state & 2) == 2;
-        // K uses 0 here (not getTrainDirection) when the panel is opened
+        // KaizPatchX uses 0 here (not getTrainDirection) when the panel is opened
         int trainDir = 0;
         int cabDir = this.train.getCabDirection();
         int xor = trainDir ^ cabDir;
@@ -741,13 +742,11 @@ public class GuiVehicleControlPanel extends InventoryEffectRenderer {
             ((GuiButtonDoor) button).opened ^= true;
             int r = (this.buttonDoor[0].opened ? 1 : 0);
             int l = (this.buttonDoor[1].opened ? 1 : 0);
-            int trainDir = this.train.getTrainDirection();
-            int cabDir = this.train.getCabDirection();
-            int xor = trainDir ^ cabDir;
-            boolean dir = (xor & 1) == 0;
-            int state = dir ? (r << 1 | l) : (l << 1 | r);
-            // K train.setTrainStateData (client-side copy); the port's state lives in the DataMap, so the local copy is
-            // written without the sync flag (the server value arrives with the sync below)
+            // KaizPatchX's state turned into the car's own state (DoorSides), as the
+            // port's Formation expects; sent unturned, the buttons swapped on a car running direction 1
+            int state = tw.com.c_trec.rtmr.train.DoorSides.panelState(r, l, this.train.getTrainDirection(), this.train.getCabDirection());
+            // KaizPatchX train.setTrainStateData (client-side copy); the port's state lives in the DataMap, so the
+            // local copy is written without the sync flag (the server value arrives with the sync below)
             this.getDataMap().setInt(TrainStateType.State_Door.toString(), (byte) state, DataMap.SAVE_FLAG);
             this.sendTrainState(TrainStateType.State_Door.id, (byte) state);
             TrainState type = TrainState.Door_Close;
@@ -809,7 +808,7 @@ public class GuiVehicleControlPanel extends InventoryEffectRenderer {
         return this.modelset.getConfig().customButtonTips;
     }
 
-    /** port addition: what an add-on tab sees of the panel */
+    /** what an add-on tab sees of the panel */
     private final class TabContext implements TrainControlPanelTab.Context {
         @Override
         public int left() {

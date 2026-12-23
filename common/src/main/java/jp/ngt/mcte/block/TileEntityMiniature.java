@@ -81,7 +81,7 @@ public class TileEntityMiniature extends TileEntityPlaceable implements ITickabl
             this.state.lightValue = nbt.getByte("LightValue");
         }
 
-        // 1.12: getWorld().checkLight(getPos()) on the client; port: the light property follows getLightValue
+        // 1.12: getWorld().checkLight(getPos()) on the client; here: the light property follows getLightValue
         //  (LegacyLight, synced by the server tick)
 
         this.dummyWorld = null;
@@ -107,7 +107,7 @@ public class TileEntityMiniature extends TileEntityPlaceable implements ITickabl
     @Override
     public void update() {
         if (!this.getWorld().isClientSide) {
-            // port: 1.12 NPE when the tile had no NGTObject yet (getDummyWorld() == null); skipped
+            // 1.12 NPE when the tile had no NGTObject yet (getDummyWorld() == null); skipped
             if (this.getDummyWorld() == null) {
                 return;
             }
@@ -143,7 +143,7 @@ public class TileEntityMiniature extends TileEntityPlaceable implements ITickabl
         this.markDirty();
     }
 
-    /** port: the 1.12 sendPacket (markBlockForUpdate) for MCTEWorld#setBlock (1.12 called getUpdatePacket only) */
+    /** the 1.12 sendPacket (markBlockForUpdate) for MCTEWorld#setBlock (1.12 called getUpdatePacket only) */
     public void sync() {
         this.sendPacket();
     }

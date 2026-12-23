@@ -70,7 +70,8 @@ public class BlockTurnstile extends BlockMachineBase {
         }
     }
 
-    // port (limitation): 1.12 isSideSolid (N/S or E/W faces solid by meta) is not reproduced; 1.20 derives face sturdiness from the block shape
+    // 1.12 isSideSolid (N/S or E/W faces solid by meta) is not reproduced; 1.20 derives face sturdiness from the block
+    // shape
 
     @Override
     public boolean onBlockActivated(BlockArgHolder holder, float hitX, float hitY, float hitZ) {

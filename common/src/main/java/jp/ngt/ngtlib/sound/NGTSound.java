@@ -26,6 +26,11 @@ public class NGTSound {
     public static void playSound(final SoundInstance sound) {
         TickProcessQueue.getInstance(EnvType.CLIENT).add((world) -> {
             //Packet受診タイミングで鳴らすとConcurrentModificationExceptionになる？のを回避
+            // a one-shot sound due while the client stood still is dropped instead of starting together with all the
+            // others (SoundEngineState)
+            if (!sound.isLooping() && tw.com.c_trec.rtmr.ngtlib.sound.SoundEngineState.dropsOneShot()) {
+                return true;
+            }
             NGTUtilClient.getMinecraft().getSoundManager().play(sound);
             return true;
         });

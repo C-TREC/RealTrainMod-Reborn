@@ -42,7 +42,7 @@ public class ModelSetWire extends ModelSetBase<WireConfig> {
 
         if (this.isDummy()) {
             this.modelObj = ModelObject.getDummy();
-            this.buttonTexture = PackPaths.toMinecraft(ModelPackManager.INSTANCE.getResource("textures/container/button_19g_JRF_0.png"));
+            this.buttonTexture = PackPaths.toMinecraftTexture(ModelPackManager.INSTANCE.getResource("textures/container/button_19g_JRF_0.png"));
         } else {
             WireConfig cfg = this.getConfig();
             PartsRenderer renderer = null;
@@ -50,7 +50,7 @@ public class ModelSetWire extends ModelSetBase<WireConfig> {
                 renderer = new WirePartsRenderer(false);
             }
             this.modelObj = new ModelObject(cfg.model, this, renderer);
-            this.buttonTexture = PackPaths.toMinecraft(ModelPackManager.INSTANCE.getResource(cfg.buttonTexture));
+            this.buttonTexture = PackPaths.toMinecraftTexture(ModelPackManager.INSTANCE.getResource(cfg.buttonTexture));
         }
     }
 

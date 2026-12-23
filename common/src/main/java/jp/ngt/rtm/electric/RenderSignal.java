@@ -94,7 +94,7 @@ public class RenderSignal extends TileEntitySpecialRenderer<TileEntitySignal> {
         BlockEntityRenderer renderer = Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(tile);
         boolean inPass = tile instanceof TileEntityCustom ? ((TileEntityCustom) tile).shouldRenderInPass(pass) : pass == 0;
 
-        // port: RTM renderers on the legacy GL layer are called as in 1.12; vanilla block entity renderers (chest, banner,
+        // RTM renderers on the legacy GL layer are called as in 1.12; vanilla block entity renderers (chest, banner,
         //  sign, skull...) draw with a PoseStack of the current legacy modelview (pass 0, 1.12 TileEntity#shouldRenderInPass)
         if (inPass && renderer != null) {
             try {

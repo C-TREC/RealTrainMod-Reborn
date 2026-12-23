@@ -18,7 +18,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * port (user decision 2026-11-14): the in-game guide book {@code rtm:guide}, an optional Patchouli integration like the
+ * the in-game guide book {@code rtm:guide}, an optional Patchouli integration like the
  * JEI / REI plugins. Without Patchouli nothing here touches Patchouli classes: the book data
  * (data/rtm/patchouli_books, assets/rtm/patchouli_books) is never read and the crafting recipe
  * (data/rtm/recipes/guide_book.json) is skipped by its fabric:load_conditions.
@@ -44,7 +44,7 @@ public final class RTMGuideBook {
         }
         try {
             PatchouliHooks.registerMultiblocks();
-        } catch (Throwable e) {
+        } catch (LinkageError | RuntimeException e) {
             // a Patchouli API change must not take RTM down with it: the book pages then lack the previews
             RTMCore.LOGGER.error("[guide] Patchouli multiblocks not registered", e);
         }
@@ -63,7 +63,7 @@ public final class RTMGuideBook {
         ItemStack book;
         try {
             book = PatchouliHooks.bookStack();
-        } catch (Throwable e) {
+        } catch (LinkageError | RuntimeException e) {
             RTMCore.LOGGER.error("[guide] could not create the guide book", e);
             return false;
         }

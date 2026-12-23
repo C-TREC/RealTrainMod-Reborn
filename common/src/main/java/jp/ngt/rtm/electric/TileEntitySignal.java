@@ -46,7 +46,7 @@ public class TileEntitySignal extends TileEntityPlaceable implements IProvideEle
 
     private BlockEntity origTileEntity;
     /**
-     * port: the exact 1.20 state of the replaced block (NBT "BaseBlockState", not in 1.12). Skull rotation and banner
+     * the exact 1.20 state of the replaced block (NBT "BaseBlockState", not in 1.12). Skull rotation and banner
      * colour were tile entity data in 1.12 but are block state properties now, so the 1.12 name + meta of the resource
      * state cannot restore them; null for signals from 1.12 worlds (name + meta used, as before).
      */
@@ -58,6 +58,19 @@ public class TileEntitySignal extends TileEntityPlaceable implements IProvideEle
     public TileEntitySignal(BlockPos pos, BlockState blockState) {
         super(NGTRegHandler.getTileEntityType(TileEntitySignal.class), pos, blockState);
         this.state.setBlock(Blocks.AIR, 0);
+    }
+
+    // add-on API tw.com.c_trec.rtmr.api.rail.LoadedRailBlocks (server levels)
+    @Override
+    public void clearRemoved() {
+        super.clearRemoved();
+        tw.com.c_trec.rtmr.api.rail.LoadedRailBlocks.joined(this);
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        tw.com.c_trec.rtmr.api.rail.LoadedRailBlocks.left(this);
     }
 
     @Override
@@ -148,7 +161,7 @@ public class TileEntitySignal extends TileEntityPlaceable implements IProvideEle
         return this.origTileEntity;
     }
 
-    /** port: keeps the exact state of the replaced block (see {@link #origBlockState}) */
+    /** keeps the exact state of the replaced block (see {@link #origBlockState}) */
     public void setOrigBlockState(BlockState state) {
         this.origBlockState = state;
     }
@@ -232,7 +245,7 @@ public class TileEntitySignal extends TileEntityPlaceable implements IProvideEle
         return true;
     }
 
-    // KaizPatchX behavior (user decision 2026-11-11): K TileEntitySignal implements DataFormProvider
+    // KaizPatchX TileEntitySignal implements DataFormProvider
     @Override
     public jp.ngt.rtm.modelpack.cfg.DataFormConfig getDataFormConfig() {
         return this.getResourceState().getResourceSet().getConfig().customForm;

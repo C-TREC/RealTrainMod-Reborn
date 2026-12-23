@@ -97,7 +97,7 @@ public abstract class GuiContainer extends AbstractContainerScreen<AbstractConta
         }
     }
 
-    // port (1.20.1): AbstractContainerScreen#render calls renderBg itself (hooks after it run, e.g. REI's item list via
+    // AbstractContainerScreen#render calls renderBg itself (hooks after it run, e.g. REI's item list via
     // architectury RENDER_CONTAINER_BACKGROUND) and never renderBackground: no vanilla dimming to skip. 1.12 GUIs dim
     // themselves (drawDefaultBackground in their drawScreen).
 
@@ -195,11 +195,6 @@ public abstract class GuiContainer extends AbstractContainerScreen<AbstractConta
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         this.input.mouse(-1, false, (int) Math.round(scrollY * 120.0D));
         return true;
-    }
-
-    @Override
-    public List<GuiButton> legacyButtons() {
-        return this.buttonList;
     }
 
     // ------------------------------------------------------------------------------------------- 1.12 GuiContainer
@@ -456,7 +451,7 @@ public abstract class GuiContainer extends AbstractContainerScreen<AbstractConta
     }
 
     // ------------------------------------------------------------------------------------------- SRG hooks
-    // port: a pack script subclassing this with Java.extend overrides the 1.12 SRG names (SuperRailBuilderX:
+    // a pack script subclassing this with Java.extend overrides the 1.12 SRG names (SuperRailBuilderX:
     // func_73863_a, func_73869_a ...); Nashorn only overrides methods that exist, so the bridge calls these, which
     // fall through to the MCP-named methods that Java subclasses override
 

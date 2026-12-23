@@ -10,9 +10,9 @@ import net.minecraft.world.phys.Vec3;
 import tw.com.c_trec.rtmr.train.standing.Standing;
 
 /**
- * Server check of a player's click on an RTM vehicle (ServerGamePacketListenerImpl#handleInteract; user decision
- * 2026-11-30). A client draws RTM vehicles {@link EntityVehicleBase#getRenderDelayTicks()} ticks (snapshot
- * interpolation, 6 for trains) plus its latency behind the server, so a player beside the track clicks a moving train
+ * Server check of a player's click on an RTM vehicle (ServerGamePacketListenerImpl#handleInteract). A client draws
+ * RTM vehicles {@link EntityVehicleBase#getRenderDelayTicks()} ticks (snapshot interpolation, 6 for trains) plus its
+ * latency behind the server, so a player beside the track clicks a moving train
  * where the server's train was that many ticks ago; vanilla's reach test (eye to the entity box: 6 blocks, Forge
  * {@code canReach(entity, 3)}) then drops the click from about 60 - 90 km/h on (1.12 the same).
  * <p>
@@ -37,8 +37,6 @@ public final class VehicleInteractReach {
     public static final double MAX_STEP_PER_TICK = 16.0D;
     /** sampling distance along the path between two ticks (blocks) */
     public static final double STEP = 0.5D;
-    /** dev switch (PickSpeedSelfTest): false = the vanilla reach test only, as before */
-    public static volatile boolean enabled = true;
 
     private VehicleInteractReach() {
     }
@@ -74,7 +72,7 @@ public final class VehicleInteractReach {
      * {@link #lagTicks} ticks comes within maxDistSq of the eye. False for entities this does not apply to.
      */
     public static boolean withinLagged(ServerPlayer player, Entity target, AABB box, Vec3 eye, double maxDistSq) {
-        EntityVehicleBase<?> car = enabled ? carOf(target) : null;
+        EntityVehicleBase<?> car = carOf(target);
         if (car == null || car.isRemoved() || target.level() != player.level() || onVehicle(player)) {
             return false;
         }

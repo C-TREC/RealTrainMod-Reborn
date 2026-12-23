@@ -240,7 +240,7 @@ public class EntityNPC extends TamableAnimal implements IResourceSelector<ModelS
 
         if (this.roleChanged) {
             this.roleChanged = false;
-            this.myRole = Role.getRole(this.state.getConfigSet().getConfig().role); // port (lazy construct, 0.3.6): config only
+            this.myRole = Role.getRole(this.state.getConfigSet().getConfig().role); // config only
             this.myRole.init(this);
             this.onInventoryChanged();
         }
@@ -443,7 +443,7 @@ public class EntityNPC extends TamableAnimal implements IResourceSelector<ModelS
     @Override
     public ItemStack getItemBySlot(EquipmentSlot slot) {
         if (this.inventory == null) {
-            return ItemStack.EMPTY; // port: the 1.20 super constructors run before the field initializers
+            return ItemStack.EMPTY; // the 1.20 super constructors run before the field initializers
         }
         if (slot == EquipmentSlot.MAINHAND) {
             return this.inventory.mainInventory[0];
@@ -507,7 +507,7 @@ public class EntityNPC extends TamableAnimal implements IResourceSelector<ModelS
 
     @Override
     public int[] getSelectorPos() {
-        return new int[]{this.getId(), jp.ngt.rtm.network.PacketSelectResource.ENTITY_Y, 0}; // port: was -1
+        return new int[]{this.getId(), jp.ngt.rtm.network.PacketSelectResource.ENTITY_Y, 0}; // 1.12: -1
     }
 
     @Override

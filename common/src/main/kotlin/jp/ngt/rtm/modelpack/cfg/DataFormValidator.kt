@@ -18,7 +18,7 @@ import jp.ngt.rtm.modelpack.state.DataEntry
 import jp.ngt.rtm.modelpack.state.DataType
 import jp.ngt.rtm.modelpack.state.DataTypeHandlers
 
-// KaizPatchX behavior (user decision 2026-11-11): K DataFormValidator.kt, unchanged.
+// KaizPatchX DataFormValidator.kt, unchanged.
 data class ValidatedDataFormValue(
     val key: String,
     val entry: DataEntry<*>

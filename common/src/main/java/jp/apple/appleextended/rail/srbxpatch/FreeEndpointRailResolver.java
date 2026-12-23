@@ -37,7 +37,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * port: the 1.12 version reached Minecraft / RTM members by reflection (SRG / MCP names) to stay out of the
+ * the 1.12 version reached Minecraft / RTM members by reflection (SRG / MCP names) to stay out of the
  * coremod; the port calls them directly (no string reflection on MC members). The logic, the failure handling (any
  * runtime error disables the resolver and delegates to the native lookup) and the trace output are unchanged.
  * The bogie fields it read (currentRailObj, currentRailMap, split, prevPosIndex) are read through accessors.
@@ -151,7 +151,7 @@ public final class FreeEndpointRailResolver {
         BlockPos position = core.getBlockPos();
         // 1.12 !isInvalid() && world.isBlockLoaded(pos) && world.getTileEntity(pos) == core
         return !core.isRemoved()
-                && world.hasChunkAt(position)
+                && loaded(world, position)
                 && world.getBlockEntity(position) == core;
     }
 
@@ -174,10 +174,12 @@ public final class FreeEndpointRailResolver {
             for (int dz = -1; dz <= 1; dz++)
                 for (int dy = -2; dy <= 2; dy++) {
                     BlockPos position = new BlockPos(fx + dx, fy + dy, fz + dz);
-                    if (!world.hasChunkAt(position)) continue;
+                    if (!loaded(world, position)) continue;
                     BlockEntity tile = world.getBlockEntity(position);
                     if (tile == null) continue;
                     if (!(tile instanceof TileEntityLargeRailBase)) continue; // 1.12: classes without getRailCore()
+                    // a core in a chunk not loaded yet is not read (the bogie's own lookup then holds the train)
+                    if (!((TileEntityLargeRailBase) tile).isCoreLoaded()) continue;
                     TileEntityLargeRailCore candidate = ((TileEntityLargeRailBase) tile).getRailCore();
                     if (candidate == null || candidate == current || !visited.add(candidate) || !live(world, candidate))
                         continue;
@@ -205,7 +207,7 @@ public final class FreeEndpointRailResolver {
                 int[] p = corePositions.get(i);
                 if (p == null || p.length < 3) continue;
                 BlockPos position = new BlockPos(p[0], p[1], p[2]);
-                if (!world.hasChunkAt(position)) continue;
+                if (!loaded(world, position)) continue;
                 BlockEntity tile = world.getBlockEntity(position);
                 if (tile == null || tile == current || !(tile instanceof TileEntityLargeRailSectionCore)) continue;
                 TileEntityLargeRailCore candidate = (TileEntityLargeRailCore) tile;
@@ -266,5 +268,13 @@ public final class FreeEndpointRailResolver {
         double offset = bogie.getYOffset();
         return EndpointGeometry.finite(railY) && EndpointGeometry.finite(offset)
                 && Math.abs(y - (railY + offset)) <= 0.75;
+    }
+
+    /**
+     * 1.12 World#isBlockLoaded: the chunk is loaded. Not Level#hasChunkAt: on a server it is already true while the chunk
+     * is still loading, and the block entity read then made the server thread wait until the chunk had loaded.
+     */
+    private static boolean loaded(Level world, BlockPos position) {
+        return world.getChunkSource().getChunkNow(position.getX() >> 4, position.getZ() >> 4) != null;
     }
 }

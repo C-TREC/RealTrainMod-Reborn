@@ -29,13 +29,13 @@ public abstract class ResourceSet<T extends ResourceConfig> {
     public byte[] md5;
     public ModelState state = ModelState.INITIALIZED;
     /**
-     * port (pack manager): {@link jp.ngt.rtm.modelpack.ModelPackManager#generation} of the load that registered this
+     * {@link jp.ngt.rtm.modelpack.ModelPackManager#generation} of the load that registered this
      * set (0 = start-up). Dummy sets (never registered) keep 0; a ResourceState re-resolves dummies anyway.
      */
     public int packGeneration;
     /**
-     * port (memory, lazy model construct option): {@link tw.com.c_trec.rtmr.modelpack.LazyConstruct} READY (0, the
-     * only state without the option), PENDING (not constructed yet), CONSTRUCTING, FAILED
+     * {@link tw.com.c_trec.rtmr.modelpack.LazyConstruct} READY (0, the only state without the option), PENDING (not
+     * constructed yet), CONSTRUCTING, FAILED
      */
     public volatile byte lazyState;
 

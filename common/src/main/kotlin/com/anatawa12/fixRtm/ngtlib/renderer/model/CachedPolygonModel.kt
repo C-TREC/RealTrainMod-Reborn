@@ -25,7 +25,7 @@ import java.io.*
 object CachedPolygonModel {
     private val cache = ModelPackBasedCache(
         fixCacheDir.resolve("polygon-model"),
-        // port (memory): 0x0000 = the 1.12 format (a file in it, e.g. from a 1.12 instance, is replaced on first use);
+        // 0x0000 = the 1.12 format (a file in it, e.g. from a 1.12 instance, is replaced on first use);
         //  0x0001 = the same data with shared Vertex / TextureCoordinate objects written once and referenced by index
         0x0000 to LegacySerializer,
         0x0001 to Serializer,
@@ -73,11 +73,11 @@ object CachedPolygonModel {
     private class LegacyFormat private constructor()
 
     /**
-     * port: public (was private) so ModelPackManager can pack its geometry like an MqoModel (PackedGeometry).
-     * port (memory): [indexed] = format 0x0001: the Vertex / TextureCoordinate objects the original model shared
+     * public (private in 1.12) so ModelPackManager can pack its geometry like an MqoModel (PackedGeometry).
+     * [indexed] = format 0x0001: the Vertex / TextureCoordinate objects the original model shared
      * (an MQO vertex used by several faces, a face normal used by every corner of a flat face) are shared again, as
-     * in the parsed model. The 1.12 format created one object per face corner, so the regress pack set needed
-     * ~0.6 GB more heap than without the cache. Same values (floats, accuracy re-applied as 1.12).
+     * in the parsed model. The 1.12 format created one object per face corner, which costs much more heap than the
+     * parsed model. Same values (floats, accuracy re-applied as 1.12).
      */
     class CachedModel(file: InputStream, indexed: Boolean) : PolygonModel() {
         private val materials = mutableMapOf<String, Material>()
@@ -184,7 +184,7 @@ object CachedPolygonModel {
         }
 
         private fun readMaterial(reader: DataInput): Material {
-            // port: ResourceLocationCustom keeps 1.12 pack paths that the 1.20 constructor rejects
+            // ResourceLocationCustom keeps 1.12 pack paths that the 1.20 constructor rejects
             return Material(reader.readByte(), reader.readUTFNullable()?.let { ResourceLocationCustom(it) })
         }
 
@@ -196,7 +196,7 @@ object CachedPolygonModel {
     }
 
     /**
-     * port (memory): format 0x0001. Header and materials as the 1.12 format; then the distinct Vertex objects (by
+     * format 0x0001. Header and materials as the 1.12 format; then the distinct Vertex objects (by
      * identity: positions and normals, in traversal order) and TextureCoordinate objects as tables, and the faces as
      * indices into them (-1 = null; 1.12 could not write a face without UVs / normals and left such a model uncached).
      */

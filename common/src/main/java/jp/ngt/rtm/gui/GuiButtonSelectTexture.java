@@ -64,7 +64,7 @@ public class GuiButtonSelectTexture extends GuiButton {
         LegacyGui.bindTexture(this.property.texture);
         this.draw();
 
-        // KaizPatchX behavior (user decision 2026-11-11): K draws the texture name under the button (K
+        // KaizPatchX draws the texture name under the button (KaizPatchX
         // TextureProperty#displayName: the path without "textures/signboard/" and ".png"), broken into lines by the
         // width of 'A' per character
         FontRenderer fontRenderer = FontRenderer.get();

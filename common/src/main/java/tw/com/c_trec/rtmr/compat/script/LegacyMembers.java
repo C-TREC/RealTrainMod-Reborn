@@ -30,7 +30,7 @@ public final class LegacyMembers {
             }
             return (int) (long) d;
         }
-        // port: other JS values (string, boolean, undefined, ...) convert as Nashorn did for an int parameter
+        // other JS values (string, boolean, undefined, ...) convert as Nashorn did for an int parameter
         // (ECMAScript ToNumber, then ToInt32); a pack passing "5" crashed the render script here
         return jp.ngt.rtm.libs.nashorn.internal.runtime.JSType.toInt32(o);
     }

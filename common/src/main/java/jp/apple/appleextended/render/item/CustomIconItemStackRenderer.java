@@ -66,7 +66,7 @@ public class CustomIconItemStackRenderer implements RtmClientPlatform.DynamicIte
         if (tex == null) {
             return;
         }
-        tex = tw.com.c_trec.rtmr.compat.pack.PackPaths.toMinecraft(tex);
+        tex = tw.com.c_trec.rtmr.compat.pack.PackPaths.toMinecraftTexture(tex);
 
         VertexConsumer buffer = vertexConsumers.getBuffer(RenderType.entityTranslucentCull(tex));
         Matrix4f m = matrices.last().pose();

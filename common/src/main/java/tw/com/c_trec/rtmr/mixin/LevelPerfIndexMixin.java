@@ -13,7 +13,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
- * port (perf): per-level indexes of {@link EntityPerfIndex} (client and server levels each have their own). Created on
+ * per-level indexes of {@link EntityPerfIndex} (client and server levels each have their own). Created on
  * first use (synchronized: chunk events and entity callbacks may come before the level constructor has finished).
  */
 @Mixin(Level.class)

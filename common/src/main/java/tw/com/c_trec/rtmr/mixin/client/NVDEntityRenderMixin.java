@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 /**
  * 1.12 RenderLivingEvent.Pre / Post (RTMEventHandlerClient#renderEntityPre / Post): while the viewer wears the night
  * vision device, other living entities are drawn at full brightness with the color (1.0, 0.5, 0.4).
- * port: 1.12 also disabled the GL lighting (no shading); the 1.20 entity shader keeps its shading.
+ * 1.12 also disabled the GL lighting (no shading); the 1.20 entity shader keeps its shading.
  */
 @Mixin(LivingEntityRenderer.class)
 public abstract class NVDEntityRenderMixin {

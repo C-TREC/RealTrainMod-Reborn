@@ -3,10 +3,10 @@ package tw.com.c_trec.rtmr;
 import dev.architectury.platform.Platform;
 
 /**
- * Identification of RealTrainMod:Reborn for pack scripts (user decision 2026-11-30).
+ * Identification of RealTrainMod:Reborn for pack scripts.
  * <p>
  * {@code jp.ngt.rtm.RTMCore.VERSION} stays "2.4.24" (the 1.12.2 RTM version): many pack scripts branch on it ("1.7.10" /
- * "2.4" / "KaizPatch") and the port takes the 1.12.2 branch on purpose. A script that wants to know it runs on RTMR
+ * "2.4" / "KaizPatch") and RTMR takes the 1.12.2 branch on purpose. A script that wants to know it runs on RTMR
  * (for example to use 1.20 names) reads this class instead, or {@code RTMCore.RTMR_VERSION}:
  * <pre>
  * var rtmr = null;
@@ -33,7 +33,7 @@ public final class RTMR {
     private static String modVersion() {
         try {
             return Platform.getMod(jp.ngt.rtm.RTMCore.MODID).getVersion();
-        } catch (Throwable t) {
+        } catch (RuntimeException e) {
             return "unknown";
         }
     }

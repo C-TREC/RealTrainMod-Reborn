@@ -15,7 +15,7 @@ import java.util.function.BiFunction;
  * Opening a world reads level.dat here (singleplayer and dedicated server): the first time an old Forge world is
  * opened its id table is saved ({@link LegacyWorld}) before 1.20 rewrites level.dat without it. The singleplayer
  * host's player data (level.dat Player) is converted like playerdata files ({@link PrimaryLevelDataMixin}).
- * port (1.20.1): level.dat is read through {@code readLevelData(LevelDirectory, reader)} (1.20.4:
+ * level.dat is read through {@code readLevelData(LevelDirectory, reader)} (1.20.4:
  * readLevelDataTagFixed); the world being read is kept for PrimaryLevelData#parse, which gets the Player tag.
  */
 @Mixin(LevelStorageSource.class)

@@ -46,7 +46,7 @@ import java.util.List;
  * has none), randomly rotated / mirrored, placed with its origin at the chunk corner + half its size, clipped to the
  * chunk (1.12 {@code Template#addBlocksToWorldChunk}).
  * <p>
- * port: 1.12 picked rotation / mirror / template with {@code world.rand}; here the world-generation region's random
+ * 1.12 picked rotation / mirror / template with {@code world.rand}; here the world-generation region's random
  * (same calls in the same order; neither is reproducible between runs in 1.12 either). The unused 1.12 parts
  * (StructureData saved data, StructureConfig, init) are not ported.
  */
@@ -91,7 +91,7 @@ public class StructureManager {
             for (File file : list) {
                 NGTObject ngto = NGTObject.importFromFile(file, 1.0F);
                 if (ngto == null) {
-                    // port: 1.12 NPE'd (world generation crash); the unreadable file is skipped
+                    // 1.12 NPE'd (world generation crash); the unreadable file is skipped
                     MCTE.LOGGER.error("[MCTE] cannot read structure {}", file);
                     continue;
                 }
@@ -126,7 +126,7 @@ public class StructureManager {
      *
      * @param par1 chunkX
      * @param par2 chunkZ
-     * @param par3 16*16*256 (port: sets local x, y, z of the chunk)
+     * @param par3 16*16*256 (here: sets local x, y, z of the chunk)
      */
     public void setBlocksInChunk(int par1, int par2, BlockSetter par3) {
         boolean flag = (par1 % 2) + (par2 % 2) == 1;//市松模様

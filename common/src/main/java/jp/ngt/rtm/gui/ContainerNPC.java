@@ -75,6 +75,10 @@ public final class ContainerNPC extends LegacyContainer {
         }
     }
 
+    public EntityNPC getNpc() {
+        return this.npc;
+    }
+
     @Override
     public ItemStack transferStackInSlot(Player playerIn, int index)//チェストの処理と同じ
     {

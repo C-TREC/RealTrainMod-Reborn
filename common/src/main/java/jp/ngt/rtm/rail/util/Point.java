@@ -104,12 +104,20 @@ public final class Point {
         return this.forcedReversed;
     }
 
+    /** the last redstone input read (kept while the chunks around the point are not loaded) */
+    private boolean lastRSInput;
+
     /** 実際に分岐が「反位」と見なされるか。API優先、なければRS入力 */
     private boolean resolveReversed(Level world) {
         if (this.forcedReversed != null) {
             return this.forcedReversed;
         }
-        return this.rpRoot.checkRSInput(world);
+        // the redstone read reaches up to 2 blocks around the point; while one of those chunks is not loaded the
+        // last input is kept instead of the server thread waiting for that chunk
+        if (!tw.com.c_trec.rtmr.chunk.LoadedChunks.requestAround(world, this.rpRoot.blockX, this.rpRoot.blockZ, 2)) {
+            return this.lastRSInput;
+        }
+        return this.lastRSInput = this.rpRoot.checkRSInput(world);
     }
     /**
      * rms1に対するrms2の向き

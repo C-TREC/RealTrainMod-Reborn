@@ -42,6 +42,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 import java.io.IOException;
+import tw.com.c_trec.rtmr.gui.selectmodel.ModelScreens;
 
 @Environment(EnvType.CLIENT)
 public class GuiRTMWorkBench extends GuiContainerCustom implements IResourceSelector {
@@ -93,7 +94,7 @@ public class GuiRTMWorkBench extends GuiContainerCustom implements IResourceSele
     @Override
     public void initGui() {
         this.buttonList.clear();
-        // port: GuiContainer#initGui makes the displayed container the player's open container; 1.12 did that with the
+        // GuiContainer#initGui makes the displayed container the player's open container; 1.12 did that with the
         //  recipe container when the window was resized on page 1 / 2 (the workbench stopped syncing until reopened)
         this.setDisplayedContainer(this.containerWorkBench);
         super.initGui();
@@ -215,7 +216,7 @@ public class GuiRTMWorkBench extends GuiContainerCustom implements IResourceSele
             this.setPage(i);
         } else if (button.id == 121)//selectRail
         {
-            this.mc.setScreen(new GuiSelectModel(this.workBench.getLevel(), this));
+            this.mc.setScreen(ModelScreens.select(this.workBench.getLevel(), this));
         }
     }
 

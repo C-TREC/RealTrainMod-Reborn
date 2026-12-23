@@ -34,8 +34,8 @@ public abstract class DataEntry<T> {
     public abstract DataType getType();
 
     /**
-     * KaizPatchX behavior (user decision 2026-11-11): K DataEntry#getTypeName, the type used in DataMap strings
-     * ("List&lt;Int&gt;" for lists, {@link DataType#key} for every other type).
+     * KaizPatchX DataEntry#getTypeName, the type used in DataMap strings ("List&lt;Int&gt;" for lists,
+     * {@link DataType#key} for every other type).
      */
     public String getTypeName() {
         return this.getType().key;
@@ -46,7 +46,7 @@ public abstract class DataEntry<T> {
     }
 
     public static DataEntry getEntry(String type, String data, int flag) {
-        // KaizPatchX behavior (user decision 2026-11-11): K DataEntry.getEntry list handling ("List<X>", then "List")
+        // KaizPatchX DataEntry.getEntry list handling ("List<X>", then "List")
         DataType listElementType = DataEntryList.elementTypeFromTypeName(type);
         if (listElementType != null) {
             return DataEntryList.fromString(data, listElementType, flag);
@@ -71,7 +71,7 @@ public abstract class DataEntry<T> {
             int i = data.isEmpty() ? 0 : Integer.decode(data);
             return new DataEntryHex(i, flag);
         } else if (dType == DataType.LIST) {
-            // KaizPatchX behavior (user decision 2026-11-11): K DataEntry.getEntry, "List" without element type
+            // KaizPatchX DataEntry.getEntry, "List" without element type
             return DataEntryList.fromString(data, DataType.STRING, flag);
         }
         return null;

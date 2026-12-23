@@ -28,17 +28,17 @@ import net.minecraft.resources.ResourceLocation
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * fixRTM's `@Mod` object. port: the Forge lifecycle events are plain methods called by RTMCore / RTMClient in the
+ * fixRTM's `@Mod` object. Here: the Forge lifecycle events are plain methods called by RTMCore / RTMClient in the
  * 1.12 order (fixRTM depends on RTM, so its preInit runs after RTM's; construction runs before every preInit).
  */
 object FixRtm {
     const val MODID = "fix-rtm"
 
-    /** 1.12: the version from mcmod.info; port: the version of this mod */
+    /** 1.12: the version from mcmod.info; here: the version of this mod */
     val VERSION: String
         get() = Platform.getOptionalMod("rtm").map { it.version }.orElse("")
 
-    /** the crash callable registered in [construct] (port: read by tw.com.c_trec.rtmr.mixin.fixrtm.CrashReportMixin) */
+    /** the crash callable registered in [construct] (here: read by tw.com.c_trec.rtmr.mixin.fixrtm.CrashReportMixin) */
     @JvmStatic
     var crashCallable: ICrashCallable? = null
         private set
@@ -50,14 +50,14 @@ object FixRtm {
         if (constructed) return
         constructed = true
         FIXFileLoader.load() // init
-        // port: ImageIO.scanForPlugins() loaded the bundled webp-imageio; not bundled (no pack uses .webp), see PORTING.md
+        // ImageIO.scanForPlugins() loaded the bundled webp-imageio; not bundled (no pack uses .webp), see PORTING.md
         crashCallable = if (MainConfig.addModelPackInformationInAllCrashReports)
             RTMAllModelPackInfoCrashCallable
         else
             RTMSmallModelPackInfoCrashCallable
         if (MainConfig.useThreadLocalProperties)
             System.setProperties(ThreadLocalProperties().apply { putAll(System.getProperties()) })
-        // port: Launch.classLoader.addClassLoaderExclusion("jdk.nashorn.") - no launchwrapper on Fabric
+        // Launch.classLoader.addClassLoaderExclusion("jdk.nashorn.") - no launchwrapper on Fabric
         when (MainConfig.scriptingMode) {
             MainConfig.ScriptingMode.CacheWithSai -> {
                 loadFIXScriptUtil()// init
@@ -78,12 +78,11 @@ object FixRtm {
         DummyModelPackManager.javaClass
         // MinecraftForge.EVENT_BUS.register(ThreadUtil): tick hooks in RTMCore / RTMClient
         // NetworkHandler.init(): RTMCore; NetworkRegistry.registerGuiHandler(this, GuiHandler()): RTMCore
-        // PermissionManager.registerBuiltinPermissions(): called by RTMCore (port-cmd)
-        // registerBlock / registerItem (RegistryEvent.Register)
+        // PermissionManager.registerBuiltinPermissions(): called by RTMCore registerBlock / registerItem
+        // (RegistryEvent.Register)
         TestBlock.register()
         // onPlayerLoggedIn (PlayerEvent.PlayerLoggedInEvent)
         ServerPlayConnectionEvents.JOIN.register { handler, _, _ -> onPlayerLoggedIn(handler.player) }
-        tw.com.c_trec.rtmr.devtest.DevHooks.site("fixrtm") // port (dev): -Drtm.selftest
     }
 
     /** 1.12 preInit (client part), `init` (client: registerGenerators) and `registerModel` (ModelRegistryEvent) */
@@ -92,7 +91,7 @@ object FixRtm {
         // expandPlayableSoundCount: tw.com.c_trec.rtmr.mixin.fixrtm.client.SoundLibraryMixin (SoundSystemConfig in 1.12)
         registerGenerators()
         TestBlock.registerRenderer()
-        // DummyModelObject.init(): nothing to set up (port: textures are bound by location)
+        // DummyModelObject.init(): nothing to set up (here: textures are bound by location)
     }
 
     private val thrownMarker = CrashReport("", Throwable())
@@ -103,7 +102,7 @@ object FixRtm {
         crashReportHolder.compareAndSet(null, report)
     }
 
-    /** port: was a Forge TickEvent.ServerTickEvent subscriber; called from Fabric ServerTickEvents by RTMCore. */
+    /** was a Forge TickEvent.ServerTickEvent subscriber; called from Fabric ServerTickEvents by RTMCore. */
     fun onServerTick() {
         val report = crashReportHolder.get()
         if (report === null) return
@@ -114,7 +113,7 @@ object FixRtm {
 
     @Environment(EnvType.CLIENT)
     fun registerGenerators() {
-        // port: 1.12 added GeneratedResourcePack to Minecraft.defaultResourcePacks; the generated files are served by
+        // 1.12 added GeneratedResourcePack to Minecraft.defaultResourcePacks; the generated files are served by
         //  tw.com.c_trec.rtmr.compat.pack.RTMPackResources (see GeneratedResourcePack.getGeneratedFile)
         com.anatawa12.fixRtm.rtm.modelpack.modelset.dummies.GeneratedResourcePack.registerTestTrainTexture()
     }

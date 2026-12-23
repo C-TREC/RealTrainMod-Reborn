@@ -29,10 +29,10 @@ import java.io.File;
 /**
  * AppleExtended's own mod class (1.12 mod "appleextended" 2.5.5): config, block change log, ReplayMod sync, train
  * safety.
- * port: a "main" entrypoint of the rtm mod (after RTMCore / RTMConfig / MCTE); the 1.12 preInit and init run in
+ * a "main" entrypoint of the rtm mod (after RTMCore / RTMConfig / MCTE); the 1.12 preInit and init run in
  * {@link #onInitialize()} in the 1.12 order. The client half (1.12 proxy.ClientProxy) is the client entrypoint
  * jp.apple.appleextended.proxy.ClientProxy. The AppleLibs blocks (creative tab applelib_tab, train model block, ARSE
- * sounder / sound remover, ARTPE train placer) were removed from the port.
+ * sounder / sound remover, ARTPE train placer) are not part of this mod.
  */
 public class AppleLib {
     public static final String MODID = "appleextended";
@@ -47,14 +47,14 @@ public class AppleLib {
         File mcRoot = Platform.getGameFolder().toFile();
         AppleDir.init(mcRoot);
         AppleConfig.init(Platform.getConfigFolder().resolve(MODID + ".cfg").toFile());
-        // port: the block change logger is started by AppleConfig#sync once enableBlockChangeLog is on (1.12 started it
+        // the block change logger is started by AppleConfig#sync once enableBlockChangeLog is on (1.12 started it
         // before reading the config, with the option at its default true)
         BlockLogHandler.register();
         ReplaySyncManager.init();
 
         // 1.12 init
         TrainTickHandler.register();
-        // port (user decision 2026-11-28): the standing floor replaces AppleExtended's TrainPlatformHandler
+        // the standing floor replaces AppleExtended's TrainPlatformHandler
         tw.com.c_trec.rtmr.train.standing.StandingServer.init();
     }
 

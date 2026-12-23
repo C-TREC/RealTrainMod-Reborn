@@ -75,7 +75,7 @@ public final class DataFormatter {
                 };
             }
         } else if (type == DataType.LIST) {
-            // KaizPatchX behavior (user decision 2026-11-11): K DataFormatter filter (DataTypeHandlers.validateCandidate)
+            // KaizPatchX DataFormatter filter (DataTypeHandlers.validateCandidate)
             filter = (data) -> DataTypeHandlers.validateCandidate(type, data, val);
         }
 
@@ -83,7 +83,7 @@ public final class DataFormatter {
             this.filterMap.put(val.key, filter);
         }
 
-        // KaizPatchX behavior (user decision 2026-11-11): K uses the element type for the suggestions of a list
+        // KaizPatchX uses the element type for the suggestions of a list
         DataType suggestionType = type == DataType.LIST ? DataEntryList.supportedElementType(val.elementType) : type;
         if (suggestionType == DataType.BOOLEAN) {
             val.suggestions = new String[]{String.valueOf(false), String.valueOf(true)};
@@ -132,16 +132,22 @@ public final class DataFormatter {
 
     public void initDataMap(DataMap dm) {
         dm.setFormatter(this);
+        // the client's copy of a server object fills in the model defaults it has no value
+        // for on its own (as values without the sync flag, like the values the server sends). 1.12 sent them to the
+        // server as a write: when the client looked the model up before it had the server's values (the start of the
+        // state it was sent, or a model built later), the server's values were reset to the defaults. The server
+        // fills in its own defaults.
+        int flag = dm.isClientCopy() ? DataMap.SAVE_FLAG : DataMap.SYNC_FLAG | DataMap.SAVE_FLAG;
 
         for (DMInitValue val : this.initValues) {
             String key = val.key;
             if (DataType.getType(val.type) == DataType.LIST) {
-                // KaizPatchX behavior (user decision 2026-11-11): K DataFormatter#initDataMap creates list defaults with
-                // DataTypeHandlers.createDefault ("values" array, else "value" as a JSON array). Flags as the 1.12 entries.
+                // KaizPatchX DataFormatter#initDataMap creates list defaults with DataTypeHandlers.createDefault
+                // ("values" array, else "value" as a JSON array). Flags as the 1.12 entries.
                 if (!dm.contains(key)) {
                     try {
-                        DataEntry<?> entry = DataTypeHandlers.createDefault(DataType.LIST, val, DataMap.SYNC_FLAG | DataMap.SAVE_FLAG);
-                        dm.setEntry(key, entry, DataMap.SYNC_FLAG | DataMap.SAVE_FLAG);
+                        DataEntry<?> entry = DataTypeHandlers.createDefault(DataType.LIST, val, flag);
+                        dm.setEntry(key, entry, flag);
                     } catch (RuntimeException e) {
                         NGTLog.debug("Failed to set value : %s=%s", key, val.value);
                     }
@@ -150,7 +156,7 @@ public final class DataFormatter {
             }
             String value = String.format("(%s)%s", val.type, val.value);
             if (!dm.contains(key)) {
-                if (!dm.set(key, value, DataMap.SYNC_FLAG | DataMap.SAVE_FLAG)) {
+                if (!dm.set(key, value, flag)) {
                     NGTLog.debug("Failed to set value : %s=%s", key, value);
                 }
             }

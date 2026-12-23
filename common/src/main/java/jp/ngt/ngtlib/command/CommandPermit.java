@@ -26,7 +26,7 @@ import net.minecraft.commands.CommandSourceStack;
 
 /**
  * 1.12 CommandPermit ("/permit", permission level 3): NGT permission categories (list / myname / add / remove), tab
- * completion from fixRTM (CommandPermit.kt). port: a Brigadier command via {@link LegacyCommand}.
+ * completion from fixRTM (CommandPermit.kt). Here: a Brigadier command via {@link LegacyCommand}.
  */
 public class CommandPermit {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {

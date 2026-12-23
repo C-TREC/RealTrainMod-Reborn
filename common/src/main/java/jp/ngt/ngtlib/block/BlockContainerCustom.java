@@ -70,7 +70,7 @@ public abstract class BlockContainerCustom extends Block implements EntityBlock,
         this.legacyProps = props;
     }
 
-    /** the 1.12 Material of this block (port: 1.20 blocks have none; used by EntityBullet) */
+    /** the 1.12 Material of this block (here: 1.20 blocks have none; used by EntityBullet) */
     public LegacyMaterial getLegacyMaterial() {
         return this.legacyProps.material;
     }

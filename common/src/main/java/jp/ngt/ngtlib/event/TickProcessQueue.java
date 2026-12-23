@@ -32,7 +32,7 @@ public final class TickProcessQueue {
     private final List<TickProcessEntry> entries = Collections.synchronizedList(new ArrayList());
     private final List<TickProcessEntry> succeededEntries = new ArrayList();
     /**
-     * port (bug fix 2026-11-15): synchronized. Packet handlers add entries on the network thread (PacketNBT: the model
+     * synchronized. Packet handlers add entries on the network thread (PacketNBT: the model
      * state of a vehicle that just started being tracked) while the tick moves them over; with a plain ArrayList an
      * entry could be lost (the car kept the default model until its requestSync 3-4 s later) or read as null (the
      * "たまにnullになる" check below).

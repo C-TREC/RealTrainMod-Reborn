@@ -47,12 +47,12 @@ public class TextureSet {
                 } else {
                     name = new StringBuilder(textureName).insert(index, "_light" + i).toString();
                 }
-                this.subTextures[i] = PackPaths.toMinecraft(ModelPackManager.INSTANCE.getResource(name));
+                this.subTextures[i] = PackPaths.toMinecraftTexture(ModelPackManager.INSTANCE.getResource(name));
             }
         } else {
             this.subTextures = null;
         }
-        // port (async pack textures): candidates of the texture preload (rtm.cfg Model / preloadTextures)
+        // candidates of the texture preload (rtm.cfg Model / preloadTextures)
         tw.com.c_trec.rtmr.compat.pack.PackTextures.notePreload(mat.texture);
         if (this.subTextures != null) {
             for (ResourceLocation rl : this.subTextures) tw.com.c_trec.rtmr.compat.pack.PackTextures.notePreload(rl);

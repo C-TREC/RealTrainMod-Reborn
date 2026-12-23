@@ -35,7 +35,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * 1.12 ParticleSpark (RTMParticle.PARTICLE_SPARK): pantograph sparks (EntityTrainBase, snowy biome at night).
  * <p>
- * port: 1.12 drew particles.png cell (0, 0) (particleTextureIndexX/Y 0) = the 1.20 particle sprite
+ * 1.12 drew particles.png cell (0, 0) (particleTextureIndexX/Y 0) = the 1.20 particle sprite
  * {@code minecraft:generic_0} (assets/rtm/particles/spark.json). The quad is built from the 1.12 ActiveRenderInfo
  * rotation values (view entity yaw / pitch, not interpolated; negated in the third-person front view) exactly as
  * {@link #renderParticle} did. The 1.12 particleAngle branch is omitted: ParticleSpark never sets an angle.

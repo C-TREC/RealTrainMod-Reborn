@@ -64,7 +64,7 @@ import java.util.Optional;
 /**
  * 参考 : 初速 拳銃:340m/s, 徹甲弾:1800m/s ･･･ここでの処理とは関係ない
  * <p>
- * port notes (1.12 EntityArrow -> 1.20 {@link AbstractArrow}; the 1.12 update is reproduced, AbstractArrow#tick is not
+ * Notes (1.12 EntityArrow -> 1.20 {@link AbstractArrow}; the 1.12 update is reproduced, AbstractArrow#tick is not
  * used):
  * <ul>
  * <li>1.12 {@code shootingEntity} is the {@link #shootingEntity} field (server only, as 1.12: the spawn packet does
@@ -73,7 +73,7 @@ import java.util.Optional;
  * 1.12 (y < 0). 1.20 worlds have blocks there, so "no tile yet" is tracked by {@link #hasTile}.</li>
  * <li>1.12 Material checks: {@link LegacyBlockMaterial}.</li>
  * <li>NBT "inTile" is the 1.12 numeric block id (byte) of the landing block ({@link LegacyBlocks}); blocks that did
- * not exist in 1.12 are written as 0 (air). port: "inTileName" (the 1.20.4 block id) is saved beside it and read first:
+ * not exist in 1.12 are written as 0 (air). Here: "inTileName" (the 1.20.4 block id) is saved beside it and read first:
  * 1.12 kept any landing block through save / load by its world id, the 1.12 id table alone loses modded blocks
  * (RTM rails...) and the flattened ones (lime wool read back as white wool), which made bullets stuck in them fall out
  * after a reload. The world converter writes it for old bullets (inTile through the world's Forge id table).</li>
@@ -99,7 +99,7 @@ public class EntityBullet extends AbstractArrow {
     private int tileX = -1;
     private int tileY = -1;
     private int tileZ = -1;
-    /** port: false while (tileX, tileY, tileZ) is the 1.12 initial (-1, -1, -1) (always air in 1.12) */
+    /** false while (tileX, tileY, tileZ) is the 1.12 initial (-1, -1, -1) (always air in 1.12) */
     private boolean hasTile;
     private Block landingBlock;
     private boolean inGround;

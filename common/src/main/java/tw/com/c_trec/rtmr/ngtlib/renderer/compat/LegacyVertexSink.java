@@ -4,7 +4,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
 /**
- * port (perf): one call per NEW_ENTITY vertex for {@link LegacyGL}'s immediate geometry, implemented by BufferBuilder
+ * one call per NEW_ENTITY vertex for {@link LegacyGL}'s immediate geometry, implemented by BufferBuilder
  * (mixin.client.BufferBuilderLegacyVertexMixin). The element-by-element chain vertex().color().uv().overlayCoords()
  * .uv2().normal().endVertex() looks the format's element up in an ImmutableMap for every element of every vertex
  * (railroad signs, wires: over half of the render thread at some stations); this writes the same bytes at once, the way

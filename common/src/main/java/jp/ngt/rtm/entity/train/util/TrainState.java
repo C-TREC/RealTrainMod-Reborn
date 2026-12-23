@@ -41,14 +41,14 @@ public enum TrainState {
     InteriorLight_Rainbow(TrainStateType.InteriorLight, 2, "on_1"),
     ;
 
-    // KaizPatchX behavior (user decision 2026-11-11): 1.7.10 / KaizPatchX names of the Role states
-    // (K TrainState.Direction_Front/Center/Back) for scripts
+    // KaizPatchX behavior: 1.7.10 / KaizPatchX names of the Role states (KaizPatchX
+    // TrainState.Direction_Front/Center/Back) for scripts
     public static final TrainState Direction_Front = Role_Front;
     public static final TrainState Direction_Center = Role_Center;
     public static final TrainState Direction_Back = Role_Back;
 
     public final TrainStateType type;
-    /** 1.7.10 / KaizPatchX field (K TrainState#id): the TrainStateType id */
+    /** 1.7.10 / KaizPatchX field (KaizPatchX TrainState#id): the TrainStateType id */
     public final int id;
     public final byte data;
     public final String stateName;
@@ -60,7 +60,7 @@ public enum TrainState {
         this.stateName = par3;
     }
 
-    /** 1.7.10 / KaizPatchX signature (K TrainState#getState(int, byte)) */
+    /** 1.7.10 / KaizPatchX signature (KaizPatchX TrainState#getState(int, byte)) */
     public static TrainState getState(int par1Id, byte par2Data) {
         for (TrainState state : TrainState.values()) {
             if (state.id == par1Id && state.data == par2Data) {
@@ -103,11 +103,11 @@ public enum TrainState {
             protected byte getMax0(EntityVehicleBase<?> train) {
                 VehicleBaseConfig config = train.getResourceState().getResourceSet().getConfig();
                 if (config instanceof TrainConfig)
-                    return (byte) ((TrainConfig) config).getPowerNotchCount(); // port: the same bound as the keys
+                    return (byte) ((TrainConfig) config).getPowerNotchCount(); // the same bound as the keys
                 return super.getMax0(train);
             }
         },
-        // KaizPatchX behavior (user decision 2026-11-11): signal range -1..127 (K TrainState.java:48; -1 = ATS
+        // KaizPatchX behavior: signal range -1..127 (KaizPatchX TrainState.java:48; -1 = ATS
         // confirmed). AppleExtended: 0..127
         Signal(2, "signal", -1, 127),
         Door(4, "door", 0, 3),
@@ -121,7 +121,7 @@ public enum TrainState {
         FrontLight(12, "front_light", 0, 1),
         HighBeam(13, "high_beam", 0, 1);
 
-        // KaizPatchX behavior (user decision 2026-11-11): 1.7.10 / KaizPatchX constant names (K TrainState.java:45-59),
+        // KaizPatchX behavior: 1.7.10 / KaizPatchX constant names (KaizPatchX TrainState.java:45-59),
         // same ids, for scripts that use TrainStateType.State_*
         public static final TrainStateType State_TrainDir = Direction;
         public static final TrainStateType State_Notch = Notch;

@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** port (perf): client-side setup tick of rail base blocks in the vanilla block entity tick slot (see RailBaseTicking) */
+/** client-side setup tick of rail base blocks in the vanilla block entity tick slot (see RailBaseTicking) */
 @Mixin(Level.class)
 public abstract class LevelRailBaseTickMixin {
     @Inject(method = "tickBlockEntities", at = @At("HEAD"))

@@ -13,7 +13,7 @@ import java.util.Arrays;
 import java.util.function.Function;
 
 /**
- * port (perf, user decision 2026-11-30): the static rail geometry ({@code RailPartsRendererBase#createRailGeometry})
+ * the static rail geometry ({@code RailPartsRendererBase#createRailGeometry})
  * of a rail core, kept on the core while every input it is computed from is unchanged. The geometry is rebuilt by
  * RailPartsRendererBase two or three times per rail and frame while a refresh is pending (shouldRerenderRail, or the
  * brightness of a sample still in an unloaded / unlit chunk: K behaviour, checked every frame); it does not depend on

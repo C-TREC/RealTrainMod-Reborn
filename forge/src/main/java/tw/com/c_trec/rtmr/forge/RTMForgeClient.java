@@ -14,9 +14,9 @@ import net.minecraftforge.fml.ModLoadingContext;
 
 /**
  * Client part of {@link RTMForge}: the common client initializers in the order of the Fabric "client" entrypoint
- * (RTMClient, the RenderBench / LoadBench / HighPolyBench / SoundProbe dev tools, AppleExtended ClientProxy), after the
- * Forge client hooks of jp.ngt.rtm.platform.client are installed. The KaizPatchX config screen is the Forge mod list
- * "Config" button (Fabric: Mod Menu; KaizPatchX 1.7.10: guiFactory = RTMConfigGuiFactory).
+ * (RTMClient, AppleExtended ClientProxy), after the Forge client hooks of jp.ngt.rtm.platform.client are installed.
+ * The KaizPatchX config screen is the Forge mod list "Config" button (Fabric: Mod Menu; KaizPatchX 1.7.10:
+ * guiFactory = RTMConfigGuiFactory).
  */
 @OnlyIn(Dist.CLIENT)
 public final class RTMForgeClient {
@@ -26,7 +26,6 @@ public final class RTMForgeClient {
     public static void init() {
         ForgeClientPlatformEvents.register();
         new tw.com.c_trec.rtmr.client.RTMClient().onInitializeClient();
-        tw.com.c_trec.rtmr.devtest.DevHooks.site("client.tools"); // dev-only: RenderBench, LoadBench, HighPolyBench, SoundProbe
         new jp.apple.appleextended.proxy.ClientProxy().onInitializeClient();
         registerHelmetOverlay();
     }

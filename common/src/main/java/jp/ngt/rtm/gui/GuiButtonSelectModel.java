@@ -31,7 +31,7 @@ import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Project;
 public class GuiButtonSelectModel extends GuiButton {
     private static final int TEX_W = 160;
     private static final int TEX_H = 32;
-    /** port (lazy construct option, 0.3.6): button of a set still being built in the background */
+    /** button of a set still being built in the background */
     private static final net.minecraft.resources.ResourceLocation BUTTON_CONSTRUCTING = new net.minecraft.resources.ResourceLocation("rtm", "textures/gui/button_constructing.png");
 
     private final ModelSetBase modelSet;
@@ -54,16 +54,16 @@ public class GuiButtonSelectModel extends GuiButton {
     }
 
     /**
-     * KaizPatchX behavior (user decision 2026-11-11): K ModelSet*Client#renderSelectButton: hover = blue overlay (v 0) and
-     * the preview in K's fixed pose ({@link GuiSelectModel#renderModel}); the button selected before opening = overlay
-     * at v 32. AppleExtended rotated a size-fitted preview (12 s per turn).
+     * KaizPatchX ModelSet*Client#renderSelectButton: hover = blue overlay (v 0) and
+     * the preview in KaizPatchX's fixed pose ({@link GuiSelectModel#renderModel}); the button selected before opening
+     * = overlay at v 32. AppleExtended rotated a size-fitted preview (12 s per turn).
      */
     @Override
     public void drawButton(Minecraft mc, int posX, int posY, float ptick) {
         if (this.visible && (this.notCheckPos || (this.y >= -20 && this.y < this.parentGui.height + 20))) {
-            // port (memory, lazy construct option): the set is asked for when its button is first drawn (built in the
-            // background, 0.3.6); until then the button shows the "being built" placeholder; a set that fails then is
-            // skipped (as a set failing at load is not listed)
+            // the set is asked for when its button is first drawn (built in the background); until then the button
+            // shows the "being built" placeholder; a set that fails then is skipped (as a set failing at load is not
+            // listed)
             if (!tw.com.c_trec.rtmr.modelpack.LazyConstruct.readyOrRequest(this.modelSet)) {
                 this.drawConstructing(posX, posY, "rtm.gui.model_constructing");
                 return;
@@ -89,8 +89,8 @@ public class GuiButtonSelectModel extends GuiButton {
                 this.drawTexturedModalRect(this.x, this.y, 0, 0, TEX_W, TEX_H);
                 GL11.glDisable(GL11.GL_BLEND);
 
-                // K: + 320 for vehicles, + 240 otherwise (reset by renderModel's glLoadIdentity, as in K); the rail
-                // button does not draw the preview when notCheckPos
+                // KaizPatchX: + 320 for vehicles, + 240 otherwise (reset by renderModel's glLoadIdentity, as in
+                // KaizPatchX); the rail button does not draw the preview when notCheckPos
                 GL11.glTranslatef(this.x + (this.modelSet instanceof jp.ngt.rtm.modelpack.modelset.ModelSetVehicleBase ? 320 : 240), this.y + 16, 0.0F);
                 if (!(this.modelSet instanceof jp.ngt.rtm.modelpack.modelset.ModelSetRail) || !this.notCheckPos) {
                     GuiSelectModel.renderModel(this.modelSet, mc);
@@ -117,7 +117,7 @@ public class GuiButtonSelectModel extends GuiButton {
     }
 
     /**
-     * port (lazy construct option, 0.3.6): a set still waiting for its background construction (no button texture yet)
+     * a set still waiting for its background construction (no button texture yet)
      * is shown as the "being built" button: the model name and an animated "building" line, hover / selected overlays
      * as usual, no preview. Also while the button texture of a built set is still decoded in the background (statusKey
      * rtm.gui.model_loading_texture), with or without the option. Nothing for a set that failed to construct (it is
@@ -156,7 +156,7 @@ public class GuiButtonSelectModel extends GuiButton {
 
     public void renderButtonNormal(Minecraft mc) {
         if (!tw.com.c_trec.rtmr.modelpack.LazyConstruct.readyOrRequest(this.modelSet)) {
-            this.drawConstructing(Integer.MIN_VALUE, Integer.MIN_VALUE, "rtm.gui.model_constructing"); // port (memory, lazy construct option)
+            this.drawConstructing(Integer.MIN_VALUE, Integer.MIN_VALUE, "rtm.gui.model_constructing");
             return;
         }
         LegacyGui.bindTexture(this.modelSet.buttonTexture);

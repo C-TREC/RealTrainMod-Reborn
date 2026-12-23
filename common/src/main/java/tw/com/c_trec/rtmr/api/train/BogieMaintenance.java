@@ -12,8 +12,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Add-on extension point: detaching / attaching the bogies of a car and holding its body up (TrainMaintenance's lifting
  * track and jacks). RTM never calls these by itself; without add-ons no bogie is ever detached, no body lifted, and RTM
- * behaves as before. Every method that changes something is server side only (it returns false / does nothing on the
- * client); the state is synced to the clients and saved with the car.
+ * behaves as it does without this API. Every method that changes something is server side only (it returns false /
+ * does nothing on the client); the state is synced to the clients and saved with the car.
  *
  * <h2>Model</h2>
  * Every car always has exactly two bogie entities, slot 0 and slot 1 ({@code EntityBogie#getBogieId}, positions

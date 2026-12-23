@@ -46,9 +46,9 @@ public final class ActionParts extends Parts {
 
     private void setupOutlineModel(PartsRenderer renderer) {
         GroupObject[] objs = this.getObjects(renderer.modelObj.model);
-        // port (deviation from 1.12, KaizPatchX b5ee8c0 behavior): an object name the model does not have gets no
+        // KaizPatchX b5ee8c0 behavior: an object name the model does not have gets no
         // outline (the part cannot be picked on this model) and is logged. 1.12 AppleExtended threw an NPE here, which
-        // failed the whole model pack loading (e.g. 10010型_TIMS試作: one script for four cars, "panel_2-1" only in Tc).
+        // failed the whole model pack loading (e.g. one script shared by several cars whose part exists in only one).
         java.util.List<GroupObject> outlines = new java.util.ArrayList<>(objs.length);
         for (int i = 0; i < objs.length; ++i) {
             if (objs[i] == null) {
@@ -74,7 +74,7 @@ public final class ActionParts extends Parts {
 
     @Override
     public void render(PartsRenderer renderer) {
-        // KaizPatchX behavior (user decision 2026-11-11): there is no OUTLINE (253) pass; as in K ActionParts#render
+        // KaizPatchX behavior: there is no OUTLINE (253) pass; as in KaizPatchX ActionParts#render
         // the highlight of the aimed action part is drawn right after the part during the LIGHT (2) pass.
         if (renderer.currentPass == RenderPass.PICK.id) {
             GL11.glLoadName(this.id);

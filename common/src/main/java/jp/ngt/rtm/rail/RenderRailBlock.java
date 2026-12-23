@@ -47,9 +47,6 @@ import java.util.List;
 public final class RenderRailBlock {
     private static final float SNOW_THICKNESS = 0.125F;
 
-    /** ballast display lists built so far (dev tests) */
-    public static int REBUILDS;
-
     private final List<int[]> blockPosList = new ArrayList<>();
 
     //VA版
@@ -95,7 +92,6 @@ public final class RenderRailBlock {
 
         if (!hasGLList)//ディスプレイリスト生成
         {
-            ++REBUILDS;
             NGTTessellator tessellator = NGTTessellator.instance;
             GLHelper.startCompile(tileEntity.railBlocks);
             if (this.renderBlocks(tileEntity, tessellator)) {
@@ -130,8 +126,8 @@ public final class RenderRailBlock {
         boolean flag = true;
 
         for (RailMap rm : rms) {
-            // port (user decision 2026-11-12: K): KaizPatchX draws each rail base block in the world with its own
-            // rail's settings (ISBRH RenderBlockLargeRail). Here the core draws the blocks it owns among the K and AE
+            // KaizPatchX draws each rail base block in the world with its own rail's settings (ISBRH
+            // RenderBlockLargeRail). Here the core draws the blocks it owns among the KaizPatchX and AppleExtended
             // positions (rails placed by 1.7.10 KaizPatchX, 1.12.2 and this port all have their blocks drawn).
             List<int[]> list = rm.getExistingRailBlockList(rail.getResourceState(), false);
 			/*if(!this.checkRailBlock(tileEntity.getWorld(), list))
@@ -159,19 +155,23 @@ public final class RenderRailBlock {
                 continue;
             }
             if (!(te instanceof TileEntityLargeRailBase tile)) {
-                // K: nothing to draw where there is no rail block. Not loaded yet -> draw again later (AE retry,
-                // without AE's flat bedrock placeholder)
-                if (!world.hasChunkAt(new BlockPos(x, y, z))) {
+                // KaizPatchX: nothing to draw where there is no rail block. Not loaded yet -> draw again later
+                // (AppleExtended retry, without AppleExtended's flat bedrock placeholder)
+                if (!chunkLoaded(world, x, z)) {
                     rail.rerenderCount = 1;
                 }
                 continue;
             }
-            TileEntityLargeRailCore owner = tile.getRailCore();
-            if (owner != null && owner != rail) {
-                continue;// K: drawn once, by the rail it belongs to (overlapping rails / AE positions of a neighbour)
+            BlockOwner owner = owner(rail, tile, world);
+            if (owner == BlockOwner.OTHER) {
+                continue;// KaizPatchX: drawn once, by the rail it belongs to (overlapping rails / AppleExtended positions of a neighbour)
             }
-            if (owner == null || !this.renderWorldBlock(rail, renderer, world, x, y, z, block)) {
-                // K RenderBlockLargeRail: a rail block without core is drawn as a bedrock block
+            if (owner == BlockOwner.OTHER_NOT_LOADED) {
+                rail.rerenderCount = 1;// look again once that rail's core is on this client
+                continue;
+            }
+            if (owner == BlockOwner.NO_CORE || !this.renderWorldBlock(rail, renderer, world, x, y, z, block)) {
+                // KaizPatchX RenderBlockLargeRail: a rail block without core is drawn as a bedrock block
                 rail.rerenderCount = 1;
                 this.renderMissingBlock(renderer, world, x, y, z);
             }
@@ -189,6 +189,42 @@ public final class RenderRailBlock {
 
         this.blockPosList.clear();
         return flag;
+    }
+
+    /** whose block a rail block in the block list of a rail core is ({@link #owner}) */
+    public enum BlockOwner {
+        /** the core's own block: drawn with its settings */
+        OWN,
+        /** another rail's block: drawn by that rail */
+        OTHER,
+        /** another rail's block whose core is in a chunk this client does not have yet (it can be 100+ blocks away) */
+        OTHER_NOT_LOADED,
+        /** a rail block whose core is gone: drawn as a rail block without core (KaizPatchX: bedrock) */
+        NO_CORE
+    }
+
+    /**
+     * Whose block a rail block in the block list of {@code rail} is, told by the core position the block stores, so
+     * that a block whose core is not loaded yet is not taken for a rail block without core (drawn as bedrock).
+     */
+    public static BlockOwner owner(TileEntityLargeRailCore rail, TileEntityLargeRailBase tile, Level world) {
+        int[] sp = tile.getStartPoint();
+        if (tile == rail || (sp[0] == rail.getX() && sp[1] == rail.getY() && sp[2] == rail.getZ())) {
+            return BlockOwner.OWN;
+        }
+        if (!chunkLoaded(world, sp[0], sp[2])) {
+            return BlockOwner.OTHER_NOT_LOADED;
+        }
+        return tile.getRailCore() != null ? BlockOwner.OTHER : BlockOwner.NO_CORE;
+    }
+
+    /**
+     * the chunk at block x, z is on this side (ClientLevel#hasChunk is always true: asked of the chunk cache; worlds
+     * without one, such as the miniature item's, answer as before)
+     */
+    private static boolean chunkLoaded(Level world, int x, int z) {
+        net.minecraft.world.level.chunk.ChunkSource source = world.getChunkSource();
+        return source != null ? source.hasChunk(x >> 4, z >> 4) : world.hasChunkAt(x, z);
     }
 
     private boolean renderWorldBlock(TileEntityLargeRailCore rail, IRenderer renderer, BlockGetter world, int x, int y, int z, Block block) {
@@ -214,7 +250,7 @@ public final class RenderRailBlock {
         renderer.setBrightness(brightness);
         ;
 
-        // port (user decision 2026-11-12: K): no extra thickness for a snow ballast (KaizPatchX has the AE/1.12
+        // no extra thickness for a snow ballast (KaizPatchX has the AppleExtended/1.12
         // "雪の厚み" +0.125 commented out)
 
         TextureAtlasSprite icon;
@@ -232,7 +268,7 @@ public final class RenderRailBlock {
             v = maxV - icon.getV0();
 
             renderer.setColor(204, 204, 204, 255);
-            renderer.setNormal(0.0F, 0.0F, 1.0F); // port (fix, shader packs): face normals, see below
+            renderer.setNormal(0.0F, 0.0F, 1.0F); // face normals for shader packs, see below
             //renderer.setColorOpaque_F(0.8F, 0.8F, 0.8F);
             renderer.addVertexWithUV(x + 0.0F, y + y0, z + 1.0F, minU, maxV - (v * this.getV(y0)));
             renderer.addVertexWithUV(x + 0.0F, y + 0.0F, z + 1.0F, minU, maxV);
@@ -329,7 +365,7 @@ public final class RenderRailBlock {
         return true;
     }
 
-    /** port (user decision 2026-11-12: K): RenderBlockLargeRail renderStandardBlock(Blocks.bedrock) - a full block (AE: a flat top at 0.0625) */
+    /** RenderBlockLargeRail renderStandardBlock(Blocks.bedrock) - a full block (AppleExtended: a flat top at 0.0625) */
     private void renderMissingBlock(IRenderer renderer, BlockGetter world, int x, int y, int z) {
         TextureAtlasSprite icon = this.getIcon(Blocks.BEDROCK, 0, 1);
         float u0 = icon.getU0();
@@ -380,13 +416,13 @@ public final class RenderRailBlock {
         return Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getParticleIcon(state);
     }
 
-    /** port: the ballast state (vanilla 1.12 names resolve through the flattening table) */
+    /** the ballast state (vanilla 1.12 names resolve through the flattening table) */
     private TextureAtlasSprite getIcon(ResourceStateRail prop, int side) {
         return Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getParticleIcon(prop.getBlockState());
     }
 
     /**
-     * port (fix, 2026-12-02, user report): the ballast faces carry their own normals. 1.12 drew them without (lighting is
+     * the ballast faces carry their own normals. 1.12 drew them without (lighting is
      * off for them, the side shading is in the vertex colours), so every face took whatever normal was current; with a
      * shader pack, which lights and shadows by the vertex normal (shadow lookup offset along it), the side faces got the
      * light and shadow of an upward face, shadows on them shifted away from where they meet the ground. Without a shader

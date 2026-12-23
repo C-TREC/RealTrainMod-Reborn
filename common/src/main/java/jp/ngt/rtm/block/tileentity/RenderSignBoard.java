@@ -161,6 +161,8 @@ public class RenderSignBoard extends TileEntitySpecialRenderer<TileEntitySignBoa
 
     @Override
     public void render(TileEntitySignBoard tileEntity, double par2, double par4, double par6, float par8, int par9, float alpha) {
+        // a stand-in (set still being built / coming with the server packs) draws nothing, like the models
+        if (tw.com.c_trec.rtmr.modelpack.LazyConstruct.isStandIn(tileEntity.getResourceState().getResourceSet())) return;
         this.renderSignBoardAt(tileEntity, par2, par4, par6, par8);
     }
 }

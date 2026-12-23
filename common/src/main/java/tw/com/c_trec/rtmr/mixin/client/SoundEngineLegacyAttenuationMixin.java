@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.Map;
 
 /**
- * port: hands the 1.12 attenuation distance of an RTM sound to its channel, right after SoundEngine#play queued the
+ * hands the 1.12 attenuation distance of an RTM sound to its channel, right after SoundEngine#play queued the
  * channel setup (volume, pitch, linearAttenuation(max(volume, 1) * attenuationDistance), position) and before the
  * buffer is attached. Same distance as 1.12 SoundManager#playSound ({@code 16 * max(volume, 1)}, fixed at start).
  * See {@link LegacyAttenuation}.

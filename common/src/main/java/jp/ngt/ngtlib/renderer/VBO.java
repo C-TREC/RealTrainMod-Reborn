@@ -52,7 +52,7 @@ public class VBO extends GLObject implements IRenderer {
     }
 
     public void render() {
-        // was: glDrawElements from the VBO with client-state pointers
+        // 1.12: glDrawElements from the VBO with client-state pointers
         if (this.mesh != null) {
             this.mesh.draw();
         }
@@ -161,7 +161,7 @@ public class VBO extends GLObject implements IRenderer {
         } else {
             this.isDrawing = false;
 
-            // was: upload rawBuffer + a 0..n-1 index buffer into new GL buffers
+            // 1.12: upload rawBuffer + a 0..n-1 index buffer into new GL buffers
             this.releaseMesh();
             if (this.vertexCount > 0) {
                 this.mesh = LegacyGL.meshFromRaw(this.drawMode, this.rawBuffer, this.vertexCount,

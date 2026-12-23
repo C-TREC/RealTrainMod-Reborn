@@ -7,7 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 
 /**
- * port (perf, retained renderer P1): a counter per chunk section of the client level, raised by every block change
+ * a counter per chunk section of the client level, raised by every block change
  * within one block of it (LevelRenderer#blockChanged). Part of the signature of block entity kinds whose drawing reads
  * the blocks next to them (a pipe connecting to its neighbours, a sign hidden under a block, a signal's base block):
  * any block change there runs their call again at once instead of waiting for the recheck. Render thread only.

@@ -81,11 +81,10 @@ public class PacketMovingMachine extends PacketCustom implements IMessageHandler
     }
 
     /**
-     * port (security, user decision 2026-11-14): GuiMovingMachine is opened by right-clicking the machine; only a
-     * moving machine within reach (1.12 cast whatever block entity was at any coordinate, loading its chunk).
-     * Public for the server self-test.
+     * GuiMovingMachine is opened by right-clicking the machine; only a moving machine within reach (1.12 cast whatever
+     * block entity was at any coordinate, loading its chunk).
      */
-    public static boolean doMessage(PacketMovingMachine message, net.minecraft.world.entity.player.Player player) {
+    private static boolean doMessage(PacketMovingMachine message, net.minecraft.world.entity.player.Player player) {
         net.minecraft.core.BlockPos pos = message.getTargetPos();
         if (!PacketGuard.canSee(player, pos) || !(player.level().getBlockEntity(pos) instanceof TileEntityMovingMachine tile)
                 || !PacketGuard.inReach(player, tile)) {

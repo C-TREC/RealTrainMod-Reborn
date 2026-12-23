@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
- * port (1.20.1): the singleplayer host's player data of an old world (level.dat Player) gets the RTM pre-conversion
+ * the singleplayer host's player data of an old world (level.dat Player) gets the RTM pre-conversion
  * before vanilla's player data fixers, as the playerdata files do. 1.20.1 hands the raw Player tag to
  * PrimaryLevelData#parse and fixes it there later (1.20.4 fixed it in LevelStorageSource#readLevelDataTagFixed, where
  * the port converted it).

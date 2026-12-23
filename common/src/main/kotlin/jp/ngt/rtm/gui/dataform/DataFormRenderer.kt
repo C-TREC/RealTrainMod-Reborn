@@ -14,7 +14,7 @@
 
 package jp.ngt.rtm.gui.dataform
 
-// KaizPatchX behavior (user decision 2026-11-11): K DataFormRenderer.kt (DataForm GUI), on the port's 1.12 GUI compat layer.
+// KaizPatchX DataFormRenderer.kt (DataForm GUI), on the port's 1.12 GUI compat layer.
 
 import net.minecraft.client.Minecraft
 import tw.com.c_trec.rtmr.compat.gui.FontRenderer

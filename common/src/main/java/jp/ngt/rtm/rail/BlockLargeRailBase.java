@@ -80,7 +80,7 @@ public class BlockLargeRailBase extends BlockContainerCustomWithMeta {
         return new TileEntityLargeRailBase(pos, state);
     }
 
-    /** port (perf, same behaviour): base blocks have no ticker (see RailBaseTicking) */
+    /** base blocks have no ticker (see RailBaseTicking); same behaviour */
     @Override
     public <T extends BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(Level level, BlockState state,
             net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
@@ -108,7 +108,7 @@ public class BlockLargeRailBase extends BlockContainerCustomWithMeta {
         return this.getAABB(world, pos, this.preventMobMovement(world, pos));
     }
 
-    /** port: 1.12 getAABB(world, x, y, z, par5), relative to the block (1.20 shapes are block-local) */
+    /** 1.12 getAABB(world, x, y, z, par5), relative to the block (1.20 shapes are block-local) */
     private AABB getAABB(BlockGetter world, BlockPos pos, boolean par5) {
         double d0 = par5 ? AABB_ADD_Y : 0.0D;
         AABB aabb = this.getAABBWithState(world, pos);
@@ -117,6 +117,11 @@ public class BlockLargeRailBase extends BlockContainerCustomWithMeta {
     }
 
     public boolean preventMobMovement(BlockGetter world, BlockPos pos) {
+        // while the rail's core is in a chunk not loaded yet, mobs do not cross (as when the model does not allow
+        // crossing) instead of the server thread waiting for that chunk; pathfinding reads every rail block near a mob
+        if (world.getBlockEntity(pos) instanceof TileEntityLargeRailBase rail && !rail.isCoreLoaded()) {
+            return true;
+        }
         TileEntityLargeRailCore core = getCore(world, pos);
         if (core != null) {
             ModelSetRail set = core.getResourceState().getResourceSet();
@@ -188,7 +193,7 @@ public class BlockLargeRailBase extends BlockContainerCustomWithMeta {
     @Override
     public void onRemove(BlockState state, Level world, BlockPos pos, BlockState newState, boolean isMoving) {
         if (!state.is(newState.getBlock())) {
-            // port: the core block itself is its own core. getCore goes through its start point (= this position), whose
+            // the core block itself is its own core. getCore goes through its start point (= this position), whose
             // block is already the new one here: BlockUtil#getTileEntity found nothing, the rail was not broken and every
             // other base block of it was left behind (invisible, still solid)
             TileEntityLargeRailCore core = world.getBlockEntity(pos) instanceof TileEntityLargeRailCore self ? self : getCore(world, pos);

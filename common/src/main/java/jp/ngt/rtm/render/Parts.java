@@ -63,7 +63,7 @@ public class Parts {
 
     public void render(PartsRenderer renderer) {
         if (PartsCapture.sink != null) {
-            // port (extension point): an add-on measures where the parts are, nothing is drawn
+            // an add-on measures where the parts are, nothing is drawn
             PartsCapture.report(this, renderer);
             return;
         }
@@ -75,16 +75,16 @@ public class Parts {
         } else {
             int i = renderer.currentMatId;
             if (GLHelper.isCompiling()) {
-                // KaizPatchX behavior (user decision 2026-11-11): inside an enclosing display list (rail static list
-                // compiled around the script's renderRailStatic) draw the geometry directly (K Parts.java:55-56)
+                // KaizPatchX behavior: inside an enclosing display list (rail static list compiled around the script's
+                // renderRailStatic) draw the geometry directly (KaizPatchX Parts.java:55-56)
                 NGTRenderHelper.renderCustomModel(model, (byte) i, smoothing, this.objNames);
             } else if (!GLHelper.isValid(this.gLists[i])) {
                 this.gLists[i] = GLHelper.generateGLList(this.gLists[i]);
-                tw.com.c_trec.rtmr.ngtlib.renderer.PackGLTracker.track(renderer.modelSet == null ? -1 : renderer.modelSet.packGeneration, this.gLists[i]); // port (pack manager)
+                tw.com.c_trec.rtmr.ngtlib.renderer.PackGLTracker.track(renderer.modelSet == null ? -1 : renderer.modelSet.packGeneration, this.gLists[i]);
                 GLHelper.startCompile(this.gLists[i]);
                 NGTRenderHelper.renderCustomModel(model, (byte) i, smoothing, this.objNames);
                 GLHelper.endCompile();
-                // port (memory): the geometry is on the GPU now; its arrays may leave the heap until read again
+                // the geometry is on the GPU now; its arrays may leave the heap until read again
                 tw.com.c_trec.rtmr.ngtlib.renderer.model.GeometryRelease.noteUploaded(model);
             } else {
                 if (smoothing) {

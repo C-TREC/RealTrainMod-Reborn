@@ -49,12 +49,12 @@ public class GuiSelectTexture extends GuiScreenCustom {
         this.parent = screen;
     }
 
-    /** K GuiSelectTexture#SPACING_TEXT_Y: room for the texture names under each row */
+    /** KaizPatchX GuiSelectTexture#SPACING_TEXT_Y: room for the texture names under each row */
     private final int SPACING_TEXT_Y = 64;
 
     /**
-     * KaizPatchX behavior (user decision 2026-11-11): K GuiSelectTexture layout: fixed cells (getUWidthInGui x
-     * getVHeightInGui: 100 x 100, RRS 50 x 50) as many as fit, centred, with 64 px under each row for the name.
+     * KaizPatchX GuiSelectTexture layout: fixed cells (getUWidthInGui x getVHeightInGui: 100 x 100, RRS 50 x 50) as
+     * many as fit, centred, with 64 px under each row for the name.
      */
     @Override
     public void initGui() {
@@ -104,7 +104,7 @@ public class GuiSelectTexture extends GuiScreenCustom {
     @Override
     protected void actionPerformed(GuiButton button) {
         if (button.id == 256) {
-            // KaizPatchX behavior (user decision 2026-11-11): K closes the screen (A returned to the parent screen)
+            // KaizPatchX closes the screen (AppleExtended returned to the parent screen)
             this.mc.setScreen(null);
         }
 
@@ -115,7 +115,7 @@ public class GuiSelectTexture extends GuiScreenCustom {
             if (this.holder.closeGui(state)) {
                 RTMCore.NETWORK_WRAPPER.sendToServer(new PacketSelectResource(this.holder));
             }
-            this.mc.setScreen(null);//close (KaizPatchX behavior, user decision 2026-11-11)
+            this.mc.setScreen(null);//close (KaizPatchX behavior)
         }
     }
 

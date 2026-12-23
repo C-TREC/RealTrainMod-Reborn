@@ -90,7 +90,9 @@ public final class LegacyWorldConversion {
         LifecycleEvent.SERVER_STOPPED.register(server -> {
             LegacyWorld w = LegacyWorld.forRoot(root(server));
             if (w.isLegacy()) {
-                logSummary(w);
+                // the totals of the whole conversion, kept in the world record: logged only when this run converted
+                // something (otherwise a converted world prints the same totals at every stop)
+                if (w.stats().addedThisRun()) logSummary(w);
                 w.save();
             }
             LegacyWorld.saveAll();
@@ -100,9 +102,6 @@ public final class LegacyWorldConversion {
 
         // conversions outside a running server (world optimisation) or a crash: write what is still in memory
         Runtime.getRuntime().addShutdownHook(new Thread(LegacyPlaceholderStore::closeAll, "RTM legacy placeholder store"));
-
-        // dev-only: -Drtm.worldtest(.all), -Drtm.legacyrestoretest, -Drtm.modcontenttest
-        tw.com.c_trec.rtmr.devtest.DevHooks.site("world.conversion");
     }
 
     static Path root(MinecraftServer server) {

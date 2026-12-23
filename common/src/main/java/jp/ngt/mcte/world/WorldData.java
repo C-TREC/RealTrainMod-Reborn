@@ -43,7 +43,7 @@ import java.util.function.Function;
  * Settings of a pictorial world: {@code <world>/mcte/mcte.cfg} (NGT Config format, same file as 1.12 / 1.7.10),
  * {@code terrain.png} (red channel... the low byte = height) and {@code biomes.png} (RGB = biome via the color map).
  * <p>
- * port: biomes are {@link LegacyBiome} (the 1.12 Biome fields the generator reads); the base block is a 1.20
+ * biomes are {@link LegacyBiome} (the 1.12 Biome fields the generator reads); the base block is a 1.20
  * BlockState. 1.12 names in mcte.cfg ("minecraft:stone", "Extreme Hills") are read through the 1.12 tables; blocks /
  * biomes chosen in the port that 1.12 cannot name are written as 1.20 ids.
  */
@@ -60,7 +60,7 @@ public class WorldData {
     public int seaLevel = 63;
     //public int skyColor;
 
-    /** port: temperature of a 1.20 biome id written by the port (null: biome unknown -> "Plains", as 1.12) */
+    /** temperature of a 1.20 biome id written by the port (null: biome unknown -> "Plains", as 1.12) */
     private final Function<ResourceKey<Biome>, Float> modernBiomes;
 
     /**
@@ -132,7 +132,7 @@ public class WorldData {
         String[] sa0 = par2.split(",");
         for (String s : sa0) {
             String[] sa1 = s.split(":");
-            // port: "0x00ff00:minecraft:plains" (a 1.20 id written by the port) has 3 parts; 1.12 names have 2
+            // "0x00ff00:minecraft:plains" (a 1.20 id written by the port) has 3 parts; 1.12 names have 2
             if (sa1.length == 2 || sa1.length == 3) {
                 try {
                     int color = Integer.decode(sa1[0]);
@@ -163,7 +163,7 @@ public class WorldData {
     }
 
     /**
-     * port: 1.12 took the World (save handler directory). The world folder is passed instead (the chunk generator is
+     * 1.12 took the World (save handler directory). The world folder is passed instead (the chunk generator is
      * decoded before the level exists).
      */
     public static WorldData getWorldData(File saveDir, String cfgPath, Function<ResourceKey<Biome>, Float> modernBiomes) {
@@ -203,7 +203,7 @@ public class WorldData {
     }
 
     /**
-     * port: 1.12 {@code Block.getBlockFromName(name).getDefaultState()}: a 1.12 name ("minecraft:grass", "minecraft:snow")
+     * 1.12 {@code Block.getBlockFromName(name).getDefaultState()}: a 1.12 name ("minecraft:grass", "minecraft:snow")
      * through the 1.12 id table first (the same name can mean another block in 1.20), else a 1.20 registry name.
      */
     public static BlockState getBlockFromName(String name) {
@@ -280,7 +280,7 @@ public class WorldData {
         public WorldGenerator(File par1, File par2) {
             try {
                 this.terrain = ImageIO.read(par1);
-                // port: ImageIO.read returns null (no exception) for a file it cannot decode; 1.12 then hit an NPE on
+                // ImageIO.read returns null (no exception) for a file it cannot decode; 1.12 then hit an NPE on
                 // the first getHeight. Treated as "no image" instead.
                 this.genTerrain = this.terrain != null;
             } catch (IOException e) {

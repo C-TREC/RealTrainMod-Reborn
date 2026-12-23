@@ -281,7 +281,7 @@ public final class InventoryNPC implements Container {
             Items.TROPICAL_FISH, Items.PUFFERFISH, Items.COOKED_COD, Items.COOKED_SALMON);
 
     /**
-     * 1.12 {@code hasItem(ItemFood.class)} (exact class ItemFood). port: 1.20 has no food item class; plain items with
+     * 1.12 {@code hasItem(ItemFood.class)} (exact class ItemFood). Here: 1.20 has no food item class; plain items with
      * food properties are the 1.12 ItemFood ones.
      */
     public int hasFood() {

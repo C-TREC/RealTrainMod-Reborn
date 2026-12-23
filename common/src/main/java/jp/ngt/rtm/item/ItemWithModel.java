@@ -37,6 +37,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 
 import java.util.List;
+import tw.com.c_trec.rtmr.gui.selectmodel.ModelScreens;
 
 /**
  * Items carrying a model-pack selection. The NBT format is unchanged from 1.12: the selected model is the
@@ -58,7 +59,7 @@ public abstract class ItemWithModel<T extends ResourceSet> extends ItemCustom {
     protected InteractionResultHolder<ItemStack> onItemRightClick(ItemArgHolder holder) {
         if (holder.getWorld().isClientSide) {
             if (this.getModelType(holder.getItemStack()) != null) {
-                // port: through a client-only class, so the verifier of this common method never loads GUI classes
+                // through a client-only class, so the verifier of this common method never loads GUI classes
                 ItemWithModelClient.openGui(this, holder);
             } else {
                 NGTLog.debug("No Type");
@@ -69,7 +70,7 @@ public abstract class ItemWithModel<T extends ResourceSet> extends ItemCustom {
 
     @net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)
     protected final tw.com.c_trec.rtmr.compat.gui.GuiScreen newGuiSelectModel(ItemArgHolder holder) {
-        return new jp.ngt.rtm.gui.GuiSelectModel(holder.getWorld(), new ResourceSelector(holder));
+        return ModelScreens.select(holder.getWorld(), new ResourceSelector(holder));
     }
 
     @net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)
@@ -102,8 +103,8 @@ public abstract class ItemWithModel<T extends ResourceSet> extends ItemCustom {
         ResourceType type = this.getModelType(itemStack);
         if (type != null) {
             ResourceState<T> state = this.getNewState(itemStack, type);
-            // 1.12 hasTagCompound() (port, item flattening: the kinds carry no "Damage" tag, so the former special case of
-            // a tag that held only the 1.12 metadata is gone)
+            // 1.12 hasTagCompound() (item flattening: the kinds carry no "Damage" tag, so a tag that holds only the
+            // 1.12 metadata needs no special case)
             CompoundTag tag = itemStack.getTag();
             if (tag != null) {
                 state.readFromNBT(tag.getCompound("State"));

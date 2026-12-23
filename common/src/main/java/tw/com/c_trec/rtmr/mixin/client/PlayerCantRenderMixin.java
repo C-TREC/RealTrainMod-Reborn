@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import tw.com.c_trec.rtmr.train.standing.Standing;
 
 /**
- * Port addition (user decision 2026-11-30; 1.12 drew players upright): a player standing on a car (standing floor) or
+ * a player standing on a car (standing floor) or
  * sitting in it (a seat / the driver's seat) is drawn rolled with the car's cant, body and head together, about the
  * player's feet (standing) or the seat point (sitting) and the car's length axis: the same roll as the car body
  * (RenderVehicleBase: Y(yaw), X(-pitch), Z(roll)), without the slope. Sleeper berths (seat type 3) keep their own pose.

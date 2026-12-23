@@ -20,17 +20,21 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import jp.ngt.mcte.editor.Editor;
 import jp.ngt.mcte.editor.EditorManager;
 import tw.com.c_trec.rtmr.ngtlib.command.LegacyCommand;
+import jp.ngt.ngtlib.command.CommandNGT;
 import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.ngtlib.util.NGTUtil;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.CommandSource;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.List;
 
 /**
  * 1.12 CommandMCTE ("/mcte", permission level 0): the 1.12 argument handling on a brigadier greedy string.
+ * "clear" (removes every player's editor) and "tp" (digs out and paves the arrival point, past any protection) need
+ * level 2 like /ngt ({@link CommandNGT#canUse}); "minesweeper" stays level 0.
  */
 public class CommandMCTE {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -43,11 +47,14 @@ public class CommandMCTE {
     }
 
     /**
-     * port: tab completion (1.12 none): the sub commands ("clr_m" only where it works, not on a multiplayer server)
+     * tab completion (1.12 none): the sub commands ("clr_m" only where it works, not on a multiplayer server)
      * and the minesweeper difficulty 1-9.
      */
     public static List<String> getTabCompletions(CommandSourceStack source, String[] args) {
         if (args.length == 1) {
+            if (!CommandNGT.canUse(source)) {
+                return LegacyCommand.getListOfStringsMatchingLastWord(args, "minesweeper");
+            }
             return NGTUtil.isSMP() ? LegacyCommand.getListOfStringsMatchingLastWord(args, "clear", "minesweeper", "tp")
                     : LegacyCommand.getListOfStringsMatchingLastWord(args, "clear", "minesweeper", "tp", "clr_m");
         } else if (args.length == 2 && args[0].equals("minesweeper")) {
@@ -59,6 +66,10 @@ public class CommandMCTE {
     private static int execute(CommandSourceStack source, String[] strings) {
         CommandSource sender = source.getEntity() != null ? source.getEntity() : source.getServer();
         if (strings.length >= 1) {
+            if ((strings[0].equals("clear") || strings[0].equals("tp")) && !CommandNGT.canUse(source)) {
+                source.sendFailure(Component.translatable("rtmr.mcte.permission", strings[0]));
+                return 0;
+            }
             if (strings[0].equals("clear")) {
                 EditorManager.INSTANCE.removeAll();
                 return 1;

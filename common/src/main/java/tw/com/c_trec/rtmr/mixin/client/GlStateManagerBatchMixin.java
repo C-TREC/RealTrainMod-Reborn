@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * port (perf, LegacyGL draw batching): every GlStateManager call that changes, uses or reads back GL state (all its void
+ * every GlStateManager call that changes, uses or reads back GL state (all its void
  * methods) first draws the legacy draws recorded but not drawn yet (LegacyGL#onExternalGl), so they still come before
  * it; LegacyGL's own calls (its draw path and the batch flush) do not. No effect while nothing is pending.
  */
@@ -34,7 +34,7 @@ public abstract class GlStateManagerBatchMixin {
         tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl();
     }
 
-    /** port (perf): the texture parameters LegacyGL knows (TexParams) may no longer be GL's */
+    /** the texture parameters LegacyGL knows (TexParams) may no longer be GL's */
     @Inject(method = {"_texParameter", "_deleteTexture", "_deleteTextures"}, at = @At("HEAD"))
     private static void rtm$forgetTexParams(CallbackInfo ci) {
         tw.com.c_trec.rtmr.ngtlib.renderer.compat.TexParams.forget();

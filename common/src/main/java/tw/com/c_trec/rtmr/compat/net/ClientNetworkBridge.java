@@ -17,6 +17,12 @@ final class ClientNetworkBridge {
         });
     }
 
+    static boolean canSendToServer(SimpleNetworkWrapper w) {
+        // both: the server announced the channel, and the client is in the game (its connection is there only once the
+        // game thread handled the join; Forge gets the announcement on the network thread before that, Fabric after)
+        return NetworkManager.canServerReceive(w.channel) && Minecraft.getInstance().getConnection() != null;
+    }
+
     static void sendToServer(SimpleNetworkWrapper w, IMessage message) {
         if (NetworkManager.canServerReceive(w.channel)) {
             NetworkManager.sendToServer(w.channel, w.encode(message));

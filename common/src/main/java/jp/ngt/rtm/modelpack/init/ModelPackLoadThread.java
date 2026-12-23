@@ -23,7 +23,6 @@ import jp.ngt.rtm.RTMCore;
 import tw.com.c_trec.rtmr.compat.pack.PackLoadReport;
 import jp.ngt.rtm.modelpack.ModelPackManager;
 import jp.ngt.rtm.modelpack.init.ProgressStateHolder.ProgressState;
-import jp.ngt.rtm.network.PacketModelPack;
 import jp.ngt.rtm.network.PacketNotice;
 
 
@@ -46,18 +45,11 @@ public final class ModelPackLoadThread extends Thread {
     public boolean finished;
     public boolean loadFinished;
 
-    /** port: true while the client waits for the server's model packs (useServerModelPack), see runThread */
-    private static volatile boolean waitingForServer;
-
-    public static boolean isWaitingForServer() {
-        return waitingForServer;
-    }
-
     private boolean debug = false;
 
     public ModelPackLoadThread(EnvType par1) {
         super("RTM ModelPack Load");
-        // port (user decision 2026-11-13): pack loading runs below normal priority (LoadThreads.PRIORITY); the threads it
+        // pack loading runs below normal priority (LoadThreads.PRIORITY); the threads it
         // starts (construct thread, its pool, window updates) inherit or set it
         this.setPriority(tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.PRIORITY);
         this.threadSide = par1;
@@ -70,7 +62,7 @@ public final class ModelPackLoadThread extends Thread {
         }
     }
 
-    // ---- port (pack manager): staged reload (tw.com.c_trec.rtmr.compat.pack.RtmPackManager) ----
+    // ---- staged reload (tw.com.c_trec.rtmr.compat.pack.RtmPackManager) ----
     /** progress of a reload: bar 0 = stage (value / max), bar 1 = item (value / max, label) */
     public interface Progress {
         void update(int barId, int value, int max, String label);
@@ -88,7 +80,7 @@ public final class ModelPackLoadThread extends Thread {
      */
     public ModelPackLoadThread(EnvType side, boolean displayWindow, Progress progress) {
         super("RTM ModelPack Reload");
-        this.setPriority(tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.PRIORITY); // port (2026-11-13), see above
+        this.setPriority(tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.PRIORITY); // see above
         this.threadSide = side;
         this.reload = true;
         this.progress = progress;
@@ -184,16 +176,16 @@ public final class ModelPackLoadThread extends Thread {
         } catch (Throwable e) {
             this.finish();
             if (this.reload && !(e instanceof VirtualMachineError)) {
-                // port (pack manager): a failed reload keeps the current model sets (RtmPackManager aborts the staging)
+                // a failed reload keeps the current model sets (RtmPackManager aborts the staging)
                 this.reloadFailed = true;
                 PackLoadReport.error("Reloading RTM ModelPack", e);
                 return;
             }
             CrashReport crashreport = CrashReport.forThrowable(e, "Loading RTM ModelPack");
             crashreport.addCategory("Initialization");
-            PackLoadReport.error("Loading RTM ModelPack", e); // port: kept for /rtm packs
+            PackLoadReport.error("Loading RTM ModelPack", e); // kept for /rtm packs
             if (this.threadSide == EnvType.CLIENT) {
-                // port: NGTUtilClient.getMinecraft().addGraphicsAndWorldToCrashReport + displayCrashReport
+                // NGTUtilClient.getMinecraft().addGraphicsAndWorldToCrashReport + displayCrashReport
                 LoadThreadClientAccess.displayCrashReport(crashreport);
             } else {
                 FixRtm.INSTANCE.reportCrash(crashreport);
@@ -206,72 +198,57 @@ public final class ModelPackLoadThread extends Thread {
     }
 
     private void runThread() throws InterruptedException {
-        if (!this.reload && this.threadSide == EnvType.CLIENT && RTMCore.useServerModelPack) { // port: not for a pack reload
-            this.setBarMaxValue(ProgressStateHolder.BAR_MAIN, 0, "Waiting for connecting to Server");
-            this.setBarMaxValue(ProgressStateHolder.BAR_SUB, 0, "You can start game");
-
-            // 1.12: the game is playable meanwhile; model packs load after a server sent its ModelPack_*.zip files.
-            // port: while waiting, ModelPackWaitScreen does not hold back opening a world (1.12 had no such wait,
-            //  and a single player world must open for the integrated server to answer).
-            waitingForServer = true;
-            try {
-                while (RTMCore.proxy.getConnectionState() == 0) {
-                    // port: SimpleNetworkWrapper#sendToServer drops the packet while not connected (1.12 FML did too)
-                    RTMCore.NETWORK_WRAPPER.sendToServer(new PacketNotice(PacketNotice.Side_SERVER, "getModelPack"));
-                    sleep(500L);
-                }
-
-                while (!PacketModelPack.MP_WRITER.finish) {
-                    sleep(500L);
-                }
-            } finally {
-                waitingForServer = false;
-            }
-        }
-
+        // 1.12 "use ServerModelPack" waited here for the server's ModelPack_*.zip files; RTMR server packs
+        // (tw.com.c_trec.rtmr.serverpack) are added by a pack reload once received, nothing waits at start-up
         this.setBarMaxValue(ProgressStateHolder.BAR_MAIN, ProgressState.values().length, "");
 
 
         NGTLog.startTimer();
-        // port (pack manager): the pack list must match packLoadMode of config/rtm.cfg (see FIXFileLoader#ensureMode)
+        // the pack list must match packLoadMode of config/rtm.cfg (see FIXFileLoader#ensureMode)
         com.anatawa12.fixRtm.io.FIXFileLoader.ensureMode();
-        tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.PackLoadMemory.check(this.threadSide); // port (2026-11-13): -Xmx vs the packs
+        tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.PackLoadMemory.check(this.threadSide); // -Xmx vs the packs
         ExModelPackConstructThread thread2 = new ExModelPackConstructThread(this.threadSide, this);
         thread2.start();
-        // dev-only (multiplayer self test): -Drtm.mptest.packdelay=<ms> delays the pack registration, i.e. a slow pack load
-        long packDelay = Long.getLong("rtm.mptest.packdelay", 0L);
-        if (packDelay > 0L) {
-            NGTLog.debug("[mptest] delaying the model pack registration by %d ms", packDelay);
-            sleep(packDelay);
-        }
-        ModelPackManager.INSTANCE.load(this);
-        while (!thread2.setFinish()) {
-            if (thread2.getConstructFailed()) {
-                this.reloadFailed = this.reload; // port (pack manager)
-                // port: 1.12.2 kept polling here; the crash report already handed over stops the game, and its
-                // dedicated server ended with System.exit. 1.20.4 waits for non-daemon threads, so stop this thread
-                // (and winUpdate) instead of keeping the crashed JVM alive. modelConstructed stays false as in 1.12.2.
-                this.finish();
-                return;
+        try {
+            ModelPackManager.INSTANCE.load(this);
+            while (!thread2.setFinish()) {
+                if (thread2.getConstructFailed()) {
+                    this.reloadFailed = this.reload;
+                    // 1.12.2 kept polling here; the crash report already handed over stops the game, and its
+                    // dedicated server ended with System.exit. 1.20.4 waits for non-daemon threads, so stop this thread
+                    // (and winUpdate) instead of keeping the crashed JVM alive. modelConstructed stays false as in 1.12.2.
+                    this.finish();
+                    return;
+                }
+                sleep(500L);
             }
-            sleep(500L);
+        } catch (Throwable t) {
+            // the load failed (e.g. the server's packs went away when the player left during the
+            // load): its construct thread stops before the next load fills the shared queue, else it took that load's
+            // sets and the next load never finished
+            thread2.stopConstruct();
+            thread2.join(30000L);
+            if (thread2.isAlive()) {
+                RTMCore.LOGGER.warn("[ModelPack] the construct thread of the failed load is still running");
+            }
+            throw t;
         }
         if (!this.reload && this.threadSide == EnvType.CLIENT && jp.ngt.rtm.RTMConfig.preloadTextures) {
-            // port (user decision 2026-11-14, rtm.cfg Model / preloadTextures): every model texture is decoded and
-            // uploaded before the load counts as finished (a world opens after it), so none is drawn without its texture
+            // rtm.cfg Model / preloadTextures: every model texture is decoded and uploaded before the load counts as
+            // finished (a world opens after it), so none is drawn without its texture
             long t = System.nanoTime();
             LoadThreadClientAccess.preloadTextures(this);
             RTMCore.LOGGER.info("[texpreload] model pack load extended by {} ms", (System.nanoTime() - t) / 1000000L);
         }
         this.finish();
         if (this.reload) {
-            // port (pack manager): the caller commits the staged sets, then logs the summary
+            // the caller commits the staged sets, then logs the summary
             NGTLog.stopTimer("Model reload time");
             return;
         }
         ModelPackManager.INSTANCE.modelConstructed = true;
         NGTLog.stopTimer("Model load time");
-        PackLoadReport.logSummary(); // port: phase-0 load summary (/rtm packs)
+        PackLoadReport.logSummary(); // phase-0 load summary (/rtm packs)
     }
 
     public void finish() {
@@ -279,7 +256,7 @@ public final class ModelPackLoadThread extends Thread {
     }
 
     public void setBarMaxValue(int barId, int value, String label) {
-        if (this.progress != null) { // port (pack manager)
+        if (this.progress != null) {
             if (value > 0) this.progressMax[barId] = value;
             this.progress.update(barId, -1, value, label);
         }
@@ -306,7 +283,7 @@ public final class ModelPackLoadThread extends Thread {
     }
 
     public void setBarValue(int barId, int value, String label) {
-        if (this.progress != null) { // port (pack manager)
+        if (this.progress != null) {
             this.progress.update(barId, value, this.progressMax[barId], label);
         }
         if (!this.displayWindow) {

@@ -77,7 +77,7 @@ public final class ItemPaddle extends ItemCustom {
             }
 
             if (temp >= FluidType.STEEL.meltingPoint && !tw.com.c_trec.rtmr.api.RtmSteelmaking.isEnabled()) {
-                // port addition (RtmSteelmaking): an add-on replaced RTM's steelmaking
+                // an add-on replaced RTM's steelmaking
                 NGTLog.sendChatMessage(player, "message.rtm.steelmaking_disabled", tw.com.c_trec.rtmr.api.RtmSteelmaking.disabledBy());
                 return false;
             }
@@ -88,7 +88,7 @@ public final class ItemPaddle extends ItemCustom {
                     return true;
                 }
             } else {
-                // port: 1.20 translatable messages only take %s; 1.12 used "Low temperature (%5.1f)"
+                // 1.20 translatable messages only take %s; 1.12 used "Low temperature (%5.1f)"
                 NGTLog.sendChatMessage(player, "message.rtm.paddle.low_temperature", String.format("%.1f", temp));
             }
         }
@@ -128,7 +128,7 @@ public final class ItemPaddle extends ItemCustom {
             }
         }
 
-        // port: 1.12 "Chimney:%s, Ceiling:%s, Coke:%s, HeatSource:s%" (the "s%" typo made the whole line print raw); localized
+        // 1.12 "Chimney:%s, Ceiling:%s, Coke:%s, HeatSource:s%" (the "s%" typo made the whole line print raw); localized
         NGTLog.sendChatMessage(player, "message.rtm.paddle.status",
                 getMessage(chimney), getMessage(ceiling), getMessage(coke), getMessage(heatSource));
         return temp;
@@ -139,7 +139,7 @@ public final class ItemPaddle extends ItemCustom {
     }
 
     /**
-     * port (guide book self test): the block part of the furnace check for a pig iron cell at x, y, z: some direction
+     * the block part of the furnace check for a pig iron cell at x, y, z: some direction
      * has its chimney open to the sky and its whole ceiling covered (the coke heat source is checked when stirring).
      * @return the FURNACE_PATTERN index, -1 if none
      */

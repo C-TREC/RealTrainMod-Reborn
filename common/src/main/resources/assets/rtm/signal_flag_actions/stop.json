@@ -1,0 +1,8 @@
+{
+	"name": "rtm.signal_flag.action.stop",
+	"order": 30,
+	"needs": ["red"],
+	"red": "unfurled",
+	"green": "furled",
+	"animation": {"file": "rtm:animations/signal_flags.animation.json", "name": "animation.signal_flag.stop"}
+}

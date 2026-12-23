@@ -67,12 +67,13 @@ public class PacketSetTrainState extends PacketCustom implements IMessageHandler
     public static void doMessage(PacketSetTrainState message, Player entityplayer) {
         Level world = entityplayer.level();
         Entity entity = message.getEntity(world);
-        // port (security, user decision 2026-11-14): only a vehicle the sender can see (scripts / GUI / keys of a
-        // client only see vehicles it was sent; 1.12 accepted any loaded vehicle id)
+        // only a vehicle the sender can see (scripts / GUI / keys of a client only see vehicles it was sent; 1.12
+        // accepted any loaded vehicle id)
         if (entity instanceof EntityVehicleBase && !PacketGuard.canSee(entityplayer, entity)) {
             PacketGuard.refuse("train state (vehicle not visible)", entityplayer, entity);
         } else if (entity instanceof EntityVehicleBase) {
-            ((EntityVehicleBase) entity).setVehicleState(message.stateId, message.stateData);
+            // answered even when the state does not change (DataMap#applyPlayerChange)
+            jp.ngt.rtm.modelpack.state.DataMap.applyPlayerChange(() -> ((EntityVehicleBase) entity).setVehicleState(message.stateId, message.stateData));
         }
     }
 }

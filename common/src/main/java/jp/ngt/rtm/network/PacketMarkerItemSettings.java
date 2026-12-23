@@ -25,9 +25,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * KaizPatchX behavior (user decision 2026-11-11): K {@code PacketMarkerItemSettings} (Kotlin; client -> server): sets the
- * marker height (NBT byte "MarkerHeight", 0..15) of the marker item in the selected hotbar slot. Registered after the
- * 1.12 RTM packets.
+ * KaizPatchX {@code PacketMarkerItemSettings} (Kotlin; client -> server): sets the marker height (NBT byte
+ * "MarkerHeight", 0..15) of the marker item in the selected hotbar slot. Registered after the 1.12 RTM packets.
  */
 public class PacketMarkerItemSettings implements IMessage, IMessageHandler<PacketMarkerItemSettings, IMessage> {
     private int hotbarSlot;

@@ -14,7 +14,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * port: 1.12 distance attenuation of RTM sounds for multi-channel (stereo) files.
+ * 1.12 distance attenuation of RTM sounds for multi-channel (stereo) files.
  * <p>
  * 1.12 (paulscode SoundSystem, LibraryLWJGLOpenAL, ATTENUATION_LINEAR): the distance gain is computed in software,
  * {@code gain = clamp(1 - distance / distOrRoll, 0, 1)} with {@code distOrRoll = 16 * max(volume, 1)} fixed at start,
@@ -46,14 +46,14 @@ public final class LegacyAttenuation {
 
         int rtm$channelCount();
 
-        /** the OpenAL source name (sound probe) */
+        /** the OpenAL source name */
         int rtm$source();
 
         /** last volume set by the engine (SoundEngine#calculateVolume) */
         float rtm$engineVolume();
     }
 
-    /** implemented by SoundEngineLegacyAttenuationMixin (sound probe) */
+    /** implemented by SoundEngineLegacyAttenuationMixin */
     public interface EngineExt {
         java.util.Map<SoundInstance, net.minecraft.client.sounds.ChannelAccess.ChannelHandle> rtm$instanceToChannel();
     }

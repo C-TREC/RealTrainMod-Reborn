@@ -51,7 +51,7 @@ object NetworkHandler {
         INSTANCE.sendTo(message, EPM)
     }
 
-    /** port: the 1.12 int dimension id became a level key */
+    /** the 1.12 int dimension id became a level key */
     @JvmStatic
     fun sendPacketAround(message: IMessage, dimension: ResourceKey<Level>, x: Double, y: Double, z: Double, range: Double) {
         INSTANCE.sendToAllAround(message, TargetPoint(dimension, x, y, z, range))

@@ -112,7 +112,7 @@ public abstract class ImageBase extends MediaBase {
                 }
                 break;
             default:
-                // port (user decision 2026-11-13): 1.12 logged "Unsupported type" and never wrote the texture (RGBA PNG
+                // 1.12 logged "Unsupported type" and never wrote the texture (RGBA PNG
                 // TYPE_4BYTE_ABGR, RGB PNG / JPEG TYPE_3BYTE_BGR, grey, ... showed black / transparent)
                 this.readAsAny(image);
                 break;
@@ -204,7 +204,7 @@ public abstract class ImageBase extends MediaBase {
     }
 
     /**
-     * port: any other image type (RGBA / RGB PNG, JPEG, grey, 16 bit, ...) converted to ARGB ints by BufferedImage#getRGB
+     * any other image type (RGBA / RGB PNG, JPEG, grey, 16 bit, ...) converted to ARGB ints by BufferedImage#getRGB
      */
     private void readAsAny(BufferedImage image) {
         int width = image.getWidth();

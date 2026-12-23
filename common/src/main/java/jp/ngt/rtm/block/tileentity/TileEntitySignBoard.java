@@ -84,8 +84,8 @@ public class TileEntitySignBoard extends TileEntityPlaceable implements IResourc
     }
 
     /**
-     * 1.12 BlockSignBoard#getLightValue (see tw.com.c_trec.rtmr.ngtlib.block.LegacyLight). port: the random light (-16) is drawn
-     * once per server tick (1.12 relit it every tick on each side separately).
+     * 1.12 BlockSignBoard#getLightValue (see tw.com.c_trec.rtmr.ngtlib.block.LegacyLight). Here: the random light (-16)
+     * is drawn once per server tick (1.12 relit it every tick on each side separately).
      */
     @Override
     public int getLightValue() {

@@ -33,7 +33,7 @@ public class ItemColoredBlock extends BlockItem implements IItemBlockMeta {
     }
 
     /**
-     * @param extraKind port (item flattening, docs/ItemFlattening.md): another meta of the block's 1.12 item, registered
+     * @param extraKind another meta of the block's 1.12 item (docs/ItemFlattening.md), registered
      *                  as an item of its own that is not the block's item (no Item.BY_BLOCK entry)
      */
     public ItemColoredBlock(Block block, boolean extraKind) {
@@ -58,7 +58,7 @@ public class ItemColoredBlock extends BlockItem implements IItemBlockMeta {
         }
     }
 
-    /** port (item flattening): a stack of the old id whose meta got past the load hook becomes its kind */
+    /** a stack of the old id whose meta got past the load hook becomes its kind */
     @Override
     public void inventoryTick(net.minecraft.world.item.ItemStack stack, net.minecraft.world.level.Level level, net.minecraft.world.entity.Entity entity, int slot, boolean selected) {
         if (!this.extraKind && !level.isClientSide && stack.getDamageValue() != 0 && entity instanceof net.minecraft.world.entity.player.Player p) {

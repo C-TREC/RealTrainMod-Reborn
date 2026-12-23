@@ -26,7 +26,7 @@ object ScriptCompiledClassCache {
     private val compilerEnv = CompilerEnvirons()
     private val compiler = ClassCompiler(compilerEnv)
     private val compileds = ConcurrentHashMap<String, ByteArray>()
-    // port: scripts that run interpreted (too large to compile), by class name; compiled once per session
+    // scripts that run interpreted (too large to compile), by class name; compiled once per session
     private val interpreted = ConcurrentHashMap<String, Script>()
     private val basePackage = "com.anatawa12.fixRtm.scripting.compiled.c_"
 
@@ -47,7 +47,7 @@ object ScriptCompiledClassCache {
         val classFiles = try {
             compiler.compileToClassFiles(source, filename, 1, className)
         } catch (e: ClassFileWriter.ClassFileFormatException) {
-            // port: a script too large for one JVM method ("too big jump offset", ...) runs in sai's interpreter, as
+            // a script too large for one JVM method ("too big jump offset", ...) runs in sai's interpreter, as
             //  Rhino's own Context.compileString does in that case (1.12: the model set failed); not cached on disk
             Loggers.getLogger("ScriptCompiledClassCache").info("{}: {}; interpreted (not compiled)", filename, e.message)
             return usingContext { cx ->
@@ -91,7 +91,7 @@ object ScriptCompiledClassCache {
         val invalids = Collections.newSetFromMap<String>(ConcurrentHashMap())
 
         /**
-         * port (load-time optimization, same result; see ScriptClassLookup): names the parent loader did not find.
+         * names the parent loader did not find (same result, see ScriptClassLookup).
          * importPackage / Packages lookups are mostly misses, and Knot searches every mod jar for each of them.
          * Compiled script classes are never remembered (they are defined after a first miss).
          */
@@ -100,7 +100,7 @@ object ScriptCompiledClassCache {
         override fun loadClass(name: String?, resolve: Boolean): Class<*> {
             if (name in invalids || name in missing)
                 throw ClassNotFoundException(name)
-            // port: 1.7.10 / 1.12.2 class names used by pack scripts (Nashorn gets them from NashornContextMixin). Rhino
+            // 1.7.10 / 1.12.2 class names used by pack scripts (Nashorn gets them from NashornContextMixin). Rhino
             //  resolves Packages.x.y.Z with this loader's loadClass, so the class under its 1.20 name is returned here.
             if (name != null) tw.com.c_trec.rtmr.compat.script.LegacyClassAliases.resolve(name)?.let { return it }
             val loaded = try {

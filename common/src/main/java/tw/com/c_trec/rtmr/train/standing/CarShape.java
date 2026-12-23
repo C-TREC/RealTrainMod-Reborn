@@ -148,16 +148,6 @@ public final class CarShape {
         return this.partNames.clone();
     }
 
-    /** dev: the collisionParts boxes with their part names */
-    public String describe() {
-        StringBuilder sb = new StringBuilder("x " + this.minX + ".." + this.maxX + " z " + this.minZ + ".." + this.maxZ + (this.fromModel ? " (model)" : " (estimate)") + ", " + this.boxes.length + " boxes");
-        for (int i = 0; i < this.boxes.length; ++i) {
-            AABB b = this.boxes[i];
-            sb.append(String.format("%n  %s [%.2f %.2f %.2f .. %.2f %.2f %.2f]", this.partNames[this.boxPart[i]], b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ));
-        }
-        return sb.toString();
-    }
-
     public boolean inside(double x, double z, float margin, float front, float back) {
         return x >= this.minX - margin && x <= this.maxX + margin && z >= this.minZ - back - margin && z <= this.maxZ + front + margin;
     }

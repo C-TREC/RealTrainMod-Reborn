@@ -24,7 +24,7 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * Coke: used on a block, places a coke EntityFluid.
- * Furnace fuel: user decision 2026-11-14 (neither AppleExtended 1.12 nor KaizPatchX 1.7.10 registered a burn time, only
+ * Furnace fuel (neither AppleExtended 1.12 nor KaizPatchX 1.7.10 registered a burn time, only
  * the ore names fuel_coke / fuelCoke): coal + 75 % = {@link #BURN_TIME} ticks, registered in {@link jp.ngt.rtm.RTMItem#init}.
  */
 public class ItemCoke extends ItemCustom {

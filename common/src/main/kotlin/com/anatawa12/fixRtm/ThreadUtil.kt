@@ -29,16 +29,30 @@ object ThreadUtil {
         operator fun invoke()
     }
 
-    // port: Forge TickEvent subscribers without a phase check, i.e. run at both START and END of the tick.
+    // Forge TickEvent subscribers without a phase check, i.e. run at both START and END of the tick.
     //  Called from Fabric START/END tick events (RTMCore / RTMClient).
-    fun onClientTick() {
-        while (true) (client.poll() ?: return)()
+    //  RTMR: tasks of packets that came in just before the player left the world are dropped once there is no world
+    //  (they belong to that connection; run later they crashed the game, or would act on the next world). And as on the
+    //  server, a failing task is logged, not thrown into the tick (1.12 addScheduledTask caught it as well).
+    fun onClientTick(inWorld: Boolean) {
+        if (!inWorld) {
+            client.clear()
+            return
+        }
+        while (true) {
+            val task = client.poll() ?: return
+            try {
+                task()
+            } catch (e: Exception) {
+                Loggers.getLogger("ThreadUtil").error("Error executing a scheduled client task", e)
+            }
+        }
     }
 
     fun onServerTick() {
         while (true) {
             val task = server.poll() ?: return
-            // port (security, user decision 2026-11-14): 1.12 ran packet handlers through addScheduledTask, whose
+            // 1.12 ran packet handlers through addScheduledTask, whose
             // FutureTask caught and logged an exception. Uncaught here it left the Fabric tick event and crashed the
             // server, so one malformed packet (e.g. "notch:x", or "StartCrafting" without the work bench open) stopped it.
             try {

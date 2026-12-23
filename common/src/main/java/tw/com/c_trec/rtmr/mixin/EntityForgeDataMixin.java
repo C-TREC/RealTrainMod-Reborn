@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * port: Forge 1.12 {@code Entity#getEntityData()} (customEntityData), see {@link ForgeEntityData}.
+ * Forge 1.12 {@code Entity#getEntityData()} (customEntityData), see {@link ForgeEntityData}.
  * Forge wrote it as "ForgeData" when it existed and read it back when the tag had it.
  * <p>
  * On Forge 1.20 the loader still has it ({@code Entity#getPersistentData}, saved / loaded as "ForgeData" by Forge

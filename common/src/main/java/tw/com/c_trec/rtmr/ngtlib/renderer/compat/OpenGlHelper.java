@@ -15,7 +15,7 @@ public final class OpenGlHelper {
     /** GL_TEXTURE0 / GL_TEXTURE1 (1.12 with GL 1.3 multitexture) */
     public static int defaultTexUnit = 0x84C0;
     public static int lightmapTexUnit = 0x84C1;
-    /** last lightmap coordinates set (1.12: by setLightmapTextureCoords on the lightmap unit; port: LegacyGL#lightmap) */
+    /** last lightmap coordinates set (1.12: by setLightmapTextureCoords on the lightmap unit; here: LegacyGL#lightmap) */
     public static float lastBrightnessX;
     public static float lastBrightnessY;
 

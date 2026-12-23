@@ -111,7 +111,7 @@ public abstract class EntityCargoWithModel<T extends ModelSetBase> extends Entit
 
     @Override
     public int[] getSelectorPos() {
-        return new int[]{this.getId(), jp.ngt.rtm.network.PacketSelectResource.ENTITY_Y, 0}; // port: was -1
+        return new int[]{this.getId(), jp.ngt.rtm.network.PacketSelectResource.ENTITY_Y, 0}; // 1.12: -1
     }
 
     @Override

@@ -26,7 +26,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * port addition (pack manager): client side of {@link RtmPackManager} reloads (see its class comment).
+ * client side of {@link RtmPackManager} reloads (see its class comment).
  */
 @Environment(EnvType.CLIENT)
 public final class PackReloadClient implements RtmPackManager.Platform {
@@ -37,8 +37,6 @@ public final class PackReloadClient implements RtmPackManager.Platform {
     public static final String REQUEST_MODEL_SETS = RtmPackManager.REQUEST_MODEL_SETS;
     /** first names listed in chat; the full list goes to latest.log */
     private static final int NOTICE_NAMES = 5;
-    /** dev self-tests: complete server lists received, missing notices shown, missing sets of the last list */
-    public static volatile int listCompleteCount, missingNoticeCount, lastMissingCount;
 
     /**
      * fixRTM SentAllModels (a complete model list from the server arrived): states resolve again once; model sets the
@@ -46,20 +44,21 @@ public final class PackReloadClient implements RtmPackManager.Platform {
      */
     public static void onServerModelListComplete() {
         Minecraft mc = Minecraft.getInstance();
-        mc.execute(() -> {
-            ModelPackManager.INSTANCE.resolveEpoch++;
-            ++listCompleteCount;
-            java.util.List<String> missing = ModelPackManager.INSTANCE.missingSmpNames();
-            lastMissingCount = missing.size();
-            if (missing.isEmpty() || mc.player == null) return;
-            ++missingNoticeCount;
-            RTMCore.LOGGER.warn("[packmgr] {} model set(s) used by the server are not installed here:", missing.size());
-            for (String s : missing) RTMCore.LOGGER.warn("[packmgr]   {}", s);
-            String first = String.join(", ", missing.subList(0, Math.min(NOTICE_NAMES, missing.size())))
-                    + (missing.size() > NOTICE_NAMES ? ", ..." : "");
-            mc.player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("rtm.packmgr.missing", missing.size(), first)
-                    .withStyle(net.minecraft.ChatFormatting.YELLOW));
-        });
+        mc.execute(() -> serverModelListComplete(mc));
+    }
+
+    /** client thread: {@link #onServerModelListComplete} */
+    private static void serverModelListComplete(Minecraft mc) {
+        ModelPackManager.INSTANCE.resolveEpoch++;
+        java.util.List<String> missing = ModelPackManager.INSTANCE.missingSmpNames();
+        // RTMR server packs: not while they are downloaded (the list comes again after their pack reload)
+        if (missing.isEmpty() || mc.player == null || tw.com.c_trec.rtmr.serverpack.ServerPacks.isDownloading()) return;
+        RTMCore.LOGGER.warn("[packmgr] {} model set(s) used by the server are not installed here:", missing.size());
+        for (String s : missing) RTMCore.LOGGER.warn("[packmgr]   {}", s);
+        String first = String.join(", ", missing.subList(0, Math.min(NOTICE_NAMES, missing.size())))
+                + (missing.size() > NOTICE_NAMES ? ", ..." : "");
+        mc.player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("rtm.packmgr.missing", missing.size(), first)
+                .withStyle(net.minecraft.ChatFormatting.YELLOW));
     }
 
     public static void register() {
@@ -98,6 +97,7 @@ public final class PackReloadClient implements RtmPackManager.Platform {
                 }
                 done.complete(null);
             } catch (Throwable t) {
+                // handed to the reload thread waiting in done.get(), which reports it
                 done.completeExceptionally(t);
             }
         });
@@ -105,12 +105,9 @@ public final class PackReloadClient implements RtmPackManager.Platform {
     }
 
     /**
-     * -Drtm.packmgr.resourceReload=full: every pack reload that changed pack files runs Minecraft's resource reload, as
-     * before 2026-12-07 (also set by the dev self-test for its comparison runs)
+     * -Drtm.packmgr.resourceReload=full: every pack reload that changed pack files runs Minecraft's resource reload
      */
     public static volatile boolean alwaysFullResources = "full".equalsIgnoreCase(System.getProperty("rtm.packmgr.resourceReload"));
-    /** the resource step of the last pack reload that changed pack files: "skipped" or "full: <why>" (log, dev self-test) */
-    public static volatile String lastResourceReload = "";
 
     @Override
     public CompletableFuture<Void> afterCommit(int replacedGeneration, Set<FIXModelPack> packsBefore, boolean fullResources) {
@@ -118,63 +115,68 @@ public final class PackReloadClient implements RtmPackManager.Platform {
         CompletableFuture<Void> f = new CompletableFuture<>();
         mc.execute(() -> {
             try {
-                if (NGTUtil.isSMP()) {
-                    // connected to a multiplayer server: its model names mapped to the new local sets
-                    ModelPackManager.INSTANCE.rebuildSmpMaps();
-                    // and ask the server for its current list (server rate-limits it): missing sets are noticed again
-                    if (mc.getConnection() != null) {
-                        RTMCore.NETWORK_WRAPPER.sendToServer(new jp.ngt.rtm.network.PacketNotice(jp.ngt.rtm.network.PacketNotice.Side_SERVER, REQUEST_MODEL_SETS));
-                    }
-                }
-                int lists = PackGLTracker.retireUpTo(replacedGeneration);
-                Set<FIXModelPack> now = Collections.newSetFromMap(new IdentityHashMap<>());
-                now.addAll(FIXFileLoader.INSTANCE.getAllModelPacks());
-                boolean changed = !now.equals(packsBefore);
-                RTMCore.LOGGER.info("[packmgr] generation {} replaced: {} display lists deleted, pack files {}",
-                        replacedGeneration, lists, changed ? "changed" : "unchanged");
-                if (!changed) {
-                    f.complete(null);
-                    return;
-                }
-                RTMPackResources.Snapshot old = RTMPackSource.rebuild();
-                RTMPackResources bridge = RTMPackSource.resources();
-                int released = 0;
-                if (old != null) {
-                    Set<String> gone = RTMPackResources.servedKeys(old);
-                    gone.removeAll(bridge.servedKeys());
-                    for (String key : gone) {
-                        ResourceLocation rl = ResourceLocation.tryParse(key);
-                        if (rl != null && dropTexture(mc.getTextureManager(), rl)) ++released;
-                    }
-                }
-                // port (resource reload skip, user decision 2026-12-07): when the reload changed only textures that
-                // Minecraft's resource reload does not read for anything else, the registered ones among them are loaded
-                // again as that reload would (TextureManager#reload: reset, missing-texture entries dropped) instead
-                RTMPackResources.Change change = old == null ? null : bridge.changesSince(old);
-                String why = old == null ? "first pack list" : fullResources ? "full reload requested"
-                        : alwaysFullResources ? "rtm.packmgr.resourceReload=full" : change.fullReason();
-                if (why == null) {
-                    int reloaded = reloadTextures(mc, change.textures());
-                    lastResourceReload = "skipped";
-                    RTMCore.LOGGER.info("[packmgr] resource reload skipped: {} changed files ({} textures, {} only RTM reads), {} registered textures reloaded, {} of removed files released",
-                            change.changedFiles(), change.textures().size() + change.removedTextures().size(), change.otherFiles(), reloaded, released);
-                    f.complete(null);
-                    return;
-                }
-                lastResourceReload = "full: " + why;
-                RTMCore.LOGGER.info("[packmgr] {} textures of removed packs released; reloading resources ({})", released, why);
-                mc.reloadResourcePacks().whenComplete((v, t) -> {
-                    if (t != null) RTMCore.LOGGER.error("[packmgr] resource reload", t);
-                    f.complete(null);
-                });
+                afterCommitOnClient(mc, replacedGeneration, packsBefore, fullResources, f);
             } catch (Throwable t) {
+                // handed to the reload thread waiting for f, which reports it
                 f.completeExceptionally(t);
             }
         });
-        // port (async pack textures): with rtm.cfg Model / preloadTextures the new packs' model textures are preloaded
+        // with rtm.cfg Model / preloadTextures the new packs' model textures are preloaded
         // in the background once the resources (and the bridge serving the new packs) are reloaded
         f.whenComplete((v, t) -> PackTextures.preloadInBackground());
         return f;
+    }
+
+    /** client thread: {@link #afterCommit}; completes {@code f} when the resources match the new packs */
+    private static void afterCommitOnClient(Minecraft mc, int replacedGeneration, Set<FIXModelPack> packsBefore, boolean fullResources,
+                                            CompletableFuture<Void> f) {
+        if (NGTUtil.isSMP()) {
+            // connected to a multiplayer server: its model names mapped to the new local sets
+            ModelPackManager.INSTANCE.rebuildSmpMaps();
+            // and ask the server for its current list (server rate-limits it): missing sets are noticed again
+            if (mc.getConnection() != null) {
+                RTMCore.NETWORK_WRAPPER.sendToServer(new jp.ngt.rtm.network.PacketNotice(jp.ngt.rtm.network.PacketNotice.Side_SERVER, REQUEST_MODEL_SETS));
+            }
+        }
+        int lists = PackGLTracker.retireUpTo(replacedGeneration);
+        Set<FIXModelPack> now = Collections.newSetFromMap(new IdentityHashMap<>());
+        now.addAll(FIXFileLoader.INSTANCE.getAllModelPacks());
+        boolean changed = !now.equals(packsBefore);
+        RTMCore.LOGGER.info("[packmgr] generation {} replaced: {} display lists deleted, pack files {}",
+                replacedGeneration, lists, changed ? "changed" : "unchanged");
+        if (!changed) {
+            f.complete(null);
+            return;
+        }
+        RTMPackResources.Snapshot old = RTMPackSource.rebuild();
+        RTMPackResources bridge = RTMPackSource.resources();
+        int released = 0;
+        if (old != null) {
+            Set<String> gone = RTMPackResources.servedKeys(old);
+            gone.removeAll(bridge.servedKeys());
+            for (String key : gone) {
+                ResourceLocation rl = ResourceLocation.tryParse(key);
+                if (rl != null && dropTexture(mc.getTextureManager(), rl)) ++released;
+            }
+        }
+        // when the reload changed only textures that
+        // Minecraft's resource reload does not read for anything else, the registered ones among them are loaded
+        // again as that reload would (TextureManager#reload: reset, missing-texture entries dropped) instead
+        RTMPackResources.Change change = old == null ? null : bridge.changesSince(old);
+        String why = old == null ? "first pack list" : fullResources ? "full reload requested"
+                : alwaysFullResources ? "rtm.packmgr.resourceReload=full" : change.fullReason();
+        if (why == null) {
+            int reloaded = reloadTextures(mc, change.textures());
+            RTMCore.LOGGER.info("[packmgr] resource reload skipped: {} changed files ({} textures, {} only RTM reads), {} registered textures reloaded, {} of removed files released",
+                    change.changedFiles(), change.textures().size() + change.removedTextures().size(), change.otherFiles(), reloaded, released);
+            f.complete(null);
+            return;
+        }
+        RTMCore.LOGGER.info("[packmgr] {} textures of removed packs released; reloading resources ({})", released, why);
+        mc.reloadResourcePacks().whenComplete((v, t) -> {
+            if (t != null) RTMCore.LOGGER.error("[packmgr] resource reload", t);
+            f.complete(null);
+        });
     }
 
     /**

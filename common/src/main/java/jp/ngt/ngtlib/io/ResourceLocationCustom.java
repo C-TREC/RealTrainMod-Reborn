@@ -28,7 +28,7 @@ public final class ResourceLocationCustom extends ResourceLocation {
     }
 
     public ResourceLocationCustom(String domain, String path) {
-        // port: 1.12.2 ResourceLocation(String, String) lower-cased both parts and did not validate them.
+        // 1.12.2 ResourceLocation(String, String) lower-cased both parts and did not validate them.
         // 1.20.4's public constructor rejects upper case / other characters, so use the protected
         // non-validating constructor with the same lower-cased values.
         super(domain.toLowerCase(Locale.ROOT), path.toLowerCase(Locale.ROOT), null);

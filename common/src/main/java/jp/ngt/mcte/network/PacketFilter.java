@@ -72,10 +72,10 @@ public class PacketFilter implements IMessage, IMessageHandler<PacketFilter, IMe
      * 1.12 looked the player up by the name in the packet and built the filter before looking for an editor: an
      * unknown filter name compiles and runs the script in the packet (EditFilterCustom), so any client could run
      * JavaScript on the server.
-     * port (security, user decision 2026-11-14): only for the sender itself, which must be allowed to use the editor
-     * (MCTE useEditor, as ItemEditor) and have an editor. Public for the server self-test.
+     * only for the sender itself, which must be allowed to use the editor (MCTE useEditor, as ItemEditor) and have an
+     * editor.
      */
-    public static boolean accept(PacketFilter message, Player player) {
+    private static boolean accept(PacketFilter message, Player player) {
         if (player == null || !jp.ngt.mcte.editor.EditorManager.getName(player).equals(message.playerName)
                 || jp.ngt.mcte.editor.EditorManager.INSTANCE.getEditor(player) == null
                 || !jp.ngt.ngtlib.util.PermissionManager.INSTANCE.hasPermissionInternal(player, jp.ngt.mcte.MCTE.USE_EDITOR)) {

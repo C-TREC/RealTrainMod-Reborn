@@ -2,6 +2,7 @@ package tw.com.c_trec.rtmr.compat.pack;
 
 import com.anatawa12.fixRtm.io.FIXFileLoader;
 import com.anatawa12.fixRtm.io.FIXModelPack;
+import com.anatawa12.fixRtm.rtm.modelpack.modelset.dummies.GeneratedResourcePack;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -15,6 +16,7 @@ import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.metadata.MetadataSectionSerializer;
 import net.minecraft.server.packs.metadata.pack.PackMetadataSection;
 import net.minecraft.server.packs.resources.IoSupplier;
+import tw.com.c_trec.rtmr.item.flag.client.SignalFlagSignals;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -37,12 +39,17 @@ import java.util.concurrent.ConcurrentHashMap;
  * 1.20.4 resource manager as one client resource pack, under {@link PackPaths#sanitize sanitized} paths.
  * <ul>
  *   <li>Lookups map the sanitized path back to the raw zip entry (first pack wins, like 1.12 resource order).</li>
+ *   <li>Textures RTM content names are looked up with their case kept ({@link PackPaths#toMinecraftTexture}): a
+ *       file named exactly so wins over one whose name differs only in case, whatever the pack order (1.7.10 names
+ *       were case-sensitive); without one, a file of any case is served (the lower-cased index). Names
+ *       Minecraft asks for itself carry no case and are served from the lower-cased index.</li>
  *   <li>{@code sounds.json} of all packs in a namespace is merged and its event/sound names sanitized.</li>
- *   <li>Only sound files (sounds/**.ogg) are listed via {@link #listResources}: 1.12-format block/item models, fonts,
- *       shaders and lang files must not be picked up by 1.20.4 loaders that scan directories. They stay reachable by
- *       exact lookup. The 1.20 SoundManager needs the listing (its sound file cache).</li>
+ *   <li>Only sound files (sounds/**.ogg) and signal flag actions ({@link SignalFlagSignals#FOLDER}/**.json) are listed
+ *       via {@link #listResources}: 1.12-format block/item models, fonts, shaders and lang files must not be picked up by
+ *       Minecraft's loaders that scan directories. They stay reachable by exact lookup. SoundManager (its sound file
+ *       cache) and SignalFlagSignals need the listing.</li>
  * </ul>
- * port (pack manager, resource reload skip, 2026-12-07): one instance stays in the resource manager; a pack reload
+ * one instance stays in the resource manager; a pack reload
  * replaces what it serves ({@link #rebuild}) and {@link #changesSince} tells what that changed, so that a reload that
  * only changed model textures does not need Minecraft's resource reload.
  */
@@ -57,6 +64,12 @@ public final class RTMPackResources implements PackResources {
     public static final class Snapshot {
         /** namespace -> sanitized path -> entry */
         private final Map<String, Map<String, Entry>> index = new HashMap<>();
+        /**
+         * namespace -> case-kept path ({@link PackPaths#sanitizeCase}) -> the first entry named exactly so, for the
+         * entries whose name has upper case, and for a lower-case one whose lower-cased slot in {@link #index} went
+         * to an earlier file named in other case
+         */
+        private final Map<String, Map<String, Entry>> exact = new HashMap<>();
         /** namespace -> every sounds.json of that namespace, pack order */
         private final Map<String, List<Entry>> soundJsons = new HashMap<>();
         private final Map<String, byte[]> mergedSounds = new ConcurrentHashMap<>();
@@ -67,7 +80,7 @@ public final class RTMPackResources implements PackResources {
     }
 
     private volatile Snapshot snap;
-    /** port: namespaces of the last built bridge (read by LegacyAttenuation on the sound thread) */
+    /** namespaces of the last built bridge (read by LegacyAttenuation on the sound thread) */
     private static volatile Set<String> addonNamespaces = Set.of();
 
     public RTMPackResources() {
@@ -77,12 +90,13 @@ public final class RTMPackResources implements PackResources {
     private static Snapshot build() {
         Snapshot s = new Snapshot();
         int files = 0;
-        // port (pack manager): in RESOURCEPACKS mode a .jar in resourcepacks/rtm is a pack, not a Fabric mod, and the
+        // in RESOURCEPACKS mode a .jar in resourcepacks/rtm is a pack, not a Fabric mod, and the
         // packs come in priority order (first found wins = the top pack)
         boolean modsMode = FIXFileLoader.getLoadedMode() == PackLoadMode.MODS;
         for (FIXModelPack pack : FIXFileLoader.INSTANCE.getAllModelPacks()) {
             // mod jars already serve their assets through Fabric; only add-on zips/folders need the bridge
             if (modsMode && !(pack instanceof tw.com.c_trec.rtmr.fixrtm.io.BuiltinModelPack)
+                    && !tw.com.c_trec.rtmr.serverpack.ServerPacks.isVirtual(pack) // RTMR server pack: never a mod jar
                     && pack.getFile().getName().toLowerCase(java.util.Locale.ROOT).endsWith(".jar")) continue;
             for (String raw : pack.getEntryNames()) {
                 if (!raw.startsWith("assets/")) continue;
@@ -93,7 +107,8 @@ public final class RTMPackResources implements PackResources {
                     s.decoFiles.add(pack.getFile().getPath() + "!" + raw + "@" + pack.entryStamp(raw));
                 }
                 String ns = PackPaths.sanitizeNamespace(raw.substring(7, slash));
-                String path = PackPaths.sanitize(raw.substring(slash + 1));
+                String rawPath = raw.substring(slash + 1);
+                String path = PackPaths.sanitize(rawPath);
                 if (isBlocked(path)) continue;
                 Entry e = new Entry(pack, raw, pack.entryStamp(raw));
                 if (isSound(path) && !raw.endsWith("/")) s.soundFiles.add(pack.getFile().getPath() + "!" + raw + "@" + e.stamp());
@@ -101,7 +116,12 @@ public final class RTMPackResources implements PackResources {
                     s.soundJsons.computeIfAbsent(ns, k -> new ArrayList<>()).add(e);
                     continue;
                 }
-                if (s.index.computeIfAbsent(ns, k -> new HashMap<>()).putIfAbsent(path, e) == null) files++;
+                Entry first = s.index.computeIfAbsent(ns, k -> new HashMap<>()).putIfAbsent(path, e);
+                if (first == null) files++;
+                String casePath = PackPaths.sanitizeCase(rawPath);
+                if (!casePath.equals(path) || first != null && !first.rawName().endsWith("/" + rawPath)) {
+                    s.exact.computeIfAbsent(ns, k -> new HashMap<>()).putIfAbsent(casePath, e);
+                }
             }
         }
         for (String ns : s.soundJsons.keySet()) {
@@ -113,7 +133,7 @@ public final class RTMPackResources implements PackResources {
     }
 
     /**
-     * port (pack manager): serves the current pack list (after FIXFileLoader#rescan) from now on, also to the resource
+     * serves the current pack list (after FIXFileLoader#rescan) from now on, also to the resource
      * manager that holds this pack
      *
      * @return what was served before
@@ -124,25 +144,47 @@ public final class RTMPackResources implements PackResources {
         return old;
     }
 
-    /** port (pack manager): "namespace:path" of every file served, to release textures of packs a reload removed */
+    /** "namespace:path" of every file served, to release textures of packs a reload removed */
     public Set<String> servedKeys() {
         return servedKeys(this.snap);
     }
 
     public static Set<String> servedKeys(Snapshot s) {
         Set<String> keys = new HashSet<>();
-        for (Map.Entry<String, Map<String, Entry>> e : s.index.entrySet()) {
-            for (String path : e.getValue().keySet()) {
-                keys.add(e.getKey() + ":" + path);
+        for (String ns : s.index.keySet()) {
+            for (String path : served(s, ns).keySet()) {
+                keys.add(ns + ":" + path);
             }
         }
         return keys;
     }
 
-    /** port (async pack textures): true when this bridge serves the (sanitized) location */
+    /** every path of a namespace with the entry {@link #lookup} serves for it */
+    private static Map<String, Entry> served(Snapshot s, String ns) {
+        Map<String, Entry> m = new HashMap<>(s.index.getOrDefault(ns, Map.of()));
+        for (Map.Entry<String, Entry> e : s.exact.getOrDefault(ns, Map.of()).entrySet()) {
+            if (withCase(ns, e.getKey())) m.put(e.getKey(), e.getValue());
+        }
+        return m;
+    }
+
+    /** a path that names a file with its case: it has upper case, or RTM content named it so */
+    private static boolean withCase(String ns, String path) {
+        return !PackPaths.fold(path).equals(path) || PackPaths.isCaseNamed(ns, path);
+    }
+
+    /** the file served for a (sanitized) path: the one named exactly so (a name with its case), else one of any case */
+    private static Entry lookup(Snapshot s, String ns, String path) {
+        Map<String, Entry> ex = s.exact.get(ns);
+        Entry e = ex == null ? null : ex.get(path);
+        if (e != null && withCase(ns, path)) return e;
+        Map<String, Entry> m = s.index.get(ns);
+        return m == null ? null : m.get(PackPaths.fold(path));
+    }
+
+    /** true when this bridge serves the (sanitized) location */
     public boolean serves(ResourceLocation location) {
-        Map<String, Entry> m = this.snap.index.get(location.getNamespace());
-        return m != null && m.containsKey(location.getPath());
+        return lookup(this.snap, location.getNamespace(), location.getPath()) != null;
     }
 
     /** true for a (sanitized) namespace served from RTM add-on packs */
@@ -161,11 +203,15 @@ public final class RTMPackResources implements PackResources {
         return path.equals("sounds.json") || path.startsWith("sounds/");
     }
 
+    private static boolean isSignalFlagAction(String path) {
+        return path.startsWith(SignalFlagSignals.FOLDER + "/") && path.endsWith(".json");
+    }
+
     private static boolean isTexture(String path) {
         return path.endsWith(".png") || path.endsWith(".png.mcmeta");
     }
 
-    // ------------------------------------------------------------------ resource reload skip (2026-12-07)
+    // ------------------------------------------------------------------ resource reload skip
 
     /**
      * "namespace:path" of every lookup Minecraft made through this pack outside its texture loading (found or not):
@@ -199,7 +245,8 @@ public final class RTMPackResources implements PackResources {
     /**
      * The files served now that differ from {@code old} (added, gone, served by another pack file, or other content).
      * The resource reload is needed when a namespace was added or removed, a sound file or sounds.json of any pack
-     * changed (also hidden ones: RTMSound lists them at reload), a deco*.png of any pack changed (block atlas), or a
+     * changed (also hidden ones: RTMSound lists them at reload), a deco*.png of any pack changed (block atlas), a signal
+     * flag action changed (also a new one, which no reload has looked up yet), or a
      * changed file is one Minecraft's reload looks up ({@link #MINECRAFT_READS}), a GUI texture (RTM's 1.12 GUI
      * sheets are made from them at reload) or a PBR map (*_n.png / *_s.png, kept by a shader pack). Otherwise the
      * changed textures are listed (a .png.mcmeta counts
@@ -226,8 +273,8 @@ public final class RTMPackResources implements PackResources {
         Set<String> namespaces = new TreeSet<>(old.index.keySet());
         namespaces.addAll(now.index.keySet());
         for (String ns : namespaces) {
-            Map<String, Entry> a = old.index.getOrDefault(ns, Map.of());
-            Map<String, Entry> b = now.index.getOrDefault(ns, Map.of());
+            Map<String, Entry> a = served(old, ns);
+            Map<String, Entry> b = served(now, ns);
             Set<String> paths = new HashSet<>(a.keySet());
             paths.addAll(b.keySet());
             for (String path : paths) {
@@ -240,6 +287,8 @@ public final class RTMPackResources implements PackResources {
                 if (reason != null) continue;
                 if (isSound(path)) {
                     reason = "sound file changed: " + key;
+                } else if (isSignalFlagAction(path)) {
+                    reason = "signal flag action changed: " + key;
                 } else if (MINECRAFT_READS.contains(key)) {
                     reason = "file Minecraft's resource reload reads changed: " + key;
                 } else if (isTexture(path)) {
@@ -301,9 +350,13 @@ public final class RTMPackResources implements PackResources {
             byte[] data = s.mergedSounds.computeIfAbsent(ns, n -> mergeSounds(s, n));
             return () -> new ByteArrayInputStream(data);
         }
-        Map<String, Entry> m = s.index.get(ns);
-        if (m == null) return null;
-        Entry e = m.get(location.getPath());
+        // fixRTM's generated files (1.12: a virtual default resource pack), made from files of these packs
+        byte[] generated = GeneratedResourcePack.getGeneratedFile(ns, location.getPath(), rl -> {
+            Entry src = lookup(s, rl.getNamespace(), rl.getPath());
+            return src == null ? null : src.pack().openEntry(src.rawName());
+        });
+        if (generated != null) return () -> new ByteArrayInputStream(generated);
+        Entry e = lookup(s, ns, location.getPath());
         if (e == null) return null;
         return () -> {
             InputStream in = e.pack().openEntry(e.rawName());
@@ -333,7 +386,8 @@ public final class RTMPackResources implements PackResources {
                         dst.add("sounds", arr);
                     }
                 }
-            } catch (Exception ex) {
+            } catch (IOException | RuntimeException ex) {
+                // pack data: wrong JSON types throw ClassCastException / IllegalStateException
                 RTMCore.LOGGER.warn("Broken sounds.json in {}: {}", e.pack().getFile().getName(), ex.toString());
             }
         }
@@ -378,20 +432,25 @@ public final class RTMPackResources implements PackResources {
 
     @Override
     public void listResources(PackType type, String namespace, String path, ResourceOutput output) {
-        // only sound files are listed (see class doc): the 1.20 SoundManager builds its sound file cache by listing
+        // only these are listed (see class doc): SoundManager builds its sound file cache by listing
         // "sounds" (*.ogg) and drops sounds.json events whose file is not in that listing
-        if (type != PackType.CLIENT_RESOURCES || !(path.equals("sounds") || path.startsWith("sounds/"))) return;
+        String extension = inFolder(path, "sounds") ? ".ogg" : inFolder(path, SignalFlagSignals.FOLDER) ? ".json" : null;
+        if (type != PackType.CLIENT_RESOURCES || extension == null) return;
         Map<String, Entry> m = this.snap.index.get(namespace);
         if (m == null) return;
         String prefix = path.endsWith("/") ? path : path + "/";
         for (Map.Entry<String, Entry> en : m.entrySet()) {
             String p = en.getKey();
-            if (p.startsWith(prefix) && p.endsWith(".ogg")) {
+            if (p.startsWith(prefix) && p.endsWith(extension)) {
                 ResourceLocation rl = ResourceLocation.tryBuild(namespace, p);
                 IoSupplier<InputStream> in = rl == null ? null : this.getResource(type, rl);
                 if (in != null) output.accept(rl, in);
             }
         }
+    }
+
+    private static boolean inFolder(String path, String folder) {
+        return path.equals(folder) || path.startsWith(folder + "/");
     }
 
     @Override

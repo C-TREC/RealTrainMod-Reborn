@@ -13,7 +13,7 @@ public final class EntityFluidClient {
     private EntityFluidClient() {
     }
 
-    /** 1.12 NGTLog.showChatMessage from the (integrated) server thread; port: run on the client thread */
+    /** 1.12 NGTLog.showChatMessage from the (integrated) server thread; here: run on the client thread */
     public static void showChatMessage(String msg) {
         Minecraft.getInstance().execute(() -> NGTLog.showChatMessage(msg));
     }

@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * port (perf): which cells of the chunk section hold a BlockScaffold / BlockScaffoldStairs state (one bit per cell,
+ * which cells of the chunk section hold a BlockScaffold / BlockScaffoldStairs state (one bit per cell,
  * allocated only for sections that have had one). Filled when the section is built with its block states (chunk
  * loading) or read from a chunk packet (only when the palette lists such a state: PalettedContainer#maybeHas) and kept
  * exact by every block state write of the section.

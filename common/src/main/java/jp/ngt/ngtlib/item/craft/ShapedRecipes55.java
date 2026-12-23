@@ -47,7 +47,7 @@ import java.util.Set;
 /**
  * 1.12 5x5 shaped recipe ({@code "type": "rtm:shaped55"}; RTM's own are data pack JSON, see {@link #fromJson}). It also matches in smaller grids (the vanilla crafting table, the player's 2x2 grid) when
  * its pattern fits, as in 1.12 where it was in the vanilla recipe registry.
- * port: the cells are {@link LegacyIngredient}s (1.12: ItemStack + Forge ore dictionary, see there).
+ * the cells are {@link LegacyIngredient}s (1.12: ItemStack + Forge ore dictionary, see there).
  */
 public class ShapedRecipes55 extends LegacyRecipe {
     public static final RecipeSerializer<ShapedRecipes55> SERIALIZER = new RecipeSerializer<>() {
@@ -86,7 +86,7 @@ public class ShapedRecipes55 extends LegacyRecipe {
     private final int recipeHeight;
     private final LegacyIngredient[] recipeItems;
     private final ItemStack recipeOutput;
-    /** port: the pattern rows and key of {@link RecipeManager#addRecipe} / the JSON (data export), null if unknown */
+    /** the pattern rows and key of {@link RecipeManager#addRecipe} / the JSON (data export), null if unknown */
     private String[] sourcePattern;
     private Map<Character, LegacyIngredient> sourceKey;
 
@@ -101,7 +101,7 @@ public class ShapedRecipes55 extends LegacyRecipe {
         this.recipeOutput = output;
     }
 
-    /** port: remembers the pattern and key it was made from (written back by {@link #toJson}) */
+    /** remembers the pattern and key it was made from (written back by {@link #toJson}) */
     public ShapedRecipes55 setSource(String[] pattern, Map<Character, LegacyIngredient> key) {
         this.sourcePattern = pattern.clone();
         this.sourceKey = new LinkedHashMap<>(key);
@@ -109,7 +109,7 @@ public class ShapedRecipes55 extends LegacyRecipe {
     }
 
     /**
-     * Data pack format (port):
+     * Data pack format:
      * <pre>{"type": "rtm:shaped55", "pattern": ["SSS", "S S"], "key": {"S": {"item": "rtm:steel_sheet"}},
      *  "result": {"item": id, "count": n, "nbt": "{SNBT}" or object}}</pre>
      * The pattern is 1-5 rows of 1-5 characters, all rows of one width; it is <b>not</b> trimmed: blank rows / columns
@@ -192,7 +192,7 @@ public class ShapedRecipes55 extends LegacyRecipe {
     }
 
     /**
-     * port (data export): this recipe as rtm:shaped55 JSON with the pattern / key it was made from as they are (an
+     * this recipe as rtm:shaped55 JSON with the pattern / key it was made from as they are (an
      * undefined character or an unused key of a code recipe is written as it is and makes the JSON invalid on purpose)
      */
     public JsonObject toJson() {
@@ -317,7 +317,7 @@ public class ShapedRecipes55 extends LegacyRecipe {
         return this.getRecipeOutput().copy();
     }
 
-    /** port: pattern size (recipe viewers, jp.ngt.rtm.compat.recipeview) */
+    /** pattern size (recipe viewers, jp.ngt.rtm.compat.recipeview) */
     public int getRecipeWidth() {
         return this.recipeWidth;
     }
@@ -326,7 +326,7 @@ public class ShapedRecipes55 extends LegacyRecipe {
         return this.recipeHeight;
     }
 
-    /** port: cell {@code x + y * width} of the pattern (recipe viewers: every accepted item, not only the shown one) */
+    /** cell {@code x + y * width} of the pattern (recipe viewers: every accepted item, not only the shown one) */
     public LegacyIngredient getCell(int index) {
         return this.recipeItems[index];
     }

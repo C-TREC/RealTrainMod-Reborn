@@ -10,10 +10,9 @@ import java.security.CodeSource;
 
 /**
  * {@code groovy.lang.GroovyClassLoader} as pack scripts get it (class alias, see {@link LegacyMappings}): Groovy source
- * compiled by a pack script sees the legacy class names the script itself sees. port (user decision 2026-12-05): the
- * CR400AF-2001 JS pack (26.11.14) compiles three Groovy classes with {@code new GroovyClassLoader(loader).parseClass(src)}
- * (vertex math, and render batches that draw with LWJGL2 client arrays, VBOs and display lists); without the Groovy
- * runtime its body was not drawn, only the bogies.
+ * compiled by a pack script sees the legacy class names the script itself sees. Some packs (e.g. the CR400AF-2001 JS
+ * pack) compile Groovy classes with {@code new GroovyClassLoader(loader).parseClass(src)} for vertex math and render
+ * batches that draw with LWJGL2 client arrays, VBOs and display lists.
  * <p>
  * Groovy compiles against real classes, not through the Nashorn class lookup, so every compilation unit of this loader
  * (all {@code parseClass} overloads go through {@link #createCompilationUnit}) gets a class resolver that answers the

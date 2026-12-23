@@ -196,6 +196,6 @@ public enum ModelCtrl {
     }
 
     public interface CommandExecutor {
-        boolean exec(Object target, CommandSource player, String order, String value); // port: ICommandSender -> CommandSource
+        boolean exec(Object target, CommandSource player, String order, String value); // ICommandSender -> CommandSource
     }
 }

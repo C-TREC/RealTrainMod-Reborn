@@ -117,7 +117,7 @@ public class BlockMarker extends BlockContainerCustomWithMeta {
             BlockUtil.setBlock(world, pos, this, j + k * 4, 2);
         }
 
-        // KaizPatchX behavior (user decision 2026-11-11): the marker item's height (K BlockMarker#onBlockPlacedBy,
+        // KaizPatchX behavior: the marker item's height (KaizPatchX BlockMarker#onBlockPlacedBy,
         // ItemBlockMarker "MarkerHeight") becomes the placed marker's RailPosition height
         // (server side only: a client-side RailPosition here would skip the client marker search of update())
         if (!world.isClientSide && stack.getItem() instanceof jp.ngt.rtm.item.ItemBlockMarker) {
@@ -173,8 +173,8 @@ public class BlockMarker extends BlockContainerCustomWithMeta {
         if (resourcestaterail != null) {
             boolean flag = (player == null) || player.getAbilities().instabuild;
             List<RailPosition> list = this.searchAllMarker(world, x, y, z);
-            // port (user decision 2026-11-12: K): the rail stays at the marker height and the ballast is raised by
-            // (blockHeight - 0.0625) instead (TileEntityLargeRailBase#getBlockHeights). AE raised the rail here:
+            // the rail stays at the marker height and the ballast is raised by (blockHeight - 0.0625) instead
+            // (TileEntityLargeRailBase#getBlockHeights). AppleExtended raised the rail here:
             // for (RailPosition railposition : list) railposition.addHeight(resourcestaterail.blockHeight - 0.0625F);
             return createRail(world, x, y, z, list, resourcestaterail, makeRail, flag, player);
         }
@@ -309,7 +309,7 @@ public class BlockMarker extends BlockContainerCustomWithMeta {
         RailMaker railmaker = new RailMaker(world, list, RailMapBasic.fixRTMRailMapVersionCurrent);
         SwitchType switchtype = railmaker.getSwitch();
         if (switchtype == null) {
-            // port: no player when built from code (makeRailMap, createRail without a player)
+            // no player when built from code (makeRailMap, createRail without a player)
             if (world != null && !world.isClientSide && player != null)
                 player.sendSystemMessage(Component.translatable("message.rail.switch_type", list.get(0).blockX, list.get(0).blockY, list.get(0).blockZ));
             return false;
@@ -454,9 +454,9 @@ public class BlockMarker extends BlockContainerCustomWithMeta {
         }
 
 
-        // KaizPatchX 27c0295 (adopted on user request 2026-11-11): bases after cores. AppleExtended placed all bases
-        // first; a later section's core then replaced an earlier section's base and breakLogicalRail removed the whole
-        // rail. placeRailBlocks skips other rail block kinds, so bases never overwrite the cores placed above.
+        // KaizPatchX 27c0295: bases after cores. AppleExtended placed all bases first; a later section's core then
+        // replaced an earlier section's base and breakLogicalRail removed the whole rail. placeRailBlocks skips other
+        // rail block kinds, so bases never overwrite the cores placed above.
         for (RailSection section : sections) {
             RailMapSection sectionMap = new RailMapSection(source, section.getStartRP(), section.getEndRP(),
                     section.getStartRatio(), section.getEndRatio());

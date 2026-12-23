@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * port: 1.12 Library#setListenerPosition re-ran every source's distance gain (see LegacyAttenuation). 1.20.1 sets the
+ * 1.12 Library#setListenerPosition re-ran every source's distance gain (see LegacyAttenuation). 1.20.1 sets the
  * listener position and orientation separately (1.20.2+: one setTransform); the gain only depends on the position.
  */
 @Mixin(Listener.class)

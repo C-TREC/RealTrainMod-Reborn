@@ -37,7 +37,6 @@ import java.util.TreeSet;
  * /rtmrender all off|on      every switch
  * /rtmrender info            switches, shader pack, GL renderer into the chat and the log
  * </pre>
- * Came from the 0.3.5 render diagnostics builds; part of every build since 0.3.6.
  */
 @Environment(EnvType.CLIENT)
 public final class RenderDiag {
@@ -48,10 +47,8 @@ public final class RenderDiag {
     /** switches fed by rtm.cfg (RenderConfig#apply reads them from a JVM property first) */
     private static final String[] CONFIG = {"trainreplay", "bereplay", "beregion", "wirereplay", "wireregion", "railnear",
             "railthrottle", "replaybake", "crossbatch", "crossgroup", "instanced", "iriscull", "mergebake", "railprewarm", "animsmooth"};
-    /** RenderPerf switches set by RenderPerf#applyMode */
-    private static final String[] PERF = {"arena", "drawpath", "cull", "stream", "uniforms", "merge", "compactlists", "applyonce",
-            "modelcache", "railsamples", "railgeom", "fastdraw", "batch", "multidraw", "iriscarry", "iristhrottle", "iriscache",
-            "vehiclecarry", "texgenfast"};
+    /** RenderPerf switches set by RenderPerf#apply only (the ones rtm.cfg feeds are in {@link #CONFIG}) */
+    private static final String[] PERF = RenderPerf.NAMES.stream().filter(n -> !List.of(CONFIG).contains(n)).toArray(String[]::new);
     private static final String[] KINDS = {"ornament", "railroadSign", "machine", "signal", "rail"};
     /** every switch name, in list order (description: lang key rtm.renderdiag.switch.NAME) */
     private static final Set<String> SWITCHES = new LinkedHashSet<>();
@@ -59,7 +56,7 @@ public final class RenderDiag {
     private static final TreeSet<String> OFF = new TreeSet<>();
     /** rtm.perf.* switches given as false at start-up (kept off when the command turns them on again) */
     private static final Set<String> STARTUP_OFF = new HashSet<>();
-    /** the car's own translucent parts with depth writes (RenderVehicleBase, 2026-12-05) */
+    /** the car's own translucent parts with depth writes (RenderVehicleBase) */
     public static boolean vehicleTranslucentDepth = true;
 
     static {
@@ -155,7 +152,7 @@ public final class RenderDiag {
     private static void apply() {
         List<String> perfOff = new ArrayList<>();
         for (String n : PERF) if (OFF.contains(n) || STARTUP_OFF.contains(n)) perfOff.add(n);
-        RenderPerf.applyMode(perfOff.isEmpty() ? "opt" : "opt-" + String.join("+", perfOff));
+        RenderPerf.apply(perfOff);
         for (String n : CONFIG) {
             if (OFF.contains(n) || STARTUP_OFF.contains(n)) System.setProperty("rtm.perf." + n, "false");
             else System.clearProperty("rtm.perf." + n);

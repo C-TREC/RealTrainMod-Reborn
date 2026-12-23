@@ -17,15 +17,14 @@ package jp.ngt.rtm.gui;
 
 import jp.ngt.ngtlib.network.PacketNBT;
 import jp.ngt.rtm.RTMCore;
-import jp.ngt.rtm.RTMItem;
-import jp.ngt.rtm.RTMItem.MoneyType;
 import jp.ngt.rtm.entity.npc.EntityNPC;
 import jp.ngt.rtm.entity.npc.Menu;
 import jp.ngt.rtm.entity.npc.MenuEntry;
 import jp.ngt.rtm.entity.npc.Role;
-import jp.ngt.rtm.network.PacketSyncItem;
 import net.minecraft.client.Minecraft;
 import tw.com.c_trec.rtmr.compat.gui.GuiButton;
+import tw.com.c_trec.rtmr.entity.npc.NpcTrade;
+import tw.com.c_trec.rtmr.network.PacketNpcTrade;
 import tw.com.c_trec.rtmr.compat.gui.FontRenderer;
 import tw.com.c_trec.rtmr.compat.gui.RenderItem;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderHelper;
@@ -43,14 +42,20 @@ import java.io.IOException;
 import java.util.List;
 
 @Environment(EnvType.CLIENT)
+/**
+ * "buy" / "sell" ask the server to trade (PacketNpcTrade, NpcTrade); 1.12 computed the trade here and set every changed
+ * slot by packet. What the screen shows is computed as before.
+ */
 public final class GuiSalesperson extends GuiNPC {
-    private final int MIN_SLOT_INDEX = 4 * 9 + 4;
     private final int MENU_BUTTON_ROW = 7;
 
     protected final boolean isOwner;
     protected final Menu menu;
 
     private MenuEntry selectedMenu;
+    /** the menu entry {@link #selectedMenu} comes from, and how many times it (0: the entry as it is) */
+    private int selectedIndex;
+    private int selectedCount;
     private int amountMoney = 0;
     private boolean showMenu = false;
     private int pageIndex = 0;
@@ -179,6 +184,8 @@ public final class GuiSalesperson extends GuiNPC {
                     ItemStack item = entry.item.copy();
                     item.setCount(item.getCount() * count);
                     this.selectedMenu = new MenuEntry(item, entry.price * count);
+                    this.selectedIndex = this.pageIndex * MENU_BUTTON_ROW + this.selectedRow;
+                    this.selectedCount = count;
                 }
                 this.setPage(-1);
             } else if (button.id == 301)//ページ-
@@ -310,14 +317,14 @@ public final class GuiSalesperson extends GuiNPC {
         super.handleMouseClick(slot, slotId, mouseButton, type);
 
         if (this.npc.getRole() == Role.SALESPERSON) {
-            this.amountMoney = this.countMoney(false);
+            this.amountMoney = NpcTrade.money(this.inventorySlots);
             if (this.amountMoney > 0) {
                 this.message = I18n.get("gui.npc.push_buy");
             } else {
                 this.message = I18n.get("gui.npc.put_money");
             }
         } else if (this.npc.getRole() == Role.BUYER) {
-            this.amountMoney = this.countSaleItemPayment();
+            this.amountMoney = NpcTrade.salePayment(this.inventorySlots, this.menu);
             if (this.amountMoney > 0) {
                 this.message = I18n.get("gui.npc.push_sell");
             } else if (this.amountMoney == 0) {
@@ -329,36 +336,17 @@ public final class GuiSalesperson extends GuiNPC {
     }
 
     private boolean buy() {
-        int payment = this.countMoney(false);
-        if (payment < this.selectedMenu.price) {
+        if (NpcTrade.money(this.inventorySlots) < this.selectedMenu.price) {
             return false;//料金不足
         }
-        this.countMoney(true);//支払い処理
-
-        payment -= this.selectedMenu.price;
-
-        for (int i = 0; i < this.inventorySlots.slots.size(); ++i) {
-            Slot slot = (Slot) this.inventorySlots.slots.get(i);
-            if (slot.index >= MIN_SLOT_INDEX && !slot.hasItem()) {
-                //slot.putStack(this.selectedMenu.item.copy());
-                this.changeSlot(this.selectedMenu.item.copy(), i);//商品渡し
-                break;
-            }
-        }
-
-        this.payback(payment);//お釣り返金
+        MenuEntry base = this.menu.get(this.selectedIndex);
+        RTMCore.NETWORK_WRAPPER.sendToServer(PacketNpcTrade.buy(this.npc, this.selectedIndex, base, this.selectedCount));
         return true;
     }
 
     private boolean sell() {
         if (this.amountMoney > 0) {
-            for (int i = 0; i < this.inventorySlots.slots.size(); ++i) {
-                Slot slot = (Slot) this.inventorySlots.slots.get(i);
-                if (slot.index >= MIN_SLOT_INDEX && slot.hasItem()) {
-                    this.changeSlot(ItemStack.EMPTY, i);//支払額計算はhandleMouseClick()でやってるので削除のみ実施
-                }
-            }
-            this.payback(this.amountMoney);//料金支払い
+            RTMCore.NETWORK_WRAPPER.sendToServer(PacketNpcTrade.sell(this.npc));
             return true;
         }
 
@@ -366,76 +354,13 @@ public final class GuiSalesperson extends GuiNPC {
     }
 
     /**
-     * @return 買取金額合計, 買取不可の場合-1
-     *
-     */
-    private int countSaleItemPayment() {
-        List<MenuEntry> list = this.menu.getList();
-        int payment = 0;
-
-        for (int i = 0; i < this.inventorySlots.slots.size(); ++i) {
-            Slot slot = (Slot) this.inventorySlots.slots.get(i);
-            if (slot.index >= MIN_SLOT_INDEX && slot.hasItem()) {
-                ItemStack item = slot.getItem();
-                if (this.isMoney(item)) {
-                    return -1;//インベントリにお金がある場合は取引しない
-                } else {
-                    int paymentTmp = 0;
-                    for (MenuEntry entry : list) {
-                        if (this.compareItemWithoutSize(item, entry.item) && entry.item.getCount() == 1) {
-                            paymentTmp = entry.price * item.getCount();
-                            break;
-                        }
-                    }
-
-                    if (paymentTmp > 0) {
-                        payment += paymentTmp;
-                    } else {
-                        return -1;//買取不可の商品がある場合は取引しない
-                    }
-                }
-            }
-        }
-
-        return payment;
-    }
-
-    private boolean compareItemWithoutSize(ItemStack stack1, ItemStack stack2) {
-        return (stack1.getItem() == stack2.getItem()) && (jp.ngt.ngtlib.item.ItemUtil.getMetadata(stack1) == jp.ngt.ngtlib.item.ItemUtil.getMetadata(stack2));
-    }
-
-    private void payback(int payment) {
-        int paymentTmp = payment;
-
-        for (int i = 0; i < this.inventorySlots.slots.size(); ++i) {
-            Slot slot = (Slot) this.inventorySlots.slots.get(i);
-            if (slot.index >= MIN_SLOT_INDEX && !slot.hasItem()) {
-                if (paymentTmp > 0) {
-                    int maxId = MoneyType.values().length - 1;
-                    for (int id = maxId; id >= 0; --id) {
-                        int price = MoneyType.getPrice(id);
-                        if (paymentTmp >= price) {
-                            int count = paymentTmp / price;
-                            paymentTmp -= count * price;
-                            this.changeSlot(jp.ngt.ngtlib.item.ItemUtil.create(RTMItem.money, count, id), i);
-                            break;
-                        }
-                    }
-                } else {
-                    break;
-                }
-            }
-        }
-    }
-
-    /**
      * @return 0:成功, 1:アイテム未設定, 2:金額未設定, 3:アイテム数が1以上, -1:その他エラー
      *
      */
     private int registerItem() {
-        ItemStack item = ((Slot) this.inventorySlots.slots.get(MIN_SLOT_INDEX)).getItem();
-        int price = this.countMoney(false);
-        if (item.isEmpty() || this.isMoney(item)) {
+        ItemStack item = ((Slot) this.inventorySlots.slots.get(NpcTrade.COUNTER_FIRST_SLOT)).getItem();
+        int price = NpcTrade.money(this.inventorySlots);
+        if (item.isEmpty() || NpcTrade.isMoney(item)) {
             return 1;
         } else if (price <= 0) {
             return 2;
@@ -445,35 +370,6 @@ public final class GuiSalesperson extends GuiNPC {
         } else {
             return this.menu.add(new MenuEntry(item.copy(), price)) ? 0 : -1;
         }
-    }
-
-    private int countMoney(boolean pay) {
-        int amount = 0;
-        for (int i = 0; i < this.inventorySlots.slots.size(); ++i) {
-            Slot slot = this.inventorySlots.slots.get(i);
-            if (slot.index >= MIN_SLOT_INDEX) {
-                ItemStack item = slot.getItem();
-                if (this.isMoney(item)) {
-                    amount += MoneyType.getPrice(jp.ngt.ngtlib.item.ItemUtil.getMetadata(item)) * item.getCount();
-
-                    if (pay) {
-                        this.changeSlot(ItemStack.EMPTY, i);
-                    }
-                }
-            }
-        }
-
-        return amount;
-    }
-
-    private boolean isMoney(ItemStack item) {
-        return tw.com.c_trec.rtmr.item.flattening.ItemFlattening.isFamily(item, RTMItem.money);
-    }
-
-    private void changeSlot(ItemStack item, int id) {
-        ((Slot) this.inventorySlots.slots.get(id)).set(item);//同期前にslotを埋めておく
-        RTMCore.NETWORK_WRAPPER.sendToServer(new PacketSyncItem(this.player, item, id));
-        //this.mc.playerController.sendSlotPacket(item, id);
     }
 
     private static void drawItem(Minecraft mc, ItemStack item, int x, int y) {

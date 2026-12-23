@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * port (perf, LegacyGL cross-section batching, RenderPerf.crossbatch): marks the block entity loop of
+ * marks the block entity loop of
  * LevelRenderer#renderLevel (from the end of the entity loop - Sodium draws block entities there - and the
  * "blockentities" profiler section to "destroyProgress"); only inside it may the
  * batched draws of one block entity stay pending past its section. Its end (and the end of renderLevel, in case the
@@ -15,13 +15,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(LevelRenderer.class)
 public abstract class LevelRendererBlockEntityPassMixin {
-    /** port (perf): a new frame for the distant rail script schedule (tw.com.c_trec.rtmr.render.RailScriptThrottle) */
+    /** a new frame for the distant rail script schedule (tw.com.c_trec.rtmr.render.RailScriptThrottle) */
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void rtm$beginLevel(CallbackInfo ci) {
         tw.com.c_trec.rtmr.render.RailScriptThrottle.beginFrame();
     }
 
-    /** port (perf, C1): the entity loop starts (vehicle sections may carry, LegacyGL#beginEntityPass) */
+    /** the entity loop starts (vehicle sections may carry, LegacyGL#beginEntityPass) */
     @Inject(method = "renderLevel", at = @At(value = "CONSTANT", args = "stringValue=entities", ordinal = 0), require = 0)
     private void rtm$beginEntities(CallbackInfo ci) {
         tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.beginEntityPass();

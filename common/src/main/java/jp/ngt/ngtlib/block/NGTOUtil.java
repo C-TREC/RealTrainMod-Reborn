@@ -39,7 +39,8 @@ public final class NGTOUtil {
                     int x0 = x + i;
                     int y0 = y + j;
                     int z0 = z + k;
-                    // 1.12: new BlockSet(getBlock, getMetadata, tile NBT); port: the exact state, see BlockSet#getBlockSet
+                    // 1.12: new BlockSet(getBlock, getMetadata, tile NBT); here: the exact state, see
+                    // BlockSet#getBlockSet
                     list.add(BlockSet.getBlockSet(world, x0, y0, z0, false));
                 }
             }

@@ -33,7 +33,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 /**
- * port notes:
+ * Differences from 1.12:
  * <ul>
  * <li>Entity size: 1.12 set the cargo sizes (container / artillery 3.0 x 2.5, tie 3.0 x 0.125) only in the
  * {@code (World)} constructors; the item / freight car constructors chained to {@code EntityCargo(World)} and kept the
@@ -49,13 +49,13 @@ public abstract class EntityCargo extends EntityVehiclePart {
 
     protected ItemStack itemCargo;
     /**
-     * port: the item of {@link #itemCargo}. ItemCargo#onItemUse shrinks the cargo stack to 0 (1.12 bug: it shrinks the
+     * the item of {@link #itemCargo}. ItemCargo#onItemUse shrinks the cargo stack to 0 (1.12 bug: it shrinks the
      * copy given to the entity); a 1.12 stack of 0 kept its item and tag (the model, so it survived a reload, and
      * nothing was dropped when broken), while a 1.20 empty stack reports air: its item is kept here for the NBT.
      */
     private net.minecraft.world.item.Item cargoItem;
 
-    /** port: 1.12 Entity#setSize of this entity (null: the registered 0.6 x 1.8) */
+    /** 1.12 Entity#setSize of this entity (null: the registered 0.6 x 1.8) */
     private EntityDimensions legacySize;
 
     public EntityCargo(EntityType<?> type, Level par1) {
@@ -137,7 +137,7 @@ public abstract class EntityCargo extends EntityVehiclePart {
         CompoundTag itemNBT = new CompoundTag();
         ItemUtil.writeToNBT(itemNBT, this.itemCargo);
         if (this.itemCargo.isEmpty() && this.cargoItem != null && this.cargoItem != net.minecraft.world.item.Items.AIR) {
-            // port: a 1.12 stack of 0 kept its item (1.20 getItem() is air), see cargoItem
+            // a 1.12 stack of 0 kept its item (1.20 getItem() is air), see cargoItem
             itemNBT.putString("id", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(this.cargoItem).toString());
         }
         nbt.put("ContainerItem", itemNBT);

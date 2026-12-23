@@ -23,7 +23,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * port: 1.12 also implemented IInventory with no slots (size 0, nothing stored); the ticket vendor GUI uses its own
+ * 1.12 also implemented IInventory with no slots (size 0, nothing stored); the ticket vendor GUI uses its own
  * InventoryVendor, so the empty inventory is not reproduced.
  */
 @SuppressWarnings("rawtypes")

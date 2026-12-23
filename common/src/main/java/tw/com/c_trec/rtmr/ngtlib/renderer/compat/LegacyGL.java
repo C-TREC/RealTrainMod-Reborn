@@ -56,7 +56,7 @@ public final class LegacyGL {
 
     public static void setShader(ShaderInstance s) {
         flushBatch();
-        // port (perf, LegacyDrawRecorder): recorded draws name the shader / textures of their time
+        // recorded draws name the shader / textures of their time
         LegacyDrawRecorder.epoch++;
         if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.fail(LegacyDrawRecorder.F_SECTION);
         if (appliedShader != null && tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor.rtm$getLastProgramId() == appliedShader.getId()) {
@@ -131,7 +131,7 @@ public final class LegacyGL {
      * draws may stay pending past its end and take in those of the next sections ({@link RenderPerf#crossbatch})
      */
     public static void begin(Matrix4f pose, boolean crossBatch) {
-        RegionBake.applyPendingOut(); // port (perf, T4): the state the covered calls before this one left
+        RegionBake.applyPendingOut(); // the state the covered calls before this one left
         if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.fail(LegacyDrawRecorder.F_SECTION); // nested section
         // pending draws carried over from the previous block entity section stay pending (see Batch)
         if (!(crossBatch && beginDepth == 0 && Batch.carried && canCarry())) flushBatch(3);
@@ -143,7 +143,7 @@ public final class LegacyGL {
         // another renderer may have switched the GL program without telling vanilla (Sodium terrain: glUseProgram 0),
         // so the first draw of every section applies the shader in full (or, crossbatch, goes into the pending batch:
         // that draws with a program it binds itself)
-        // port (perf, RenderPerf.iriscarry): the Iris program the previous block entity section left applied stays in
+        // the Iris program the previous block entity section left applied stays in
         // use for the next one when nothing but RTM ran in between (any other GL call ends the carry, onExternalGl)
         if (irisCarry && !(crossBatch && beginDepth == 1 && carryPass())) endIrisCarry();
         if (!irisCarry) irisInSection = false;
@@ -159,10 +159,10 @@ public final class LegacyGL {
             state.light0 = true;
             state.light1 = true;
             state.pointLights = 0;
-            // port (perf, fix): their positions / colours as well - every caller sets them again before it turns a
-            // light on (RenderUtil#enableCustomLighting); left over, the positions (stored in eye space, a car's
-            // interior lights) made the GL state of every later renderer depend on the camera, so the rail script
-            // replay saw a different state before each frame while the camera moved and refused every replay
+            // their positions / colours as well: every caller sets them before it turns a light on
+            // (RenderUtil#enableCustomLighting). Left over, the positions (eye space, a car's interior lights) would
+            // make the GL state of every later renderer depend on the camera, and the rail script replay would refuse
+            // every replay while the camera moves
             java.util.Arrays.fill(state.pointPos, 0.0F);
             java.util.Arrays.fill(state.pointSpec, 0.0F);
             // 1.12: vanilla turned the fog on again for every world pass (EntityRenderer#setupFog); a glDisable(GL_FOG)
@@ -217,10 +217,10 @@ public final class LegacyGL {
     // ---------------------------------------------------------------- Iris program carried across block entity sections
 
     /**
-     * port (perf, RenderPerf.iriscarry): the Iris program applied by the last draw of a block entity section is left
+     * the Iris program applied by the last draw of a block entity section is left
      * applied (no ExtendedShader#clear) when the section ends, so that the next block entity section of the same pass
      * draws through the fast path of {@link #drawIris} instead of a full apply (Iris framebuffer bind, all Iris uniforms /
-     * samplers / images) plus a clear (main framebuffer bind) per block entity. Ends (clear as before) at the first GL
+     * samplers / images) plus a clear (main framebuffer bind) per block entity. Ends (with a clear) at the first GL
      * call that is not RTM's own (GlStateManagerBatchMixin -> onExternalGl), when a section of another kind begins, when
      * the next draw is not an Iris draw, and when the block entity pass ends.
      */
@@ -232,9 +232,8 @@ public final class LegacyGL {
     }
 
     /**
-     * port (fix, retained renderer): a block entity section in which a region was baked (vertex buffers read back and
-     * uploaded) does not carry the Iris program on: later block entities drew with stale state (stress bench 2026-12-05,
-     * sign boards too bright at night under Complementary with regions on); the next draw applies its program in full
+     * a block entity section in which a region was baked (vertex buffers read back and uploaded) does not carry the Iris
+     * program on, because later block entities would draw with stale state; the next draw applies its program in full
      */
     public static void endIrisCarryHere() {
         irisInSection = false;
@@ -257,8 +256,6 @@ public final class LegacyGL {
     static boolean shaderPackPasses() {
         return blockEntityPassIris || entityPassIris;
     }
-    /** draws added to the pending batch by a section that had not applied the shader itself (statistics) */
-    public static long CROSS_DRAWS;
 
     /** the recorded fast-path inputs survive section boundaries (the cross-section route of fastDraw compares them) */
     private static boolean keepFastInputs() {
@@ -272,7 +269,7 @@ public final class LegacyGL {
     }
 
     /**
-     * port (perf, user decision 2026-12-01, C1): inside the level's entity loop (profiler "entities" to its end) the
+     * inside the level's entity loop (profiler "entities" to its end) the
      * vehicle sections of RTM (RenderVehicleBase, begin(pose, true)) carry like block entity sections: the Iris program
      * (iriscarry) or the opaque pending batch (crossbatch) stays for the next vehicle; any other GL call ends it as in
      * the block entity pass (RenderPerf.vehiclecarry)
@@ -290,14 +287,13 @@ public final class LegacyGL {
     }
 
     /**
-     * port (fix, 2026-12-02): the vertex format Iris gives NEW_ENTITY meshes when they are built (IrisCompat#extendsEntityFormat),
-     * 0 vanilla / 1 Iris extended. Static meshes keep the format of the moment they were built: after a shader pack was
-     * turned off in game the meshes built with it stayed in the Iris format (not arena eligible: no batching, every draw on
-     * its own, 45 -> 21-30 fps in a friend's log), after one was turned on the vanilla ones lack the attributes the pack
-     * reads (tangents for normal / PBR maps). A change rebuilds them as a resource reload does.
+     * the vertex format Iris gives NEW_ENTITY meshes when they are built (IrisCompat#extendsEntityFormat),
+     * 0 vanilla / 1 Iris extended. Static meshes keep the format of the moment they were built: after a shader pack is
+     * turned off in game the meshes built with it would stay in the Iris format (not arena eligible, so no batching),
+     * after one is turned on the vanilla ones lack the attributes the pack reads (tangents for normal / PBR maps). A
+     * change rebuilds them as a resource reload does.
      */
     private static int meshFormat;
-    public static int MESH_FORMAT_CHANGES;
 
     /** everything built is rebuilt at the start of the next level pass (an option decided at list compilation changed) */
     public static void requestMeshRebuild() {
@@ -312,10 +308,10 @@ public final class LegacyGL {
     /** start of a level pass: everything built with the other vertex format is rebuilt on its next use */
     private static void checkMeshFormat() {
         ReplayBake.beginPass();
+        jp.ngt.ngtlib.renderer.GLHelper.freeDeletedLists();
         int now = IrisCompat.extendsEntityFormat() ? 1 : 0;
         if (now == meshFormat) return;
         meshFormat = now;
-        MESH_FORMAT_CHANGES++;
         flushBatch();
         ReplayBake.freeAll();
         RegionBake.freeAll();
@@ -426,6 +422,13 @@ public final class LegacyGL {
         applyMult(mat);
     }
 
+    /** glMultMatrix of a matrix (copied) */
+    public static void multMatrix(Matrix4f m) {
+        Matrix4f mat = new Matrix4f(m);
+        if (recording != null && rec(new Rec(ListCompiler.MULT, null, null, new Object[]{mat}))) return;
+        applyMult(mat);
+    }
+
     public static void loadMatrix(FloatBuffer m) {
         Matrix4f mat = new Matrix4f().set(m.duplicate());
         if (recording != null && rec(new Rec(ListCompiler.LOAD, null, null, new Object[]{mat}))) return;
@@ -453,13 +456,13 @@ public final class LegacyGL {
     }
 
     /**
-     * port: the base entry of the projection stack stands for vanilla's projection (RenderSystem), so 1.12 code that
+     * the base entry of the projection stack stands for vanilla's projection (RenderSystem), so 1.12 code that
      * pushes and sets its own projection is drawn with it (see {@link #customProjection}). 1.12 code may also change the
      * current projection without a push and load the saved one back afterwards: SuperRailBuilderX draws its tool GUI from
      * the tool's entity renderer with glMatrixMode(GL_PROJECTION) + glLoadIdentity + glOrtho, restored with glLoadMatrix
      * of what glGetFloat(GL_PROJECTION_MATRIX) gave ("projection / texture stacks can already be full inside RTM's
-     * renderer"). Such a change made the base entry the projection until vanilla's is loaded back or the legacy
-     * section ends; before, it was ignored (the GUI was drawn in the world's perspective, culled: never visible).
+     * renderer"). Such a change makes the base entry the projection until vanilla's is loaded back or the legacy
+     * section ends. Ignoring it would draw the GUI in the world's perspective, where it is culled and never visible.
      */
     static boolean projectionSet;
 
@@ -514,14 +517,14 @@ public final class LegacyGL {
         boolean blend;
         int blendSrc = GL11.GL_SRC_ALPHA, blendDst = GL11.GL_ONE_MINUS_SRC_ALPHA;
         boolean cull = true;
-        /** port (perf): glCullFace (GL_BACK / GL_FRONT / GL_FRONT_AND_BACK), applied with the draws like the other state */
+        /** glCullFace (GL_BACK / GL_FRONT / GL_FRONT_AND_BACK), applied with the draws like the other state */
         int cullFace = GL11.GL_BACK;
         /**
-         * port (perf): glLineWidth. The legacy draws do not use it (core profile); kept for glGetFloat(GL_LINE_WIDTH) and
+         * glLineWidth. The legacy draws do not use it (core profile); kept for glGetFloat(GL_LINE_WIDTH) and
          * RenderSystem#lineWidth (put back by a replay)
          */
         float lineWidth = 1.0F;
-        /** port (perf): core capabilities kept in the state (bits of {@link #stateCapBit}) */
+        /** core capabilities kept in the state (bits of {@link #stateCapBit}) */
         int caps;
         boolean alphaTest = true;
         float alphaRef = 0.1F;
@@ -567,7 +570,7 @@ public final class LegacyGL {
             return s;
         }
 
-        /** port (perf, LegacyDrawRecorder): every field of {@code o} into this one */
+        /** every field of {@code o} into this one */
         void set(State o) {
             State s = this;
             float r = o.r, g = o.g, b = o.b, a = o.a;
@@ -609,13 +612,13 @@ public final class LegacyGL {
             s.nx = nx; s.ny = ny; s.nz = nz;
         }
 
-        /** port (perf, LegacyDrawRecorder): every field equal to {@code o}'s (floats bit for bit) */
+        /** every field equal to {@code o}'s (floats bit for bit) */
         boolean same(State o) {
             return this.sameExceptEye(o) && this.eyeSame(o);
         }
 
         /**
-         * port (perf, vehicle render replay): the fields a vehicle call gets from its renderer and does not change itself -
+         * the fields a vehicle call gets from its renderer and does not change itself -
          * the camera-dependent lightmap texgen planes and point light positions (stored in eye space), and the light
          * gradient table (the light sampled along the vehicle where it is now; lightmapTexGenTable fails a capture) - equal
          * to {@code o}'s
@@ -663,6 +666,43 @@ public final class LegacyGL {
                 this.ny = y;
                 this.nz = z;
             }
+        }
+
+        /** {@link #setLive}, also keeping this state's bound texture ({@code texture}) */
+        void setLive(State o, boolean light, boolean normal, boolean texture) {
+            int t = this.texture;
+            this.setLive(o, light, normal);
+            if (texture) this.texture = t;
+        }
+
+        /** {@link #set} keeping this state's current normal ({@code normal}) / bound texture ({@code texture}) */
+        void setKeep(State o, boolean normal, boolean texture) {
+            float x = this.nx, y = this.ny, z = this.nz;
+            int t = this.texture;
+            this.set(o);
+            if (normal) {
+                this.nx = x;
+                this.ny = y;
+                this.nz = z;
+            }
+            if (texture) this.texture = t;
+        }
+
+        /** {@link #sameLive}, also not comparing the bound texture ({@code texture}) */
+        boolean sameLive(State o, boolean light, boolean normal, boolean texture) {
+            if (!texture) return this.sameLive(o, light, normal);
+            int t = this.texture;
+            this.texture = o.texture;
+            try {
+                return this.sameLive(o, light, normal);
+            } finally {
+                this.texture = t;
+            }
+        }
+
+        /** {@link #same} but for the current normal ({@code normal}) / bound texture ({@code texture}) */
+        boolean sameKeep(State o, boolean normal, boolean texture) {
+            return this.sameLive(o, false, normal, texture) && this.eyeSame(o);
         }
 
         /** {@link #sameExceptEye} but for the lightmap coordinates ({@code light}) / current normal ({@code normal}) */
@@ -753,13 +793,13 @@ public final class LegacyGL {
 
     /** the GL current normal, for glGetFloat(GL_CURRENT_NORMAL) */
     public static float[] getNormal() {
-        LegacyDrawRecorder.normalRead(); // port (perf): see LegacyDrawRecorder.Record#normalLive
+        LegacyDrawRecorder.normalRead(); // see LegacyDrawRecorder.Record#normalLive
         return new float[]{state.nx, state.ny, state.nz};
     }
 
     /** a drawn mesh with per-vertex normals leaves its last normal current (as 1.12 GL did after a normal-array draw) */
     private static void currentNormal(float x, float y, float z) {
-        LegacyDrawRecorder.normalSet(); // port (perf): see LegacyDrawRecorder.Record#normalLive
+        LegacyDrawRecorder.normalSet(); // see LegacyDrawRecorder.Record#normalLive
         state.nx = x;
         state.ny = y;
         state.nz = z;
@@ -820,7 +860,7 @@ public final class LegacyGL {
     }
 
     /**
-     * port (perf, retained renderer P0): core capabilities packs switch around their parts that the legacy state keeps
+     * core capabilities packs switch around their parts that the legacy state keeps
      * (State#caps, bit of each), applied with the draws like blend or cull: LINE_SMOOTH, POLYGON_SMOOTH,
      * POLYGON_OFFSET_LINE / POINT, COLOR_LOGIC_OP, SAMPLE_ALPHA_TO_COVERAGE. 0 = not one of them.
      */
@@ -855,7 +895,7 @@ public final class LegacyGL {
 
     /**
      * glEnable / glDisable of a capability {@link #setCapability} does not track. A capability the core profile knows
-     * goes to GL as before. Anything else (fixed-function only: GL_LIGHT2.., GL_TEXTURE_GEN_*, GL_LINE_STIPPLE ...,
+     * goes to GL directly. Anything else (fixed-function only: GL_LIGHT2.., GL_TEXTURE_GEN_*, GL_LINE_STIPPLE ...,
      * or no capability at all, e.g. 0) would be rejected by the core profile with GL_INVALID_ENUM and change nothing,
      * so it is only remembered for {@link #isEnabled} and no GL call is made.
      */
@@ -937,14 +977,14 @@ public final class LegacyGL {
     }
 
     /**
-     * port: the stack depths, the matrix mode and whether a display list is being recorded, before a pack script draws
+     * the stack depths, the matrix mode and whether a display list is being recorded, before a pack script draws
      * ({@link #restore}: after it threw part way, with pushes left unpopped)
      */
     public static int[] snapshot() {
         return new int[]{MODELVIEW.size(), PROJECTION.size(), TEXTURE.size(), ATTRIB_STACK.size(), matrixMode, recording != null ? 1 : 0};
     }
 
-    /** port: back to a {@link #snapshot}: a display list the script began is ended, the stacks popped to their depth */
+    /** back to a {@link #snapshot}: a display list the script began is ended, the stacks popped to their depth */
     public static void restore(int[] s) {
         if (s[5] == 0 && recording != null) endList();
         while (MODELVIEW.size() > s[0] && MODELVIEW.size() > 1) MODELVIEW.pop();
@@ -959,13 +999,13 @@ public final class LegacyGL {
         if (recording != null && rec(Rec.i(ListCompiler.TEXPARAM, target, pname, param))) return;
         int tex = state.texture >= 0 ? state.texture : RenderSystem.getShaderTexture(0);
         if (tex == placeholderTexture && tex >= 0 && target == GL11.GL_TEXTURE_2D) {
-            // port (async pack textures): applied to the pack texture once it is loaded, not to the shared placeholder
+            // applied to the pack texture once it is loaded, not to the shared placeholder
             if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.failGl("glTexParameteri (texture loading)");
             if (placeholderTexParameter != null) placeholderTexParameter.accept(pname, param);
             return;
         }
         if (target == GL11.GL_TEXTURE_2D && tex > 0 && TexParams.direct()) {
-            // port (perf): set without binding (direct state access), skipped when the texture has it already: part of a
+            // set without binding (direct state access), skipped when the texture has it already: part of a
             // record (replayed in its place), no flush / Iris program change unless the value changes
             if (LegacyDrawRecorder.cap != null) LegacyDrawRecorder.onTexParam(tex, pname, param);
             TexParams.apply(tex, pname, param);
@@ -992,7 +1032,7 @@ public final class LegacyGL {
         state.cullFace = mode;
     }
 
-    /** glLineWidth (1.12): kept in the legacy state; the vanilla line width (RenderSystem) follows it as before */
+    /** glLineWidth (1.12): kept in the legacy state; the vanilla line width (RenderSystem) follows it */
     public static void setLineWidth(float width) {
         state.lineWidth = width;
         RenderSystem.lineWidth(width);
@@ -1081,7 +1121,7 @@ public final class LegacyGL {
 
     private static void lightmapState(float u, float v) {
         if (recording != null && rec(Rec.f(ListCompiler.LIGHTMAP_STATE, u, v))) return;
-        LegacyDrawRecorder.lightSet(); // port (perf): see LegacyDrawRecorder.Record#lightSplit
+        LegacyDrawRecorder.lightSet(); // see LegacyDrawRecorder.Record#lightSplit
         state.lightU = (int) u;
         state.lightV = (int) v;
     }
@@ -1110,22 +1150,17 @@ public final class LegacyGL {
         state.pointSpec[index * 3 + 2] = b;
     }
 
-    /** test hook: GL_LIGHT0/1 and point light enable bits as uploaded to the shader (LegacyLightMask) */
-    public static int lightMask() {
-        return (state.light0 ? 1 : 0) | (state.light1 ? 2 : 0) | (state.pointLights << 2);
-    }
-
     public static void lightmapTexGen(boolean on) {
         if (recording != null && rec(Rec.i(ListCompiler.TEXGEN, on ? 1 : 0))) return;
         state.lightGen = on; // the table (if any) stays: GLHelper suspends / resumes the gradient with this
     }
 
     /**
-     * port (perf, fix): the end of a vehicle light gradient (not a GLHelper suspend): the texgen off and its planes and
+     * the end of a vehicle light gradient (not a GLHelper suspend): the texgen off and its planes and
      * table cleared. Nothing reads them again before the next gradient sets new ones (only RTM's vehicle renderer
      * turns the texgen on, always through {@link #lightmapTexGenTable} / {@link #lightmapTexGenPlane}). Left over, the
-     * planes - stored in eye space - made the GL state of every later renderer depend on the camera, so the rail
-     * script replay saw a different state before each frame while the camera moved and refused every replay.
+     * planes (eye space) would make the GL state of every later renderer depend on the camera, and the rail script
+     * replay would refuse every replay while the camera moves.
      */
     public static void endLightmapTexGen() {
         lightmapTexGen(false);
@@ -1180,11 +1215,6 @@ public final class LegacyGL {
         return state.lightGen;
     }
 
-    /** test hook: the lightmap texture unit is on (setLightmapEnabled) */
-    public static boolean lightmapEnabled() {
-        return state.lightmapTex;
-    }
-
     /** current lightmap coordinates as a 1.20 packed light value */
     public static int packedLight() {
         return (state.lightV << 16) | state.lightU;
@@ -1193,40 +1223,37 @@ public final class LegacyGL {
     public static void bindTexture(int glId) {
         if (recording != null && rec(Rec.i(ListCompiler.BIND_TEX, glId))) return;
         state.texture = glId;
+        LegacyDrawRecorder.textureSet(); // see LegacyDrawRecorder.Record#texLive
     }
 
     /**
-     * port (async pack textures): binds the id {@code glId} gives when executed. In a display list it is evaluated at
+     * binds the id {@code glId} gives when executed. In a display list it is evaluated at
      * replay (a pack texture that was still loading when the list was compiled is bound once it is loaded).
      */
     public static void bindTexture(java.util.function.IntSupplier glId) {
         if (recording != null && rec(new Rec(ListCompiler.BIND_TEX_SUPPLIER, null, null, new Object[]{glId}))) return;
         state.texture = glId.getAsInt();
+        LegacyDrawRecorder.textureSet(); // see LegacyDrawRecorder.Record#texLive
     }
 
-    /** port (async pack textures): GL id of the placeholder bound for a pack texture still loading, -1 = none yet */
+    /** GL id of the placeholder bound for a pack texture still loading, -1 = none yet */
     public static int placeholderTexture = -1;
     /** glTexParameteri while the placeholder is bound: handed to the texture it stands in for */
     public static TexParameterSink placeholderTexParameter;
-    static long PLACEHOLDER_SKIPPED;
 
     public interface TexParameterSink {
         void accept(int pname, int param);
     }
 
-    /** meshes not drawn so far because their texture was still loading */
-    public static long placeholderSkipped() {
-        return PLACEHOLDER_SKIPPED;
-    }
-
     public static int boundTexture() {
+        LegacyDrawRecorder.textureRead(); // see LegacyDrawRecorder.Record#texLive
         return state.texture;
     }
 
     public static void pushAttrib() {
         if (recording != null && rec(Rec.of(ListCompiler.PUSH_ATTRIB))) return;
         ATTRIB_STACK.push(state.copy());
-        LegacyDrawRecorder.attribPushed(); // port (perf): see LegacyDrawRecorder.Record#normalLive
+        LegacyDrawRecorder.attribPushed(); // see LegacyDrawRecorder.Record#normalLive
     }
 
     public static void popAttrib() {
@@ -1234,7 +1261,7 @@ public final class LegacyGL {
         if (!ATTRIB_STACK.isEmpty()) {
             State keepTex = state;
             state = ATTRIB_STACK.pop();
-            LegacyDrawRecorder.attribPopped(); // port (perf): see LegacyDrawRecorder.Record#lightSplit
+            LegacyDrawRecorder.attribPopped(); // see LegacyDrawRecorder.Record#lightSplit
             state.texture = keepTex.texture; // texture binding is not part of GL_ENABLE/CURRENT/LIGHTING bits
         }
     }
@@ -1278,11 +1305,10 @@ public final class LegacyGL {
     /**
      * the same lists by id for ids below its length (display list ids are handed out sequentially): callList is made
      * for every part, material and pass each frame (tens of thousands of calls with high-poly trains, most of them
-     * on lists that are empty for the current material), a boxed HashMap lookup each was measurable
+     * on lists that are empty for the current material), so a boxed HashMap lookup per call is too slow
      */
     private static DisplayList[] listTable = new DisplayList[1024];
     private static final int LIST_TABLE_MAX = 1 << 22;
-    public static int CALL_LISTS;
 
     private static void putList(int id, DisplayList list) {
         LISTS.put(id, list);
@@ -1323,11 +1349,6 @@ public final class LegacyGL {
         return first;
     }
 
-    /** port (pack manager): number of live display lists (leak checks) */
-    public static int listCount() {
-        return LISTS.size();
-    }
-
     public static boolean isList(int id) {
         return getList(id) != null;
     }
@@ -1358,11 +1379,6 @@ public final class LegacyGL {
         if (list != null) finish(list, id);
     }
 
-    /** list compile statistics ({@link ListCompiler}) */
-    public static String listStats() {
-        return ListCompiler.stats();
-    }
-
     /** glEndList: the recorded ops in their replay form(s), see {@link ListCompiler} */
     private static void finish(DisplayList list, int id) {
         List<Rec> ops = list.rec;
@@ -1374,13 +1390,9 @@ public final class LegacyGL {
             list.free();
             return;
         }
-        ListCompiler.lists++;
-        ListCompiler.recordedOps += ops.size();
-        ListCompiler.recordedDraws += countDraws(ops);
         List<Rec> reduced = RenderPerf.compactlists ? ListCompiler.reduce(ops) : ops;
         boolean merge = store != null; // draws are only left pending with RenderPerf.merge (see Mesh#end)
         ListCompiler.Merged m = ListCompiler.merge(reduced, store, list.buffers, merge, true);
-        List<Rec> kept = m.ops;
         Variant v = new Variant();
         if (RenderPerf.compactlists) {
             v.compact = ListCompiler.Program.of(m.ops);
@@ -1393,14 +1405,6 @@ public final class LegacyGL {
         } else {
             list.plain = v;
         }
-        ListCompiler.keptOps += kept.size();
-        ListCompiler.keptDraws += countDraws(kept);
-    }
-
-    private static int countDraws(List<Rec> ops) {
-        int n = 0;
-        for (Rec r : ops) if (r.code == ListCompiler.DRAW || r.code == ListCompiler.STATIC_DRAW || r.code == ListCompiler.SUB_DRAW) n++;
-        return n;
     }
 
     public static boolean isRecording() {
@@ -1408,7 +1412,6 @@ public final class LegacyGL {
     }
 
     public static void callList(int id) {
-        CALL_LISTS++;
         DisplayList list = getList(id);
         if (list == null) return;
         if (recording != null) {
@@ -1418,7 +1421,7 @@ public final class LegacyGL {
         if (recording != null && recordingId == id) return; // self call while compiling
         Variant v = list.merged != null ? list.merged : list.plain; // a list has one of the two
         if (v == null) return;
-        // port (perf, C3): a list with nothing in it (a Parts list of a material the part does not use) does nothing
+        // a list with nothing in it (a Parts list of a material the part does not use) does nothing
         if (v.fallback == null && (v.compact != null ? v.compact.code.length == 0 : v.lambdas != null && v.lambdas.length == 0)) return;
         if (v.fallback != null && matrixMode != GL11.GL_MODELVIEW) {
             // merged across matrix ops that go to another stack in this call
@@ -1434,7 +1437,7 @@ public final class LegacyGL {
 
     /**
      * Replays a compact list: the same calls as the recorded lambdas made (the public methods, which record into a list
-     * being compiled with GL_COMPILE_AND_EXECUTE as before; matrix multiply / load and draws directly).
+     * being compiled with GL_COMPILE_AND_EXECUTE; matrix multiply / load and draws directly).
      */
     static void run(ListCompiler.Program p) {
         final int[] c = p.code;
@@ -1702,17 +1705,16 @@ public final class LegacyGL {
          * {@code drawNow}: the caller ends the mesh with {@link #end()} (glBegin / glEnd, tessellator draws), so outside
          * display-list compilation it is drawn once, in the pass that built it. Such a mesh is split only in the Iris
          * shadow pass: the split is for faces rasterized into the distorted shadow map, the main pass draws the same
-         * picture without it. port (perf, fix 2026-12-05): every immediate face was split while Iris was merely loaded
-         * (shader pack on or off), up to 64 x 64 pieces per face rebuilt every frame: a lit SearchLight01 beam (33
-         * triangles 256 blocks long) became ~400k vertices per light per frame, 4 lights 570 -> 10 fps. Meshes that are
-         * kept (display lists, endStatic) can be drawn in any later pass and are split as before.
+         * picture without it. Splitting every immediate face whenever Iris is loaded would rebuild up to 64 x 64 pieces
+         * per face every frame (a long searchlight beam becomes hundreds of thousands of vertices). Meshes that are kept
+         * (display lists, endStatic) can be drawn in any later pass and are always split.
          */
         Mesh(int glMode, boolean drawNow) {
             this.subdivide = SUBDIVIDE && (!drawNow || recording != null || IrisCompat.isShadowPass());
             this.mode = toMode(glMode);
             this.glMode = glMode;
-            // vertices before / without a normal of their own take the current normal (was a fixed 0, 1, 0: NGTTessellator
-            // draws without setNormal, e.g. RenderBasicWire.js, were lit as if facing straight up, full white)
+            // vertices before / without a normal of their own take the current normal (a fixed 0, 1, 0 would light
+            // NGTTessellator draws without setNormal, e.g. RenderBasicWire.js, as if facing straight up, full white)
             this.nx = state.nx;
             this.ny = state.ny;
             this.nz = state.nz;
@@ -1764,7 +1766,7 @@ public final class LegacyGL {
         }
 
         public Mesh vertex(double x, double y, double z) {
-            if (!this.hasNormal) LegacyDrawRecorder.normalRead(); // port (perf): takes the current normal, see LegacyDrawRecorder.Record#normalLive
+            if (!this.hasNormal) LegacyDrawRecorder.normalRead(); // takes the current normal, see LegacyDrawRecorder.Record#normalLive
             if (this.selVerts != null) {
                 if (this.count * 3 + 3 > this.selVerts.length) {
                     this.selVerts = java.util.Arrays.copyOf(this.selVerts, this.selVerts.length * 2);
@@ -1790,7 +1792,7 @@ public final class LegacyGL {
                 }
                 return this;
             }
-            // port (perf): the same bytes as the element chain below, in one call (LegacyVertexSink)
+            // the same bytes as the element chain below, in one call (LegacyVertexSink)
             if (!((LegacyVertexSink) BUILDER).rtm$vertexNewEntity((float) x, (float) y, (float) z, this.cr, this.cg, this.cb, this.ca,
                     this.u, this.v, OverlayTexture.NO_OVERLAY, this.light, this.nx, this.ny, this.nz)) {
                 BUILDER.vertex(x, y, z).color(this.cr, this.cg, this.cb, this.ca).uv(this.u, this.v)
@@ -1861,7 +1863,6 @@ public final class LegacyGL {
                     quadPoint(s0, t1, v); put(v);
                 }
             }
-            this.extra += n * m * 4 - 4;
         }
 
         /** barycentric grid point v0 + (v1 - v0) i / n + (v2 - v0) j / n */
@@ -1891,11 +1892,7 @@ public final class LegacyGL {
                     }
                 }
             }
-            this.extra += n * n * 3 - 3;
         }
-
-        /** vertices added by subdivision (statistics) */
-        private int extra;
 
         /** glEnd / Tessellator.draw: draws now, or stores in the display list being compiled */
         public void end() {
@@ -1934,6 +1931,12 @@ public final class LegacyGL {
                 return;
             }
             if (setsNormal) currentNormal(lx, ly, lz); // the draw below does not read it
+            if (farTap != null) {
+                BufferBuilder.DrawState ds = rendered.drawState();
+                if (!ds.indexOnly() && ds.sequentialIndex()) tap(rendered.vertexBuffer(), ds.format(), ds.mode(), ds.vertexCount(), flags);
+                rendered.release();
+                return;
+            }
             if (RenderPerf.stream) {
                 GpuMesh streamed = LegacyMeshArena.stream(rendered);
                 if (streamed != null) {
@@ -1965,14 +1968,14 @@ public final class LegacyGL {
                 return null;
             }
             float[] bounds = GpuMesh.boundsOf(rendered);
-            // port (perf, retained renderer P0): cached immediate geometry keeps its vertices on the CPU for the bakes
+            // cached immediate geometry keeps its vertices on the CPU for the bakes
             java.nio.ByteBuffer cpu = null;
             if (keepCpuCopy) {
                 java.nio.ByteBuffer v = rendered.vertexBuffer();
                 cpu = java.nio.ByteBuffer.allocateDirect(v.remaining()).order(java.nio.ByteOrder.nativeOrder());
                 cpu.put(v.duplicate()).flip();
             }
-            // port (perf): in the shared arena where it fits (one vertex array, batchable), else its own vertex buffer
+            // in the shared arena where it fits (one vertex array, batchable), else its own vertex buffer
             GpuMesh gm = RenderPerf.arena ? LegacyMeshArena.upload(rendered, true) : null;
             if (gm == null) {
                 BufferBuilder.DrawState vds = rendered.drawState();
@@ -2085,14 +2088,14 @@ public final class LegacyGL {
 
     public static void drawRaw(int glMode, int[] raw, int vertexCount, boolean hasTexture, boolean hasColor,
                                boolean hasNormals, boolean hasBrightness) {
-        // port (perf, vehicle render replay): a vehicle body call being recorded draws its immediate geometry as cached
+        // a vehicle body call being recorded draws its immediate geometry as cached
         // static meshes too (the record keeps them), so that it stays recordable
         boolean capture = LegacyDrawRecorder.wantsRawMesh();
         if ((capture || (RenderPerf.iriscache && IrisCompat.pick(state.blend) != null)) && recording == null && !selectMode && shader != null) {
             int attr = (hasTexture ? 1 : 0) | (hasColor ? 2 : 0) | (hasNormals ? 4 : 0) | (hasBrightness ? 8 : 0);
             // a mesh without normals of its own starts from the current normal (Mesh constructor)
             float nx = hasNormals ? 0.0F : state.nx, ny = hasNormals ? 0.0F : state.ny, nz = hasNormals ? 0.0F : state.nz;
-            if (!hasNormals) LegacyDrawRecorder.normalRead(); // port (perf): see LegacyDrawRecorder.Record#normalLive
+            if (!hasNormals) LegacyDrawRecorder.normalRead(); // see LegacyDrawRecorder.Record#normalLive
             long now = System.nanoTime();
             Object c = RawMeshCache.lookup(glMode, raw, vertexCount, attr, nx, ny, nz, now);
             // capture: build the static mesh at the first sight already (the second lookup returns the new entry)
@@ -2159,10 +2162,6 @@ public final class LegacyGL {
     private static final Matrix4f TMP_GEN_MAT = new Matrix4f();
     private static final org.joml.Vector4f TMP_GEN = new org.joml.Vector4f();
 
-    public static int DRAW_CALLS, NO_SHADER;
-    /** legacy draws of the last level pass (dev statistics, see LegacyTranslucentPass) */
-    public static int LAST_FRAME_DRAWS;
-    public static int CULLED;
     private static final Matrix4f TMP_MVP = new Matrix4f();
     /** GL_DEPTH_CLAMP at the start of the current legacy section (then the near / far planes do not clip) */
     private static boolean depthClamp;
@@ -2176,8 +2175,6 @@ public final class LegacyGL {
         return outsideFrustum(b, 1.0E-3F);
     }
 
-    /** draws an Iris program left out as outside the main view (statistics) */
-    public static int IRIS_CULLED;
     /**
      * margin of the frustum test under an Iris program, in clip units per |w| (5 % of the half screen beyond each edge):
      * shader packs move vertices a little in their vertex shaders (temporal anti-aliasing jitter, about one pixel)
@@ -2185,9 +2182,9 @@ public final class LegacyGL {
     private static final float IRIS_CULL_MARGIN = 0.05F;
 
     /**
-     * port (perf, user decision 2026-12-02): under an Iris program the frustum test is made in the main (gbuffers) pass
+     * under an Iris program the frustum test is made in the main (gbuffers) pass
      * only, with the projection / modelview the draw uploads (drawIris: TMP_MV, RenderSystem projection). The shadow pass
-     * draws everything as before: the shadow map covers what lies around the player whatever the camera looks at, and
+     * draws everything: the shadow map covers what lies around the player whatever the camera looks at, and
      * packs distort its coordinates in their shadow vertex shaders. A mesh outside the camera's view gives no pixel of
      * its own in the main pass, its shadow comes from the shadow pass.
      */
@@ -2235,36 +2232,66 @@ public final class LegacyGL {
         return U_CACHE[i];
     }
 
-    /** statistics of the shared mesh arena (benchmark log) */
-    public static String arenaStats() {
-        return LegacyMeshArena.stats();
+    /**
+     * Far view capture (tw.com.c_trec.rtmr.compat.dh.FarMeshCapture): while set, every legacy draw (meshes, display lists,
+     * immediate geometry) is given to it instead of being drawn, with the legacy modelview and the state it would have
+     * been drawn with. Render thread; set only around one renderer call, outside any recording.
+     */
+    public interface FarTap {
+        /**
+         * {@code count} vertices of format {@code f} from the position of {@code v} (read only during the call), mode
+         * {@code m}; {@code mv} the legacy modelview, {@code texMat} the texture matrix; {@code texture} the bound GL
+         * texture (-1 none), {@code textured} GL_TEXTURE_2D; {@code rgba} the current colour; {@code vertexColour} the
+         * vertices carry their own colour; {@code blend} / {@code alphaTest} as set
+         */
+        void draw(java.nio.ByteBuffer v, VertexFormat f, VertexFormat.Mode m, int count, Matrix4f mv, Matrix4f texMat,
+                  int texture, boolean textured, float[] rgba, boolean vertexColour, boolean blend, boolean alphaTest);
     }
 
-    private static long profT0;
+    public static FarTap farTap;
+
+    private static void tapMesh(GpuMesh vb, int flags) {
+        VertexFormat f = vb.rawFormat();
+        VertexFormat.Mode m = vb.rawMode();
+        int n = vb.bakeCount();
+        if (f == null || m == null || n <= 0) return;
+        java.nio.ByteBuffer buf = org.lwjgl.system.MemoryUtil.memAlloc(n * f.getVertexSize());
+        try {
+            GpuMesh.copyVertices(vb, buf);
+            buf.position(0).limit(n * f.getVertexSize());
+            tap(buf, f, m, n, flags);
+        } finally {
+            org.lwjgl.system.MemoryUtil.memFree(buf);
+        }
+    }
+
+    private static void tap(java.nio.ByteBuffer v, VertexFormat f, VertexFormat.Mode m, int n, int flags) {
+        State s = state;
+        Matrix4f tex = TEXTURE.peek();
+        farTap.draw(v, f, m, n, new Matrix4f(MODELVIEW.peek()), tex == null ? new Matrix4f() : new Matrix4f(tex),
+                s.texture, s.texture2D, new float[]{s.r, s.g, s.b, s.a}, (flags & 8) != 0, s.blend, s.alphaTest);
+    }
 
     /**
-     * port (perf, LegacyDrawRecorder replay): {@code vb} drawn with exactly the inputs of {@code tail}, the draw this
+     * {@code vb} drawn with exactly the inputs of {@code tail}, the draw this
      * replay added to the pending batch last (same fixed-function state, texture matrix, shader, textures; nothing else
      * ran in between, the batch still ends with it after {@code tailCount} draws), only the legacy modelview differs:
      * draw() would take the same fast-path route into the same batch key, so the draw is put there directly (frustum
      * test and the per-draw values as draw() computes them). False = not that case: use draw().
      */
     static boolean appendLikeTail(GpuMesh vb, GpuMesh tail, int tailCount) {
-        if (tail == null || Batch.count != tailCount || Batch.cur == 0 || Batch.meshes[Batch.cur - 1] != tail
+        if (farTap != null || tail == null || Batch.count != tailCount || Batch.cur == 0 || Batch.meshes[Batch.cur - 1] != tail
                 || Batch.count >= Batch.MAX || selectMode || shader == null || customProjection() || beginDepth == 0
                 || !RenderPerf.batch || !LegacyMeshArena.batchable(vb) || LegacyMeshArena.chunkOf(vb) != Batch.kChunk) {
             return false;
         }
-        DRAW_CALLS++;
-        if (RenderProfiler.ON) profT0 = System.nanoTime();
         Matrix4f legacyMv = MODELVIEW.peek();
         TMP_MV.set(RenderSystem.getModelViewMatrix()).mul(legacyMv);
         if (RenderPerf.cull && outsideFrustum(vb.bounds())) {
-            CULLED++;
             return true;
         }
         normalMatrix(legacyMv, TMP_NORMAL);
-        // (C2) the texgen planes of this draw, as fastDraw computes them
+        // the texgen planes of this draw, as fastDraw computes them
         if (state.lightGen) {
             TMP_GEN_MAT.set(legacyMv).transpose();
             TMP_GEN_MAT.transform(FAST_GS.set(state.lightGenS));
@@ -2273,18 +2300,17 @@ public final class LegacyGL {
             FAST_GS.set(0.0F, 0.0F, 0.0F, 0.0F);
             FAST_GT.set(0.0F, 0.0F, 0.0F, 0.0F);
         }
-        if (Batch.lastCross) {
-            CROSS_DRAWS++;
-        } else {
-            FAST_DRAWS++;
-        }
         Batch.append(vb, state, Batch.lastCross);
         return true;
     }
 
     static void draw(GpuMesh vb, int meshFlags) {
+        if (farTap != null) {
+            tapMesh(vb, meshFlags);
+            return;
+        }
         if (LegacyDrawRecorder.cap != null) {
-            LegacyDrawRecorder.onDraw(vb, meshFlags); // port (perf): a script being recorded
+            LegacyDrawRecorder.onDraw(vb, meshFlags); // a script being recorded
             if (LegacyDrawRecorder.dry) return; // recorded only: a region draws it (RetainedCache, pass 1 overlays)
         }
         // the pending batched draws first when this draw applies another fixed-function state (or does not draw)
@@ -2298,21 +2324,68 @@ public final class LegacyGL {
     }
 
     private static void draw0(GpuMesh vb, int meshFlags) {
-        DRAW_CALLS++;
-        if (RenderProfiler.ON) profT0 = System.nanoTime();
         if (beginDepth == 0) LegacyMeshArena.currentVao = -1; // outside a legacy section: always bind
         if (selectMode) {
-            // port (limitation): GPU-only geometry (display lists, static meshes) is neither drawn nor hit-tested while
-            //  picking; RTM picks with immediate geometry only (marker anchors, in-world InternalGUI buttons)
+            // limitation: GPU-only geometry (display lists, static meshes) is neither drawn nor hit-tested while
+            // picking; RTM picks with immediate geometry only (marker anchors, in-world InternalGUI buttons)
             return;
         }
         if (shader == null) {
-            NO_SHADER++;
             return;
         }
         State s = state;
+        applyDrawState(s);
+        float[] prevColor = saveShaderColor();
+        RenderSystem.setShaderColor(s.r, s.g, s.b, s.a);
 
-        // fixed-function state -> RenderSystem
+        Matrix4f legacyMv = MODELVIEW.peek();
+        if (customProjection()) {
+            // a legacy projection is active (glMatrixMode(GL_PROJECTION) + glLoadIdentity/gluPerspective/glOrtho, e.g.
+            // the 1.12 model preview of the model selection GUI): 1.12 code that sets its own projection also owns
+            // the whole modelview (it usually glLoadIdentity()s it), so the vanilla RenderSystem modelview
+            // (the GUI's z translation) is not applied on top
+            TMP_MV.set(legacyMv);
+        } else {
+            TMP_MV.set(RenderSystem.getModelViewMatrix()).mul(legacyMv);
+        }
+        ShaderInstance irisShader = customProjection() ? null : IrisCompat.pick(s.blend);
+        // with the placeholder of a pack texture still loading bound, the mesh is left out for
+        // those frames, the same way as a culled one
+        boolean placeholder = s.texture2D && s.texture == placeholderTexture && placeholderTexture >= 0;
+        boolean culled = !placeholder && RenderPerf.cull && beginDepth > 0 && !customProjection()
+                && (irisShader == null ? outsideFrustum(vb.bounds(), 1.0E-3F) : irisMainPassOutside(vb.bounds()));
+        if (culled && irisShader != null) {
+            // the Iris program keeps its applied state for the next draw (no clearIris)
+            restoreAfterDraw(s, prevColor);
+            return;
+        }
+        if (placeholder || culled) {
+            // every vertex of the mesh is outside one clip plane: the GPU would clip all of its primitives, so nothing of
+            // it reaches the screen; skip the uniform uploads and the draw call (the fixed-function state above is set
+            // as for a drawn mesh, and restored below as after one)
+            clearIris();
+            restoreAfterDraw(s, prevColor);
+            return;
+        }
+        if (irisShader != null) {
+            flushBatch();
+            drawIris(vb, meshFlags, s, irisShader);
+            restoreAfterDraw(s, prevColor);
+            return;
+        }
+        clearIris();
+        int flagsV = meshFlags | (s.lighting ? 1 : 0) | (s.texture2D ? 4 : 0) | (s.lightmapTex ? 0 : 16) | (s.lightGen ? 32 : 0) | (s.fog ? 0 : 64);
+        int maskV = (s.light0 ? 1 : 0) | (s.light1 ? 2 : 0) | (s.pointLights << 2);
+        float alphaRefV = s.alphaTest ? s.alphaRef : -1.0F;
+        int alphaFuncV = s.alphaTest ? s.alphaFunc : 0;
+        if (!fastDraw(vb, s, legacyMv, flagsV, maskV, alphaRefV, alphaFuncV)) {
+            drawUnbatched(vb, s, legacyMv, flagsV, maskV, alphaRefV, alphaFuncV);
+        }
+        restoreAfterDraw(s, prevColor);
+    }
+
+    /** the fixed-function state of a draw -> RenderSystem, the shader's texture and the lightmap bound */
+    private static void applyDrawState(State s) {
         if (s.blend) {
             RenderSystem.enableBlend();
             RenderSystem.blendFunc(s.blendSrc, s.blendDst);
@@ -2343,11 +2416,17 @@ public final class LegacyGL {
         }
         // LightTexture#turnOnLightLayer binds the lightmap on the active unit and sets its filter on every call; once
         // the lightmap is the shader texture 2 again (it stays so for a whole pass) that repeats nothing
-        if (lightmapTexId == -1 || RenderSystem.getShaderTexture(2) != lightmapTexId) {
+        if (lightmapOverride != -1) {
+            if (RenderSystem.getShaderTexture(2) != lightmapOverride) RenderSystem.setShaderTexture(2, lightmapOverride);
+            lightmapTexId = lightmapOverride;
+        } else if (lightmapTexId == -1 || RenderSystem.getShaderTexture(2) != lightmapTexId) {
             Minecraft.getInstance().gameRenderer.lightTexture().turnOnLightLayer();
             lightmapTexId = RenderSystem.getShaderTexture(2);
         }
+    }
 
+    /** the shader colour before a draw ({@link #PREV_COLOR} on the fast draw path, else a copy) */
+    private static float[] saveShaderColor() {
         float[] prevColor;
         if (RenderPerf.drawpath) {
             prevColor = PREV_COLOR;
@@ -2355,79 +2434,21 @@ public final class LegacyGL {
         } else {
             prevColor = RenderSystem.getShaderColor().clone();
         }
-        RenderSystem.setShaderColor(s.r, s.g, s.b, s.a);
+        return prevColor;
+    }
 
-        Matrix4f legacyMv = MODELVIEW.peek();
-        if (customProjection()) {
-            // a legacy projection is active (glMatrixMode(GL_PROJECTION) + glLoadIdentity/gluPerspective/glOrtho, e.g.
-            // the 1.12 model preview of the model selection GUI): 1.12 code that sets its own projection also owns
-            // the whole modelview (it usually glLoadIdentity()s it), so the vanilla RenderSystem modelview
-            // (the GUI's z translation) is not applied on top
-            TMP_MV.set(legacyMv);
-        } else {
-            TMP_MV.set(RenderSystem.getModelViewMatrix()).mul(legacyMv);
+    /** after a draw (or a left-out one): the shader colour back, polygon offset off, all colour channels written */
+    private static void restoreAfterDraw(State s, float[] prevColor) {
+        RenderSystem.setShaderColor(prevColor[0], prevColor[1], prevColor[2], prevColor[3]);
+        if (s.polygonOffset) {
+            RenderSystem.polygonOffset(0.0F, 0.0F);
+            RenderSystem.disablePolygonOffset();
         }
-        ShaderInstance irisShader = customProjection() ? null : IrisCompat.pick(s.blend);
-        // port (async pack textures): with the placeholder of a pack texture still loading bound, the mesh is left out for
-        // those frames, the same way as a culled one
-        boolean placeholder = s.texture2D && s.texture == placeholderTexture && placeholderTexture >= 0;
-        boolean culled = !placeholder && RenderPerf.cull && beginDepth > 0 && !customProjection()
-                && (irisShader == null ? outsideFrustum(vb.bounds(), 1.0E-3F) : irisMainPassOutside(vb.bounds()));
-        if (culled && irisShader != null) {
-            // port (perf, 2026-12-02): the Iris program keeps its applied state for the next draw (no clearIris)
-            CULLED++;
-            IRIS_CULLED++;
-            RenderSystem.setShaderColor(prevColor[0], prevColor[1], prevColor[2], prevColor[3]);
-            if (s.polygonOffset) {
-                RenderSystem.polygonOffset(0.0F, 0.0F);
-                RenderSystem.disablePolygonOffset();
-            }
-            RenderSystem.colorMask(true, true, true, true);
-            return;
-        }
-        if (placeholder || culled) {
-            // every vertex of the mesh is outside one clip plane: the GPU would clip all of its primitives, so nothing of
-            // it reaches the screen; skip the uniform uploads and the draw call (the fixed-function state above is set
-            // as for a drawn mesh, and restored below as after one)
-            if (placeholder) {
-                PLACEHOLDER_SKIPPED++;
-            } else {
-                CULLED++;
-            }
-            clearIris();
-            RenderSystem.setShaderColor(prevColor[0], prevColor[1], prevColor[2], prevColor[3]);
-            if (s.polygonOffset) {
-                RenderSystem.polygonOffset(0.0F, 0.0F);
-                RenderSystem.disablePolygonOffset();
-            }
-            RenderSystem.colorMask(true, true, true, true);
-            return;
-        }
-        if (irisShader != null) {
-            flushBatch();
-            drawIris(vb, meshFlags, s, irisShader);
-            RenderSystem.setShaderColor(prevColor[0], prevColor[1], prevColor[2], prevColor[3]);
-            if (s.polygonOffset) {
-                RenderSystem.polygonOffset(0.0F, 0.0F);
-                RenderSystem.disablePolygonOffset();
-            }
-            RenderSystem.colorMask(true, true, true, true);
-            return;
-        }
-        clearIris();
-        int flagsV = meshFlags | (s.lighting ? 1 : 0) | (s.texture2D ? 4 : 0) | (s.lightmapTex ? 0 : 16) | (s.lightGen ? 32 : 0) | (s.fog ? 0 : 64);
-        int maskV = (s.light0 ? 1 : 0) | (s.light1 ? 2 : 0) | (s.pointLights << 2);
-        float alphaRefV = s.alphaTest ? s.alphaRef : -1.0F;
-        int alphaFuncV = s.alphaTest ? s.alphaFunc : 0;
-        if (fastDraw(vb, s, legacyMv, flagsV, maskV, alphaRefV, alphaFuncV)) {
-            RenderSystem.setShaderColor(prevColor[0], prevColor[1], prevColor[2], prevColor[3]);
-            if (s.polygonOffset) {
-                RenderSystem.polygonOffset(0.0F, 0.0F);
-                RenderSystem.disablePolygonOffset();
-            }
-            RenderSystem.colorMask(true, true, true, true);
-            return;
-        }
+        RenderSystem.colorMask(true, true, true, true);
+    }
+
+    /** a draw the batch did not take: the pending batch drawn first, then this one with its own uniforms */
+    private static void drawUnbatched(GpuMesh vb, State s, Matrix4f legacyMv, int flagsV, int maskV, float alphaRefV, int alphaFuncV) {
         flushBatch(7);
         normalMatrix(legacyMv, TMP_NORMAL);
         u(U_NORMAL).set(TMP_NORMAL);
@@ -2461,11 +2482,6 @@ public final class LegacyGL {
 
         Matrix4f proj = customProjection() ? PROJECTION.peek() : RenderSystem.getProjectionMatrix();
         vb.bind();
-        if (RenderProfiler.ON) {
-            long t = System.nanoTime();
-            RenderProfiler.SUB[5] += t - profT0;
-            profT0 = t;
-        }
         drawBound(vb, TMP_MV, proj, shader);
         if (beginDepth > 0) {
             vaoBound = true; // unbound when the legacy section ends (releaseVao): saves a glBindVertexArray(0) per draw
@@ -2473,41 +2489,21 @@ public final class LegacyGL {
             VertexBuffer.unbind();
         }
         recordFast(s, flagsV, maskV, alphaRefV, alphaFuncV);
-
-        RenderSystem.setShaderColor(prevColor[0], prevColor[1], prevColor[2], prevColor[3]);
-        if (s.polygonOffset) {
-            RenderSystem.polygonOffset(0.0F, 0.0F);
-            RenderSystem.disablePolygonOffset();
-        }
-        RenderSystem.colorMask(true, true, true, true);
     }
 
 
-    public static int IRIS_DRAWS;
-
-    /**
-     * Draw with an Iris gbuffers / shadow program (see {@link IrisCompat}). The vertex buffer keeps object-space
-     * normals; the program's normal matrix is derived from ModelViewMat (ExtendedShader#apply), which here carries the
-     * whole legacy transform. The uniform lightmap of the legacy state replaces the per-vertex UV2 of meshes without
-     * their own brightness (display lists replayed under other light) as a constant vertex attribute.
-     */
-    public static int IRIS_FAST_DRAWS;
-    /** first draws of a block entity section that used the program carried from the previous section (statistics) */
-    public static int IRIS_CARRIED;
     /** ModelViewMatInverse / NormalMat of the Iris program last looked up (fast path: no name lookup per draw) */
     private static ShaderInstance irisUShader;
     private static com.mojang.blaze3d.shaders.Uniform irisUInv, irisUNrm;
     /** values the applied Iris program holds (valid while irisApplied / irisInSection) */
     private static final Matrix4f IRIS_LAST_PROJ = new Matrix4f(), IRIS_LAST_TEXMAT = new Matrix4f();
     /**
-     * port (perf, T3): the modelview the applied program got last (ModelViewMat and, derived from it, ModelViewMatInverse
+     * the modelview the applied program got last (ModelViewMat and, derived from it, ModelViewMatInverse
      * / NormalMat), valid for {@link #irisMvShader}: consecutive draws with the same matrix (parts of a model drawn without
      * a transform between them) upload and invert nothing
      */
     private static final Matrix4f IRIS_LAST_MV = new Matrix4f();
     private static ShaderInstance irisMvShader;
-    /** fast path draws whose modelview uniforms were already right (statistics) */
-    public static long IRIS_MV_SKIPS;
     private static final float[] IRIS_LAST_COLOR = new float[4];
     private static int irisLastTex0 = -1, irisTexEpoch;
     /** the pipeline's normal / specular texture when the program was last applied in full (IrisPbr#currentPbr) */
@@ -2543,14 +2539,15 @@ public final class LegacyGL {
         }
     }
 
+    /**
+     * Draw with an Iris gbuffers / shadow program (see {@link IrisCompat}). The vertex buffer keeps object-space
+     * normals; the program's normal matrix is derived from ModelViewMat (ExtendedShader#apply), which here carries the
+     * whole legacy transform. The uniform lightmap of the legacy state replaces the per-vertex UV2 of meshes without
+     * their own brightness (display lists replayed under other light) as a constant vertex attribute.
+     */
     private static void drawIris(GpuMesh vb, int meshFlags, State s, ShaderInstance sh) {
-        // port (perf, T1): per-draw time split, RenderProfiler.IRIS
-        long prof0 = RenderProfiler.ON ? System.nanoTime() : 0L, prof1 = 0L, prof2 = 0L;
-        IRIS_DRAWS++;
         if (irisCarry) {
             irisCarry = false; // the carried program is in use by this section now (its own end decides again)
-            IRIS_CARRIED++;
-            if (RenderProfiler.ON) RenderProfiler.IRIS[6]++;
         }
         fastShader = null;
         int prevTex0 = -1;
@@ -2578,17 +2575,14 @@ public final class LegacyGL {
         else if (s.alphaFunc == 0) ref = s.alphaRef;
         else if (s.alphaFunc == 1 || s.alphaFunc == 2) ref = s.alphaRef - 0.5F / 255.0F; // GEQUAL / EQUAL (1.0 = opaque only)
         else ref = Float.NaN;
-        // port (fix, PBR): another albedo texture may come with other normal / specular maps, which only a full apply binds
+        // another albedo texture may come with other normal / specular maps, which only a full apply binds
         int fastTex0 = RenderSystem.getShaderTexture(0);
         if (irisApplied == sh && irisInSection && Float.compare(ref, irisAppliedRef) == 0
                 && IrisCompat.lastApplied() == sh && (fastTex0 == irisLastTex0 || IrisPbr.currentPbr() == irisLastPbr)) {
             // program, framebuffer, Iris uniforms / samplers / images still set by the last full apply() of this section:
             // only the per-draw values (ExtendedShader#apply derives ModelViewMatInverse / NormalMat from ModelViewMat)
-            IRIS_FAST_DRAWS++;
-            if (RenderProfiler.ON) prof1 = System.nanoTime();
-            if (sh.MODEL_VIEW_MATRIX != null && irisMvShader == sh && TMP_MV.equals(IRIS_LAST_MV)) {
-                IRIS_MV_SKIPS++; // the program holds this modelview and its inverse / normal matrix already
-            } else if (sh.MODEL_VIEW_MATRIX != null) {
+            // (unless the program holds this modelview and its inverse / normal matrix already)
+            if (sh.MODEL_VIEW_MATRIX != null && !(irisMvShader == sh && TMP_MV.equals(IRIS_LAST_MV))) {
                 IRIS_LAST_MV.set(TMP_MV);
                 irisMvShader = sh;
                 sh.MODEL_VIEW_MATRIX.upload();
@@ -2611,7 +2605,7 @@ public final class LegacyGL {
                     }
                 }
             }
-            // port (perf): projection / colour / texture matrix and the albedo texture are uploaded / bound only when they
+            // projection / colour / texture matrix and the albedo texture are uploaded / bound only when they
             // differ from what the program got last (uniforms are per-program GL state, unit 0 is ours since the apply)
             if (sh.PROJECTION_MATRIX != null && !proj.equals(IRIS_LAST_PROJ)) {
                 sh.PROJECTION_MATRIX.upload();
@@ -2634,13 +2628,7 @@ public final class LegacyGL {
                 irisLastTex0 = tex0;
                 irisTexEpoch = texEpoch;
             }
-            if (RenderProfiler.ON) {
-                prof2 = System.nanoTime();
-                RenderProfiler.IRIS[1] += prof2 - prof1;
-                RenderProfiler.IRIS[4]++;
-            }
         } else {
-            if (RenderProfiler.ON) prof1 = System.nanoTime();
             if (sh.FOG_START != null) sh.FOG_START.set(RenderSystem.getShaderFogStart());
             if (sh.FOG_END != null) sh.FOG_END.set(RenderSystem.getShaderFogEnd());
             if (sh.FOG_COLOR != null) sh.FOG_COLOR.set(RenderSystem.getShaderFogColor());
@@ -2665,11 +2653,6 @@ public final class LegacyGL {
             irisLastTex0 = RenderSystem.getShaderTexture(0);
             irisLastPbr = IrisPbr.currentPbr();
             irisTexEpoch = texEpoch;
-            if (RenderProfiler.ON) {
-                prof2 = System.nanoTime();
-                RenderProfiler.IRIS[2] += prof2 - prof1;
-                RenderProfiler.IRIS[5]++;
-            }
         }
         vb.draw();
         if (prevTex0 >= 0) RenderSystem.setShaderTexture(0, prevTex0);
@@ -2678,11 +2661,6 @@ public final class LegacyGL {
             GpuVertexArrays.enableAttribute(4);
         }
         RenderSystem.resetTextureMatrix();
-        if (RenderProfiler.ON) {
-            RenderProfiler.IRIS[0] += prof1 - prof0;
-            RenderProfiler.IRIS[3] += System.nanoTime() - prof2;
-            RenderProfiler.IRIS[7]++;
-        }
         if (beginDepth > 0) {
             vaoBound = true;
         } else {
@@ -2695,6 +2673,18 @@ public final class LegacyGL {
     private static ShaderInstance appliedShader;
     /** shader texture 2 set by the last LightTexture#turnOnLightLayer call made here */
     private static int lightmapTexId = -1;
+    /** a texture drawn in place of the lightmap ({@link #setLightmapOverride}), -1: the lightmap */
+    private static int lightmapOverride = -1;
+
+    /**
+     * Far view colours: draws use texture {@code tex} in place of the lightmap until called
+     * with -1 (a white texture: the colours as in full light, whatever the time of day). Drawn batches are flushed first.
+     */
+    public static void setLightmapOverride(int tex) {
+        flushBatch();
+        lightmapOverride = tex;
+        lightmapTexId = -1;
+    }
     /** values last uploaded per uniform of {@link #appliedShader} (uniforms are per-program GL state) */
     private static final java.util.IdentityHashMap<com.mojang.blaze3d.shaders.Uniform, java.nio.Buffer> UPLOADED =
             new java.util.IdentityHashMap<>();
@@ -2715,11 +2705,8 @@ public final class LegacyGL {
     private static boolean appliedInSection;
     /** the shader whose uniform values UP_U / UP_LAST hold (set by a full apply with RenderPerf.uniforms) */
     private static ShaderInstance upArraysShader;
-    /** section starts with a full ShaderInstance#apply / with the light rebind of RenderPerf.applyonce (statistics) */
-    public static long FULL_APPLIES, LIGHT_APPLIES;
 
     private static void drawBound(GpuMesh vb, Matrix4f mv, Matrix4f proj, ShaderInstance sh) {
-        long profA = RenderProfiler.ON ? System.nanoTime() : 0L;
         // the uniforms VertexBuffer#_drawWithShader sets
         if (sh.MODEL_VIEW_MATRIX != null) sh.MODEL_VIEW_MATRIX.set(mv);
         if (sh.PROJECTION_MATRIX != null) sh.PROJECTION_MATRIX.set(proj);
@@ -2739,7 +2726,6 @@ public final class LegacyGL {
             com.mojang.blaze3d.platform.Window window = Minecraft.getInstance().getWindow();
             sh.SCREEN_SIZE.set((float) window.getWidth(), (float) window.getHeight());
         }
-        long profB = RenderProfiler.ON ? System.nanoTime() : 0L;
         RenderSystem.setupShaderLights(sh);
 
         tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor acc = (tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor) sh;
@@ -2747,7 +2733,7 @@ public final class LegacyGL {
                 && upArraysShader == sh && tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor.rtm$getLastProgramId() == sh.getId()
                 && tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor.rtm$getLastAppliedShader() == sh
                 && acc.rtm$getBlend().equals(tw.com.c_trec.rtmr.mixin.client.BlendModeAccessor.rtm$getLastApplied())) {
-            // port (perf, RenderPerf.applyonce): a section start with no other shader applied since this one's last full
+            // a section start with no other shader applied since this one's last full
             // apply. Its uniform values (program object state, uploaded only here: UP_LAST holds them) and sampler units
             // are still the ones apply() would set, and BlendMode#apply would do nothing (it compares with equals:
             // this blend mode equals the last applied); the program is bound for real and the sampler textures are rebound as apply() does, the
@@ -2767,7 +2753,6 @@ public final class LegacyGL {
             GpuTextures.activeUnit(active);
             lastSamplerShader = sh;
             lastSamplerEpoch = texEpoch;
-            LIGHT_APPLIES++;
         }
         if (!appliedInSection || sh != appliedShader || tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor.rtm$getLastProgramId() != sh.getId()) {
             appliedInSection = true;
@@ -2778,7 +2763,6 @@ public final class LegacyGL {
                 sh.setSampler("Sampler" + i, RenderSystem.getShaderTexture(i));
             }
             sh.apply(); // program, samplers, every uniform
-            FULL_APPLIES++;
             lastSamplerShader = null;
             appliedShader = sh;
             upArraysShader = RenderPerf.uniforms ? sh : null;
@@ -2802,7 +2786,6 @@ public final class LegacyGL {
             // as below, but the sampler units are only rebound when a shader texture or any texture binding changed since
             // the last draw (GlStateManagerVaoMixin counts _bindTexture / _deleteTexture), and no arrays are allocated
             rebindSamplersIfChanged(sh, acc);
-            long profC = RenderProfiler.ON ? System.nanoTime() : 0L;
             if (RenderPerf.uniforms) {
                 // the uniforms of the applied shader by index (no identity-map lookups); one that is not dirty was not set since
                 // its last upload, so the program already holds its value
@@ -2816,12 +2799,6 @@ public final class LegacyGL {
                         u.upload();
                         lasts[i] = copyInto(u, last);
                     }
-                }
-                if (RenderProfiler.ON) {
-                    long t = System.nanoTime();
-                    RenderProfiler.SUB[8] += profB - profA;
-                    RenderProfiler.SUB[9] += profC - profB;
-                    RenderProfiler.SUB[10] += t - profC;
                 }
             } else {
                 // (RenderPerf switches change only between frames; every legacy section starts with a full apply above,
@@ -2854,13 +2831,7 @@ public final class LegacyGL {
                 }
             }
         }
-        long tB = RenderProfiler.ON ? System.nanoTime() : 0L;
         vb.draw();
-        if (RenderProfiler.ON) {
-            long t = System.nanoTime();
-            RenderProfiler.SUB[6] += tB - profT0;
-            RenderProfiler.SUB[7] += t - tB;
-        }
     }
 
     /** sampler units rebound only when a shader texture or any texture binding changed since the last draw */
@@ -2896,9 +2867,6 @@ public final class LegacyGL {
     static int ownGl;
     /** > 0 while a pack script that calls OpenGL past the GL11 emulation runs (PartsRenderer#callScript): no batching */
     public static int batchSuppress;
-    public static long BATCHED_DRAWS, BATCH_FLUSHES, BATCH_CALLS, CARRIED_FLUSHES;
-    /** statistics (instanced fallback of LegacyGL.Batch): calls that drew more than one instance, LegacyBase uploads */
-    public static long INST_MULTI, INST_BASE_SETS;
 
     /**
      * GlStateManagerBatchMixin (every GlStateManager call that may change or read GL state) and the raw GL call sites of
@@ -2910,12 +2878,11 @@ public final class LegacyGL {
 
     /** {@link #onExternalGl()}; {@code what}: the call, for the diagnostics of calls that cannot be recorded (null = the caller's caller) */
     public static void onExternalGl(String what) {
-        // port (perf, LegacyDrawRecorder): GL use outside LegacyGL's own draw path cannot be replayed
+        // GL use outside LegacyGL's own draw path cannot be replayed
         if (LegacyDrawRecorder.cap != null && ownGl == 0) LegacyDrawRecorder.failGl(what);
         if (Batch.count != 0 && ownGl == 0 && RenderSystem.isOnRenderThread()) Batch.flush(2);
         // the carried Iris program is cleared before that call runs (it may expect the main framebuffer, its own blend)
         if (irisCarry && ownGl == 0 && RenderSystem.isOnRenderThread()) {
-            if (RenderProfiler.ON) RenderProfiler.IRIS[8]++;
             endIrisCarry();
         }
     }
@@ -2925,33 +2892,14 @@ public final class LegacyGL {
         if (Batch.count != 0) Batch.flush(8);
     }
 
-    /** flushBatch, counted under {@code why} in {@link #FLUSH_BY} */
+    /**
+     * flushBatch for cause {@code why}: 0 next draw's state / shader differs,
+     * 1 other arena chunk / textures / full, 2 GlStateManager or raw GL call, 3 section start, 4 section end, 5 vanilla
+     * state restore, 6 block entity pass start / end, 7 a draw that is not batched, 8 other (shader change, display
+     * list, picking, scripts with raw GL ...)
+     */
     private static void flushBatch(int why) {
         if (Batch.count != 0) Batch.flush(why);
-    }
-
-    /**
-     * statistics: batch flushes by cause - 0 next draw's state / shader differs, 1 other arena chunk / textures / full,
-     * 2 GlStateManager or raw GL call, 3 section start, 4 section end, 5 vanilla state restore, 6 block entity pass
-     * start / end, 7 a draw that is not batched, 8 other (shader change, display list, picking, scripts with raw GL ...)
-     */
-    public static final long[] FLUSH_BY = new long[9];
-
-    /** statistics: pending draws parked for draws of another key (RenderPerf.crossgroup) */
-    public static long grouped() {
-        return Batch.GROUPED;
-    }
-
-    public static void groupedReset() {
-        Batch.GROUPED = 0L;
-    }
-
-    /**
-     * which batch path is active on this GL and why (after the first check), with the window / framebuffer size: the
-     * perf / diagnostic logs (RenderProfiler, the benchmark) print it
-     */
-    public static String batchStatus() {
-        return Batch.status() + " | " + displayInfo();
     }
 
     /**
@@ -2967,7 +2915,7 @@ public final class LegacyGL {
     }
 
     /**
-     * port (perf diagnostics): once when the client has started (ClientLifecycleEvent.CLIENT_STARTED, render thread):
+     * once when the client has started (ClientLifecycleEvent.CLIENT_STARTED, render thread):
      * the GL renderer, the window and framebuffer size and the draw batching path this GL gets
      */
     public static void logStartup() {
@@ -2975,49 +2923,38 @@ public final class LegacyGL {
             jp.ngt.ngtlib.io.NGTLog.debug("[LegacyGL] display: " + displayInfo() + "; GL " + GpuState.driverDescription());
             Batch.checkCaps();
         } catch (RuntimeException e) {
+            // window and driver queries are diagnostics: one the driver refuses leaves batching off (capsChecked is set first), not the start-up
             jp.ngt.ngtlib.io.NGTLog.debug("[LegacyGL] display info failed: " + e);
         }
     }
 
     /**
-     * port (perf, user decision 2026-11-30): draws that the fast path ({@link #fastDraw}) would make with the legacy_gl
-     * program are collected per legacy section and drawn in order by glMultiDraw*Indirect with a twin program
-     * ({@code legacy_gl.vsh} with ModelViewMat, LegacyNormalMat and LegacyLightUV read per draw from a uniform block
-     * indexed by gl_DrawIDARB; same fragment shader, same attribute locations). Every other uniform of the twin program
-     * is given the value the legacy_gl program holds (UP_LAST), the draws keep their order (one indirect command each,
-     * in the recorded order) and are drawn with the fixed-function state, textures and vertex array they were recorded
-     * with. Anything else that touches GL first draws the batch: a draw that cannot be batched, a section start / end,
-     * a shader / state change of the next draw, GL_SELECT, display list compile / delete, Iris draws, vanilla state
-     * restore, every GlStateManager call from outside this draw path, the raw GL call sites of RTM and pack scripts
-     * that use OpenGL classes past GL11. Fewer than {@link #small} pending draws are drawn one by one exactly as the
-     * fast path draws them. Needs multi draw indirect (OpenGL 4.3 or ARB_multi_draw_indirect + ARB_draw_indirect),
-     * ARB_shader_draw_parameters and glProgramUniform (OpenGL 4.1 or ARB_separate_shader_objects) on Minecraft's 3.2 core
-     * context; otherwise (and when the twin program does not build) the draws go the fast path as before.
-     * {@code -Drtm.perf.batch=false} turns it off.
+     * Draws that the fast path ({@link #fastDraw}) would make with the legacy_gl program are collected per legacy
+     * section and drawn in order by glMultiDraw*Indirect with a twin program. The twin reads ModelViewMat,
+     * LegacyNormalMat and LegacyLightUV per draw from a uniform block indexed by gl_DrawIDARB; every other uniform gets
+     * the value the legacy_gl program holds (UP_LAST). Draws keep their recorded order, state, textures and vertex
+     * array. Anything else that touches GL draws the batch first. Fewer than {@link #small} pending draws are drawn one
+     * by one as the fast path draws them.
+     * Needs multi draw indirect, ARB_shader_draw_parameters and glProgramUniform on Minecraft's 3.2 core context;
+     * otherwise, or when the twin program does not build, draws go the fast path. {@code -Drtm.perf.batch=false}
+     * turns it off.
      * <p>
-     * port (perf, macOS): instanced fallback, used only where that path is not available (no multi draw indirect / no
-     * ARB_shader_draw_parameters: OpenGL 4.1 on Metal) or its twin program does not build. The same records go into the
-     * same uniform buffer, bound in windows of {@link #perCall} records with glBindBufferRange; a second twin program
-     * reads record {@code LegacyBase + gl_InstanceID} (core GLSL 1.50, no extension) and the draws are made in recorded
-     * order with glDrawArraysInstanced / glDrawElementsInstancedBaseVertex: consecutive draws of the same mesh range
-     * (repeated rail / car parts) are one call with one instance each (instances are drawn in order, as separate draws
-     * would be), every other draw is one call that only sets LegacyBase - no per-draw matrix / light uploads. Needs
-     * glProgramUniform (OpenGL 4.1 or ARB_separate_shader_objects) and glBindBufferRange; rtm.cfg
-     * Render/instancedBatchFallback (default off since the Mac measurement, {@code -Drtm.perf.instanced=true}) turns it on. A twin program that
-     * does not build (or too small uniform blocks) is logged once and that path is not used again: the draws go the fast
-     * path one by one. {@code -Drtm.perf.forceInstanced=true} (dev / diagnostics only) uses it on a GPU that has multi
-     * draw indirect, to compare the two.
+     * Instanced fallback: macOS OpenGL 4.1 on Metal has no multi draw indirect, so there the same records are bound in
+     * windows of {@link #perCall} with glBindBufferRange and a second twin program reads record
+     * {@code LegacyBase + gl_InstanceID}. Consecutive draws of one mesh range are one instanced call; every other draw
+     * is one call that only sets LegacyBase. Config: Render/instancedBatchFallback; {@code -Drtm.perf.forceInstanced}
+     * (diagnostics) uses it on a GPU with multi draw indirect.
      * <p>
-     * port (perf, macOS, 2026-12-01): with that option on, the fallback draws different meshes in one call where it can
-     * ({@link #drawMulti}, RenderPerf.multidraw): glMultiDrawArrays / glMultiDrawElementsBaseVertex over draws whose
-     * vertex ranges do not overlap, a third twin program finding the record of its draw by gl_VertexID in the window's
-     * records sorted by vertex range; runs of one range stay instanced calls. gl_VertexID including the first / base
-     * vertex is checked once with transform feedback; if it does not, or that program does not build, the instanced
-     * fallback above is used.
+     * Multi draw fallback ({@link #drawMulti}, RenderPerf.multidraw): with the instanced fallback on, draws whose vertex
+     * ranges do not overlap go into one glMultiDrawArrays / glMultiDrawElementsBaseVertex call, and a third twin program
+     * finds the record of its draw by gl_VertexID. gl_VertexID with first / base vertex is checked once with transform
+     * feedback; if it fails, or the program does not build, the instanced fallback is used.
+     * <p>
+     * A twin program that does not build is logged once and its path is not tried again.
      */
     static final class Batch {
         static int count;
-        private static final int REC = 160; // std140 LegacyDraw: mat4 + 3 x vec4 + ivec4 + 2 x vec4 (texgen planes, C2)
+        private static final int REC = 160; // std140 LegacyDraw: mat4 + 3 x vec4 + ivec4 + 2 x vec4 (texgen planes)
         private static final int MAX = 4096;
 
         /** a twin program of legacy_gl (one per batch path) and the uniform values it holds */
@@ -3124,7 +3061,6 @@ public final class LegacyGL {
         /** parked buckets with draws (crossgroup), in the order their keys first came; spare empty buckets */
         private static final List<Bucket> PARKED = new ArrayList<>(), SPARE = new ArrayList<>();
         private static final int MAX_BUCKETS = 16;
-        public static long GROUPED;
 
         /** crossgroup: a draw of another opaque key may park the active draws instead of drawing them */
         static boolean grouping(State s) {
@@ -3354,6 +3290,7 @@ public final class LegacyGL {
                 jp.ngt.ngtlib.io.NGTLog.debug("[LegacyGL] draw batching " + status());
                 return true;
             } catch (Throwable e) {
+                // a driver fails a twin build in many ways (GL errors, missing entry points, shader text): each only turns this path off
                 t.broken = true;
                 t.error = String.valueOf(e.getMessage());
                 jp.ngt.ngtlib.io.NGTLog.debug("[LegacyGL] draw batching: " + (t.multi ? "multi draw fallback" : t.instanced ? "instanced fallback" : "multi draw indirect")
@@ -3488,12 +3425,6 @@ public final class LegacyGL {
             // the last pending draw is now one of this section: unbatched, the GL state after it is its own (the flush
             // leaves that), not what restoreVanillaState set after the earlier section
             carried = false;
-            BATCHED_DRAWS++;
-            if (RenderProfiler.ON) {
-                long t = System.nanoTime();
-                RenderProfiler.SUB[5] += t - profT0;
-                profT0 = t;
-            }
         }
 
         private static void syncUniforms(Twin t) {
@@ -3560,7 +3491,6 @@ public final class LegacyGL {
             Bucket keep = SPARE.isEmpty() ? new Bucket() : SPARE.remove(SPARE.size() - 1);
             keep.park();
             PARKED.add(keep);
-            GROUPED++;
             if (to != null) {
                 PARKED.remove(to);
                 to.unpark();
@@ -3571,13 +3501,10 @@ public final class LegacyGL {
         /** all pending draws: the parked buckets in the order their keys came, the active one (the latest draw's) last */
         static void flush(int why) {
             if (count == 0) return;
-            FLUSH_BY[why]++;
-            if (carried) CARRIED_FLUSHES++;
             boolean wasCarried = carried, wasUnbound = unbound;
             carried = false;
             unbound = false;
             ownGl++;
-            long t0 = RenderProfiler.ON ? System.nanoTime() : 0L;
             try {
                 if (!PARKED.isEmpty()) {
                     Bucket active = SPARE.isEmpty() ? new Bucket() : SPARE.remove(SPARE.size() - 1);
@@ -3608,11 +3535,6 @@ public final class LegacyGL {
                     PARKED.clear();
                 }
                 ownGl--;
-                if (RenderProfiler.ON) {
-                    long dt = System.nanoTime() - t0;
-                    RenderProfiler.SUB[7] += dt;
-                    RenderProfiler.outsideSection(dt); // a flush after the section of its draws: still RTM block entity time
-                }
             }
         }
 
@@ -3622,7 +3544,6 @@ public final class LegacyGL {
             if (n == 0) return;
             cur = 0;
             try {
-                BATCH_FLUSHES++;
                 ShaderInstance sh = kShader;
                 // the fixed-function state the draws had (draw() applied it for each and put the polygon offset and the
                 // colour mask back afterwards)
@@ -3804,14 +3725,12 @@ public final class LegacyGL {
                     } else {
                         GpuDraw.multiArraysIndirect(info[o + 2], cBase + cCmd[c], cLen[c], 16);
                     }
-                    BATCH_CALLS++;
                 }
                 // the legacy_gl program current again (ShaderInstance#lastProgramId still names it)
                 GpuPrograms.useDirect(sh.getId());
                 GpuBuffers.bindDirect(GpuBuffers.Target.INDIRECT, 0);
                 // nothing of ours left on the indexed uniform buffer binding (other renderers may use the same index)
                 GpuBuffers.unbindUniform(binding);
-                LegacyMeshArena.countDraws(n, calls);
         }
 
         /**
@@ -3852,7 +3771,6 @@ public final class LegacyGL {
             uHead = uBase + end;
             GpuBuffers.bindDirect(GpuBuffers.Target.UNIFORM, 0);
             GpuPrograms.useDirect(t.program);
-            int calls = 0;
             for (int w = 0; w < windows; ++w) {
                 int from = w * perCall, to = Math.min(n, from + perCall);
                 // the range as large as the declared block; a call reads only the records of its instances
@@ -3867,7 +3785,6 @@ public final class LegacyGL {
                     if (b != t.base) {
                         GpuPrograms.set1i(t.baseLoc, b);
                         t.base = b;
-                        INST_BASE_SETS++;
                     }
                     if (elem != 0) {
                         // as glDrawElementsBaseVertex(mode, indexCount, type, 0, first), j - i times
@@ -3876,17 +3793,13 @@ public final class LegacyGL {
                         // as glDrawArrays(mode, first, count), j - i times
                         GpuDraw.arraysInstanced(mode, first, cnt, j - i);
                     }
-                    if (j - i > 1) INST_MULTI++;
-                    calls++;
                     i = j;
                 }
             }
-            BATCH_CALLS += calls;
             // the legacy_gl program current again (ShaderInstance#lastProgramId still names it)
             GpuPrograms.useDirect(sh.getId());
             // nothing of ours left on the indexed uniform buffer binding (other renderers may use the same index)
             GpuBuffers.unbindUniform(binding);
-            LegacyMeshArena.countDraws(n, calls);
         }
 
         /** multi draw fallback: draw arguments in recorded order (first vertex / base vertex, vertex / index count) */
@@ -3925,7 +3838,7 @@ public final class LegacyGL {
         }
 
         /**
-         * the multi draw fallback (port, perf, macOS; user decision 2026-12-01): the pending draws in recorded order as
+         * the multi draw fallback: the pending draws in recorded order as
          * <ul>
          * <li>runs of one range drawn again (repeated rail / car parts): one instanced call, records in instance order;</li>
          * <li>otherwise as many following draws of the same kind (arrays / quad elements) as have vertex ranges that do not
@@ -4063,21 +3976,18 @@ public final class LegacyGL {
                     // per draw as glDrawArrays(mode, first, count)
                     GpuDraw.multiArrays(mode, firstAddr + 4L * cCmd[c], countAddr + 4L * cCmd[c], len);
                 }
-                if (len > 1) INST_MULTI++;
             }
-            BATCH_CALLS += calls;
             // the legacy_gl program current again (ShaderInstance#lastProgramId still names it)
             GpuPrograms.useDirect(sh.getId());
             // nothing of ours left on the indexed uniform buffer binding (other renderers may use the same index)
             GpuBuffers.unbindUniform(binding);
-            LegacyMeshArena.countDraws(n, calls);
         }
     }
 
     // ---------------------------------------------------------------- repeated-draw fast path (RenderPerf.fastdraw)
 
     /**
-     * port (perf, user decision 2026-11-30): a draw of the legacy_gl program whose uniform inputs other than the
+     * a draw of the legacy_gl program whose uniform inputs other than the
      * modelview, its normal matrix, the lightmap coordinates and the two light directions are the same as those of the
      * last draw that went the full way (recordFast) only sets and uploads those five, compared with the values the
      * program holds (UP_LAST) as the full way does; every other uniform would be set to the value it already holds and
@@ -4090,7 +4000,6 @@ public final class LegacyGL {
      * matrix, shader colour, glint alpha, fog start / end / colour / shape, game time and window size. Any section start
      * or end, shader change, Iris draw or vanilla state restore drops the recorded inputs.
      */
-    public static long FAST_DRAWS;
     private static ShaderInstance fastShader;
     private static int fastFlags, fastMask, fastAlphaRef, fastAlphaFunc, fastGlint, fastFogStart, fastFogEnd, fastFogShape,
             fastGameTime, fastW, fastH;
@@ -4101,7 +4010,7 @@ public final class LegacyGL {
     private static final int[] FAST_IDX = new int[7];
     private static final com.mojang.blaze3d.shaders.Uniform[] FAST_U = new com.mojang.blaze3d.shaders.Uniform[7];
     /**
-     * port (perf, C2): lightmap texgen / point light inputs of the last full draw (vehicle light gradient, interior
+     * lightmap texgen / point light inputs of the last full draw (vehicle light gradient, interior
      * lights): the table and the eye-space point lights must be equal for the fast path; the texgen planes are per draw
      * (object space of the draw, see draw()) and set by the fast path itself (FAST_GS / FAST_GT)
      */
@@ -4121,31 +4030,6 @@ public final class LegacyGL {
                 || (java.util.Arrays.equals(s.pointPos, FAST_POINT_POS) && java.util.Arrays.equals(s.pointSpec, FAST_POINT_SPEC));
     }
     private static ShaderInstance fastIdxShader;
-
-    /**
-     * measurement (RenderProfiler): draws of a block entity section that could not go into the pending batch because
-     * an input differs from the recorded ones - 0 LegacyFlags, 1 light mask, 2 alpha test, 3 shader colour, 4 fog /
-     * glint / game time, 5 window size / matrices
-     */
-    public static final long[] CROSS_MISS = new long[6];
-
-    private static int fastMiss(int flagsV, int maskV, float alphaRefV, int alphaFuncV) {
-        if (flagsV != fastFlags) return 0;
-        if (maskV != fastMask) return 1;
-        if (Float.floatToRawIntBits(alphaRefV) != fastAlphaRef || alphaFuncV != fastAlphaFunc) return 2;
-        float[] c = RenderSystem.getShaderColor();
-        for (int i = 0; i < 4; ++i) if (Float.floatToRawIntBits(c[i]) != FAST_COLOR[i]) return 3;
-        float[] fc = RenderSystem.getShaderFogColor();
-        for (int i = 0; i < 4; ++i) if (Float.floatToRawIntBits(fc[i]) != FAST_FOG_COLOR[i]) return 4;
-        if (Float.floatToRawIntBits(RenderSystem.getShaderGlintAlpha()) != fastGlint
-                || Float.floatToRawIntBits(RenderSystem.getShaderFogStart()) != fastFogStart
-                || Float.floatToRawIntBits(RenderSystem.getShaderFogEnd()) != fastFogEnd
-                || RenderSystem.getShaderFogShape().getIndex() != fastFogShape
-                || Float.floatToRawIntBits(RenderSystem.getShaderGameTime()) != fastGameTime) {
-            return 4;
-        }
-        return 5;
-    }
 
     private static boolean fastInputsEqual(int flagsV, int maskV, float alphaRefV, int alphaFuncV) {
         if (flagsV != fastFlags || maskV != fastMask || Float.floatToRawIntBits(alphaRefV) != fastAlphaRef || alphaFuncV != fastAlphaFunc) {
@@ -4213,7 +4097,6 @@ public final class LegacyGL {
         boolean current = appliedInSection && tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor.rtm$getLastProgramId() == sh.getId();
         if (!current && !Batch.crossAccepts(s, sh)) return false;
         if (!fastInputsEqual(flagsV, maskV, alphaRefV, alphaFuncV)) {
-            if (RenderProfiler.ON && !current) CROSS_MISS[fastMiss(flagsV, maskV, alphaRefV, alphaFuncV)]++;
             return false;
         }
         if (fastIdxShader != sh || FAST_U[0] != sh.MODEL_VIEW_MATRIX) {
@@ -4236,7 +4119,7 @@ public final class LegacyGL {
         // the values the full way sets for these five (draw(): normal matrix, lightmap coordinates; drawBound:
         // ModelViewMat, setupShaderLights)
         normalMatrix(legacyMv, TMP_NORMAL);
-        // (C2) and the texgen planes in the object space of this draw, as draw() sets them
+        // and the texgen planes in the object space of this draw, as draw() sets them
         if (s.lightGen) {
             TMP_GEN_MAT.set(legacyMv).transpose();
             TMP_GEN_MAT.transform(FAST_GS.set(s.lightGenS));
@@ -4247,10 +4130,8 @@ public final class LegacyGL {
         }
         if (!current) {
             if (!Batch.tryAppend(vb, s, sh, true)) return false; // the full way
-            CROSS_DRAWS++;
             return true;
         }
-        FAST_DRAWS++;
         if (Batch.tryAppend(vb, s, sh, false)) return true;
         flushBatch(7);
         u(U_NORMAL).set(TMP_NORMAL);
@@ -4261,11 +4142,6 @@ public final class LegacyGL {
         }
         if (sh.MODEL_VIEW_MATRIX != null) sh.MODEL_VIEW_MATRIX.set(TMP_MV);
         vb.bind();
-        if (RenderProfiler.ON) {
-            long t = System.nanoTime();
-            RenderProfiler.SUB[5] += t - profT0;
-            profT0 = t;
-        }
         RenderSystem.setupShaderLights(sh);
         rebindSamplersIfChanged(sh, (tw.com.c_trec.rtmr.mixin.client.ShaderInstanceAccessor) sh);
         for (int k = 0; k < 7; ++k) {
@@ -4278,13 +4154,7 @@ public final class LegacyGL {
                 UP_LAST[i] = copyInto(un, UP_LAST[i]);
             }
         }
-        long tB = RenderProfiler.ON ? System.nanoTime() : 0L;
         vb.draw();
-        if (RenderProfiler.ON) {
-            long t = System.nanoTime();
-            RenderProfiler.SUB[6] += tB - profT0;
-            RenderProfiler.SUB[7] += t - tB;
-        }
         vaoBound = true; // beginDepth > 0: unbound when the legacy section ends (releaseVao)
         return true;
     }

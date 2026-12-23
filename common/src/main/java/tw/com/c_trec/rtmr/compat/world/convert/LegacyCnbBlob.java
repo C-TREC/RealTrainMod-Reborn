@@ -16,7 +16,7 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.InflaterInputStream;
 
 /**
- * Decoder of the Chisels &amp; Bits voxel blob of 1.12.2 C&amp;B (upstream 14.x and the user's 14.33.1-retro backport)
+ * Decoder of the Chisels &amp; Bits voxel blob of 1.12.2 C&amp;B (upstream 14.x and the 14.33.1-retro backport)
  * and of the 1.7.10 port (Chisels &amp; Bits: Retro). Pure Java (no Minecraft classes), so tools/CnbBlobCheck.java can
  * run it on old region files without the game.
  * <p>
@@ -357,7 +357,7 @@ public final class LegacyCnbBlob {
         return java.util.BitSet.valueOf(saved).toLongArray();
     }
 
-    /** inverse of {@link #packModern} (dev checks): the value of 1.20.4 cell (x, y, z) */
+    /** inverse of {@link #packModern}: the value of 1.20.4 cell (x, y, z) */
     public static int unpackModern(long[] data, int paletteSize, int x, int y, int z) {
         int width = paletteSize <= 1 ? 0 : 32 - Integer.numberOfLeadingZeros(paletteSize - 1);
         long base = (long) (x * 256 + y * 16 + z) * width;

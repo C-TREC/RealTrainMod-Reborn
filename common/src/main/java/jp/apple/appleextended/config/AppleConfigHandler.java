@@ -17,8 +17,8 @@ package jp.apple.appleextended.config;
 
 /**
  * 1.12: subscribed to Forge's OnConfigChangedEvent and re-synced the config when the event was for "appleextended".
- * port: no such event on Fabric; the RTM config screen (RTMConfigGuiFactory, AppleExtended rows) calls {@link #onConfigChanged()} when Done
- * is pressed with changed values.
+ * no such event on Fabric; the RTM config screen (RTMConfigGuiFactory, AppleExtended rows) calls
+ * {@link #onConfigChanged()} when Done is pressed with changed values.
  */
 public class AppleConfigHandler {
     public static void onConfigChanged() {

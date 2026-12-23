@@ -9,7 +9,7 @@ import com.anatawa12.fixRtm.PermissionManager
 import tw.com.c_trec.rtmr.ngtlib.command.LegacyCommand.getListOfStringsMatchingLastWord
 import net.minecraft.server.MinecraftServer
 
-// port: CommandBase#getListOfStringsMatchingLastWord -> tw.com.c_trec.rtmr.ngtlib.command.LegacyCommand (same rules),
+// CommandBase#getListOfStringsMatchingLastWord -> tw.com.c_trec.rtmr.ngtlib.command.LegacyCommand (same rules),
 //  MinecraftServer#getOnlinePlayerNames -> getPlayerNames
 fun getTabCompletions(
     server: MinecraftServer,

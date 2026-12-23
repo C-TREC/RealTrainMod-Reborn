@@ -6,10 +6,10 @@ import jp.ngt.rtm.entity.train.util.FormationEntry;
 import net.minecraft.nbt.CompoundTag;
 
 /**
- * port addition (extension point for add-ons): per car data owned by an add-on. Every add-on uses its own namespace
+ * Extension point for add-ons: per car data owned by an add-on. Every add-on uses its own namespace
  * (its mod id); the value is a {@link CompoundTag} that RTM saves with the car (NBT "AddonData", one entry per namespace)
  * and syncs to the clients (synced entity data of {@link EntityTrainBase}). RTM itself never reads or writes it, so a
- * world without add-ons behaves as before. Write on the server only; the client copy follows.
+ * world without add-ons behaves as plain RTM. Write on the server only; the client copy follows.
  */
 public final class TrainAddonData {
     private TrainAddonData() {

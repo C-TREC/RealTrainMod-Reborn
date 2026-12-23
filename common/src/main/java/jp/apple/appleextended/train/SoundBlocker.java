@@ -23,14 +23,11 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 /**
  * Mutes RTM's standard joint sounds / notch (lever) sound when disabled in the config.
  * 1.12: PlaySoundEvent (posted for every sound about to play, name = path of the sound location) ->
- * setResultSound(null). port: mixin tw.com.c_trec.rtmr.appleextended.mixin.SoundEnginePlayMixin at SoundEngine#play
+ * setResultSound(null). Here: mixin tw.com.c_trec.rtmr.appleextended.mixin.SoundEnginePlayMixin at SoundEngine#play
  * (where queued / delayed sounds end up too, as 1.12 SoundManager#playSound).
  */
 @Environment(EnvType.CLIENT)
 public class SoundBlocker {
-    /** dev self test: sounds blocked so far */
-    public static int blockedCount;
-
     /** @return true when the sound must not play */
     public static boolean onPlaySound(SoundInstance sound) {
         if (sound == null) return false;
@@ -38,14 +35,12 @@ public class SoundBlocker {
 
         if (!AppleConfig.enableJointSound) {
             if (soundName.contains("sounds/train/joint") || soundName.contains("sounds/train/joint_reverb")) {
-                ++blockedCount;
                 return true;
             }
         }
 
         if (!AppleConfig.enableNotchSound) {
             if (soundName.contains("sounds/train/lever")) {
-                ++blockedCount;
                 return true;
             }
         }

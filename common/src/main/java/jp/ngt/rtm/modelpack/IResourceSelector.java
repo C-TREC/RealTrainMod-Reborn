@@ -24,10 +24,10 @@ public interface IResourceSelector<T extends ResourceSet> {
     ResourceState<T> getResourceState();
 
     /**
-     * 1.7.10 / KaizPatchX script API (K EntityVehicleBase#getModelSet, TileEntityMachineBase#getModelSet,
+     * 1.7.10 / KaizPatchX script API (KaizPatchX EntityVehicleBase#getModelSet, TileEntityMachineBase#getModelSet,
      * TileEntitySignal#getModelSet, ...): the model set of this object. Pack scripts only call getConfig() (and the
      * config's fields / getName()) on it, which the 1.12 model set provides with the same names.
-     * KaizPatchX behavior (user decision 2026-11-11): script-callable alias of getResourceState().getResourceSet()
+     * KaizPatchX behavior: script-callable alias of getResourceState().getResourceSet()
      */
     default T getModelSet() {
         return this.getResourceState().getResourceSet();

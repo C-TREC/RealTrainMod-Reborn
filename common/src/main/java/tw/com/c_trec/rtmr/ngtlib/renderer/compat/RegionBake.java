@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * port (perf, user decision 2026-12-05): the draws of several records ({@link LegacyDrawRecorder}) of block entities near
+ * the draws of several records ({@link LegacyDrawRecorder}) of block entities near
  * each other baked into one set of meshes, drawn with one draw per distinct state instead of one per record and draw
  * (tw.com.c_trec.rtmr.render.retained.SectionStore: insulators and their wires first). Under an Iris shader pack every draw is an Iris
  * program draw of its own (uniform uploads and a draw call each, main view and shadow map), which made a field of
@@ -27,7 +27,7 @@ import java.util.Set;
  * relative to the record's start, moved from the block offset of the record to the region origin; normal / Iris tangent
  * by its rotation, kept as they were when that is the identity), so a region draw under start * T(origin - camera) puts
  * them where the recorded draws did. The block entity's lightmap coordinates, a uniform of the recorded draws, become the
- * per-vertex lightmap coordinates of the baked ones (mesh flag 2, the same value per vertex: the same light as before).
+ * per-vertex lightmap coordinates of the baked ones (mesh flag 2, the same value per vertex: the same light).
  * Draws whose state differs only in those coordinates share a mesh. Only records whose draws all keep the same result in
  * any order qualify: opaque (no blending, depth writes on), no eye-space lighting (texgen, point lights), quads /
  * triangles, rigid modelviews, bakeable meshes ({@link #eligible}). Render thread only.
@@ -36,9 +36,6 @@ import java.util.Set;
 public final class RegionBake {
     private RegionBake() {
     }
-
-    /** statistics */
-    public static long BAKES, BAKE_NANOS, DRAWS, DRAWN_OPS;
 
     /** a baked region: per op a mesh drawn with its state / texture matrix / mesh flags */
     public static final class Mesh {
@@ -186,7 +183,7 @@ public final class RegionBake {
     /** the live state is the one {@code r} was made with (what a replay of it requires) */
     public static boolean inMatchesLive(LegacyDrawRecorder.Record r) {
         return LegacyDrawRecorder.cap == null && r.shader == LegacyGL.shader && r.epochAt == LegacyDrawRecorder.epoch
-                && LegacyGL.state.sameExceptEye(r.in) && LegacyGL.TEXTURE.peek().equals(r.texIn);
+                && LegacyGL.state.sameLive(r.in, false, r.normalLive, r.texLive) && LegacyGL.TEXTURE.peek().equals(r.texIn);
     }
 
     /**
@@ -225,14 +222,6 @@ public final class RegionBake {
         return t;
     }
 
-    /** statistics of the CPU vertex copies (GpuMesh#copyVertices): read back / used / kept from uploads / differing (verify) */
-    /** bakes refused (video memory limit / upload failure), statistics */
-    public static long NULL_BAKES;
-
-    public static String cpuCopyStats() {
-        return GpuMesh.CpuCopies.READS + "/" + GpuMesh.CpuCopies.HITS + "/" + GpuMesh.CpuCopies.KEPT + "/" + GpuMesh.CpuCopies.MISMATCH + " bakedMB=" + (ReplayBake.bytes >> 20) + "/" + (ReplayBake.maxBytes() >> 20) + " nullBakes=" + NULL_BAKES + " evicted=" + ReplayBake.EVICTED + "/" + (ReplayBake.EVICTED_BYTES >> 20) + "MB";
-    }
-
     public static void keepAlive(LegacyDrawRecorder.Record r, long now) {
         if (r != null && r.raw != null) RawMeshCache.touch(r.raw, now);
     }
@@ -241,7 +230,7 @@ public final class RegionBake {
     private static LegacyDrawRecorder.Record pendingOut;
 
     /**
-     * port (perf, T4): {@link #applyOut} for a call that draws nothing and begins no section (covered by a region): the
+     * {@link #applyOut} for a call that draws nothing and begins no section (covered by a region): the
      * state is only seen by the next legacy section, so the last of a run of such calls is applied when it begins
      * ({@link #applyPendingOut}, LegacyGL#begin) instead of every one of them now
      */
@@ -259,7 +248,7 @@ public final class RegionBake {
     }
 
     public static void applyOut(LegacyDrawRecorder.Record r) {
-        LegacyGL.state.setExceptEye(r.out);
+        LegacyGL.state.setLive(r.out, false, r.normalLive && !r.normalSet, r.texLive && !r.texSet);
         LegacyDrawRecorder.lineWidthOut(r.out);
         OpenGlHelper.lastBrightnessX = r.lastBX;
         OpenGlHelper.lastBrightnessY = r.lastBY;
@@ -313,7 +302,6 @@ public final class RegionBake {
      * drawn right before it), for blended draws (pass 1 overlays); otherwise every draw joins the op of its state
      */
     public static Mesh bake(LegacyDrawRecorder.Record[] recs, int[] pos, int n, int ox, int oy, int oz, boolean ordered) {
-        long t0 = System.nanoTime();
         List<Op> ops = new ArrayList<>();
         Map<GpuMesh, ByteBuffer> read = new IdentityHashMap<>();
         try {
@@ -339,10 +327,7 @@ public final class RegionBake {
                     ReplayBake.Baked b = recs[k].baked;
                     if (b != null && !b.closed && seen.put(b, Boolean.TRUE) == null) freed += b.bytes;
                 }
-                if (ReplayBake.bytes + total - freed > ReplayBake.maxBytes()) {
-                    NULL_BAKES++;
-                    return null;
-                }
+                if (ReplayBake.bytes + total - freed > ReplayBake.maxBytes()) return null;
             }
             LegacyGL.endIrisCarryHere(); // reads back / uploads vertex buffers (see there)
             double[] m = new double[12];
@@ -446,12 +431,10 @@ public final class RegionBake {
             b.epoch = LegacyDrawRecorder.epoch;
             ReplayBake.bytes += total;
             LIVE.add(b);
-            BAKES++;
             return b;
         } finally {
             for (ByteBuffer buf : read.values()) MemoryUtil.memFree(buf);
             for (Op op : ops) MemoryUtil.memFree(op.buf);
-            BAKE_NANOS += System.nanoTime() - t0;
         }
     }
 
@@ -530,11 +513,19 @@ public final class RegionBake {
     private static final LegacyGL.State SAVED = new LegacyGL.State();
 
     /**
-     * draws {@code m} with the region origin at {@code x, y, z} from the camera (block units), under the modelview of now
-     * (the camera transform of a block entity section); everything it changes is put back. False = not drawn ({@link #live}
-     * failed, or no plain legacy section to draw in).
+     * the modelview a region with its origin at {@code x, y, z} from the camera (block units) is drawn with: the modelview
+     * of now (the camera transform of a block entity section) moved there
      */
-    public static boolean draw(Mesh m, double x, double y, double z) {
+    public static void modelviewAt(double x, double y, double z, Matrix4f out) {
+        TMP_D.set(LegacyGL.MODELVIEW.peek()).translate(x, y, z);
+        out.set(TMP_D);
+    }
+
+    /**
+     * draws {@code m} with {@code modelview} ({@link #modelviewAt}); everything it changes is put back. False = not drawn
+     * ({@link #live} failed, or no plain legacy section to draw in).
+     */
+    public static boolean draw(Mesh m, Matrix4f modelview) {
         if (!live(m) || LegacyDrawRecorder.cap != null || LegacyGL.beginDepth == 0 || LegacyGL.selectMode
                 || LegacyGL.isRecording() || LegacyGL.customProjection() || LegacyGL.batchSuppress > 0) {
             return false;
@@ -549,12 +540,11 @@ public final class RegionBake {
         float lbx = OpenGlHelper.lastBrightnessX, lby = OpenGlHelper.lastBrightnessY;
         int shade = GL11.shadeModel, texEnv = GL11.texEnvMode;
         try {
-            TMP_D.set(TMP_START).translate(x, y, z);
             int[] to = m.texOps;
             if (to != null) {
                 for (int j = 0; j < to.length; j += 3) TexParams.apply(to[j], to[j + 1], to[j + 2]);
             }
-            top.set(TMP_D);
+            top.set(modelview);
             for (int k = 0; k < m.ops; ++k) {
                 live.set(m.st[k]);
                 texTop.set(m.tex[k]);
@@ -569,8 +559,6 @@ public final class RegionBake {
             GL11.shadeModel = shade;
             GL11.texEnvMode = texEnv;
         }
-        DRAWS++;
-        DRAWN_OPS += m.ops;
         return true;
     }
 }

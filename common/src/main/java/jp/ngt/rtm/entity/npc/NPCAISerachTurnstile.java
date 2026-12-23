@@ -26,7 +26,7 @@ import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
 public class NPCAISerachTurnstile extends LegacyEntityAIBase {
-    /** port: 1.12 used y = -1 for "no turnstile found"; 1.20 blocks can be at y < 0 (same decision as PacketSelectResource) */
+    /** 1.12 used y = -1 for "no turnstile found"; 1.20 blocks can be at y < 0 (as in PacketSelectResource) */
     private static final int NOT_FOUND = Integer.MIN_VALUE;
 
     protected final EntityNPC npc;

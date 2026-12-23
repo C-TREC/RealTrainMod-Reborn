@@ -24,7 +24,7 @@ import net.minecraft.world.level.levelgen.presets.WorldPreset;
 /**
  * 1.12 {@code WorldType "script"}: {@link ChunkProviderScript}, spawn height 150, horizon 63, the default biome
  * provider (the chunks themselves say OCEAN, which is what 1.20 stores: fixed ocean biome source).
- * port: world preset {@code data/mcte/worldgen/world_preset/script.json}. 1.12 showed a "Customize" button that did
+ * world preset {@code data/mcte/worldgen/world_preset/script.json}. 1.12 showed a "Customize" button that did
  * nothing; 1.20 shows it disabled (no editor).
  */
 public final class WorldTypeScript {

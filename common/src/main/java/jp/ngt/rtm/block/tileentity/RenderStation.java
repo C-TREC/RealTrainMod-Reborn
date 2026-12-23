@@ -31,8 +31,8 @@ import net.minecraft.world.item.ItemStack;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12;
 
 /**
- * KaizPatchX behavior (user decision 2026-11-11): K {@code RenderStation}: only while the station block is held, the
- * station frame (width x height x depth, green lines from the station block), the mark billboard and the station name.
+ * KaizPatchX {@code RenderStation}: only while the station block is held, the station frame (width x height x depth,
+ * green lines from the station block), the mark billboard and the station name.
  * AppleExtended's renderer (mark above the terrain height, no frame) was not ported before.
  */
 @Environment(EnvType.CLIENT)

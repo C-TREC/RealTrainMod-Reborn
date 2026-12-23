@@ -141,15 +141,6 @@ final class ListCompiler {
         return (mode == VertexFormat.Mode.QUADS || mode == VertexFormat.Mode.TRIANGLES) && count <= MERGE_MAX;
     }
 
-    // ---------------------------------------------------------------- statistics
-
-    static long lists, recordedOps, keptOps, recordedDraws, keptDraws, mergedMeshes, fallbacks;
-
-    static String stats() {
-        return lists + " lists compiled, ops " + recordedOps + " -> " + keptOps + ", draws " + recordedDraws + " -> " + keptDraws
-                + " (" + mergedMeshes + " merged meshes, " + fallbacks + " lists with a fallback)";
-    }
-
     // ---------------------------------------------------------------- redundant state sets
 
     private static final int K_COLOR_RG = 1, K_COLOR_BA = 2, K_BLEND = 3, K_ALPHA = 4, K_DEPTH_MASK = 5, K_DEPTH_FUNC = 6,
@@ -379,7 +370,6 @@ final class ListCompiler {
                 continue;
             }
             owned.add(g.mesh);
-            mergedMeshes++;
         }
         // everything else on its own
         for (int k = 0; k < ops.size(); ++k) {
@@ -430,7 +420,6 @@ final class ListCompiler {
                 fb.add(r);
             }
             result.fallback = fb;
-            fallbacks++;
         }
         return result;
     }

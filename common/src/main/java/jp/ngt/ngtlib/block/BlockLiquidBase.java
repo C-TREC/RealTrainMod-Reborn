@@ -56,7 +56,7 @@ import java.util.Map;
 /**
  * 1.12 BlockLiquidBase (extends Forge BlockFluidClassic).
  * <p>
- * port: Forge fluid blocks do not exist on Fabric. The block is a plain {@link Block} with the 1.12 metadata
+ * Forge fluid blocks do not exist on Fabric. The block is a plain {@link Block} with the 1.12 metadata
  * (Forge {@code BlockFluidBase.LEVEL} 0..15) as the {@code meta} property, and RTM's own flow logic below (1.12
  * overrode the Forge flow completely). What the Forge base class supplied is reproduced here:
  * <ul>
@@ -534,7 +534,7 @@ public abstract class BlockLiquidBase extends Block implements ILegacyMetaBlock 
                 return NONE;
             }
 
-            // port: not in 1.12 - guess the 1.12 material from the 1.20 properties / tags
+            // not in 1.12 - guess the 1.12 material from the 1.20 properties / tags
             if (state.isAir() || block instanceof LiquidBlock) return SKIP;
             if (block instanceof BaseFireBlock || state.is(BlockTags.ICE) || state.is(BlockTags.SNOW) || state.is(BlockTags.IMPERMEABLE)) return REMOVE;
             if (state.ignitedByLava() || state.is(BlockTags.FLOWERS) || state.is(BlockTags.SAPLINGS) || state.is(BlockTags.CROPS)

@@ -49,11 +49,11 @@ public class GuiIngameCustom extends GuiScreen {
 
     /**
      * 1.12 RenderGameOverlayEvent.Pre (RTMEventHandlerClient): HOTBAR (true, drawn before the hotbar) or HELMET (false).
-     * port: called from GuiHotbarMixin with the HUD GuiGraphics in a legacy GUI section.
+     * called from GuiHotbarMixin with the HUD GuiGraphics in a legacy GUI section.
      */
     public void onRenderGui(boolean hotbar) {
         if (hotbar && this.mc.options.renderDebug) {
-            // KaizPatchX behavior (user decision 2026-11-11): K ElementType.DEBUG overlay (drawn in the same HUD pass here)
+            // KaizPatchX ElementType.DEBUG overlay (drawn in the same HUD pass here)
             this.setScale(new ScaledResolution(this.mc));
             this.renderDebugGui();
         }
@@ -74,7 +74,7 @@ public class GuiIngameCustom extends GuiScreen {
 
             // 1.12 then re-bound Gui.ICONS for the vanilla hotbar; the 1.20 hotbar does not use the legacy binding
         } else {
-            // HELMET (port: called from GunHudMixin where vanilla draws the pumpkin overlay; a view mode >= 0 skips it,
+            // HELMET (here: called from GunHudMixin where vanilla draws the pumpkin overlay; a view mode >= 0 skips it,
             //  as the 1.12 event cancel)
             byte viewMode = ClientProxy.getViewMode(this.mc.player);
             if (viewMode == 4) {
@@ -109,15 +109,15 @@ public class GuiIngameCustom extends GuiScreen {
     }
 
     /**
-     * KaizPatchX behavior (user decision 2026-11-11): K GuiIngameCustom#renderVehicleGui: a vehicle with a GUI script
-     * runs it (also when notDisplayCab is set), otherwise a train gets the default cab panel. No ATS panel and no
-     * timetable box (both AppleExtended additions).
+     * KaizPatchX GuiIngameCustom#renderVehicleGui: a vehicle with a GUI script runs it (also when notDisplayCab is
+     * set), otherwise a train gets the default cab panel. No ATS panel and no timetable box (both AppleExtended
+     * additions).
      */
     private void renderVehicleGui(EntityVehicleBase vehicle) {
         ModelSetVehicleBase modelSet = (ModelSetVehicleBase) vehicle.getResourceState().getResourceSet();
         if (modelSet != null && modelSet.guiSE != null) {
             NGTUtilClient.bindTexture(modelSet.guiTexture != null ? modelSet.guiTexture : TEX_CAB);
-            // port: a failing GUI script is reported and its unpopped drawing state put back
+            // a failing GUI script is reported and its unpopped drawing state put back
             int[] gl = tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.snapshot();
             ScriptUtil.callSafely(modelSet.guiSE, "renderGui", null, vehicle, this);
             tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.restore(gl); // (nothing to do after a script that finished)
@@ -127,8 +127,8 @@ public class GuiIngameCustom extends GuiScreen {
     }
 
     /**
-     * KaizPatchX behavior (user decision 2026-11-11): K GuiIngameCustom#renderDefaultTrainGui: the cab panel, or with
-     * notDisplayCab the text fallback (Speed / Notch / Signal / Time / Time at the bottom left).
+     * KaizPatchX GuiIngameCustom#renderDefaultTrainGui: the cab panel, or with notDisplayCab the text fallback (Speed /
+     * Notch / Signal / Time / Time at the bottom left).
      */
     private void renderDefaultTrainGui(EntityTrainBase train) {
         FontRenderer fontrenderer = FontRenderer.get();
@@ -148,7 +148,7 @@ public class GuiIngameCustom extends GuiScreen {
             //Time
             fontrenderer.drawStringWithShadow(String.valueOf(this.getWorldTime()), k + 130, this.height - 40, 0x00FF00);
             fontrenderer.drawStringWithShadow(this.getTime(), k + 130, this.height - 30, 0x00FF00);
-            // port addition (TrainControl, Render/showControlSource): lever and effective command while they differ
+            // Render/showControlSource: lever and effective command while they differ
             String control = controlText(train);
             if (control != null) {
                 fontrenderer.drawStringWithShadow(control, k - 120, this.height - 58, 0xFFD040);
@@ -157,7 +157,7 @@ public class GuiIngameCustom extends GuiScreen {
             //speed/3.0F*20F*3.6F*3F
             //2,2が一番上, 文字サイズ10
             fontrenderer.drawStringWithShadow("Speed : " + this.getSpeed(train), 2, this.height - 50, 16777215);
-            String control = controlText(train); // port addition (TrainControl): "Notch : P5 -> B4 [ATC]" while they differ
+            String control = controlText(train); // "Notch : P5 -> B4 [ATC]" while they differ
             fontrenderer.drawStringWithShadow("Notch : " + (control != null ? control : String.valueOf(train.getNotch())), 2, this.height - 40, 16777215);
             fontrenderer.drawStringWithShadow("Signal : " + train.getSignal(), 2, this.height - 30, 16777215);
             fontrenderer.drawStringWithShadow("Time : " + this.getWorldTime(), 2, this.height - 20, 16777215);
@@ -166,8 +166,8 @@ public class GuiIngameCustom extends GuiScreen {
     }
 
     /**
-     * KaizPatchX behavior (user decision 2026-11-11): K renderDebugGui (Forge ElementType.DEBUG, i.e. while the F3 screen
-     * is shown): world time and clock time at the bottom left. (K's RTMUtil.MESSAGELIST is never filled in K.)
+     * KaizPatchX renderDebugGui (Forge ElementType.DEBUG, i.e. while the F3 screen is shown): world time and clock time
+     * at the bottom left. (KaizPatchX's RTMUtil.MESSAGELIST is never filled in KaizPatchX.)
      */
     private void renderDebugGui() {
         FontRenderer fontrenderer = FontRenderer.get();
@@ -176,7 +176,7 @@ public class GuiIngameCustom extends GuiScreen {
     }
 
     /**
-     * port addition (TrainControl, user decision 2026-12-10): "P5 → B4 [ATC]" (lever → effective command [channel]) while
+     * "P5 → B4 [ATC]" (lever → effective command [channel]) while
      * an automatic system makes the train run otherwise than the lever; null when the lever decides (or the option is off)
      */
     static String controlText(EntityTrainBase train) {
@@ -188,19 +188,16 @@ public class GuiIngameCustom extends GuiScreen {
         if (lever == effective && source.isEmpty()) {
             return null;
         }
-        int eb = train.getResourceState().getResourceSet().getConfig().getEmergencyNotch();
-        String text = notchName(lever, eb) + " → " + notchName(effective, eb);
+        // Train/controlSourceDetail: a command between two notches shows how far it goes
+        tw.com.c_trec.rtmr.train.control.CarProfile profile = train.getResourceState().getResourceSet().getConfig().getControlProfile();
+        String text = tw.com.c_trec.rtmr.train.control.ControlHudText.notchName(lever, profile.emergencyNotch) + " → "
+                + tw.com.c_trec.rtmr.train.control.ControlHudText.effective(effective, train.getPowerRatio(), train.getBrakeRatio(),
+                train.isEffectiveEmergencyBrake(), profile, tw.com.c_trec.rtmr.train.control.ControlHudText.mode(jp.ngt.rtm.RTMConfig.controlSourceDetail));
         if (!source.isEmpty()) {
             int cut = Math.max(source.lastIndexOf('/'), source.lastIndexOf(':'));
             text += " [" + source.substring(cut + 1).toUpperCase(java.util.Locale.ROOT) + "]";
         }
         return text;
-    }
-
-    private static String notchName(int notch, int eb) {
-        if (notch > 0) return "P" + notch;
-        if (notch == 0) return "N";
-        return eb < 0 && notch <= eb ? "EB" : "B" + (-notch);
     }
 
     public int getWidth() {
@@ -227,7 +224,7 @@ public class GuiIngameCustom extends GuiScreen {
         int t0 = this.getWorldTime();
         int hour = ((t0 / 1000) + 6) % 24;
         int minute = (int) ((float) (t0 % 1000) * 0.06F);
-        // KaizPatchX behavior (user decision 2026-11-11): K format "%d:%02d" (AppleExtended printed 6:5)
+        // KaizPatchX format "%d:%02d" (AppleExtended printed 6:5)
         return String.format("%d:%02d", hour, minute);
     }
 
@@ -247,7 +244,7 @@ public class GuiIngameCustom extends GuiScreen {
         float r2 = rMax * (float) this.getBrake(train) / 432.0F;
         this.drawMeter(startX, startY, 32, 0, 48, r2, 512);
 
-        // KaizPatchX behavior (user decision 2026-11-11): full scale = the last maxSpeed entry (K), not maxSpeed[4]
+        // KaizPatchX behavior: full scale = the last maxSpeed entry (KaizPatchX), not maxSpeed[4]
         float[] maxSpeed = (train.getResourceState().getResourceSet().getConfig()).maxSpeed;
         float f3 = maxSpeed[maxSpeed.length - 1];
         float f4 = 270.0F * Math.abs(train.getSpeed()) / f3;

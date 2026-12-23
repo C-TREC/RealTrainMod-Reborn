@@ -8,15 +8,6 @@ base {
 	archivesName = "${rootProject.archives_base_name}-common"
 }
 
-// dev self tests / measurement tools: compiled with the game classes (the dev runs need nothing else), left out of the
-// release jars (gradle/rtm-devclasses.gradle); the game code reaches them only through tw.com.c_trec.rtmr.devtest.DevHooks
-sourceSets {
-	main {
-		java.srcDir 'src/dev/java'
-		kotlin.srcDir 'src/dev/kotlin'
-	}
-}
-
 loom {
 	mixin {
 		// the common mixin configs name this refmap (see rtm*.mixins.json)
@@ -48,4 +39,12 @@ dependencies {
 	modCompileOnly("me.shedaniel:RoughlyEnoughItems-default-plugin:${rootProject.rei_version}") { transitive = false }
 	compileOnly "me.shedaniel.cloth:basic-math:0.6.1" // REI Point / Rectangle
 	modCompileOnly("vazkii.patchouli:Patchouli-xplat:${rootProject.patchouli_version}") { transitive = false }
+	// Optional Distant Horizons far view (tw.com.c_trec.rtmr.compat.dh): the loader- and Minecraft-independent API jar
+	compileOnly("maven.modrinth:distanthorizonsapi:${rootProject.dh_api_version}") { transitive = false }
+}
+
+// optional additions to this build that are not part of the repository
+def extraBuild = rootProject.file("gradle/extra/${project.name}.gradle")
+if (extraBuild.isFile()) {
+	apply from: extraBuild
 }

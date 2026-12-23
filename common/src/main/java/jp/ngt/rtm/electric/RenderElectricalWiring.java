@@ -40,9 +40,6 @@ import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12;
 @Environment(EnvType.CLIENT)
 public class RenderElectricalWiring extends TileEntitySpecialRenderer<TileEntityConnectorBase> {
     public static final RenderElectricalWiring INSTANCE = new RenderElectricalWiring();
-    /** dev tests (culltest wire views): times {@link #debugWatch} was drawn */
-    public static int debugRenderCount;
-    public static Object debugWatch;
 
     private RenderElectricalWiring() {
     }
@@ -71,7 +68,7 @@ public class RenderElectricalWiring extends TileEntitySpecialRenderer<TileEntity
     /**
      * The placement transform from the block centre to model space.
      * <p>
-     * KaizPatchX behavior (user decision 2026-11-11): placeable transform order = KaizPatchX (K RenderElectricalWiring
+     * KaizPatchX behavior: placeable transform order = KaizPatchX (RenderElectricalWiring
      * renderConnector): offset, scale, roll (Z) -> pitch (X) -> yaw (Y), then the attachment side rotation.
      * AppleExtended rotated yaw -> X -> Z and scaled after the attachment side rotation.
      */
@@ -238,17 +235,10 @@ public class RenderElectricalWiring extends TileEntitySpecialRenderer<TileEntity
 
     @Override
     public void render(TileEntityConnectorBase tileentity, double d0, double d1, double d2, float f, int par9, float alpha) {
-        if (tileentity == debugWatch) ++debugRenderCount;
-        long t0 = System.nanoTime();
-        // port (perf, user decision 2026-12-05): drawn from a record of what it drew while nothing changed
+        // drawn from a record of what it drew while nothing changed
         tw.com.c_trec.rtmr.render.WiringRenderCache.render(tileentity, MinecraftForgeClient.getRenderPass(), d0, d1, d2, f,
                 () -> this.renderElectricalWiring(tileentity, d0, d1, d2, f));
-        RENDER_NANOS += System.nanoTime() - t0;
-        RENDER_CALLS++;
     }
-
-    /** statistics (diagnostic log, dev tests): time in {@link #render} and its calls */
-    public static long RENDER_NANOS, RENDER_CALLS;
 
     @Override
     public boolean isGlobalRenderer(TileEntityConnectorBase tileentity) {
@@ -256,7 +246,7 @@ public class RenderElectricalWiring extends TileEntitySpecialRenderer<TileEntity
     }
 
     /**
-     * port (user rule 2026-11-15: wires are limited only by the render distance, never by the view angle): a global
+     * wires are limited only by the render distance, never by the view angle. A global
      * block entity reaches the 1.20 global list (and Sodium's) only when its 16^3 section is compiled, and sections are
      * compiled only after they were in view once since they were loaded or changed. A wire whose owning connector sits
      * in such a section (behind the camera when the world loaded, or placed while looking elsewhere) was not drawn even

@@ -1,6 +1,7 @@
 package tw.com.c_trec.rtmr.ngtlib.world;
 
 import jp.ngt.ngtlib.world.NGTWorld;
+import jp.ngt.rtm.RTMCore;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -40,7 +41,7 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * port: the client {@code Level} of the block entities inside an {@link NGTWorld} (miniature blocks and items, NGTO
+ * the client {@code Level} of the block entities inside an {@link NGTWorld} (miniature blocks and items, NGTO
  * models, the MCTE editor preview, moving machines). In 1.12 their {@code getWorld()} was the NGTWorld itself, so the
  * renderers read the fake world: the rail brightness (RailPartsRendererBase, 1.12 isBlockLoaded + getCombinedLight),
  * the signal base block (getLightBrightness), the connections of line poles (getBlockState) ... Without it they read
@@ -51,7 +52,7 @@ import java.util.function.Predicate;
  * and a level renderer): blocks, block entities, light and sky of the fake world; time, dimension, registries and the
  * light engine of the real level; sounds, particles, events, entities: none. Read only for the renderers (writes go
  * into the NGTObject, as 1.12 NGTWorld#setBlockState). A call that is not covered fails inside the renderer, which
- * NGTObjectRenderer catches per block entity class, as before.
+ * NGTObjectRenderer catches per block entity class.
  */
 @Environment(EnvType.CLIENT)
 public final class FakeWorldClientLevel extends ClientLevel implements FakeWorldLevel {
@@ -59,6 +60,7 @@ public final class FakeWorldClientLevel extends ClientLevel implements FakeWorld
     private ClientLevel real;
 
     private static final sun.misc.Unsafe UNSAFE;
+    private static boolean createFailed;
 
     static {
         try {
@@ -86,7 +88,11 @@ public final class FakeWorldClientLevel extends ClientLevel implements FakeWorld
             ((LevelRandomAccessor) (Object) level).mcte$setRandom(RandomSource.create());
             ((LevelRandomAccessor) (Object) level).mcte$setClientSide(true);
             return level;
-        } catch (Throwable e) {
+        } catch (InstantiationException | ClassCastException e) {
+            if (!createFailed) {
+                createFailed = true;
+                RTMCore.LOGGER.error("[RTM] the client level view of a fake world could not be made (reported once); its block entities read the real level", e);
+            }
             return null;
         }
     }

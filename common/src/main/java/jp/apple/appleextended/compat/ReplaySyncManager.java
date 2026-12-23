@@ -39,7 +39,6 @@ import java.util.Map;
  * ReplayMod compatibility: while a replay plays, the model names saved in the recorded entity / tile entity data are
  * put into the client's model map (the server's model list is not there), and trains / cargo carry their model name in
  * an extra synced data entry (only registered when ReplayMod is loaded) so the replay shows the right models.
- * port:
  * <ul>
  * <li>Loader.isModLoaded("replaymod") -> Fabric's; ReplayModReplay.instance.getReplayHandler() through reflection on
  *     ReplayMod's own class / member names (not Minecraft names: stable in production; no compile dependency).</li>
@@ -47,7 +46,7 @@ import java.util.Map;
  *     synced data per class at class initialisation, and creating them here (1.12) could hand out ids already used by
  *     a superclass that was not initialised yet. They are still only registered when ReplayMod is loaded.</li>
  * </ul>
- * Not tested with ReplayMod itself (no ReplayMod jar in the dev environment); without it every method returns at once.
+ * Without ReplayMod every method returns at once.
  */
 public class ReplaySyncManager {
     private static boolean isReplayModLoaded = false;

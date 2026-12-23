@@ -31,12 +31,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * Script API (render scripts): {@code ScriptGifRenderer.setGif([[x,y,z],[x,y,z],[x,y,z],[x,y,z]], "path/file.gif")}
  * draws an animated GIF on a quad.
  * <p>
- * port: not client-only as a class (as in 1.12.2), because {@link ModelPackManager#clearCache} calls
+ * not client-only as a class (as in 1.12.2), because {@link ModelPackManager#clearCache} calls
  * {@link #clearCache} on both sides; the client classes are only reached from {@link #setGif} and from a non-empty
  * cache.
  */
 public class ScriptGifRenderer {
-    // port: HashMap in 1.12.2; clearCache runs on the model load threads while render threads draw
+    // HashMap in 1.12.2; clearCache runs on the model load threads while render threads draw
     private static final Map<String, GifAnimation> GIF_CACHE = new ConcurrentHashMap<>();
     private static final ThreadLocal<ModelObject> currentModelObject = new ThreadLocal<>();
 
@@ -56,7 +56,7 @@ public class ScriptGifRenderer {
         try {
             float[][] vertices = new float[4][3];
             if (verticesObj instanceof java.util.List<?> outerList) {
-                // port: a JS array under the sai runtime (fixRTM cache-with-sai) is a java.util.List, not a mirror
+                // a JS array under the sai runtime (fixRTM cache-with-sai) is a java.util.List, not a mirror
                 for (int i = 0; i < 4; i++) {
                     if (!(outerList.get(i) instanceof java.util.List<?> inner)) return;
                     for (int j = 0; j < 3; j++) vertices[i][j] = ((Number) inner.get(j)).floatValue();
@@ -79,10 +79,10 @@ public class ScriptGifRenderer {
             GifAnimation anim = GIF_CACHE.get(path);
             if (anim == null) {
                 ResourceLocation loc = ModelPackManager.INSTANCE.getResource(path);
-                // port: 1.12 Minecraft.getResourceManager().getResource(loc).getInputStream(); pack paths are
+                // 1.12 Minecraft.getResourceManager().getResource(loc).getInputStream(); pack paths are
                 // sanitized for the 1.20.4 resource manager (RTMPackResources), and the stream is closed here
                 try (InputStream stream = Minecraft.getInstance()
-                        .getResourceManager().getResourceOrThrow(PackPaths.toMinecraft(loc)).open()) {
+                        .getResourceManager().getResourceOrThrow(PackPaths.toMinecraftTexture(loc)).open()) {
                     anim = new GifAnimation(stream);
                 }
                 GIF_CACHE.put(path, anim);
@@ -100,21 +100,11 @@ public class ScriptGifRenderer {
         }
         List<GifAnimation> old = new ArrayList<>(GIF_CACHE.values());
         GIF_CACHE.clear();
-        // port: 1.12 only dropped the map entries (the textures leaked); free them on the render thread
+        // 1.12 only dropped the map entries (the textures leaked); free them on the render thread
         com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(() -> old.forEach(GifAnimation::release));
     }
 
-    /** port (self-test): the cached animation of a path, null when not loaded */
-    public static GifAnimation getCached(String path) {
-        return GIF_CACHE.get(path);
-    }
-
-    /** port (self-test) */
-    public static int cacheSize() {
-        return GIF_CACHE.size();
-    }
-
-    /** port (self-test): the model object whose render script is running on this thread */
+    /** the model object whose render script is running on this thread */
     public static ModelObject getCurrentModelObject() {
         return currentModelObject.get();
     }

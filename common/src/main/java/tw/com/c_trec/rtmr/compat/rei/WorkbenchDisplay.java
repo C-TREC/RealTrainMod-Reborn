@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/** port: one RTM workbench recipe in REI; the inputs are the 25 grid cells (empty cells = empty ingredients) */
+/** one RTM workbench recipe in REI; the inputs are the 25 grid cells (empty cells = empty ingredients) */
 public class WorkbenchDisplay extends BasicDisplay {
     final View view;
     private final CategoryIdentifier<WorkbenchDisplay> category;

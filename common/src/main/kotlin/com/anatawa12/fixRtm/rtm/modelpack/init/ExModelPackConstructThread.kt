@@ -34,13 +34,13 @@ class ExModelPackConstructThread(val threadSide: EnvType, val parent: ModelPackL
     private var loading = true
     private var index = AtomicInteger(0)
 
-    // port: sets whose construct threw. 1.12.2 counted only successes, so setFinish never became true after a failure;
+    // sets whose construct threw. 1.12.2 counted only successes, so setFinish never became true after a failure;
     // that was harmless there (the server crashed on its next tick through FixRtm.reportCrash), but the port waits for
     // modelConstructed before loading the worlds, where it hung forever without a message.
     private val failed = AtomicInteger(0)
 
     @Volatile
-    var constructFailed = false // port: every set was tried and at least one failed
+    var constructFailed = false // every set was tried and at least one failed
         private set
 
     @Volatile
@@ -53,7 +53,7 @@ class ExModelPackConstructThread(val threadSide: EnvType, val parent: ModelPackL
             block()
         } catch (throwable: Throwable) {
             if (parent.isReload && throwable !is VirtualMachineError) {
-                // port (pack manager): a failed reload keeps the current model sets instead of a crash report
+                // a failed reload keeps the current model sets instead of a crash report
                 tw.com.c_trec.rtmr.compat.pack.PackLoadReport.error("Constructing RTM ModelPack (reload)", throwable)
                 parent.markReloadFailed()
                 constructFailed = true
@@ -62,9 +62,9 @@ class ExModelPackConstructThread(val threadSide: EnvType, val parent: ModelPackL
             }
             val crashReport: CrashReport = CrashReport.forThrowable(throwable, "Constructing RTM ModelPack")
             crashReport.addCategory("Initialization")
-            tw.com.c_trec.rtmr.compat.pack.PackLoadReport.error("Constructing RTM ModelPack", throwable) // port: kept for /rtm packs
+            tw.com.c_trec.rtmr.compat.pack.PackLoadReport.error("Constructing RTM ModelPack", throwable) // kept for /rtm packs
             if (threadSide == EnvType.CLIENT) {
-                // port: NGTUtilClient.getMinecraft().addGraphicsAndWorldToCrashReport + displayCrashReport
+                // NGTUtilClient.getMinecraft().addGraphicsAndWorldToCrashReport + displayCrashReport
                 LoadThreadClientAccess.displayCrashReport(crashReport)
             } else {
                 FixRtm.reportCrash(crashReport)
@@ -102,9 +102,9 @@ class ExModelPackConstructThread(val threadSide: EnvType, val parent: ModelPackL
         }
         guiUpdateThread.start()
 
-        // port (user decision 2026-11-13): the pool threads run below normal priority (LoadThreads.PRIORITY; the
-        // WorkStealing pool was Executors.newWorkStealingPool = all logical processors at normal priority), and a gate
-        // lets fewer construct tasks run at once while the heap is nearly full (MemoryThrottle). Same tasks, same code.
+        // the pool threads run below normal priority (LoadThreads.PRIORITY; the WorkStealing pool was
+        // Executors.newWorkStealingPool = all logical processors at normal priority), and a gate lets fewer construct
+        // tasks run at once while the heap is nearly full (MemoryThrottle). Same tasks, same code.
         val poolSize = when (modelPackLoadSpeed) {
             UseOriginal -> error("must be erased")
             SingleThreaded -> 1
@@ -128,7 +128,7 @@ class ExModelPackConstructThread(val threadSide: EnvType, val parent: ModelPackL
             val futures = mutableListOf<Future<*>>()
 
             while (this.loading) {
-                while (true) {
+                while (this.loading) { // 1.12: while (true); a stopped construct takes no more sets
                     val resourceSet = unConstructSets.poll() ?: break
                     futures += exec.submit {
                         gate.withPermit {
@@ -156,7 +156,7 @@ class ExModelPackConstructThread(val threadSide: EnvType, val parent: ModelPackL
                 set.constructOnServer()
                 set.state = ModelState.CONSTRUCTED
             } else if (!tw.com.c_trec.rtmr.modelpack.LazyConstruct.defer(set, threadSide)) {
-                // port (memory): with the lazy construct option a set is constructed on its first use instead
+                // with the lazy construct option a set is constructed on its first use instead
                 set.constructOnClient()
                 set.finishConstruct()
                 set.state = ModelState.CONSTRUCTED
@@ -169,9 +169,9 @@ class ExModelPackConstructThread(val threadSide: EnvType, val parent: ModelPackL
                 NGTLog.trace("Construct Model : %s (%d / %d)", set.config.name, index, unConstructSets.size)
             }
         } catch (throwable: Throwable) {
-            // port (deviation, user decision 2026-11-11): 1.12 rethrew this as ModelConstructingException into a
-            // crash report and model loading never finished, so one broken model stopped every pack. Now only this
-            // model is logged and dropped; the loading finishes with the rest.
+            // 1.12 rethrew this as ModelConstructingException into a crash report and model loading never finished, so
+            // one broken model stopped every pack. Here only this model is logged and dropped; the loading finishes
+            // with the rest.
             failed.incrementAndGet()
             ModelPackManager.INSTANCE.discardFailedSet(set, throwable)
             index.incrementAndGet()
@@ -179,9 +179,15 @@ class ExModelPackConstructThread(val threadSide: EnvType, val parent: ModelPackL
     }
 
 
+    // see ModelPackConstructThread#stopConstruct
+    override fun stopConstruct() {
+        super.stopConstruct()
+        loading = false
+    }
+
     override fun setFinish(): Boolean {
         if (modelPackLoadSpeed == UseOriginal) return super.setFinish()
-        // port: failed sets are counted in index (skipped, see construct), so the loading finishes with the rest
+        // failed sets are counted in index (skipped, see construct), so the loading finishes with the rest
         // (1.12.2 never finished: the crash report stopped the game, modelConstructed stayed false)
         return if (ModelPackManager.INSTANCE.unconstructSets.size == this.index.get()) {
             val failed = this.failed.get()

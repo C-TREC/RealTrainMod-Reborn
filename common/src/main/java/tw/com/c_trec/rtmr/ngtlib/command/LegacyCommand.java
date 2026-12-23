@@ -28,15 +28,15 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * port: the 1.12 {@code CommandBase} / {@code CommandHandler} contract on Brigadier, so the NGTLib / RTM commands keep
+ * the 1.12 {@code CommandBase} / {@code CommandHandler} contract on Brigadier, so the NGTLib / RTM commands keep
  * their 1.12 parsing. Each command is {@code literal(name)} with the 1.12 permission level as its requirement,
  * executable bare and with one greedy string argument that is split exactly as 1.12 {@code CommandHandler} did
  * ({@code "name args".split(" ")} minus the name: repeated spaces give empty arguments, trailing spaces are dropped).
  * Tab completion gets the 1.12 argument array ({@code split(" ", -1)}) and replaces the last word; it runs on the
- * server (see {@link #suggestions}). port: every command has a completer now (1.12 AppleExtended only /permit,
- * KaizPatchX also /rtm and /mctrl), see PORTING.md.
+ * server (see {@link #suggestions}). Every command has a completer (1.12 AppleExtended only has one for /permit,
+ * KaizPatchX also for /rtm and /mctrl).
  * <p>
- * Differences that come from 1.20 Brigadier (listed in PORTING.md): a sender below the permission level gets
+ * Differences that come from 1.20 Brigadier: a sender below the permission level gets
  * "Unknown or incomplete command" instead of 1.12 "You do not have permission to use this command."; an exception
  * thrown by a command gives the 1.20 "command.failed" message (1.12 "commands.generic.exception"); /help shows the
  * Brigadier usage instead of the 1.12 "commands.*.usage" text.
@@ -199,7 +199,7 @@ public final class LegacyCommand {
 
     /**
      * 1.12 CommandBase#getTabCompletionCoordinate for integer x y z arguments starting at {@code index}: the
-     * coordinate of the looked-at block. port: without one, the sender's block ({@link #getPosition}) instead of
+     * coordinate of the looked-at block. Without one, the sender's block ({@link #getPosition}) instead of
      * 1.12 "~", because the ported commands parse the numbers with Integer.parseInt (no relative coordinates). At
      * the x / y position also the rest of the position in one ("x y z", "y z"), as the 1.20 block position argument.
      */

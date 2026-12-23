@@ -50,7 +50,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     public static final ResourceLocation TEX_LIGHT = new ResourceLocation("rtm", "textures/effect/light.png");
 
     protected MS modelSet;
-    public ModelObject modelObj; // port: public for tw.com.c_trec.rtmr.render.PartsCapture (was protected)
+    public ModelObject modelObj; // public for tw.com.c_trec.rtmr.render.PartsCapture (protected in 1.12)
     private ScriptEngine script;
     protected List<Parts> partsList = new ArrayList<Parts>();
     protected List<ActionParts> targetsList = new ArrayList<ActionParts>();
@@ -72,17 +72,17 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     }
 
     /**
-     * port (perf, LegacyGL draw batching): the script calls OpenGL classes past the GL11 emulation (raw GL the batching
-     * cannot see): its calls draw the pending batched draws first and batch nothing (tw.com.c_trec.rtmr.ngtlib.renderer.compat.ScriptRawGl)
+     * the script calls OpenGL classes past the GL11 emulation (raw GL the batching cannot see): its calls draw the
+     * pending batched draws first and batch nothing (tw.com.c_trec.rtmr.ngtlib.renderer.compat.ScriptRawGl)
      */
     private boolean scriptRawGl;
 
-    /** port (perf): the script calls OpenGL past the GL11 emulation (see scriptRawGl) */
+    /** the script calls OpenGL past the GL11 emulation (see scriptRawGl) */
     public boolean scriptUsesRawGl() {
         return this.scriptRawGl;
     }
 
-    /** port (perf, tw.com.c_trec.rtmr.render.RailScriptThrottle): set when a callScript call threw (reported, fallback returned) */
+    /** set when a callScript call threw (reported, fallback returned); tw.com.c_trec.rtmr.render.RailScriptThrottle */
     protected boolean scriptFailed;
 
     public ScriptEngine getScript() {
@@ -94,7 +94,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     }
 
     /**
-     * port (user decision 2026-11-22): a function of this model's script, called while drawing. Whatever it throws (a
+     * a function of this model's script, called while drawing. Whatever it throws (a
      * legacy member without a mapping, a script bug) is reported once (ScriptUtil#reportError), the drawing state put
      * back (pushes it left unpopped, a display list it began) and fallback returned; 1.12 threw it into the game and
      * crashed it.
@@ -103,10 +103,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
         // the drawing state only on the render thread: init() runs on fixRTM's model construct threads, which have no GL
         // context, and touching LegacyGL there loads Iris' GL classes off-thread (a native crash in glGetInteger)
         boolean render = com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread();
-        boolean prof = render && tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.ON && tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.scriptDepth++ == 0;
-        long profT0 = prof ? System.nanoTime() : 0L;
         int[] gl = render ? tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.snapshot() : null;
-        long profT1 = prof ? System.nanoTime() : 0L;
         boolean rawGl = render && this.scriptRawGl;
         if (rawGl) {
             tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.flushBatch();
@@ -123,10 +120,6 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
             return fallback;
         } finally {
             if (rawGl) tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.batchSuppress--;
-            if (render && tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.ON) {
-                if (prof) tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.script(System.nanoTime() - profT0, profT1 - profT0);
-                if (render && tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.scriptDepth > 0) tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.scriptDepth--;
-            }
         }
     }
 
@@ -216,7 +209,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     }
 
     public void render(T t, RenderPass pass, float partialTick) {
-        // port: picking is made from the player's view only; the shadow map pass of an Iris shader pack draws the body
+        // picking is made from the player's view only; the shadow map pass of an Iris shader pack draws the body
         // from the sun with its own matrices, where picking hit whatever part was at the centre of the shadow map (and
         // ran the drag / click handlers a second time per frame)
         if (t != null && pass == RenderPass.NORMAL && this.currentMatId == 0 && !this.targetsList.isEmpty()
@@ -259,7 +252,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     }
 
     /**
-     * port (vehicle render replay, tw.com.c_trec.rtmr.render.VehicleRenderCache): the NORMAL pass of this renderer runs
+     * for tw.com.c_trec.rtmr.render.VehicleRenderCache: the NORMAL pass of this renderer runs
      * the picking pass of its ActionParts (reads the camera and the mouse, calls the script's onRightClick / onRightDrag)
      */
     public boolean hasActionParts() {
@@ -267,7 +260,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     }
 
     /**
-     * port (vehicle render replay): what ActionParts#render reads to draw the outline - the aimed part (of hittedEntity)
+     * what ActionParts#render reads to draw the outline - the aimed part (of hittedEntity)
      * and the right button (its colour); 0 when no part is aimed at
      */
     public int outlineState() {
@@ -276,8 +269,8 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     }
 
     public boolean shouldRenderOutline(Object entity) {
-        // KaizPatchX behavior (user decision 2026-11-11): K has no OUTLINE (253) pass, so scripts never get pass 253
-        // (ModelObject#render and RenderVehicleBase only issue it when this returns true).
+        // KaizPatchX has no OUTLINE (253) pass, so scripts never get pass 253 (ModelObject#render and RenderVehicleBase
+        // only issue it when this returns true).
         // AppleExtended: this.hittedEntity == entity && this.hittedParts.get(entity) != null
         return false;
     }
@@ -288,7 +281,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
 
     @Deprecated
     public float sigmoid(float par1) {
-        // port (extension point): a pantograph value an add-on drives past RTM's range (lower than RTM's lowest) goes on
+        // a pantograph value an add-on drives past RTM's range (lower than RTM's lowest) goes on
         // past 1 smoothly; anything else exactly as before
         if (par1 > 1.0F && VehiclePartsRenderer.isPantographBeyond(par1)) {
             return (float) sigmoidBeyond(par1);
@@ -300,7 +293,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     private static final double SIGMOID_C = 5.0D, BEYOND_SLOPE = 1.0D, BEYOND_BLEND = 0.25D;
 
     /**
-     * port (extension point): sigmoid(x, 5) carried on past x = 1 with value and slope continuous (and its curvature: the
+     * sigmoid(x, 5) carried on past x = 1 with value and slope continuous (and its curvature: the
      * slope blends from the sigmoid's own slope at 1 to BEYOND_SLOPE with a smoothstep over BEYOND_BLEND, then straight)
      */
     public static double sigmoidBeyond(double x) {
@@ -336,7 +329,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     }
 
     /**
-     * port (bbmodel support): the pivot (origin) of a Blockbench group of this renderer's .bbmodel model, in model
+     * the pivot (origin) of a Blockbench group of this renderer's .bbmodel model, in model
      * coordinates as drawn ({@link tw.com.c_trec.rtmr.api.model.BBModels#pivot}); null and one log line when the model is
      * no .bbmodel or has no such group.
      */
@@ -345,7 +338,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     }
 
     /**
-     * port (bbmodel support): {@link #rotate(float, char, float, float, float)} about the pivot of a Blockbench group;
+     * {@link #rotate(float, char, float, float, float)} about the pivot of a Blockbench group;
      * no rotation (and one log line) when the group has no pivot.
      */
     public void rotate(float angle, char axis, String group) {
@@ -355,30 +348,71 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
         }
     }
 
+    /** Molang variables and effect times per drawn object (BBAnimator) */
+    public java.util.Map<Object, Object> bbAnimStates;
+
+    /**
+     * applies the pose of a Blockbench group under an animation at a play time in seconds to
+     * the modelview, for the part drawn next (tw.com.c_trec.rtmr.api.model.BBAnimator)
+     */
+    public void pose(Object entity, String bone, String animation, double time) {
+        tw.com.c_trec.rtmr.api.model.BBAnimator.pose(this, entity, bone, animation, time);
+    }
+
+    /** the pose under several animations at once, each with its play time */
+    public void pose(Object entity, String bone, String[] animations, double[] times) {
+        tw.com.c_trec.rtmr.api.model.BBAnimator.pose(this, entity, bone, animations, times);
+    }
+
+    /** plays the animation's sound / particle / timeline keyframes passed since the last call */
+    public void playAnimationEffects(Object entity, String animation, double time) {
+        tw.com.c_trec.rtmr.api.model.BBAnimator.effects(this, entity, animation, time);
+    }
+
+    /** sets a Molang variable / query value of the drawn object ("v.speed", "q.is_open") */
+    public void setMolang(Object entity, String name, double value) {
+        tw.com.c_trec.rtmr.api.model.BBAnimator.setMolang(this, entity, name, value);
+    }
+
+    /** a Molang variable / query of the drawn object as the animations see it */
+    public double getMolang(Object entity, String name) {
+        return tw.com.c_trec.rtmr.api.model.BBAnimator.getMolang(this, entity, name);
+    }
+
+    /** the animation's length in seconds (0 when the model has no such animation) */
+    public double getAnimationLength(String animation) {
+        return tw.com.c_trec.rtmr.api.model.BBAnimator.length(this, animation);
+    }
+
+    /** whether the model has the animation */
+    public boolean hasAnimation(String animation) {
+        return tw.com.c_trec.rtmr.api.model.BBAnimator.has(this, animation);
+    }
+
     public int getMCTime() {
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // input a record cannot hold
         return (int) NGTUtil.getClientWorld().getDayTime() % 24000;
     }
 
     public int getMCHour() {
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // input a record cannot hold
         int t0 = this.getMCTime();
         return ((t0 / 1000) + 6) % 24;
     }
 
     public int getMCMinute() {
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // input a record cannot hold
         int t0 = this.getMCTime();
         return (int) ((float) (t0 % 1000) * 0.06F);
     }
 
     public int getSystemTime() {
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // input a record cannot hold
         return (int) ((System.currentTimeMillis() / 1000L) % 86400L);
     }
 
     public long getSystemTimeMillis() {
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // input a record cannot hold
         return System.currentTimeMillis();
     }
 
@@ -399,20 +433,27 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     }
 
     public Object getData(int id) {
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // input a record cannot hold
         if (this.dataMap.containsKey(id)) {
             return this.dataMap.get(id);
         }
         return 0;
     }
 
+    /** formation tool preview: drops what this renderer keeps for an entity that is gone (by entity and id) */
+    public void rtmrForget(Object entity, int id) {
+        this.dataMap.remove(id);
+        this.hittedParts.remove(entity);
+        if (this.bbAnimStates != null) this.bbAnimStates.remove(entity);
+    }
+
     public void setData(int id, Object value) {
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // input a record cannot hold
         this.dataMap.put(id, value);
     }
 
     public static Vector3f getViewerVec(double x, double y, double z) {
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // input a record cannot hold
         Entity viewer = NGTUtilClient.getMinecraft().getCameraEntity();
         float vx = (float) (viewer.getX() - x);
         float vy = (float) (viewer.getY() + (double) viewer.getEyeHeight() - y);
@@ -421,7 +462,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     }
 
     public void renderLightEffect(Vector3f normal, double[] pos, float rL, float rS, float length, int color, int type, boolean reverse) {
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // input a record cannot hold
         GL11.glDisable(GL11.GL_CULL_FACE);
 
         GLHelper.disableLighting();
@@ -452,7 +493,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
     protected static final float ANGLE = 360.0F / DIV_NUM;
 
     public static void renderLightEffectS(Vector3f normal, double x, double y, double z, float rL, float rS, float length, int color, int type, boolean reverse) {
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // input a record cannot hold
         boolean useVec = (normal != null);
         Vector3f viewerVec = null;
         float viewerAngle = 0.0F;
@@ -589,13 +630,13 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
 
     @Deprecated
     public void spawnParticle(T entity, String name, double posX, double posY, double posZ, double speedX, double speedY, double speedZ) {
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // input a record cannot hold
         MCWrapperClient.spawnParticle(this.getWorld(entity), name, posX, posY, posZ, speedX, speedY, speedZ);
     }
 
     @Deprecated
     public void playSound(T entity, String name, double posX, double posY, double posZ, float volume, float pitch, boolean distanceDelay) {
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // port (perf): input a record cannot hold
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.volatileInput(); // input a record cannot hold
         MCWrapperClient.playSound(this.getWorld(entity), name, posX, posY, posZ, volume, pitch, distanceDelay);
     }
 

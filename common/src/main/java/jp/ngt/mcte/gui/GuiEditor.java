@@ -380,7 +380,7 @@ public class GuiEditor extends GuiContainerCustom {
         }
     }
 
-    /** port: the LWJGL2 key code of a key binding (1.12 KeyBinding#getKeyCode) */
+    /** the LWJGL2 key code of a key binding (1.12 KeyBinding#getKeyCode) */
     private static int legacyKeyCode(net.minecraft.client.KeyMapping key) {
         return tw.com.c_trec.rtmr.ngtlib.renderer.compat.Keyboard.fromGlfw(tw.com.c_trec.rtmr.platform.client.RtmClientPlatform.getBoundKeyOf(key).getValue());
     }

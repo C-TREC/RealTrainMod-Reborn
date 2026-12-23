@@ -99,7 +99,7 @@ public class NGTRegHandler {
     }
 
     /**
-     * port (item flattening, docs/ItemFlattening.md): a second block item of a block (another 1.12 meta of its item),
+     * a second block item of a block (another 1.12 meta of its item, see docs/ItemFlattening.md),
      * registered under its own id but not as the block's item (the item must not register itself into Item.BY_BLOCK,
      * see BlockItem#registerBlocks). Translates as {@code "tile." + unlocalizedName}; not in a creative tab (the block's
      * own item lists it, as the 1.12 item listed its metas).

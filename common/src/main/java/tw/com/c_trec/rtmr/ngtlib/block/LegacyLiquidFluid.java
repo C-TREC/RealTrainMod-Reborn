@@ -17,7 +17,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * port: the fluid state of a {@link BlockLiquidBase} (1.12 Forge {@code Fluid} + the fluid side of
+ * the fluid state of a {@link BlockLiquidBase} (1.12 Forge {@code Fluid} + the fluid side of
  * {@code BlockFluidBase}). It never ticks or spreads by itself - RTM's block logic does that, as in 1.12 - and exists
  * so that the vanilla fluid renderer draws the block (Forge ModelFluid), liquid ray traces hit it (1.12
  * canCollideCheck(hitIfLiquid)) and the {@code minecraft:lava} fluid tag can give Material.LAVA its entity effects.
@@ -108,7 +108,7 @@ public class LegacyLiquidFluid extends Fluid {
         if (meta == 0) {
             return 8.0F / 9.0F;
         }
-        // port: the 1.20 fluid renderer builds occlusion shapes from these heights and throws on negative / NaN ones
+        // the 1.20 fluid renderer builds occlusion shapes from these heights and throws on negative / NaN ones
         // and subtracts 0.001 from the top corners (a 0 corner becomes negative): heights &lt;= 0 (Forge ignored a negative
         // height in the corner average) are drawn as 0.01 (vanilla never has fluid heights below 1/9)
         return Math.max(0.01F, (8 - meta) / 8.0F * (8.0F / 9.0F));

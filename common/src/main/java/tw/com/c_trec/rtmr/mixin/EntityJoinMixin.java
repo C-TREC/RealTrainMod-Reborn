@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * 1.12 EntityJoinWorldEvent for RTMEventHandler#onEntitySpawn ("delete bat"): every server-side entity addition
  * (spawned, generated, or loaded with its chunk) passes PersistentEntitySectionManager#addEntity; returning false
  * keeps the entity out of the world like the cancelled 1.12 event.
- * port: a cancelled chunk-loaded bat stayed in the 1.12 chunk's entity list (saved again, never ticked); here it is
+ * a cancelled chunk-loaded bat stayed in the 1.12 chunk's entity list (saved again, never ticked); here it is
  * not added, so it is not saved again either.
  */
 @Mixin(PersistentEntitySectionManager.class)

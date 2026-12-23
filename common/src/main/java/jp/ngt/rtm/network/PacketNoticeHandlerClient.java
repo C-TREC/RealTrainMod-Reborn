@@ -29,7 +29,7 @@ public class PacketNoticeHandlerClient implements IMessageHandler<PacketNotice, 
     @Override
     public IMessage onMessage(PacketNotice message, MessageContext ctx) {
         if (message.notice != null && message.notice.startsWith("MM")) {
-            // port: the moving machine start / stop notice is run in order with the vanilla packets (block updates).
+            // the moving machine start / stop notice is run in order with the vanilla packets (block updates).
             //  On the start the client captures the blocks before the server removal reaches it; with the fixRTM tick
             //  queue that depended on timing (1.12 had the same race, which the notice usually won).
             jp.ngt.ngtlib.util.NGTUtilClient.getMinecraft().execute(() -> doMessage(message));

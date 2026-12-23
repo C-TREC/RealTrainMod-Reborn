@@ -74,7 +74,7 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
 
     protected int renderDelayTicks = RENDER_DELAY_TICKS;
     protected double perTickAlpha = DEFAULT_PER_TICK_ALPHA;
-    /** port addition (server, tw.com.c_trec.rtmr.train.VehicleInteractReach): the positions of the last ticks */
+    /** the positions of the last ticks (tw.com.c_trec.rtmr.train.VehicleInteractReach) */
     public final tw.com.c_trec.rtmr.train.VehicleTrail positionTrail = new tw.com.c_trec.rtmr.train.VehicleTrail();
 
     private ResourceState<T> state = new ResourceState<>(this.getSubType(), this);
@@ -82,6 +82,8 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
 
     protected List<EntityFloor> vehicleFloors = new ArrayList<>();
     protected final IUpdateVehicle soundUpdater;
+    /** client: the model the sounds were last reset for (updateResourceState) */
+    private String soundModelName;
 
     private boolean floorLoaded;
     /**
@@ -102,26 +104,40 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
 
     @Environment(EnvType.CLIENT)
     public int doorMoveL, doorMoveR;
-    /** port (perf, client render thread only): tw.com.c_trec.rtmr.render.VehicleRenderCache's records of this vehicle */
+    /** tw.com.c_trec.rtmr.render.VehicleRenderCache's records of this vehicle; client render thread only */
     public Object renderCache;
     /**
-     * port (client, animation smoothing): the animation values of the previous tick (captureAnimationPrev, before
-     * updateAnimation advances them); the getters below interpolate between these and the current ones while the level
-     * renders (tw.com.c_trec.rtmr.render.AnimSmoothing)
+     * formation tool, client: a car of a formation screen's preview, never in the level. Its DataMap
+     * stays local (no packets), it makes no sounds, it is drawn with a fixed light and without the replay cache.
+     */
+    public boolean rtmrPreview;
+
+    /** formation tool, client: one animation tick of a preview car (doors, pantographs, rollsign) */
+    @Environment(EnvType.CLIENT)
+    public void rtmrPreviewTick() {
+        this.prevRotationRoll = this.rotationRoll;
+        ++this.tickCount;
+        this.captureAnimationPrev();
+        this.updateAnimation();
+    }
+    /**
+     * the animation values of the previous tick (captureAnimationPrev, before updateAnimation advances them); the
+     * getters below interpolate between these and the current ones while the level renders
+     * (tw.com.c_trec.rtmr.render.AnimSmoothing)
      */
     private int prevDoorMoveL, prevDoorMoveR, prevPantographF, prevPantographB, prevSeatRotation, prevRollsignAnimation;
     private float prevWheelRotationR, prevWheelRotationL;
     @Environment(EnvType.CLIENT)
     public int pantograph_F, pantograph_B;
     /**
-     * port (extension point, client): an add-on's smooth pantograph movement per pantograph (front, back), RTM's scale
+     * an add-on's smooth pantograph movement per pantograph (front, back), RTM's scale
      * 0 = raised .. 1 = lowered. NaN (always, unless an add-on sets it) = RTM's own integer steps. When set, the renderer
      * draws it interpolated between ticks and pantograph_F / _B follow it (rounded) for scripts that read them.
      */
     public final float[] pantographSmooth = {Float.NaN, Float.NaN}, pantographSmoothPrev = {Float.NaN, Float.NaN};
     /**
-     * port (extension point, client): the pantograph target the last animation tick worked out (RTM's wire or an
-     * add-on's, the nearer; 0 = raised .. 1 = lowered), NaN = no wire over it. Only kept while an add-on provides wires.
+     * the pantograph target the last animation tick worked out (RTM's wire or an add-on's, the nearer; 0 = raised .. 1
+     * = lowered), NaN = no wire over it. Only kept while an add-on provides wires.
      */
     public final float[] pantographTarget = {Float.NaN, Float.NaN};
     @Environment(EnvType.CLIENT)
@@ -239,7 +255,7 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
 
     @Override
     public void setDead() {
-        // port: the players tracking this vehicle, taken before super.setDead() removes it from the tracker
+        // the players tracking this vehicle, taken before super.setDead() removes it from the tracker
         java.util.Collection<net.minecraft.server.level.ServerPlayer> trackers = this.level().isClientSide
                 ? java.util.List.of() : java.util.List.copyOf(tw.com.c_trec.rtmr.platform.RtmPlatform.trackingPlayers(this));
         super.setDead();
@@ -256,7 +272,7 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
 
             PacketVehicleMovement delete = new PacketVehicleMovement(this, true);
             for (net.minecraft.server.level.ServerPlayer p : trackers) {
-                RTMCore.NETWORK_WRAPPER.sendTo(delete, p); // port: 1.12 sendToAll (clients without the entity only logged it)
+                RTMCore.NETWORK_WRAPPER.sendTo(delete, p); // 1.12 sendToAll (clients without the entity only logged it)
             }
         }
     }
@@ -317,12 +333,12 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
 
             this.updateFallState();
             this.updateMovement();
-            // port addition: where this vehicle was, for the interaction reach of players the client draws it behind
+            // where this vehicle was, for the interaction reach of players the client draws it behind
             this.positionTrail.record(this.getX(), this.getY(), this.getZ());
         }
     }
 
-    /** port addition: how many ticks behind the server a client draws this vehicle (updatePosAndRotationClient) */
+    /** how many ticks behind the server a client draws this vehicle (updatePosAndRotationClient) */
     public int getRenderDelayTicks() {
         return this.renderDelayTicks;
     }
@@ -439,7 +455,7 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
     }
 
     /**
-     * port: 1.12 EntityLivingBase#dismountEntity searched a free spot starting at the passenger position set by
+     * 1.12 EntityLivingBase#dismountEntity searched a free spot starting at the passenger position set by
      * {@link #fixRiderPosOnDismount}; the 1.20 equivalent is this hook, so the dismount keeps that position.
      * With RTMConfig#dismountInPlace a player in a train is not moved, so this is the seat (in-place dismount).
      */
@@ -451,11 +467,11 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
     /**
      * 降りたEntityがハマらないように位置修正する
      * <p>
-     * port (user decision 2026-11-13): a player getting off a train (driver seat: removePassengerFromVehicle; seat
-     * parts: EntityVehiclePart#onDismount) stays where they sat when {@link jp.ngt.rtm.RTMConfig#dismountInPlace} is on
-     * (default): the train floor (EntityFloor / model collision parts) holds them. If that spot is inside blocks the
-     * 1.12 placement beside the car below is used. Off = 1.12 for players too. Mobs / NPCs (EntityAITravelByTrain) and
-     * other vehicles (cars, ships, planes) always get the 1.12 placement.
+     * a player getting off a train (driver seat: removePassengerFromVehicle; seat parts: EntityVehiclePart#onDismount)
+     * stays where they sat when {@link jp.ngt.rtm.RTMConfig#dismountInPlace} is on (default): the train floor
+     * (EntityFloor / model collision parts) holds them. If that spot is inside blocks the 1.12 placement beside the car
+     * below is used. Off = 1.12 for players too. Mobs / NPCs (EntityAITravelByTrain) and other vehicles (cars, ships,
+     * planes) always get the 1.12 placement.
      * Client side (1.12 also ran this on the client from removePassenger) a player in a train is left alone: the
      * server decides, with its own config value, and 1.20 sends the dismounted player's position right after the
      * passenger change (ServerEntity#sendChanges / ServerEntityMixin), so client and server end at the same spot.
@@ -509,7 +525,7 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
     }
 
     /**
-     * port (dismountInPlace): the standing player box at the passenger position (the seat) is free of block
+     * dismountInPlace: the standing player box at the passenger position (the seat) is free of block
      * collisions (no suffocation / getting stuck). Entities (the train's own floors and collision parts) do not count.
      */
     private static boolean canDismountInPlace(Entity passenger) {
@@ -564,7 +580,7 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
 
     /**
      * 1.12 Entity#getYOffset of the passenger (EntityPlayer -0.35, zombie -0.45 (adult), skeleton -0.6,
-     * silverfish / endermite 0.1, default 0). port: 1.20 replaced it with riding attachment points.
+     * silverfish / endermite 0.1, default 0). Here: 1.20 replaced it with riding attachment points.
      */
     public static double getLegacyYOffset(Entity passenger) {
         if (passenger instanceof Player) {
@@ -586,7 +602,7 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
     // 1.12 applyOrientationToEntity: empty override (1.20 onPassengerTurned default is empty)
 
     /**
-     * port: vanilla position updates (1.12 setPositionAndRotationDirect from the tracker) are not sent for RTM
+     * vanilla position updates (1.12 setPositionAndRotationDirect from the tracker) are not sent for RTM
      * vehicles (see {@link VehicleTrackerEntry}); PacketVehicleMovement calls the 8 argument version.
      */
     @Override
@@ -674,7 +690,7 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
             }
         }
 
-        // port (extension point): an add-on drives the pantographs smoothly; the integer values follow for scripts
+        // an add-on drives the pantographs smoothly; the integer values follow for scripts
         if (!Float.isNaN(this.pantographSmooth[0])) {
             this.pantograph_F = Math.round(this.pantographSmooth[0] * MAX_PANTOGRAPH_MOVE);
         }
@@ -684,7 +700,7 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
     }
 
     /**
-     * port (extension point, client): sets pantograph {@code index}'s smooth movement for this tick (0 = raised .. 1 =
+     * sets pantograph {@code index}'s smooth movement for this tick (0 = raised .. 1 =
      * lowered); NaN gives it back to RTM's own steps
      */
     public void setPantographSmooth(int index, float movement) {
@@ -703,7 +719,7 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
         }
     }
 
-    /** port (client, animation smoothing): this tick's values become the previous ones (before updateAnimation) */
+    /** this tick's values become the previous ones (before updateAnimation) */
     private void captureAnimationPrev() {
         this.prevDoorMoveL = this.doorMoveL;
         this.prevDoorMoveR = this.doorMoveR;
@@ -715,7 +731,7 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
         this.prevWheelRotationL = this.wheelRotationL;
     }
 
-    /** port (animation smoothing): an animation value changed in the last tick (doors, pantographs, seats, rollsign, wheels) */
+    /** an animation value changed in the last tick (doors, pantographs, seats, rollsign, wheels) */
     public boolean isAnimating() {
         return this.prevDoorMoveL != this.doorMoveL || this.prevDoorMoveR != this.doorMoveR || this.prevPantographF != this.pantograph_F
                 || this.prevPantographB != this.pantograph_B || this.prevSeatRotation != this.seatRotation
@@ -723,19 +739,19 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
                 || this.prevWheelRotationL != this.wheelRotationL;
     }
 
-    /** port (perf, VehicleRenderCache): {@link #isAnimating} without the wheels (an animation of the body itself) */
+    /** {@link #isAnimating} without the wheels (an animation of the body itself), for VehicleRenderCache */
     public boolean isBodyAnimating() {
         return this.prevDoorMoveL != this.doorMoveL || this.prevDoorMoveR != this.doorMoveR || this.prevPantographF != this.pantograph_F
                 || this.prevPantographB != this.pantograph_B || this.prevSeatRotation != this.seatRotation
                 || this.prevRollsignAnimation != this.rollsignAnimation;
     }
 
-    /** port (perf, VehicleRenderCache): the wheels turned in the last tick */
+    /** the wheels turned in the last tick, for VehicleRenderCache */
     public boolean isWheelTurning() {
         return this.prevWheelRotationR != this.wheelRotationR || this.prevWheelRotationL != this.wheelRotationL;
     }
 
-    // port (animation smoothing): bean getters of the animation fields - scripts reading entity.doorMoveL & co. get these
+    // bean getters of the animation fields - scripts reading entity.doorMoveL & co. get these
     // (Nashorn prefers a getter to a field of the same name): the tick value, or while the level renders on the render
     // thread the value between the last two ticks (whole numbers at rest, as before)
 
@@ -756,12 +772,12 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
     }
 
     public float getWheelRotationR() {
-        if (this.level().isClientSide) tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.wheelsRead(); // port (perf): see VehicleRenderCache
+        if (this.level().isClientSide) tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.wheelsRead(); // see VehicleRenderCache
         return AnimSmoothing.lerpAngle(this.prevWheelRotationR, this.wheelRotationR);
     }
 
     public float getWheelRotationL() {
-        if (this.level().isClientSide) tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.wheelsRead(); // port (perf): see VehicleRenderCache
+        if (this.level().isClientSide) tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.wheelsRead(); // see VehicleRenderCache
         return AnimSmoothing.lerpAngle(this.prevWheelRotationL, this.wheelRotationL);
     }
 
@@ -827,7 +843,7 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
         this.floorLoaded = true;
         for (int i = 0; i < set.getConfig().getSlotPos().length; ++i) {
             float[] fa = set.getConfig().getSlotPos()[i];
-            // port addition: without the add-on lift offset (EntityVehiclePart#updatePartPos adds it; 0 = as before)
+            // without the add-on lift offset (EntityVehiclePart#updatePartPos adds it; 0 = as before)
             EntityFloor floor = new EntityFloor(this.level(), this, new float[]{fa[0], fa[1] + (this.getVehicleYOffset() - this.getLiftOffset()), fa[2]}, (byte) fa[3]);
             if (this.level().addFreshEntity(floor)) {
                 this.vehicleFloors.add(floor);
@@ -839,7 +855,7 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
     }
 
     /**
-     * port: 1.12 Entity#getName returned the String {@code getResourceState().getName()}; 1.20 getName returns a
+     * 1.12 Entity#getName returned the String {@code getResourceState().getName()}; 1.20 getName returns a
      * Component, so the same text is wrapped.
      */
     @Override
@@ -853,7 +869,7 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
     }
 
     /**
-     * KaizPatchX EntityVehicleBase#getModelName (user decision 2026-11-12: K). Not in 1.12 AppleExtended; pack scripts
+     * KaizPatchX EntityVehicleBase#getModelName. Not in 1.12 AppleExtended; pack scripts
      * written for KaizPatchX (e.g. the 10010 TIMS script reading the car kinds of a formation) call it.
      */
     public String getModelName() {
@@ -868,13 +884,21 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
         }
 
         if (this.level().isClientSide) {
-            this.soundUpdater.onModelChanged();
+            // KaizPatchX behavior: the client stops the sounds only when the model changed (KaizPatchX
+            // getModelSet -> onModelChanged). 1.12 stopped them on every state the server sent, and the server sends
+            // the state to every player whenever one more player starts seeing the car: the playing sounds of the
+            // others stopped and did not come back.
+            String model = this.getResourceState().getResourceName();
+            if (!model.equals(this.soundModelName)) {
+                this.soundModelName = model;
+                this.soundUpdater.onModelChanged();
+            }
         }
     }
 
     @Override
     public int[] getSelectorPos() {
-        return new int[]{this.getId(), jp.ngt.rtm.network.PacketSelectResource.ENTITY_Y, 0}; // port: was -1
+        return new int[]{this.getId(), jp.ngt.rtm.network.PacketSelectResource.ENTITY_Y, 0}; // 1.12: -1
     }
 
     @Override
@@ -917,25 +941,25 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
     public byte getVehicleState(TrainStateType type) {
         byte state = type.clap((byte) this.getResourceState().getDataMap().getInt(type.toString()), this);
         if (state != 0 && (type == TrainStateType.Light || type == TrainStateType.InteriorLight) && this.isLightPowerCut()) {
-            // port addition (TrainPowerHooks): without control power the lights read as off (renderers and pack
-            // scripts); the switch position itself is kept and comes back with the power
+            // without control power the lights read as off (renderers and pack scripts); the switch position itself is
+            // kept and comes back with the power
             return 0;
         }
         return state;
     }
 
-    /** port addition (TrainPowerHooks): true = an add-on cut the control power (lights off); trains override it */
+    /** true = an add-on cut the control power (lights off); trains override it */
     protected boolean isLightPowerCut() {
         return false;
     }
 
-    /** port addition (BogieMaintenance): the add-on lift offset of the body, included in getVehicleYOffset; trains override it */
+    /** the add-on lift offset of the body, included in getVehicleYOffset; trains override it */
     public float getLiftOffset() {
         return 0.0F;
     }
 
     /**
-     * port addition: the render Y offset of the body for a frame (EntityTrainBase interpolates the add-on lift offset);
+     * the render Y offset of the body for a frame (EntityTrainBase interpolates the add-on lift offset);
      * the default is {@link #getVehicleYOffset}
      */
     public float getRenderYOffset(float partialTicks) {

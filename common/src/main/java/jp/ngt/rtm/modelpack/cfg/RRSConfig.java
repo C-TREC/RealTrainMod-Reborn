@@ -41,13 +41,13 @@ public class RRSConfig extends TextureConfig {
         return 8;
     }
 
-    /** KaizPatchX behavior (user decision 2026-11-11): K RRSProperty#getUWidthInGui */
+    /** KaizPatchX RRSProperty#getUWidthInGui */
     @Override
     public int getUWidthInGui() {
         return 50;
     }
 
-    /** KaizPatchX behavior (user decision 2026-11-11): K RRSProperty#getVHeightInGui */
+    /** KaizPatchX RRSProperty#getVHeightInGui */
     @Override
     public int getVHeightInGui() {
         return 50;

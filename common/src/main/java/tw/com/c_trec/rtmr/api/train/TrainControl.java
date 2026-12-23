@@ -11,7 +11,7 @@ import java.util.function.BiConsumer;
 
 /**
  * Add-on extension point: automatic train control (ATS, ATC, ATO, TASC ...) with its own command, apart from the
- * driver's lever (docs/TrainControl.md). Without any request RTM behaves exactly as before.
+ * driver's lever (docs/TrainControl.md). Without any request RTM behaves exactly as without this API.
  *
  * <h2>Lever, requests, effective command</h2>
  * <ul>
@@ -210,6 +210,7 @@ public final class TrainControl {
             try {
                 l.accept(controlCar, channelId);
             } catch (Throwable t) {
+                // an add-on's listener, which never breaks the game (TrainEvents#report)
                 TrainEvents.report(l, t);
             }
         }

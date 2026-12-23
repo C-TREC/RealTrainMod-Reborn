@@ -18,9 +18,8 @@ package jp.ngt.ngtlib.math;
 import net.minecraft.util.Mth;
 
 /**
- * 1.7.10 NGTLib / KaizPatchX class (K ngtlib/math/VecHelper.java), called by pack render scripts (platform doors).
- * KaizPatchX behavior (user decision 2026-11-11): script-callable class with K's code
- * (1.7.10 MathHelper.sin/cos = 1.20 Mth.sin/cos, same 65536-entry table).
+ * 1.7.10 NGTLib / KaizPatchX class (ngtlib/math/VecHelper.java), called by pack render scripts (platform doors).
+ * Script-callable, with KaizPatchX's code (1.7.10 MathHelper.sin/cos = 1.20 Mth.sin/cos, same 65536-entry table).
  */
 public class VecHelper {
     public static float[] rotateAroundX(float x, float y, float z, float rotation) {

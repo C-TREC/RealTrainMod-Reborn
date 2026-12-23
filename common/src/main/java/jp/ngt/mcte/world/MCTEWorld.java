@@ -44,7 +44,7 @@ import java.util.Map.Entry;
 /**
  * The world inside a miniature block (1.12: a fake World that simulated the redstone of the stored blocks).
  * <p>
- * port: {@link NGTWorld} is a LevelAccessor, not a Level; on the server the vanilla block logic runs against
+ * {@link NGTWorld} is a LevelAccessor, not a Level; on the server the vanilla block logic runs against
  * {@link #getMiniatureLevel()}, a {@link MiniatureServerLevel} view of this world (1.20 neighborChanged / tick / triggerEvent /
  * block entity tickers take a Level / ServerLevel). The 1.12 rules are kept: a block write goes into the NGTObject
  * and notifies the six neighbours (always, whatever the flags; no onPlace / onRemove, as the 1.12 MCTEWorld wrote
@@ -122,7 +122,7 @@ public class MCTEWorld extends NGTWorld {
             BlockState oldState = this.getBlockState(pos);
             if (super.setBlock(pos, newState, flags, recursionLeft)) {
                 if (oldState.getBlock() != newState.getBlock()) {
-                    // port: 1.12 kept (and ticked) the tile entity of a replaced block; dropped here
+                    // 1.12 kept (and ticked) the tile entity of a replaced block; dropped here
                     this.removeTileEntity(pos.immutable());
                 }
                 this.notifyNeighborsRespectDebug(pos, newState);
@@ -239,7 +239,7 @@ public class MCTEWorld extends NGTWorld {
                 (long) delay + this.getTotalWorldTime(), priority));
     }
 
-    /** port: 1.12 liquids used the block tick list; 1.20 fluid ticks go into the same list */
+    /** 1.12 liquids used the block tick list; 1.20 fluid ticks go into the same list */
     public void updateFluidTick(BlockPos pos, Fluid fluid, int delay, int priority) {
         this.updateList.add(new BUEntry(pos.getX(), pos.getY(), pos.getZ(), fluid,
                 (long) delay + this.getTotalWorldTime(), priority));
@@ -322,7 +322,7 @@ public class MCTEWorld extends NGTWorld {
 
     /**
      * 1.12: update() of the ticking tile entities inside the miniature (their world was this MCTEWorld).
-     * port: iterates a copy (1.12 threw a ConcurrentModificationException when an update added / removed a tile
+     * iterates a copy (1.12 threw a ConcurrentModificationException when an update added / removed a tile
      * entity, e.g. a moving piston)
      */
     public void updateEntities() {
@@ -348,7 +348,7 @@ public class MCTEWorld extends NGTWorld {
     private class BUEntry {
         public final long time;
         public final int x, y, z;
-        /** a Block (1.12) or a Fluid (port) */
+        /** a Block (1.12) or a Fluid (1.20) */
         public final Object type;
         public final int priority;
 

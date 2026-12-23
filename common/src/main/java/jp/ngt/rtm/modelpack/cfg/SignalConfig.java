@@ -54,7 +54,7 @@ public class SignalConfig extends ModelConfig {
     @Deprecated
     public String[] lights;
     /**
-     * KaizPatchX behavior (user decision 2026-11-11): K SignalConfig#customForm (DataForm GUI on a plain right click)
+     * KaizPatchX SignalConfig#customForm (DataForm GUI on a plain right click)
      */
     public DataFormConfig customForm;
 
@@ -80,7 +80,7 @@ public class SignalConfig extends ModelConfig {
         this.modelPartsFixture.initParts();
         this.modelPartsBody.initParts();
 
-        // KaizPatchX behavior (user decision 2026-11-11): K SignalConfig#init
+        // KaizPatchX SignalConfig#init
         if (this.customForm != null) {
             this.customForm.initialize(this.defaultValues, this.signalName);
         }

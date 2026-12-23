@@ -28,6 +28,7 @@ public abstract class EntityPartsRenderer<MS extends ModelSetBase> extends Parts
     }
 
     public int getTick(Entity entity) {
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.tickRead(); // see VehicleRenderCache
         return entity == null ? 0 : entity.tickCount;
     }
 

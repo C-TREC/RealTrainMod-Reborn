@@ -20,7 +20,7 @@ import net.minecraft.world.entity.Entity;
 import tw.com.c_trec.rtmr.network.VehicleMovementSync;
 
 /**
- * port: 1.12 VehicleTrackerEntry replaced the EntityTrackerEntry of vehicles and bogies. The 1.20 counterpart is
+ * 1.12 VehicleTrackerEntry replaced the EntityTrackerEntry of vehicles and bogies. The 1.20 counterpart is
  * {@code ServerEntity}; {@link tw.com.c_trec.rtmr.mixin.ServerEntityMixin} runs {@link #sendChanges} instead of the vanilla
  * update for these entities, with the same behavior as 1.12 {@code updatePlayerList}:
  * <ul>
@@ -52,7 +52,7 @@ public final class VehicleTrackerEntry {
     }
 
     /**
-     * the per tick part of 1.12 updatePlayerList that depends on the update counter. Port: the update goes through
+     * the per tick part of 1.12 updatePlayerList that depends on the update counter. Here: the update goes through
      * {@link VehicleMovementSync} (unchanged states left out, one batch per player and tick; config
      * Mod/vehicleMovementBatching, off = 1.12 sendToAll as sendToTracking: clients without the entity only logged it).
      */

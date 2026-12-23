@@ -324,7 +324,7 @@ public class GuiSlotCustom {
                     this.initialClickY = (float) p_148128_2_;
                 }
             } else {
-                // port: 1.12 drained the LWJGL mouse event queue here (Mouse.next), scrolling by slotHeight / 2 per wheel
+                // 1.12 drained the LWJGL mouse event queue here (Mouse.next), scrolling by slotHeight / 2 per wheel
                 // event and passing each event to the screen's handleMouseInput. Events are dispatched to the screen as they
                 // arrive on 1.20, so only the wheel notches since the last frame are applied here.
                 int wheel = this.mc.options.touchscreen().get() ? 0 : Mouse.getDWheel();

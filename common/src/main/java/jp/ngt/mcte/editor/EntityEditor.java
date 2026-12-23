@@ -108,7 +108,7 @@ public class EntityEditor extends EntityCustom implements Container {
     protected void defineSynchedData()//max:31
     {
         this.entityData.define(PLAYER, "");
-        // 1.20 world bottom instead of 1.12 y<=0 (user decision 2026-11-11)
+        // 1.20 world bottom instead of 1.12 y<=0
         this.entityData.define(START_POS, this.getUnsetPos());
         this.entityData.define(END_POS, this.getUnsetPos());
         this.entityData.define(PASTE_BOX, BlockPos.ZERO);
@@ -211,11 +211,11 @@ public class EntityEditor extends EntityCustom implements Container {
     }
 
     /**
-     * port: 1.12 marked an unset start / end with BlockPos.ORIGIN and accepted y &gt; 0 (the 1.12 world was 0..255).
+     * 1.12 marked an unset start / end with BlockPos.ORIGIN and accepted y &gt; 0 (the 1.12 world was 0..255).
      * 1.20 worlds go below 0: unset = (0, world bottom - 1, 0), set = y at or above the world bottom (as the RTM
      * port treats 1.12 "y &lt;= 0" checks).
      */
-    // 1.20 world bottom instead of 1.12 y<=0 (user decision 2026-11-11)
+    // 1.20 world bottom instead of 1.12 y<=0
     public int getUnsetY() {
         return this.level().getMinBuildHeight() - 1;
     }
@@ -227,7 +227,7 @@ public class EntityEditor extends EntityCustom implements Container {
     public boolean isSelectEnd() {
         int[] start = this.getPos(START_POS);
         int[] end = this.getPos(END_POS);
-        // 1.20 world bottom instead of 1.12 y<=0 (user decision 2026-11-11):
+        // 1.20 world bottom instead of 1.12 y<=0:
         // 1.12 "y > 0" (world 0..255, unset = 0,0,0) -> y at or above the world bottom (unset = below it)
         return start[1] > this.getUnsetY() && end[1] > this.getUnsetY();//両方のYが1以上
     }
@@ -288,7 +288,7 @@ public class EntityEditor extends EntityCustom implements Container {
     }
 
     /**
-     * port: 1.12 {@code stack.getItemDamage()} of a block item = the metadata the editor places with
+     * 1.12 {@code stack.getItemDamage()} of a block item = the metadata the editor places with
      * {@code Block.getBlockFromItem(item)}. 1.20 vanilla block items carry no metadata (red wool is its own item):
      * the lowest 1.12 metadata of the legacy block whose state is this 1.20 block (red_wool -&gt; wool:14,
      * oak_stairs -&gt; 0, oak_log -&gt; 0), through {@link LegacyBlocks}. Other blocks: the item damage as in 1.12.
@@ -308,7 +308,7 @@ public class EntityEditor extends EntityCustom implements Container {
     }
 
     /**
-     * port: 1.12 {@code block.getMetaFromState(state)} of a world block, which MCTE compares with the slot metadata:
+     * 1.12 {@code block.getMetaFromState(state)} of a world block, which MCTE compares with the slot metadata:
      * the pre-flattening metadata for vanilla states ({@link LegacyBlocks}), else {@link BlockUtil#getMetadata}.
      */
     public static int getLegacyMetadata(net.minecraft.world.level.block.state.BlockState state) {
@@ -375,7 +375,7 @@ public class EntityEditor extends EntityCustom implements Container {
                 return itemstack;
             }
         }
-        // port: 1.12 returned null (NPE in the caller); EMPTY
+        // 1.12 returned null (NPE in the caller); EMPTY
         return ItemStack.EMPTY;
     }
 

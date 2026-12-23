@@ -4,7 +4,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 
 /**
- * port addition (internal state of {@link tw.com.c_trec.rtmr.api.train.BogieMaintenance}): which bogie slots of a car
+ * Internal state of {@link tw.com.c_trec.rtmr.api.train.BogieMaintenance}: which bogie slots of a car
  * are detached and where their bogies were last seen (server side, saved with the car as NBT "RTMR_Maintenance"). A car
  * only gets one once an add-on detaches one of its bogies; without add-ons no car has one and nothing is saved.
  */

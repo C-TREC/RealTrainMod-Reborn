@@ -8,14 +8,14 @@ import java.util.HashMap;
 import java.util.Iterator;
 
 /**
- * port (perf, RenderPerf.iriscache): immediate tessellator geometry (NGTTessellator#draw: signs, poles, ... drawn from
+ * immediate tessellator geometry (NGTTessellator#draw: signs, poles, ... drawn from
  * client arrays every frame) while an Iris shader pack draws the level. There every such draw builds the mesh again:
  * large faces split for the shadow map (LegacyGL.Mesh), the Iris extended vertex format (tangents, mid texture
  * coordinates) filled per vertex, a fresh upload. The same input (the raw vertex data, its attribute flags and the
  * current normal the mesh starts with) gives the same vertex data, so after the second identical draw within
  * {@link #KEEP_NANOS} the built mesh is kept as a static mesh and drawn again for that input (the same LegacyGL.draw, the
  * fixed-function state of the moment, as the immediate draw would). Input seen once only (geometry that changes every
- * frame) is built every time as before. Entries unused for {@link #KEEP_NANOS} are freed. Render thread only.
+ * frame) is built every time. Entries unused for {@link #KEEP_NANOS} are freed. Render thread only.
  */
 @Environment(EnvType.CLIENT)
 public final class RawMeshCache {
@@ -64,11 +64,10 @@ public final class RawMeshCache {
 
     private static final HashMap<Key, Entry> MAP = new HashMap<>();
     private static long lastSweep;
-    public static long HITS, BUILT, MISSES;
     /** the entry the last {@link #lookup} found or made (null: not cached), for LegacyDrawRecorder */
     static Object last;
 
-    /** port (perf, vehicle render replay): entries a replayed record drew are in use */
+    /** entries a replayed record drew are in use */
     static void touch(java.util.List<Object> entries, long now) {
         for (Object o : entries) {
             if (o instanceof Entry e) e.lastUse = now;
@@ -89,7 +88,6 @@ public final class RawMeshCache {
         sweep(now);
         Entry e = MAP.get(probe);
         if (e == null) {
-            MISSES++;
             if (MAP.size() < MAX_ENTRIES) {
                 Entry ne = new Entry();
                 ne.lastUse = now;
@@ -100,10 +98,7 @@ public final class RawMeshCache {
         }
         e.lastUse = now;
         last = e;
-        if (e.mesh != null && !e.mesh.isClosed()) {
-            HITS++;
-            return e.mesh;
-        }
+        if (e.mesh != null && !e.mesh.isClosed()) return e.mesh;
         return e; // seen before: build it as a static mesh this time
     }
 
@@ -112,7 +107,6 @@ public final class RawMeshCache {
         if (entry instanceof Entry e && mesh != null) {
             if (e.mesh != null) e.mesh.close();
             e.mesh = mesh;
-            BUILT++;
         }
     }
 
@@ -134,9 +128,5 @@ public final class RawMeshCache {
             if (e.mesh != null) e.mesh.close();
         }
         MAP.clear();
-    }
-
-    public static int size() {
-        return MAP.size();
     }
 }

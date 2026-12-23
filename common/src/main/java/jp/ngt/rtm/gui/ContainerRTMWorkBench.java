@@ -351,7 +351,7 @@ public class ContainerRTMWorkBench extends LegacyContainer {
         return slot.container != this.craftResult && super.canMergeSlot(stack, slot);
     }
 
-    /** port (security, user decision 2026-11-14): the work bench this container belongs to ("StartCrafting" check) */
+    /** the work bench this container belongs to ("StartCrafting" check) */
     public TileEntityTrainWorkBench getWorkBench() {
         return this.workBench;
     }

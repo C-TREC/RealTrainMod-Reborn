@@ -36,8 +36,8 @@ import java.util.Random;
  */
 public final class MCWrapper {
     /**
-     * 1.12 returned {@code world.rand} (a java.util.Random). port: 1.20 Level#random is a RandomSource, whose members are
-     * obfuscated in production; scripts get a java.util.Random that draws from the same world random.
+     * 1.12 returned {@code world.rand} (a java.util.Random). Here: 1.20 Level#random is a RandomSource, whose members
+     * are obfuscated in production; scripts get a java.util.Random that draws from the same world random.
      */
     public static Random getRandom(Level world) {
         return new LevelRandom(world.random);
@@ -135,7 +135,7 @@ public final class MCWrapper {
         return entity1.distanceToSqr(entity2);
     }
 
-    /** port: java.util.Random view of a world's RandomSource (see {@link #getRandom}) */
+    /** java.util.Random view of a world's RandomSource (see {@link #getRandom}) */
     private static final class LevelRandom extends Random {
         private final RandomSource source;
 

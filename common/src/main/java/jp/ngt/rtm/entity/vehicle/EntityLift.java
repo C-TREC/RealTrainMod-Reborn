@@ -93,9 +93,9 @@ public class EntityLift extends EntityVehicle {
             this.setYRot(motion.yaw);
             this.setXRot(motion.pitch);
             this.totalMove = motion.move;
-            // port deviation: 1.12 offset the old box by the new position (setEntityBoundingBox(box.offset(posX, posY, posZ)):
+            // 1.12 offset the old box by the new position (setEntityBoundingBox(box.offset(posX, posY, posZ)):
             //  the server box drifted away from the lift). Harmless in 1.12, where using / attacking an entity was checked by
-            //  position; 1.20 checks the distance to the box (handleInteract), so the lift could no longer be used. The box
+            //  position; 1.20 checks the distance to the box (handleInteract), so the lift could not be used. The box
             //  is kept at the position (= the client box, which 1.12 recomputed from the position too).
             this.setBoundingBox(this.makeBoundingBox());
 

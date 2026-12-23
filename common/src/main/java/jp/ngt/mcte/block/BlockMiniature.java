@@ -51,7 +51,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * port notes:
+ * Differences from 1.12:
  * <ul>
  *   <li>light: the tile entity's MiniatureBlockState light value through the {@link LegacyLight} property.</li>
  *   <li>hardness: {@link #getDestroyProgress} with the tile entity hardness.</li>
@@ -189,7 +189,7 @@ public class BlockMiniature extends BlockContainerCustom {
 
     // 1.12 shouldCheckWeakPower false: not a redstone conductor (LegacyBlockProps: not a full cube)
     // 1.12 canConnectRedstone: getStrongPower(holder) > 0
-    // port (limitation): 1.20 redstone wire connects to every signal source; the 1.12 conditional connection has no hook
+    // 1.20 redstone wire connects to every signal source; the 1.12 conditional connection has no hook
 
     /*@Override
     public boolean isBed(IBlockAccess world, BlockPos pos, Entity player)

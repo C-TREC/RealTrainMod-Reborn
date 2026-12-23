@@ -47,7 +47,7 @@ public class SoundUpdaterTrain extends SoundUpdaterVehicle<EntityTrainBase> {
         }
 
         int signal = train.getSignal();
-        // KaizPatchX behavior (user decision 2026-11-11): ATS chime only on the control car (K SoundUpdaterTrain.java:37)
+        // KaizPatchX behavior: ATS chime only on the control car (KaizPatchX SoundUpdaterTrain.java:37)
         if (train.isControlCar() && Math.abs(train.getSpeed()) > 0.0F) {
             switch (signal) {
                 case 1:
@@ -93,11 +93,18 @@ public class SoundUpdaterTrain extends SoundUpdaterVehicle<EntityTrainBase> {
     }
 
     @Override
+    protected void onEngineRestarted() {
+        super.onEngineRestarted();
+        this.atsSound = new MovingSoundEntity[2];
+        this.currentSignal = 0;
+    }
+
+    @Override
     protected String getSound(ModelSetVehicleBase modelset) {
         float speed = Math.abs(this.vehicle.getSpeed());
         if (speed > 0) {
-            // port (user decisions 2026-12-10): the effective command (= the lever without automatic systems) on the
-            // car's own maxSpeed table; 1.12 used the fixed P1..P5 table (P6 and above sounded as braking)
+            // the effective command (= the lever without automatic systems) on the car's own maxSpeed table; 1.12 used
+            // the fixed P1..P5 table (P6 and above sounded as braking)
             TrainConfig cfg = (TrainConfig) modelset.getConfig();
             int notch = this.getNotch();
             boolean accelerating = notch > 0 && speed < cfg.maxSpeed[Math.min(notch, cfg.maxSpeed.length) - 1];
@@ -124,24 +131,24 @@ public class SoundUpdaterTrain extends SoundUpdaterVehicle<EntityTrainBase> {
     }
 
     public float getMaxSpeed() {
-        // KaizPatchX behavior (user decision 2026-11-11): last element (K :109-112); AppleExtended used maxSpeed[4]
+        // KaizPatchX behavior: last element (KaizPatchX :109-112); AppleExtended used maxSpeed[4]
         TrainConfig cfg = this.vehicle.getResourceState().getResourceSet().getConfig();
         return cfg.maxSpeed[cfg.maxSpeed.length - 1] * 72.0F;
     }
 
     /**
-     * the notch the formation runs by, for sound scripts (su.getNotch()). port (TrainControl, user decision 2026-12-10:
-     * sounds follow the effective command): the effective notch, equal to the driver's lever unless an automatic system
-     * (ATS / ATC / ATO ...) takes part; {@link #getLeverNotch} is the lever.
+     * the notch the formation runs by, for sound scripts (su.getNotch()). Sounds follow the effective command: the
+     * effective notch, equal to the driver's lever unless an automatic system (ATS / ATC / ATO ...) takes part;
+     * {@link #getLeverNotch} is the lever.
      */
     public int getNotch() {
         Formation formation = this.vehicle.getFormation();
-        // KaizPatchX behavior (user decision 2026-11-11): without a formation the control car reports its own notch
-        // (K :114-117); AppleExtended returned 0
+        // KaizPatchX behavior: without a formation the control car reports its own notch
+        // (KaizPatchX :114-117); AppleExtended returned 0
         return formation == null ? this.vehicle.isControlCar() ? this.vehicle.getEffectiveNotch() : 0 : formation.getEffectiveNotch();
     }
 
-    /** port addition (TrainControl): the driver's lever of the formation (getNotch() before 0.3.6) */
+    /** the driver's lever of the formation */
     public int getLeverNotch() {
         Formation formation = this.vehicle.getFormation();
         return formation == null ? this.vehicle.isControlCar() ? this.vehicle.getNotch() : 0 : formation.getNotch();

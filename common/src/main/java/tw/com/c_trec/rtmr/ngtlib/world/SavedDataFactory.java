@@ -8,7 +8,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * port (1.20.1): the 1.20.2+ {@code SavedData.Factory} the RTM saved data are written against. 1.20.1's
+ * the 1.20.2+ {@code SavedData.Factory} the RTM saved data are written against. 1.20.1's
  * DimensionDataStorage takes the loader and the constructor separately (and fixes every file as SAVED_DATA; the 1.20.4
  * factories had no data fix type, which only matters for files of older versions).
  *

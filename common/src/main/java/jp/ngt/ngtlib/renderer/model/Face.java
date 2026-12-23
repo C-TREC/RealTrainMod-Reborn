@@ -101,7 +101,7 @@ public class Face {
                 double d0 = v1.getAngleCos(v2);//dotでの比較は小さいポリゴンで破綻する
                 if (d0 >= angleCos)//法線ベクトル同士の角がスムージング角より小さければ足す
                 {
-                    // port (load-time optimization): removed "double angle = v1.getAngle(v2);" - the value was never
+                    // removed "double angle = v1.getAngle(v2);" - the value was never
                     // used and Vec3.getAngle is pure (Math.acos, a JNI call in Java 17: ~1/3 of the construct threads
                     // were inside it in thread dumps of a 4.6k model set load)
                     vec = vec.add(face.faceNormal.toVec());

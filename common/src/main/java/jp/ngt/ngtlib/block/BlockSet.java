@@ -34,7 +34,7 @@ import java.util.Locale;
 /**
  * 1.12 block + metadata (+ tile entity NBT), the element of {@link NGTObject}.
  * <p>
- * port: NBT keeps the 1.12 form ({@code Block} = 1.12 registry name, {@code Meta} = 1.12 metadata). Reading resolves
+ * NBT keeps the 1.12 form ({@code Block} = 1.12 registry name, {@code Meta} = 1.12 metadata). Reading resolves
  * it like 1.12 {@code Block.getBlockFromName} (lower case, numeric id fallback), the pre-flattening vanilla names /
  * metadata through {@link LegacyBlocks} (the vanilla world upgrade table), so {@link #toBlockState()} gives the exact
  * 1.20 state (stairs facing, wool colour ...). {@link #block} is the resolved 1.20 block.
@@ -50,9 +50,9 @@ public class BlockSet implements Comparable<BlockSet> {
     public final CompoundTag nbt;
 
     private final int blockId;//hashCode()の負荷低減
-    /** port: the exact 1.20 state when it is known (read from NBT / captured from a world), else null */
+    /** the exact 1.20 state when it is known (read from NBT / captured from a world), else null */
     private final BlockState state;
-    /** port: the 1.12 registry name written to NBT, null = derived from {@link #block} */
+    /** the 1.12 registry name written to NBT, null = derived from {@link #block} */
     private final String legacyName;
 
     /**
@@ -84,7 +84,7 @@ public class BlockSet implements Comparable<BlockSet> {
         this(par1, par2, par3, par4, par5, par6, null, null);
     }
 
-    // port: a 1.12 block given by a pack script (Blocks.xxx, World / IBlockState / BlockUtil.getBlock give a LegacyBlock
+    // a 1.12 block given by a pack script (Blocks.xxx, World / IBlockState / BlockUtil.getBlock give a LegacyBlock
     // for vanilla blocks): the state of that block and metadata, as 1.12 block.getStateFromMeta(meta) (NGTO Builder 2:
     // new BlockSet(Blocks.stone, 0) for the flat / mountain tools, new BlockSet(getBlock(...), getMetadata(...)))
 
@@ -117,7 +117,7 @@ public class BlockSet implements Comparable<BlockSet> {
         this.blockId = par4 == null ? 0 : BuiltInRegistries.BLOCK.getId(par4);
     }
 
-    /** port: a BlockSet of an exact 1.20 state (NBT gets its 1.12 name / metadata) */
+    /** a BlockSet of an exact 1.20 state (NBT gets its 1.12 name / metadata) */
     public static BlockSet ofState(int x, int y, int z, BlockState state, CompoundTag nbt) {
         Block block = state.getBlock();
         ResourceLocation key = BuiltInRegistries.BLOCK.getKey(block);
@@ -168,7 +168,7 @@ public class BlockSet implements Comparable<BlockSet> {
     }
 
     /**
-     * port: 1.12 {@code Block.getBlockFromName(name)} + {@code getStateFromMeta(meta)}. The name is lower-cased and
+     * 1.12 {@code Block.getBlockFromName(name)} + {@code getStateFromMeta(meta)}. The name is lower-cased and
      * split at the first colon as 1.12 ResourceLocation did ("RTM:rtm:slot" is no block, as in 1.12); vanilla names
      * and numeric ids go through the flattening table. Null when 1.12 found no block (then BlockSet.AIR).
      */
@@ -217,7 +217,7 @@ public class BlockSet implements Comparable<BlockSet> {
         return nbt;
     }
 
-    /** port: 1.12 registry name of a 1.20 block (the pre-flattening name for vanilla blocks) */
+    /** 1.12 registry name of a 1.20 block (the pre-flattening name for vanilla blocks) */
     private static String legacyNameOf(Block block) {
         ResourceLocation key = BuiltInRegistries.BLOCK.getKey(block);
         if ("minecraft".equals(key.getNamespace())) {
@@ -238,7 +238,7 @@ public class BlockSet implements Comparable<BlockSet> {
     }
 
     /**
-     * 1.12 {@code block.getStateFromMeta(metadata)}. port: exact when the set was read from NBT; for a 1.20 vanilla
+     * 1.12 {@code block.getStateFromMeta(metadata)}. Here: exact when the set was read from NBT; for a 1.20 vanilla
      * block given with a 1.12 metadata, the flattened state of that metadata when it is the same block (stairs
      * facing, log axis ...), else the default state.
      */
@@ -261,13 +261,13 @@ public class BlockSet implements Comparable<BlockSet> {
                     nbt = ((TileEntityCustom) tile).writeToNBT(nbt);
                 } else {
                     nbt = tile.saveWithFullMetadata();
-                    // port: marks 1.20 NBT so NGTWorld#fixTileEntityNBT does not upgrade it as 1.12 data
+                    // marks 1.20 NBT so NGTWorld#fixTileEntityNBT does not upgrade it as 1.12 data
                     nbt.putInt("DataVersion", net.minecraft.SharedConstants.getCurrentVersion().getDataVersion().getVersion());
                 }
             }
         }
 
-        // port: keeps the exact 1.20 state (1.12 block + getMetaFromState lost nothing there)
+        // keeps the exact 1.20 state (1.12 block + getMetaFromState lost nothing there)
         if (savePos) {
             return ofState(x, y, z, state, nbt);
         } else {

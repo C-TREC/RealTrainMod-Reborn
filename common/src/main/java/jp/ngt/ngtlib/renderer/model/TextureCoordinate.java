@@ -39,7 +39,7 @@ public abstract class TextureCoordinate {
 
     public abstract TextureCoordinate copy();
 
-    // port (load-time memory): raw access for PackedGeometry (see Vertex)
+    // raw access for PackedGeometry (see Vertex)
 
     /** 0 = TexCoordinateFloat, 1 = TexCoordinateShort, -1 = another subclass (not packed) */
     public int packKind() {
@@ -101,7 +101,7 @@ public abstract class TextureCoordinate {
             this.v = this.encode(v);
         }
 
-        /** port: the stored shorts as they are (PackedGeometry) */
+        /** the stored shorts as they are (PackedGeometry) */
         TexCoordinateShort(short u, short v) {
             this.u = u;
             this.v = v;

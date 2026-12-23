@@ -416,7 +416,7 @@ public class TileEntityMovingMachine extends TileEntityCustom implements ITickab
 
     private void setBlockSet(BlockSet set, int x, int y, int z) {
         BlockPos pos = new BlockPos(x, y, z);
-        // 1.12 BlockUtil.setBlock(world, pos, set.block, set.metadata, 3); port: the exact captured state
+        // 1.12 BlockUtil.setBlock(world, pos, set.block, set.metadata, 3); here: the exact captured state
         BlockState state = set.toBlockState();
         this.getWorld().setBlock(pos, state, 3);
 
@@ -464,7 +464,7 @@ public class TileEntityMovingMachine extends TileEntityCustom implements ITickab
         return !(this.pairBlockX == 0 && this.pairBlockY == 0 && this.pairBlockZ == 0);
     }
 
-    /** port (security, user decision 2026-11-14): the pair position without looking it up (null without a pair) */
+    /** the pair position without looking it up (null without a pair) */
     public BlockPos getPairPos() {
         return this.hasPair() ? this.getPos().offset(this.pairBlockX, this.pairBlockY, this.pairBlockZ) : null;
     }
@@ -484,7 +484,7 @@ public class TileEntityMovingMachine extends TileEntityCustom implements ITickab
 
     public void searchMM(int x, int y, int z) {
         int range = 128;
-        // port: 1.12 searched y 0..255 (its build height); 1.20: the world's build height
+        // 1.12 searched y 0..255 (its build height); 1.20: the world's build height
         int minY = this.level.getMinBuildHeight();
         int maxY = this.level.getMaxBuildHeight();
         for (int i = -range; i < range; ++i) {

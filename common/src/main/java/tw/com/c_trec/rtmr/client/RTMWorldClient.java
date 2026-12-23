@@ -25,9 +25,9 @@ public final class RTMWorldClient {
         // 1.12 ClientProxy#init: NGTParticle.INSTANCE.register(RTMParticle.PARTICLE_SPARK, ParticleSpark factory)
         dev.architectury.registry.client.particle.ParticleProviderRegistry.register(RTMParticle.SPARK, jp.ngt.rtm.block.ParticleSpark.Provider::new);
 
-        // decoration block renderers: RTMGuiClientInit (wip/port-gui)
+        // decoration block renderers: RTMGuiClientInit
         // 1.12 RTMBlock.initClient: RenderEffect (atomic bomb / marker sphere), RenderConverter (draws nothing in 1.12).
-        // port: created on the first renderer reload (they load models from the RTM resources), once, as 1.12 (one instance)
+        // created on the first renderer reload (they load models from the RTM resources), once, as 1.12 (one instance)
         dev.architectury.registry.client.rendering.BlockEntityRendererRegistry.register(NGTRegHandler.getTileEntityType(jp.ngt.rtm.block.tileentity.TileEntityEffect.class), ctx -> renderEffect());
         dev.architectury.registry.client.rendering.BlockEntityRendererRegistry.register(NGTRegHandler.getTileEntityType(jp.ngt.rtm.block.tileentity.TileEntityConverterCore.class), ctx -> renderConverter());
     }

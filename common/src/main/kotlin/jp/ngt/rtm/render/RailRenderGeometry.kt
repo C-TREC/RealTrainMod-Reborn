@@ -19,8 +19,8 @@ package jp.ngt.rtm.render
 import jp.ngt.rtm.rail.util.RailMap
 import kotlin.math.max
 
-// KaizPatchX behavior (user decision 2026-11-11): rail static-render sampling of KaizPatchX
-// (K jp/ngt/rtm/render/RailRenderGeometry.kt), unchanged except for the RailMapSection class it delegates to.
+// KaizPatchX behavior: rail static-render sampling of KaizPatchX (jp/ngt/rtm/render/RailRenderGeometry.kt),
+// unchanged except for the RailMapSection class it delegates to.
 
 data class RailRenderGeometry(
     val positions: Array<FloatArray>,

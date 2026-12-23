@@ -40,8 +40,6 @@ public final class RTMEventHandler {
     public static void register() {
         // onPlayerLoggedIn
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> onPlayerLoggedIn(handler.player));
-        // dev-only: -PrtmNettest, -PrtmMinitest, -PrtmSurvivaltest, -PrtmFlattentest, -PrtmTmhookstest, -PrtmRaillayertest, -PrtmSectest
-        tw.com.c_trec.rtmr.devtest.DevHooks.site("events.server");
     }
 
     public static void onPlayerLoggedIn(net.minecraft.server.level.ServerPlayer player) {

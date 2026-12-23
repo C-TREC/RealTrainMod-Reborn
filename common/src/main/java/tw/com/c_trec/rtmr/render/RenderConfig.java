@@ -6,11 +6,11 @@ import net.fabricmc.api.Environment;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderPerf;
 
 /**
- * port (perf, user decision 2026-11-30): the render options of rtm.cfg (category Render, RTMConfig) into the client's
+ * the render options of rtm.cfg (category Render, RTMConfig) into the client's
  * render switches, after every config sync (start-up, RTM config screen Done). A JVM switch
  * {@code -Drtm.perf.crossbatch / instanced / trainreplay / animsmooth / railthrottle / railthrottle.near / railthrottle.budget / railthrottle.stale / railnear
  * / iriscull / replaybake / crossgroup / mergebake / railprewarm / railprewarm.budget / wirereplay / wireregion / bereplay / beregion} given at
- * start-up wins over the file (troubleshooting). Since 2026-12-05 (retained renderer P4) one option, replayUnchangedModels, feeds
+ * start-up wins over the file (troubleshooting). One option, replayUnchangedModels, feeds
  * trainreplay / railnear / wirereplay / bereplay and one, replayRegionMerge, feeds wireregion / beregion; each JVM switch still
  * sets its part alone.
  */

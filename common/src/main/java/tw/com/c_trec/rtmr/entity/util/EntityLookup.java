@@ -7,7 +7,7 @@ import net.minecraft.world.level.Level;
 import java.util.UUID;
 
 /**
- * port: 1.12 code searched {@code world.loadedEntityList} for an entity; 1.20 keeps loaded entities in the level
+ * 1.12 code searched {@code world.loadedEntityList} for an entity; 1.20 keeps loaded entities in the level
  * entity storage (server: by UUID; client: the rendered entity list).
  */
 public final class EntityLookup {

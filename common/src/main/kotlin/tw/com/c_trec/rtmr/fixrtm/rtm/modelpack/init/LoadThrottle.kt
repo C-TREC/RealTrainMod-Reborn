@@ -16,7 +16,7 @@ import javax.management.openmbean.CompositeData
 import kotlin.concurrent.withLock
 
 /**
- * port (user decision 2026-11-13): model pack loading must not take the whole PC. The pack-loading threads run below
+ * model pack loading must not take the whole PC. The pack-loading threads run below
  * normal priority, and the construct tasks are throttled while the heap is nearly full (GC thrash pegged every core).
  * None of this changes what is loaded: the same sets are constructed by the same code, only fewer at once.
  */
@@ -46,12 +46,20 @@ object LoadThreads {
         }
     }
 
-    /** the workers of the WorkStealing pool (Executors.newWorkStealingPool made them at normal priority) */
+    /**
+     * the workers of the WorkStealing pool (Executors.newWorkStealingPool made them at normal priority). The default
+     * ForkJoin workers have the system class loader as context class loader; Forge's EventSubclassTransformer looks up
+     * the parents of every class loaded on the thread with it, could not find the mod's (the bundled Nashorn classes the
+     * scripts compile with) and logged a stack trace for each, hundreds per server start. The workers get the mod's own
+     * class loader, as the threads of the other pools (they inherit it from the thread that makes them).
+     */
     fun forkJoinFactory(prefix: String): ForkJoinPool.ForkJoinWorkerThreadFactory {
         val number = AtomicInteger(1)
+        val loader = LoadThreads::class.java.classLoader
         return ForkJoinPool.ForkJoinWorkerThreadFactory { pool ->
             ForkJoinPool.defaultForkJoinWorkerThreadFactory.newThread(pool).also {
                 it.name = "$prefix-" + number.getAndIncrement()
+                it.contextClassLoader = loader
                 it.priority = PRIORITY
             }
         }
@@ -102,13 +110,13 @@ class ConcurrencyGate(limit: Int) {
 
 /**
  * The throttle decision, one call per sample (no clock or JVM access, so it can be checked on its own).
- * User decision 2026-11-14 (option B, milder than the first version): pressure, while GCs run, is the heap after GC
+ * Pressure, while GCs run, is the heap after GC
  * >= 93 % of the max, or GC pauses >= 40 % of the recent time with the heap after GC >= 80 %, or a full GC (not
  * System.gc) that left the heap >= 80 %: halve the limit (then wait [decreaseCooldown] samples for the running tasks to
  * finish before halving again), down to [MIN_LIMIT] (or the pool size when it is smaller).
  * Calm (heap after the last GC < 80 % and GC time < 15 %) for [recoverAfter] samples in a row: one more.
- * Values from the 55-pack test set with -Xmx10G: heap after a young GC up to ~80 % (old garbage not yet collected),
- * GC time ~4 % over the load; neither throttles.
+ * A normal load reaches ~80 % heap after a young GC (old garbage not yet collected) with little GC time, so it does
+ * not throttle.
  */
 class ThrottlePolicy(val max: Int, val decreaseCooldown: Int = 6, val recoverAfter: Int = 4) {
     var limit = max.coerceAtLeast(1)
@@ -139,7 +147,7 @@ class ThrottlePolicy(val max: Int, val decreaseCooldown: Int = 6, val recoverAft
     }
 
     companion object {
-        /** user decision 2026-11-14: the throttle keeps at least 2 constructs running */
+        /** the throttle keeps at least 2 constructs running */
         const val MIN_LIMIT = 2
     }
 }
@@ -147,7 +155,7 @@ class ThrottlePolicy(val max: Int, val decreaseCooldown: Int = 6, val recoverAft
 /**
  * Samples the heap while the model sets are constructed and sets the gate's limit by [ThrottlePolicy].
  * From the GC notifications: the heap after each GC (heap pools only), the pause time and full GCs; System.gc() calls
- * (pack reload, benchmarks) count for the heap value only. The GC time share is taken over the last [WINDOW] samples.
+ * (pack reload and other explicit calls) count for the heap value only. The GC time share is taken over the last [WINDOW] samples.
  */
 class MemoryThrottle(private val gate: ConcurrencyGate, max: Int) : AutoCloseable {
     private val policy = ThrottlePolicy(max)

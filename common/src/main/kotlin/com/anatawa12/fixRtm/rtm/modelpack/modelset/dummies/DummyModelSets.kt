@@ -34,7 +34,7 @@ import kotlin.reflect.KProperty
 // marker interface
 interface IFixRTMDummyModelSet
 
-// port: the rail / wire dummies passed their renderer by replacing ModelObject#renderer through reflection after
+// the rail / wire dummies passed their renderer by replacing ModelObject#renderer through reflection after
 // init; it is given here instead (the replaced BasicPartsRenderer's init had no other effect)
 fun ModelSetBase<*>.constructOnClientDummy(model: IModelNGT, script: String? = null, partsRenderer: PartsRenderer<*, *>? = null) {
     val name = this.config.name

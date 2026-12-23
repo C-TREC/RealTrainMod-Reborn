@@ -49,7 +49,7 @@ public abstract class EntityElectricalWiring extends EntityInstalledObject {
     public void onUpdate() {
         super.onUpdate();
 
-        // 1.12: the tile position was still unset (0, 0, 0). port: y <= 0 is a valid height on 1.20, where this
+        // 1.12: the tile position was still unset (0, 0, 0). Here: y <= 0 is a valid height on 1.20, where this
         // re-sets the (same) position every tick, as 1.12 did for an entity at y = 0
         if (this.tileEW.getPos().getY() <= 0) {
             this.setTilePos();

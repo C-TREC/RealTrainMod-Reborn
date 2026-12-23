@@ -114,7 +114,7 @@ public final class NGTRenderHelper {
             }
 
             if (b) {
-                // port: same loop (faces of matId, addFace), from the arrays of a packed model (PackedGeometry)
+                // same loop (faces of matId, addFace), from the arrays of a packed model (PackedGeometry)
                 group.renderMaterial(tessellator, matId, smoothing);
             }
         }
@@ -212,7 +212,7 @@ public final class NGTRenderHelper {
     }
 
     /**
-     * port: 1.12 FontRenderer#drawString inside legacy GL code. Draws with the vanilla font at the current legacy
+     * 1.12 FontRenderer#drawString inside legacy GL code. Draws with the vanilla font at the current legacy
      * modelview (LegacyGL.modelView()) and the current legacy lightmap coordinates.
      */
     public static void drawLegacyString(String text, float x, float y, int color, boolean shadow) {

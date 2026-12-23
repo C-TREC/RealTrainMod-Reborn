@@ -95,7 +95,7 @@ public class TileEntityCrossingGate extends TileEntityMachineBase implements jp.
     }
 
     /**
-     * port: 1.12 onChunkUnload + invalidate; 1.20 calls setRemoved for both
+     * 1.12 onChunkUnload + invalidate; 1.20 calls setRemoved for both
      */
     @Override
     public void setRemoved() {
@@ -125,7 +125,7 @@ public class TileEntityCrossingGate extends TileEntityMachineBase implements jp.
         return RTMResource.MACHINE_GATE;
     }
 
-    // KaizPatchX behavior (user decision 2026-11-11): K TileEntityCrossingGate implements DataFormProvider
+    // KaizPatchX TileEntityCrossingGate implements DataFormProvider
     @Override
     public jp.ngt.rtm.modelpack.cfg.DataFormConfig getDataFormConfig() {
         return this.getResourceState().getResourceSet().getConfig().customForm;

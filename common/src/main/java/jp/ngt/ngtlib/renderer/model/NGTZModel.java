@@ -40,7 +40,7 @@ import java.util.Map.Entry;
 
 @Environment(EnvType.CLIENT)
 public class NGTZModel implements IModelNGT {
-    /** port (pack manager): ModelPackManager generation of the load that read this model (-1 = untracked) */
+    /** ModelPackManager generation of the load that read this model (-1 = untracked) */
     public int packGeneration = -1;
     private final List<NGTOParts> objects = new ArrayList();
     private final float scale;
@@ -158,7 +158,7 @@ public class NGTZModel implements IModelNGT {
             }
             if (!GLHelper.isValid(this.glLists[pass])) {
                 this.glLists[pass] = GLHelper.generateGLList(this.glLists[pass]);
-                tw.com.c_trec.rtmr.ngtlib.renderer.PackGLTracker.track(NGTZModel.this.packGeneration, this.glLists[pass]); // port (pack manager)
+                tw.com.c_trec.rtmr.ngtlib.renderer.PackGLTracker.track(NGTZModel.this.packGeneration, this.glLists[pass]);
                 GLHelper.startCompile(this.glLists[pass]);
                 NGTObjectRenderer.INSTANCE.renderNGTObject(this.world, this.ngto, true, 0, pass);
                 GLHelper.endCompile();

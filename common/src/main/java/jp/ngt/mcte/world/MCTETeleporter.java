@@ -30,7 +30,7 @@ import net.minecraft.world.phys.Vec3;
  * new MCTETeleporter(world))} — x / z kept (movement factor 1, clamped to the world border - 16, truncated to int),
  * then {@code placeInPortal} clears a 5 x 3 x 5 space with a 5 x 5 obsidian floor one block below the player's
  * feet block and puts the player on it at the block corner (integer coordinates), pitch 0, no motion.
- * port: the platform is built first, then the player is moved with ServerPlayer#teleportTo (1.20's dimension change).
+ * the platform is built first, then the player is moved with ServerPlayer#teleportTo (1.20's dimension change).
  */
 public final class MCTETeleporter {
     private MCTETeleporter() {

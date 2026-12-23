@@ -46,7 +46,7 @@ object DummyModelPackManager {
         return modelSetMap.getOrPut(type, ::mutableMapOf) as MutableMap<String, S>
     }
 
-    // port: synchronized (the server, render and pack reload threads all ask for dummy sets)
+    // synchronized (the server, render and pack reload threads all ask for dummy sets)
     @Synchronized
     fun <S : ResourceSet<C>, C : ResourceConfig> registerResourceSet(type: ResourceType<C, S>, name: String): S {
         @Suppress("UNCHECKED_CAST")
@@ -55,10 +55,10 @@ object DummyModelPackManager {
         }
         val dummySet = creator.make(name, type)
         require(type.setClass.isInstance(dummySet)) { "dummy class is not valid instance. type mismatch" }
-        // port: built before it is handed out. fixRTM put it in the map first: in single player the server thread (or a
+        // built before it is handed out. fixRTM put it in the map first: in single player the server thread (or a
         // pack reload) built the set while the render thread could already take it from the map half built (a train
         // whose pack was removed: bogieModels still null in RenderBogie)
-        if (Platform.getEnv() == EnvType.CLIENT) { // port: FMLCommonHandler.instance().side.isClient
+        if (Platform.getEnv() == EnvType.CLIENT) { // FMLCommonHandler.instance().side.isClient
             dummySet.constructOnClient()
         } else {
             dummySet.constructOnServer()
@@ -72,9 +72,9 @@ object DummyModelPackManager {
     fun <S : ResourceSet<C>, C : ResourceConfig> getSet(type: ResourceType<C, S>, name: String): S {
         @Suppress("UNCHECKED_CAST")
         if (!useDummyModelSet()) return ModelPackManager.INSTANCE.dummyMap[type.subType ?: type.name]!! as S
-        // port: a set class without a fixRTM dummy (fixRTM threw IllegalArgumentException here) uses RTM's own dummy set
-        // instead: the throw made tile entities / entities with a model that is not installed fail to load, and they
-        // were dropped on save. The model name stays in the ResourceState and resolves once installed.
+        // a set class without a fixRTM dummy (fixRTM threw IllegalArgumentException here) uses RTM's own dummy set
+        // instead: the throw would make tile entities / entities with a model that is not installed fail to load, and
+        // they would be dropped on save. The model name stays in the ResourceState and resolves once installed.
         if (!dummyClassMap.containsKey(type.setClass)) {
             @Suppress("UNCHECKED_CAST")
             return (ModelPackManager.INSTANCE.dummyMap[type.subType ?: type.name] ?: ModelPackManager.INSTANCE.dummyMap[type.name]!!) as S

@@ -41,6 +41,8 @@ public class SoundUpdaterVehicle<T extends EntityVehicleBase> implements IUpdate
     protected MovingSoundEntity prevSound;
 
     protected final List<MovingSoundEntity> playingSounds = new ArrayList<>();
+    /** SoundEngineState#generation when the sounds were started */
+    private int engineGeneration = tw.com.c_trec.rtmr.ngtlib.sound.SoundEngineState.generation();
 
     public SoundUpdaterVehicle(SoundManager par1, T par2) {
         this.soundHandler = par1;
@@ -49,6 +51,11 @@ public class SoundUpdaterVehicle<T extends EntityVehicleBase> implements IUpdate
 
     @Override
     public void update() {
+        int generation = tw.com.c_trec.rtmr.ngtlib.sound.SoundEngineState.generation();
+        if (generation != this.engineGeneration) {
+            this.engineGeneration = generation;
+            this.onEngineRestarted();
+        }
         ModelSetVehicleBase modelset = (ModelSetVehicleBase) this.vehicle.getResourceState().getResourceSet();
         if (modelset.soundSE != null) {
             ScriptUtil.doScriptIgnoreError(modelset.soundSE, "onUpdate", this);
@@ -145,7 +152,7 @@ public class SoundUpdaterVehicle<T extends EntityVehicleBase> implements IUpdate
     }
 
     public void stopAllSounds() {
-        // KaizPatchX behavior (user decision 2026-11-11): as K SoundUpdaterVehicle#stopAllSounds, the sounds are stopped
+        // KaizPatchX behavior: as KaizPatchX SoundUpdaterVehicle#stopAllSounds, the sounds are stopped
         // but stay in the tracking list (a later playSound of the same name finds the stopped entry and only updates
         // volume/pitch; stopSound removes it), and prevSound / prevSoundResource are kept.
         // AppleExtended: playingSounds.clear(); prevSound = null; prevSoundResource = null;
@@ -166,6 +173,17 @@ public class SoundUpdaterVehicle<T extends EntityVehicleBase> implements IUpdate
             }
         }
         return null;
+    }
+
+    /**
+     * the sound engine restarted (resource reload) and dropped every sound without stopping it. The sounds are
+     * forgotten so that this update and the sound script start them again; 1.7.10 / 1.12 kept them and the vehicle
+     * stayed silent until its sound changed.
+     */
+    protected void onEngineRestarted() {
+        this.playingSounds.clear();
+        this.prevSound = null;
+        this.prevSoundResource = null;
     }
 
     @Override

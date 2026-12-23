@@ -237,8 +237,8 @@ public abstract class EntityVehicle extends EntityVehicleBase<ModelSetVehicle> {
     protected void updateVibration() {
         double dxz = this.getMotionX() * this.getMotionX() + this.getMotionZ() * this.getMotionZ();
 
-        // KaizPatchX behavior (user decision 2026-11-11): the JSON `vibration` (VehicleConfig) has no effect; the field
-        // alternates like K EntityVehicle#updateVibration (0 / 0.025 moving / 0.01 stopped).
+        // KaizPatchX behavior: the JSON `vibration` (VehicleConfig) has no effect; the field
+        // alternates like KaizPatchX EntityVehicle#updateVibration (0 / 0.025 moving / 0.01 stopped).
         // AppleExtended: float[] v = cfg.vibration; this.vibration = dxz > 0.0D ? v[1] : v[0];
         if (this.vibration > 0.0F) {
             this.vibration = 0.0F;
@@ -257,7 +257,7 @@ public abstract class EntityVehicle extends EntityVehicleBase<ModelSetVehicle> {
     @Override
     protected void updateBlockCollisionState() {
         int x = NGTMath.floor(this.getX());
-        // port: 1.12 (int) minY; floor is the same for y >= 0 (the only 1.12 heights) and correct below 0
+        // 1.12 (int) minY; floor is the same for y >= 0 (the only 1.12 heights) and correct below 0
         int y = NGTMath.floor(this.getBoundingBox().minY);
         int z = NGTMath.floor(this.getZ());
         BlockPos pos = new BlockPos(x, y, z);
@@ -408,7 +408,7 @@ public abstract class EntityVehicle extends EntityVehicleBase<ModelSetVehicle> {
         BlockPos pos = new BlockPos(blockX, blockY, blockZ);
         BlockState state = null;
         AABB aabb = null;
-        // port: 1.12 searched down to y > 0 (its lowest height); 1.20 worlds go down to the minimum build height
+        // 1.12 searched down to y > 0 (its lowest height); 1.20 worlds go down to the minimum build height
         for (; blockY > this.level().getMinBuildHeight(); --blockY) {
             state = this.level().getBlockState(pos);
             //aabb = state.getCollisionBoundingBox(this.world, pos);

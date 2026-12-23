@@ -251,9 +251,48 @@ public class TileEntityLargeRailSectionCore extends TileEntityLargeRailNormalCor
             super.setSignal(signal);
             return;
         }
-        for (TileEntityLargeRailSectionCore core : this.groupCores()) {
-            core.setSignalLocal(signal);
+        // cores of the group in chunks not loaded are set once those have loaded (update) instead of the server
+        // thread waiting for them; 1.12 loaded them here
+        this.pendingGroupSignal = this.forLoadedGroupCores(core -> core.setSignalLocal(signal)) ? NO_SIGNAL : signal;
+    }
+
+    /** a signal not yet set on every core of the group (some were in chunks not loaded), or NO_SIGNAL */
+    private int pendingGroupSignal = NO_SIGNAL;
+    private static final int NO_SIGNAL = Integer.MIN_VALUE;
+
+    @Override
+    public void update() {
+        super.update();
+        if (this.pendingGroupSignal != NO_SIGNAL && this.level != null && !this.level.isClientSide) {
+            int signal = this.pendingGroupSignal;
+            if (this.forLoadedGroupCores(core -> core.setSignalLocal(signal))) {
+                this.pendingGroupSignal = NO_SIGNAL;
+            }
         }
+    }
+
+    /**
+     * {@code action} for each core of the group whose chunk is loaded (this one included); true when none was
+     * left out. A core in a chunk still loading is not read: the read would make the server thread wait for it.
+     */
+    private boolean forLoadedGroupCores(java.util.function.Consumer<TileEntityLargeRailSectionCore> action) {
+        boolean all = true;
+        boolean self = false;
+        for (int[] pos : this.railGroupCorePositions) {
+            if (!tw.com.c_trec.rtmr.chunk.LoadedChunks.request(this.level, pos[0], pos[2])) {
+                all = false;
+                continue;
+            }
+            BlockEntity tile = BlockUtil.getTileEntity(this.level, pos[0], pos[1], pos[2]);
+            if (tile instanceof TileEntityLargeRailSectionCore core && this.isSameLogicalRail(core)) {
+                self |= core == this;
+                action.accept(core);
+            }
+        }
+        if (!self) {
+            action.accept(this);
+        }
+        return all;
     }
 
     private void setSignalLocal(int signal) {
@@ -265,12 +304,11 @@ public class TileEntityLargeRailSectionCore extends TileEntityLargeRailNormalCor
         if (!this.isRailSection() || this.level == null) {
             return super.isLogicalRailOccupied();
         }
-        for (TileEntityLargeRailSectionCore core : this.groupCores()) {
-            if (core.isLocallyOccupied()) {
-                return true;
-            }
-        }
-        return false;
+        // cores in chunks not loaded are left out instead of the server thread waiting for them: no train runs
+        // there, and a core just loaded is not occupied (1.12 loaded it here and read false)
+        boolean[] occupied = new boolean[1];
+        this.forLoadedGroupCores(core -> occupied[0] |= core.isLocallyOccupied());
+        return occupied[0];
     }
 
     private boolean isLocallyOccupied() {
@@ -334,7 +372,7 @@ public class TileEntityLargeRailSectionCore extends TileEntityLargeRailNormalCor
             if (tile instanceof TileEntityLargeRailBase) {
                 TileEntityLargeRailBase base = (TileEntityLargeRailBase) tile;
                 TileEntityLargeRailCore owner = base.getRailCore();
-                // port: a base whose section core is the one being broken finds no core (its block is already gone):
+                // a base whose section core is the one being broken finds no core (its block is already gone):
                 // it is this rail's when its start point is one of this rail's core positions (it was left behind)
                 int[] sp = base.getStartPoint();
                 boolean ours = owner != null ? this.isSameLogicalRail(owner)

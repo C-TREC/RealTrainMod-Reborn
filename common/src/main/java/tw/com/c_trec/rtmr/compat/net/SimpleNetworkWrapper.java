@@ -129,7 +129,7 @@ public class SimpleNetworkWrapper {
     }
 
     /**
-     * port addition: only the players whose client tracks (has spawned) the entity. Used for vehicle movement, which
+     * only the players whose client tracks (has spawned) the entity. Used for vehicle movement, which
      * 1.12 sent to all players: clients without the entity only logged "[PVM] Entity is null or dead" for every packet.
      */
     public void sendToTracking(IMessage message, net.minecraft.world.entity.Entity entity) {
@@ -158,6 +158,14 @@ public class SimpleNetworkWrapper {
                 this.sendTo(message, p);
             }
         }
+    }
+
+    /**
+     * Client side only: the client is in the game and the server has announced that it receives this
+     * channel (both happen right after the join; {@link #sendToServer} drops or cannot send a message before that)
+     */
+    public boolean canSendToServer() {
+        return ClientNetworkBridge.canSendToServer(this);
     }
 
     /** client side only, like Forge */

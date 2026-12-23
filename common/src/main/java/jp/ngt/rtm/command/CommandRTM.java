@@ -59,18 +59,18 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * 1.12 CommandRTM ("/rtm", 1.12 AE no tab completion, port: see getTabCompletions; permission level 2 and delAllTrain / summon / delRidingFormation as KaizPatchX,
- * user decision 2026-11-12): door / pan / speed of the
- * trains near the player, delete all trains / the ridden formation, dismount, fly speed.
+ * 1.12 CommandRTM ("/rtm"; tab completion in getTabCompletions; permission level 2 and delAllTrain / summon /
+ * delRidingFormation as KaizPatchX): door / pan / speed of the trains near the player, delete all trains / the ridden
+ * formation, dismount, fly speed.
  * <p>
- * port: Brigadier via {@link LegacyCommand}. The root "/rtm" literal is shared with the port's own sub commands
+ * Brigadier via {@link LegacyCommand}. The root "/rtm" literal is shared with the port's own sub commands
  * ("/rtm packs", permission level 2, and add-on sub commands), so the level requirement is on the 1.12 argument node
  * and the bare "/rtm" checks it itself. Literal sub commands take precedence over the 1.12 arguments only for their
  * exact names ("packs", ...), which 1.12 answered with the help text.
  */
 public class CommandRTM {
 
-    /** port (user decision 2026-11-12: K): KaizPatchX level 2 (1.12: CommandBase default 4); command blocks can run it */
+    /** KaizPatchX level 2 (1.12: CommandBase default 4); command blocks can run it */
     public static final int PERMISSION_LEVEL = 2;
 
     private static final List<String> stateArray = Arrays.asList("door", "pan", "speed");
@@ -94,7 +94,7 @@ public class CommandRTM {
     private static final List<String> SUMMON_TYPES = Arrays.asList("ModelTrain:EC", "ModelTrain:DC", "ModelTrain:Test", "ModelTrain:CC", "ModelTrain:TC");
 
     /**
-     * port: tab completion (KaizPatchX only the sub command names): the sub commands, door 0-3 / pan 0-1 (the
+     * tab completion (KaizPatchX only the sub command names): the sub commands, door 0-3 / pan 0-1 (the
      * TrainState data), summon &lt;type&gt; &lt;train model of that sub type&gt; &lt;x y z of the looked-at block&gt;.
      * Model names with a space are left out (the 1.12 split cannot pass them to summon).
      */
@@ -154,7 +154,7 @@ public class CommandRTM {
     public static void execute(CommandSourceStack source, String[] args) {
         CommandSource sender = LegacyCommand.sender(source);
         ServerPlayer player = LegacyCommand.getCommandSenderAsPlayer(source);
-        // port (user decision 2026-11-12: K): KaizPatchX delAllTrain (any sender; 1.12 "dat" alias kept) and summon
+        // KaizPatchX delAllTrain (any sender; 1.12 "dat" alias kept) and summon
         if (args.length > 0 && (args[0].equalsIgnoreCase("delAllTrain") || args[0].equalsIgnoreCase("dat"))) {
             delAllTrain(source, sender);
             return;
@@ -198,7 +198,7 @@ public class CommandRTM {
                 return;
             }
             if (args[0].equalsIgnoreCase("delRidingFormation")) {
-                // port (user decision 2026-11-12: K): KaizPatchX "delRidingFormation" (players only; nothing when not riding)
+                // KaizPatchX "delRidingFormation" (players only; nothing when not riding)
                 if (player.getVehicle() instanceof EntityTrainBase) {
                     Formation formation = ((EntityTrainBase) player.getVehicle()).getFormation();
                     if (formation != null) {
@@ -260,16 +260,16 @@ public class CommandRTM {
     }
 
     /**
-     * port (user decision 2026-11-12: K): KaizPatchX "delAllTrain": trains, bogies and floors of the sender's world,
-     * then every formation of the FormationManager; three lines (K text, no space before "trains." etc.).
+     * KaizPatchX "delAllTrain": trains, bogies and floors of the sender's world, then every formation of the
+     * FormationManager; three lines (KaizPatchX text, no space before "trains." etc.).
      */
     private static void delAllTrain(CommandSourceStack source, CommandSource sender) {
-        // user decision 2026-11-14: count the formations before deleting (1.20 setDead removes the formation at once,
+        // count the formations before deleting (1.20 setDead removes the formation at once,
         // so counting afterwards, as KaizPatchX did, reports 0). Only the reported number changes.
         int countFormation = FormationManager.getInstance().getFormations().size();
         int countTrain = 0;
         int countEntity = 0;
-        // port: 1.7.10 World#loadedEntityList; a copy, because setDead removes the entity at once in 1.20
+        // 1.7.10 World#loadedEntityList; a copy, because setDead removes the entity at once in 1.20
         List<Entity> list = new ArrayList<>();
         source.getLevel().getAllEntities().forEach(list::add);
         for (Entity entity0 : list) {
@@ -298,9 +298,9 @@ public class CommandRTM {
     }
 
     /**
-     * port (user decision 2026-11-12: K): KaizPatchX "summon &lt;ModelTrain:EC|DC|Test|CC|TC&gt; &lt;model&gt; x y z [yaw] [NBT]"
-     * (any sender). K reads args[5] when only 5 arguments are given (exception, kept). The resource state NBT is parsed
-     * with the 1.20 SNBT parser (1.7.10 JsonToNBT); 1.7.10 notifyOperators = sendSuccess(..., true).
+     * KaizPatchX "summon &lt;ModelTrain:EC|DC|Test|CC|TC&gt; &lt;model&gt; x y z [yaw] [NBT]" (any sender). KaizPatchX
+     * reads args[5] when only 5 arguments are given (exception, kept). The resource state NBT is parsed with the 1.20
+     * SNBT parser (1.7.10 JsonToNBT); 1.7.10 notifyOperators = sendSuccess(..., true).
      */
     private static void summon(CommandSourceStack source, CommandSource sender, ServerPlayer player, String[] s) {
         ServerLevel world = source.getLevel();
@@ -329,7 +329,7 @@ public class CommandRTM {
         if (type.startsWith("ModelTrain" + ":")) { // TrainConfig.TYPE
             String subType = type.split(":")[1];
 
-            // port: K had one EntityTrain class for EC / Test / DC; the 1.12 classes (as ItemTrain) here
+            // KaizPatchX had one EntityTrain class for EC / Test / DC; the 1.12 classes (as ItemTrain) here
             EntityTrainBase train;
             switch (subType) {
                 case "CC":
@@ -379,14 +379,14 @@ public class CommandRTM {
                 }
             }
 
-            // port: the rail point / yaw / pitch math of K = ItemTrain#computePosRotation with the given yaw; posY in the
-            //  1.12 entity convention (K added TRAIN_HEIGHT, see PORTING "getVehicleYOffset")
+            // the rail point / yaw / pitch math of KaizPatchX = ItemTrain#computePosRotation with the given yaw; posY in the
+            //  1.12 entity convention (KaizPatchX added TRAIN_HEIGHT, see PORTING "getVehicleYOffset")
             ItemTrain.PosRotation pr = ItemTrain.computePosRotation(rm0, x, z, cYaw);
             train.setPositionAndRotation(pr.posX, pr.posY, pr.posZ, pr.yaw, pr.pitch);
             train.getResourceState().readFromNBT(nbt);
-            train.getResourceState().setResourceName(modelName); // K setModelName
+            train.getResourceState().setResourceName(modelName); // KaizPatchX setModelName
             train.spawnTrain(world);
-            train.updateResourceState(); // K onModelChanged
+            train.updateResourceState(); // KaizPatchX onModelChanged
             // 1.7.10 en_US "commands.summon.success" = "Object successfully summoned"; 1.20 "Summoned new %s"
             source.sendSuccess(() -> Component.translatable("commands.summon.success", train.getDisplayName()), true);
         } else {

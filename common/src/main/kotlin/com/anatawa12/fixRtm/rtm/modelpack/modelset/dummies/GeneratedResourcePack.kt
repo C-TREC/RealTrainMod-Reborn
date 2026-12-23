@@ -17,7 +17,7 @@ import javax.imageio.ImageIO
 
 /**
  * fixRTM's generated images (dummy model button textures) under fix-rtm:.
- * port: 1.12 served them from a virtual resource pack; 1.20.4 registers them as dynamic textures with the texture
+ * 1.12 served them from a virtual resource pack; 1.20.4 registers them as dynamic textures with the texture
  * manager (render thread) - same locations, same images. Client only.
  */
 object GeneratedResourcePack {
@@ -41,7 +41,7 @@ object GeneratedResourcePack {
     private val fileGenerators = java.util.concurrent.ConcurrentHashMap<String, (Reader) -> ByteArray>()
     private val generated = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
 
-    /** reads a resource of the client resources (port: the add-on pack bridge passes its own lookup) */
+    /** reads a resource of the client resources (here: the add-on pack bridge passes its own lookup) */
     fun interface Reader {
         fun read(location: ResourceLocation): java.io.InputStream?
     }
@@ -55,7 +55,7 @@ object GeneratedResourcePack {
     }
 
     /**
-     * port: the generated file at [path] of the fix-rtm domain, or null. Called by
+     * the generated file at [path] of the fix-rtm domain, or null. Called by
      * tw.com.c_trec.rtmr.compat.pack.RTMPackResources; computed once per session (1.12: once per resource reload).
      */
     @JvmStatic

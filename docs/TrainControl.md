@@ -147,7 +147,7 @@ RTM 內建的 ATS 不再直接把把手扳到緊急煞車。ATS 動作後，會�
 
 ### 畫面顯示
 
-自動系統參與且實際指令與把手不同時，駕駛畫面會顯示「P5 → B4 [ATC]」這樣的文字，依序為把手、實際指令與通道。可以用設定檔 `Train` 分類的 `showControlSource` 關閉。
+自動系統參與且實際指令與把手不同時，駕駛畫面會顯示「P5 → B4 [ATC]」這樣的文字，依序為把手、實際指令與通道。可以用設定檔 `Train` 分類的 `showControlSource` 關閉。實際指令落在兩段之間時，顯示方式由同一分類的 `controlSourceDetail` 決定：`decimal`（預設）以該車段位的小數表示，例如「P3.1」；`steps` 在整數段位後加上自動系統的步數，例如「P3 (22/35)」，無段控制的車改顯示百分比；`percent` 加上佔最大出力或最大常用煞車的百分比，例如「P3 63%」；`none` 只顯示整數段位。這只影響畫面上的文字，音效腳本與儀表讀到的段位仍是整數。
 
 ### 一併修正的段位相關問題
 
@@ -302,7 +302,7 @@ RTM 内蔵の ATS は、マスコンを直接非常ブレーキへ動かさな�
 
 ### 画面表示
 
-自動システムが関わっていて実際の指令がマスコンと異なるとき、運転画面に「P5 → B4 [ATC]」のように、マスコン、実際の指令、チャンネルの順で表示します。設定ファイルの `Train` カテゴリの `showControlSource` で消せます。
+自動システムが関わっていて実際の指令がマスコンと異なるとき、運転画面に「P5 → B4 [ATC]」のように、マスコン、実際の指令、チャンネルの順で表示します。設定ファイルの `Train` カテゴリの `showControlSource` で消せます。実際の指令が二つのノッチの間にあるときの表示は、同じカテゴリの `controlSourceDetail` で選べます。`decimal`（既定）はその車のノッチを小数で表し、例えば「P3.1」です。`steps` は整数のノッチに自動システムのステップを添え、例えば「P3 (22/35)」となり、無段制御の車では百分率になります。`percent` は最大力行または最大常用ブレーキに対する百分率を添え、例えば「P3 63%」です。`none` は整数のノッチだけを表示します。変わるのは画面の文字だけで、サウンドスクリプトや計器が読むノッチは整数のままです。
 
 ### あわせて修正したノッチ関連の問題
 
@@ -457,7 +457,7 @@ RTM's built-in ATS no longer moves the lever to the emergency brake. When it tri
 
 ### Display
 
-While an automatic system takes part and the effective command differs from the lever, the driving screen shows the lever, the effective command and the channel, for example "P5 → B4 [ATC]". This can be turned off with `showControlSource` in the `Train` category of the configuration file.
+While an automatic system takes part and the effective command differs from the lever, the driving screen shows the lever, the effective command and the channel, for example "P5 → B4 [ATC]". This can be turned off with `showControlSource` in the `Train` category of the configuration file. When the effective command lies between two notches, `controlSourceDetail` in the same category decides how it is shown: `decimal` (the default) gives the position on the car's own notches, for example "P3.1"; `steps` adds the automatic step to the whole notch, for example "P3 (22/35)", or a percentage on stepless cars; `percent` adds the share of the highest power or service brake, for example "P3 63%"; `none` shows the whole notch only. Only the text on the screen changes; sound scripts and gauges still read whole notches.
 
 ### Notch issues fixed along the way
 

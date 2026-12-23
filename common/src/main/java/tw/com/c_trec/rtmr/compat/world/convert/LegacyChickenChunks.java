@@ -14,7 +14,7 @@ import java.util.UUID;
  * the old chunk / spot loaders (1.7.10 1.3.4, 1.12.2 2.4.2) saved their owner as the player name ({@code owner}
  * string); ChickenChunks 1.20.1 (2.10) reads a UUID ({@code owner}, int array) and the owner's name as a text
  * component ({@code owner_name}, json). The name is looked up in the server's profile cache (usercache.json), else the
- * offline-mode UUID of that name is used. A loader without an owner stays without one (as before).
+ * offline-mode UUID of that name is used. A loader without an owner stays without one.
  */
 public final class LegacyChickenChunks {
     public static final String HOOK = "rtm:chickenchunks_owner";

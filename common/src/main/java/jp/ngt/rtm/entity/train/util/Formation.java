@@ -180,6 +180,10 @@ public final class Formation {
 
             this.addAll(par5.entries);
             this.reallocation();
+            // the cars of par5 kept the direction of their old formation (1.12 too,
+            // until the next reverser / cab input), so their bogies faced the other way and doors opened on the other
+            // side; every car now runs the way par1 runs, by its entry in the joined formation
+            this.setTrainDirection((byte) par1.getTrainDirection(), par1);
 
             for (FormationEntry formationentry1 : this.entries) {
                 if (formationentry1 == null) continue;
@@ -245,7 +249,7 @@ public final class Formation {
         this.reallocation();
     }
 
-    /** port: public (TrainControl reads the control car's effective command) */
+    /** public (TrainControl reads the control car's effective command) */
     public EntityTrainBase getControlCar() {
         if (this.controlCar == null || !this.controlCar.isControlCar()) {
             for (FormationEntry formationentry : this.entries) {
@@ -263,7 +267,7 @@ public final class Formation {
         return this.getControlCar() == null ? 0 : this.getControlCar().getNotch();
     }
 
-    /** port addition (TrainControl): the control car's effective notch (= its lever without automatic systems) */
+    /** the control car's effective notch (= its lever without automatic systems) */
     public int getEffectiveNotch() {
         return this.getControlCar() == null ? 0 : this.getControlCar().getEffectiveNotch();
     }

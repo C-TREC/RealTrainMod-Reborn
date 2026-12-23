@@ -58,6 +58,7 @@ public final class LegacyWeatherRender {
             handler.render(partialTicks, level, mc);
             return true;
         } catch (Throwable e) {
+            // a pack's weather renderer never crashes the game: reported once and taken out
             if (e instanceof VirtualMachineError vme && !(e instanceof StackOverflowError)) throw vme;
             ScriptUtil.reportError("weather renderer (IRenderHandler) " + handler.getClass().getName(), "render", e);
             LegacyWorldProvider.removeWeatherRenderer(level, handler);

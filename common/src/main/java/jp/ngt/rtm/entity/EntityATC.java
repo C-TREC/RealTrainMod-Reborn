@@ -32,6 +32,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 public class EntityATC extends EntityElectricalWiring {
     private int signalLevel;
+    /** a signal not yet set on the rail because its core's chunk was not loaded (retried each tick), or -1 */
+    private int pendingRailSignal = -1;
 
     public EntityATC(EntityType<? extends EntityATC> type, Level world) {
         super(type, world);
@@ -52,16 +54,33 @@ public class EntityATC extends EntityElectricalWiring {
     }
 
     private void setSignalToRail(int signalLevel) {
+        this.pendingRailSignal = -1;
         int x = NGTMath.floor(this.getX());
         int y = NGTMath.floor(this.getY());
         int z = NGTMath.floor(this.getZ());
         for (int i = 0; i < 8; ++i) {
             BlockEntity tile0 = BlockUtil.getTileEntity(this.level(), x, y - i, z);
             if (tile0 instanceof TileEntityLargeRailBase) {
+                if (!((TileEntityLargeRailBase) tile0).requestCore()) {
+                    // the core's chunk is not loaded: set once it has loaded (onUpdate) instead of the server
+                    // thread waiting for that chunk
+                    this.pendingRailSignal = signalLevel;
+                    return;
+                }
                 TileEntityLargeRailCore tile = ((TileEntityLargeRailBase) tile0).getRailCore();
-                tile.setSignal(signalLevel);
+                if (tile != null) { // 1.12 threw a NullPointerException for a rail without its core
+                    tile.setSignal(signalLevel);
+                }
                 return;
             }
+        }
+    }
+
+    @Override
+    public void onUpdate() {
+        super.onUpdate();
+        if (this.pendingRailSignal >= 0 && !this.level().isClientSide) {
+            this.setSignalToRail(this.pendingRailSignal);
         }
     }
 

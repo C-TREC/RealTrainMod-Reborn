@@ -43,12 +43,12 @@ public class ModelSetRail extends ModelSetBase<RailConfig> {
 
         if (this.isDummy()) {
             this.modelObj = ModelObject.getDummy();
-            this.buttonTexture = PackPaths.toMinecraft(ModelPackManager.INSTANCE.getResource("textures/signal/button_4cB.png"));
+            this.buttonTexture = PackPaths.toMinecraftTexture(ModelPackManager.INSTANCE.getResource("textures/signal/button_4cB.png"));
         } else {
             RailConfig cfg = this.getConfig();
             PartsRenderer renderer = (!PartsRenderer.validPath(cfg.model.rendererPath)) ? new BasicRailPartsRenderer() : null;
             this.modelObj = new ModelObject(cfg.model, this, renderer);
-            this.buttonTexture = PackPaths.toMinecraft(ModelPackManager.INSTANCE.getResource(cfg.buttonTexture));
+            this.buttonTexture = PackPaths.toMinecraftTexture(ModelPackManager.INSTANCE.getResource(cfg.buttonTexture));
         }
     }
 

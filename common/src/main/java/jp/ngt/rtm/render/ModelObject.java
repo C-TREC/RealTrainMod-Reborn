@@ -53,15 +53,20 @@ public class ModelObject {
     public final boolean alphaBlend;
     private final boolean useTexture;
 
+    /** the animations of the json's bbAnimations files, null = none */
+    public java.util.List<tw.com.c_trec.rtmr.ngtlib.renderer.model.BBAnimation> bbAnimations;
+    /** animations by name (tw.com.c_trec.rtmr.api.model.BBAnimator) */
+    public java.util.Map<String, tw.com.c_trec.rtmr.ngtlib.renderer.model.BBAnimation> bbAnimationIndex;
+
     private String vshPath, fshPath;
     public boolean useShader;
     private int program;
 
     public ModelObject(ModelSource par1, ModelSetBase par2, PartsRenderer par3, Object... args) {
         String s = par1.modelFile;
-        // port (bbmodel support): a .bbmodel with a json rotation is its own model (BBModel#loadKey)
+        // a .bbmodel with a json rotation is its own model (BBModel#loadKey)
         this.model = ModelPackManager.INSTANCE.loadModel(tw.com.c_trec.rtmr.ngtlib.renderer.model.BBModel.loadKey(s, par1.bbmodelRotation), 4, true, par2.getConfig(), par2.md5);
-        // port (bbmodel support): one texture entry per Blockbench texture, the embedded images unless the json names others
+        // one texture entry per Blockbench texture, the embedded images unless the json names others
         String[][] textureDefs = this.model instanceof tw.com.c_trec.rtmr.ngtlib.renderer.model.BBModel bb
                 ? tw.com.c_trec.rtmr.ngtlib.renderer.model.BBModelTextures.resolve(bb, par1.textures, s) : par1.textures;
         boolean objMtlCompatibilityMode = FileType.OBJ.match(s) && !s.equals(s.toLowerCase(Locale.ROOT));
@@ -99,6 +104,9 @@ public class ModelObject {
             this.textures[0] = new TextureSet(new Material((byte) 0, new ResourceLocation("hoge")), 0, false, false);
         }
 
+        if (par1.bbAnimations != null && this.model instanceof tw.com.c_trec.rtmr.ngtlib.renderer.model.BBModel) {
+            this.bbAnimations = tw.com.c_trec.rtmr.api.model.BBAnimationFiles.load(par1.bbAnimations);
+        }
         this.renderer = (par3 == null) ? this.getPartsRenderer(par1.rendererPath, this.model, args) : par3;
         this.renderer.init(par2, this);
 
@@ -230,14 +238,14 @@ public class ModelObject {
         }
 
         if (this.useShader) {
-            tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl(); // port: raw GL after the pending batched legacy draws
+            tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl(); // raw GL after the pending batched legacy draws
             GpuPrograms.use(this.program);
         }
     }
 
     public void postRender() {
         if (this.useShader) {
-            tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl(); // port: raw GL after the pending batched legacy draws
+            tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl(); // raw GL after the pending batched legacy draws
             GpuPrograms.use(0);
         }
     }

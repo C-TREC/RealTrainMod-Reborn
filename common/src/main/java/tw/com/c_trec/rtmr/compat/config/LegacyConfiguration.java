@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -32,6 +34,8 @@ import java.util.TreeMap;
 public final class LegacyConfiguration {
     private final File file;
     private final Map<String, Category> categories = new TreeMap<>();
+    /** the file could not be read: {@link #save} leaves it as it is (writing the defaults would lose the player's settings) */
+    private boolean readFailed;
 
     public LegacyConfiguration(File file) {
         this.file = file;
@@ -43,6 +47,7 @@ public final class LegacyConfiguration {
 
     public void load() {
         this.categories.clear();
+        this.readFailed = false;
         if (!this.file.exists()) {
             return;
         }
@@ -91,17 +96,27 @@ public final class LegacyConfiguration {
                 }
             }
         } catch (IOException e) {
-            RTMCore.LOGGER.error("[config] could not read {}", this.file, e);
+            this.categories.clear();
+            this.readFailed = true;
+            RTMCore.LOGGER.error("[config] could not read {}: this game runs with the default settings and leaves the file "
+                    + "as it is; fix the file (or delete it to get one with the defaults) and start again", this.file, e);
         }
     }
 
+    /** writes the file whole or not at all; not when it could not be read */
     public void save() {
+        if (this.readFailed) {
+            RTMCore.LOGGER.error("[config] {} not written: it could not be read when the game started", this.file);
+            return;
+        }
+        Path target = this.file.toPath();
+        Path tmp = target.resolveSibling(target.getFileName() + ".tmp");
         try {
             File parent = this.file.getParentFile();
             if (parent != null) {
                 parent.mkdirs();
             }
-            try (Writer w = Files.newBufferedWriter(this.file.toPath(), StandardCharsets.UTF_8)) {
+            try (Writer w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
                 w.write("# Configuration file\n\n");
                 for (Category c : this.categories.values()) {
                     w.write(quoteIfNeeded(c.name) + " {\n");
@@ -131,6 +146,7 @@ public final class LegacyConfiguration {
                     w.write("}\n\n\n");
                 }
             }
+            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
             RTMCore.LOGGER.error("[config] could not write {}", this.file, e);
         }
@@ -311,7 +327,7 @@ public final class LegacyConfiguration {
             this.comment = comment;
         }
 
-        /** port addition (pack manager): Forge Property#setValidValues; the config screen cycles through them */
+        /** Forge Property#setValidValues; the config screen cycles through them */
         private String[] validValues;
 
         public Property setValidValues(String[] values) {

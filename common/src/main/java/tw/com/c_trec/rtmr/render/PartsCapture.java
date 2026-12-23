@@ -10,7 +10,7 @@ import net.fabricmc.api.Environment;
 import org.joml.Matrix4f;
 
 /**
- * Extension point (port, add-ons): while a sink is set, {@link Parts#render} reports each part it is asked to draw with
+ * Extension point for add-ons: while a sink is set, {@link Parts#render} reports each part it is asked to draw with
  * the current model-view matrix and draws nothing. Lets an add-on find out where a model's parts are for given entity
  * values (e.g. which parts move with the pantograph value) without drawing. Render thread only. When no sink is set
  * (always, unless an add-on starts a capture) nothing changes.

@@ -8,12 +8,12 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 /**
- * port (user decision 2026-11-14, async pack textures): an add-on pack texture registered in the vanilla TextureManager
+ * an add-on pack texture registered in the vanilla TextureManager
  * like the SimpleTexture it replaces, but read + decoded on a background thread and uploaded in row slices over several
  * frames ({@link PackTextures}). Until the image is complete {@link #getId()} is the shared placeholder texture
  * (1x1, transparent; LegacyGL does not draw meshes while it is bound); then the id of a texture made with exactly the
  * calls of SimpleTexture#doLoad (TextureUtil.prepareImage + NativeImage.upload, same blur / clamp from the .mcmeta, no
- * mipmaps), so the loaded result is the same as before.
+ * mipmaps), so the loaded result is the same as with a synchronous load.
  * <p>
  * A resource reload (F3+T, pack manager) calls {@link #reset}: the image is decoded again in the background and the old
  * one stays bound until the new one is complete. {@link #close()} (TextureManager#release, replacing the entry) frees
@@ -32,9 +32,9 @@ public final class AsyncPackTexture extends AbstractTexture {
     int[] deferredParams;
     /** setFilter while not loaded yet: {blur, mipmap} */
     boolean[] deferredFilter;
-    /** bytes of the current image (w * h * 4), for the statistics */
+    /** bytes of the current image (w * h * 4), for the load log of large textures */
     long bytes;
-    /** System.nanoTime of the first request of the current load (statistics) */
+    /** System.nanoTime of the first request of the current load (load log of large textures) */
     long requestedAt;
     private static boolean pbrRegistered;
 
@@ -42,7 +42,7 @@ public final class AsyncPackTexture extends AbstractTexture {
         this.location = location;
         if (!pbrRegistered) {
             pbrRegistered = true;
-            // port (fix): the PBR maps (_n / _s) of pack textures under an Iris / Oculus shader pack
+            // the PBR maps (_n / _s) of pack textures under an Iris / Oculus shader pack
             tw.com.c_trec.rtmr.ngtlib.renderer.compat.IrisPbr.register(AsyncPackTexture.class, t -> ((AsyncPackTexture) t).location);
         }
     }

@@ -50,7 +50,7 @@ public abstract class LegacyContainer extends AbstractContainerMenu {
     }
 
     /**
-     * 1.12 default. port: 1.12 returned the slot's stack here, which made a shift click on a container without its
+     * 1.12 default. 1.12 returned the slot's stack here, which makes a shift click on a container without its
      * own transferStackInSlot loop forever in slotClick; this returns EMPTY instead (nothing moves either way).
      */
     public ItemStack transferStackInSlot(Player playerIn, int index) {

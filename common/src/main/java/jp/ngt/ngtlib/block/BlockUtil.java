@@ -176,7 +176,7 @@ public final class BlockUtil {
     }
 
     /**
-     * 1.12 {@code block.getStateFromMeta(meta)}. port: a vanilla block takes the flattened state of the 1.12 metadata
+     * 1.12 {@code block.getStateFromMeta(meta)}. Here: a vanilla block takes the flattened state of the 1.12 metadata
      * (the inverse of {@link #getMetadata(BlockState)}: stairs facing, log axis, door half ...) when that state is the
      * same block, else its default state (1.20 split the 1.12 block: white_wool + meta 5 stays white_wool).
      * Before, vanilla blocks always gave the default state, so a script's setBlock(world, x, y, z, block, meta)
@@ -230,7 +230,7 @@ public final class BlockUtil {
     }
 
     /**
-     * port: a 1.12 block from a pack script (Blocks.xxx, Block.getBlockById, World / IBlockState / BlockUtil.getBlock
+     * a 1.12 block from a pack script (Blocks.xxx, Block.getBlockById, World / IBlockState / BlockUtil.getBlock
      * give a LegacyBlock for vanilla blocks): its state of that metadata, as 1.12 (SuperRailBuilder3's block under the
      * rail, 600VsBlockSetter's getBlockById(id), NGTO Builder)
      */

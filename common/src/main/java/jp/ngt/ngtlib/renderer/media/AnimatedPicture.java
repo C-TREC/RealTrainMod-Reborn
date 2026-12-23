@@ -48,7 +48,7 @@ public class AnimatedPicture extends Picture {
             return null;
         }
 
-        // port (retained renderer): the frame follows the clock: the monitor is drawn every frame, not replayed
+        // the frame follows the clock: the monitor is drawn every frame, not replayed
         tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.mediaChanging();
         int frameIndex = this.gifImage.getCurrentFrameIndex();
         this.image = this.gifImage.getImage(frameIndex);

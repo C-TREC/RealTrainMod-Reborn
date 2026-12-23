@@ -10,13 +10,13 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Extension point (port, add-ons): wires other than RTM's own ({@link jp.ngt.rtm.electric.WireManager}) that a train's
+ * Extension point for add-ons: wires other than RTM's own ({@link jp.ngt.rtm.electric.WireManager}) that a train's
  * pantographs reach. A provider answers, for pantograph {@code index} of a train, the movement it should take and how far
  * that wire is from the pantograph head; {@link EntityTrainBase#getPantographMaxHeight} takes the nearer of RTM's own
  * wire and the providers' wires. The merged target is also kept as a float in
  * {@link jp.ngt.rtm.entity.vehicle.EntityVehicleBase#pantographTarget}.
  * <p>
- * Client only. Without a registered provider nothing changes: RTM behaves exactly as before.
+ * Client only. Without a registered provider nothing changes: RTM behaves exactly as without this API.
  */
 @Environment(EnvType.CLIENT)
 public final class PantographTargets {

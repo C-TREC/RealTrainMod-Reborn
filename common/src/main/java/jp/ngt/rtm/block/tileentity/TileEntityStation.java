@@ -29,7 +29,7 @@ import net.minecraft.world.phys.AABB;
 public class TileEntityStation extends TileEntityCustom {
     private String stationName;
     public int maxHeight;
-    /** KaizPatchX behavior (user decision 2026-11-11): K TileEntityStation width / height / depth (station frame size) */
+    /** KaizPatchX TileEntityStation width / height / depth (station frame size) */
     public int width = 8, height = 3, depth = 8;
 
     public TileEntityStation(BlockPos pos, BlockState state) {
@@ -40,8 +40,8 @@ public class TileEntityStation extends TileEntityCustom {
     /**
      * NBT: AppleExtended "station_name" (1.12) and KaizPatchX "StationName" (1.7.10) are both read (the 1.12 key first)
      * and both written, so the station keeps its name in either version's world.
-     * KaizPatchX behavior (user decision 2026-11-11): K's "Width" / "Height" / "Depth" (int) are read and written; a
-     * station saved without them (1.12, plain 1.7.10 RTM) keeps the defaults 8 / 3 / 8 (K would read 0).
+     * KaizPatchX's "Width" / "Height" / "Depth" (int) are read and written; a station saved without them (1.12, plain
+     * 1.7.10 RTM) keeps the defaults 8 / 3 / 8 (KaizPatchX would read 0).
      */
     @Override
     public void readFromNBT(CompoundTag nbt) {
@@ -70,7 +70,7 @@ public class TileEntityStation extends TileEntityCustom {
         return nbt;
     }
 
-    /** KaizPatchX behavior (user decision 2026-11-11): K TileEntityStation#setData (PacketStationData on the server) */
+    /** KaizPatchX TileEntityStation#setData (PacketStationData on the server) */
     public void setData(CompoundTag nbt) {
         this.readFromNBT(nbt);
         this.sendPacket();

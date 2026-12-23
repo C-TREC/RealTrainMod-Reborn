@@ -18,7 +18,7 @@ package jp.ngt.mcte.world;
 import tw.com.c_trec.rtmr.mcte.world.LegacyBiome;
 
 /**
- * port: 1.12 {@code WorldTypePictorial#getBiomeLayer} returned this layer, which fills every position with PLAINS
+ * 1.12 {@code WorldTypePictorial#getBiomeLayer} returned this layer, which fills every position with PLAINS
  * (so a pictorial world without a biome image is all plains). 1.20 has no GenLayer; {@link ChunkManagerPictorialCustom}
  * uses {@link #BIOME} directly.
  */

@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * port: the RTM (NGTLib) recipes as plain data for the optional recipe viewers (JEI: {@code compat.jei}, REI:
+ * the RTM (NGTLib) recipes as plain data for the optional recipe viewers (JEI: {@code compat.jei}, REI:
  * {@code compat.rei}); no JEI / REI classes here. The recipes come from the client's recipe manager (synced like data
  * pack recipes, see {@link LegacyRecipe}), so a server's recipe set (incl. data pack overrides of an id) is shown.
  * <ul>
@@ -202,7 +202,7 @@ public final class RTMRecipeViews {
     }
 
     /**
-     * port (item flattening): RTM items the viewers' item lists leave out, as the creative tabs do: the hidden legacy
+     * Item flattening: RTM items the viewers' item lists leave out, as the creative tabs do: the hidden legacy
      * safety-net items (old ids, turned into their kind in the inventory), {@code rtm:legacy_placeholder} and the
      * rifle_5_56mm bullet kinds (1.12 ItemAmmunition#getSubItems skipped them).
      */
@@ -227,8 +227,8 @@ public final class RTMRecipeViews {
 
     /**
      * RTM items whose damage value still tells stacks apart (ticket / ticketbook uses, bucket_liquid amount): the viewers
-     * keep them apart by damage. Damageable items (magazines, guns) use damage as durability. port (item flattening):
-     * the kinds of the 1.12 meta items are items of their own (no damage); the hidden legacy items are left out too.
+     * keep them apart by damage. Damageable items (magazines, guns) use damage as durability. With item flattening the
+     * kinds of the 1.12 meta items are items of their own (no damage); the hidden legacy items are left out too.
      */
     public static void forEachMetaItem(Consumer<Item> consumer) {
         for (Item item : BuiltInRegistries.ITEM) {

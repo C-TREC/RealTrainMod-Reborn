@@ -45,20 +45,6 @@ final class LegacyMeshArena {
     /** the vertex array object last bound through GlStateManager (GlStateManagerVaoMixin), -1 = unknown */
     static int currentVao = -1;
 
-    /** statistics */
-    static int ranges, rangeDraws, vaoBinds;
-    /** statistics: GL draw calls that drew arena ranges (one per range draw, one per multi draw indirect / instanced call of LegacyGL.Batch) */
-    static int rangeCalls;
-
-    static String stats() {
-        return CHUNKS.size() + " chunks (" + grows + " grown), " + ranges + " meshes, " + aliasCount + " aliases (" + aliasVertices + " vertices), " + rangeDraws + " draws, " + vaoBinds + " vertex array binds, "
-                + streamDraws + " streamed, " + streamOrphans + " orphans";
-    }
-
-    static int chunkCount() {
-        return CHUNKS.size();
-    }
-
     // ---- LegacyGL.Batch: draws of static arena ranges recorded and drawn later by glMultiDraw*Indirect
 
     /** a range of a static arena chunk (not the streaming buffer, whose storage is reused) */
@@ -108,7 +94,7 @@ final class LegacyMeshArena {
     private static final int ALIAS_MAX_VERTICES = 16384;
     /** all aliases together: at most this many vertices (2M = 72 MiB of NEW_ENTITY vertices) */
     private static final int ALIAS_BUDGET = 2 << 20;
-    static int aliasVertices, aliasCount;
+    static int aliasVertices;
 
     /**
      * the occurrence of {@code m} in the multi draw call {@code call} that this draw would be (0 = first); the caller
@@ -148,22 +134,13 @@ final class LegacyMeshArena {
         }
         r.aliases[r.aliasN++] = start;
         aliasVertices += r.count;
-        aliasCount++;
         return start;
-    }
-
-    /** statistics: {@code n} range draws made by {@code calls} GL draw calls (LegacyGL.Batch) */
-    static void countDraws(int n, int calls) {
-        rangeDraws += n;
-        rangeCalls += calls;
     }
 
     /**
      * the most vertices a static chunk grows to (512 MiB of NEW_ENTITY vertices); past that a new chunk is made
      */
     private static final int MAX_GROWN_VERTICES = (512 << 20) / STRIDE;
-    /** statistics: static chunk growths */
-    static int grows;
 
     private static final class Chunk {
         final int vao;
@@ -240,7 +217,7 @@ final class LegacyMeshArena {
         }
 
         /**
-         * port (perf, 2026-12-01): a full static chunk is grown rather than a second chunk made: the vertices copied
+         * a full static chunk is grown rather than a second chunk made: the vertices copied
          * (on the GPU) into a buffer a quarter larger (at least one chunk size more, enough for {@code n} more
          * vertices), the vertex array pointed at it; ranges keep their first vertex. All meshes in one vertex array means
          * LegacyGL.Batch can draw any of them together - with two chunks, scripts whose parts were compiled at different
@@ -267,14 +244,12 @@ final class LegacyMeshArena {
             int old = this.capacity;
             this.capacity = newCap;
             this.addFree(old, newCap - old);
-            grows++;
             return true;
         }
 
         void bind() {
             if (currentVao != this.vao) {
                 BufferUploader.invalidate(); // as VertexBuffer#bind
-                vaoBinds++;
                 GpuVertexArrays.bind(this.vao);
             }
         }
@@ -343,7 +318,6 @@ final class LegacyMeshArena {
         }
         GpuBuffers.bindVertex(chunk.vbo);
         GpuBuffers.updateVertex((long) start * STRIDE, data);
-        ranges++;
         return new Range(chunk, start, n, indexCount, mode, bounds);
     }
 
@@ -354,7 +328,6 @@ final class LegacyMeshArena {
     private static final int STREAM_VERTICES = (4 << 20) / STRIDE;
     private static Chunk stream;
     private static int streamHead;
-    static int streamDraws, streamOrphans;
 
     /**
      * Copies {@code rendered} behind the previous immediate meshes of the streaming buffer (orphaning its storage when
@@ -381,13 +354,11 @@ final class LegacyMeshArena {
         if (streamHead + n > STREAM_VERTICES) {
             GpuBuffers.allocateVertex((long) STREAM_VERTICES * STRIDE, GpuBuffers.Usage.STREAM); // orphan
             streamHead = 0;
-            streamOrphans++;
         }
         GpuBuffers.updateVertex((long) streamHead * STRIDE, data);
         rendered.release();
         Range r = new Range(stream, streamHead, n, ds.indexCount(), mode, bounds);
         streamHead += n;
-        streamDraws++;
         return r;
     }
 
@@ -414,8 +385,6 @@ final class LegacyMeshArena {
 
         @Override
         public void draw() {
-            rangeDraws++;
-            rangeCalls++;
             if (this.mode == VertexFormat.Mode.QUADS) {
                 // vanilla: glDrawElements(GL_TRIANGLES, n / 4 * 6, type, 0) with the shared quad index buffer
                 RenderSystem.AutoStorageIndexBuffer seq = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
@@ -446,7 +415,6 @@ final class LegacyMeshArena {
         private void releaseAliases() {
             for (int i = 0; i < this.aliasN; ++i) this.chunk.release(this.aliases[i], this.count);
             aliasVertices -= this.aliasN * this.count;
-            aliasCount -= this.aliasN;
             this.aliases = null;
             this.aliasN = 0;
         }

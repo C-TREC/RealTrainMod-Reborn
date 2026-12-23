@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import tw.com.c_trec.rtmr.train.standing.Standing;
 
 /**
- * Standing floor (user decision 2026-11-28): a mob on a car does not walk by itself (path finding works on world
+ * Standing floor: a mob on a car does not walk by itself (path finding works on world
  * blocks, not on the moving car): after its AI step the path and the walk / jump input are dropped. Looking,
  * attacking what is in reach, being pushed and knocked back still happen.
  */

@@ -58,8 +58,8 @@ public class VehicleConfig extends VehicleBaseConfig implements IConfigWithType 
     /**
      * 車体の振動, {停車時, 走行時}
      * <p>
-     * KaizPatchX behavior (user decision 2026-11-11): read but has no effect (K has no such key; EntityVehicle
-     * #updateVibration uses K's fixed values).
+     * KaizPatchX behavior: read but has no effect (KaizPatchX has no such key; EntityVehicle
+     * #updateVibration uses KaizPatchX's fixed values).
      */
     public float[] vibration;
 

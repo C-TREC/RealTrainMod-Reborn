@@ -7,7 +7,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
- * port: 1.12 {@code ChunkPrimer} (16 x 256 x 16, index {@code x << 12 | z << 8 | y}). The index is kept exactly,
+ * 1.12 {@code ChunkPrimer} (16 x 256 x 16, index {@code x << 12 | z << 8 | y}). The index is kept exactly,
  * including what it does with out-of-range arguments: 1.12 MCTE's pictorial generator calls
  * {@code setBlockState(x, z, height)} (y and z swapped), which this reproduces bit for bit.
  */

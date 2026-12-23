@@ -25,12 +25,12 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import java.util.List;
 
 /**
- * port (perf, retained renderer P1, user decision 2026-12-05): the block entity kinds drawn through a
+ * the block entity kinds drawn through a
  * {@link RetainedCache} by the TileEntitySpecialRenderer bridge, in the order decided: ornaments and railroad signs,
  * machines, signals, then rail cores ({@link #RAIL}). Their records are drawn together per 16 x 16 x 16 block
  * section ({@link SectionStore}).
  * <p>
- * The signature of each holds what its renderer and the model's script read (see the survey in the commit):
+ * The signature of each holds what its renderer and the model's script read:
  * <ul>
  *   <li>all: the data the server sent ({@link TileEntityCustom#renderVersion}), the block state, the blocks next to it
  *       ({@link BlockEpochs}), the model and its data map / colour, and the placement (offset, rotations, scale);</li>
@@ -40,10 +40,10 @@ import java.util.List;
  * </ul>
  * Fields the client changes every tick (tick counters, the signboard counter, the flag wave) are not in it: a script
  * that reads them through the renderer (getTick) or reads the time, the camera, the shared data map, or spawns
- * particles / plays sounds is not recorded (LegacyDrawRecorder#volatileInput) and runs every frame as before; one
+ * particles / plays sounds is not recorded (LegacyDrawRecorder#volatileInput) and runs every frame; one
  * that animates from them otherwise draws differently each time and keeps running as well. Kinds not listed here
  * (signboards, stations, flags, mechanisms, moving machines, effects, paint, markers, miniatures) depend on the time,
- * the camera, the held item or vanilla rendering and are drawn as before.
+ * the camera, the held item or vanilla rendering and are drawn by their renderer every frame.
  */
 @Environment(EnvType.CLIENT)
 public final class BlockEntityKinds {
@@ -96,7 +96,7 @@ public final class BlockEntityKinds {
      * (turnouts). What the call reads besides the common signature: the sub rails, the display lists and the static render
      * keys they were compiled with, the switch and the movement of each of its points. While a list is to be compiled
      * (shouldRerenderRail / shouldRerenderBlock, a list not made yet, the brightness of a sample still pending) the call
-     * runs as before and is not recorded. Turntables (they turn) are not in it.
+     * runs normally and is not recorded. Turntables (they turn) are not in it.
      */
     public static final RetainedCache<TileEntityLargeRailCore> RAIL = cache(new Kind<>("rail") {
         @Override
@@ -144,11 +144,7 @@ public final class BlockEntityKinds {
         return new RetainedCache<>(kind, RECHECK, MAX_RECHECK, 16, 16);
     }
 
-    /** dev / diagnosis: -Drtm.perf.bekinds=ornament,machine,... limits the kinds drawn from records (default: all) */
-    private static final java.util.Set<String> ONLY = java.util.Arrays.stream(System.getProperty("rtm.perf.bekinds", "").split(","))
-            .map(String::trim).filter(s -> !s.isEmpty()).collect(java.util.stream.Collectors.toUnmodifiableSet());
-
-    /** the cache that draws {@code te}, or null (drawn as before) */
+    /** the cache that draws {@code te}, or null (drawn by its renderer) */
     @SuppressWarnings("unchecked")
     public static <T extends BlockEntity> RetainedCache<T> cacheFor(T te) {
         if (!enabled) return null;
@@ -159,12 +155,11 @@ public final class BlockEntityKinds {
         else if (te instanceof TileEntityRailroadSign) c = RAILROAD_SIGN;
         else if (te instanceof TileEntityLargeRailCore && !(te instanceof TileEntityTurnTableCore)) c = RAIL;
         else return null;
-        if (!ONLY.isEmpty() && !ONLY.contains(c.kind.name())) return null;
         return (RetainedCache<T>) c;
     }
 
     /**
-     * P2: the pass 0 call of {@code te} is covered by a region already drawn in this pass and needs no legacy section
+     * the pass 0 call of {@code te} is covered by a region already drawn in this pass and needs no legacy section
      * (see {@link RetainedCache#skipSection}); connectors (insulators, wires) are drawn through WiringRenderCache
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -173,7 +168,7 @@ public final class BlockEntityKinds {
         return c != null && c.skipSection(te, partialTicks);
     }
 
-    /** P2: the pass 1 call of {@code te} replays a stable record without draws and need not be queued ({@link RetainedCache#skipEmptyPass1}) */
+    /** the pass 1 call of {@code te} replays a stable record without draws and need not be queued ({@link RetainedCache#skipEmptyPass1}) */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static boolean skipEmptyPass1(BlockEntity te, float partialTicks) {
         RetainedCache c = te instanceof jp.ngt.rtm.electric.TileEntityConnectorBase ? tw.com.c_trec.rtmr.render.WiringRenderCache.CACHE : cacheFor(te);
@@ -189,17 +184,6 @@ public final class BlockEntityKinds {
             if (!merge && c.sections.enabled && com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) c.sections.clear();
             c.sections.enabled = merge;
         }
-    }
-
-    /** statistics of every kind, per frame over {@code frames} frames */
-    public static String stats(double frames) {
-        StringBuilder sb = new StringBuilder();
-        for (RetainedCache<?> c : ALL) sb.append(sb.length() == 0 ? "" : " || ").append(c.stats(frames));
-        return sb.toString();
-    }
-
-    public static void resetStats() {
-        for (RetainedCache<?> c : ALL) c.resetStats();
     }
 
     /** a kind of TileEntityCustom: the common signature, {@link #extra} per kind */

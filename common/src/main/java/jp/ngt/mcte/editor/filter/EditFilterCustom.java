@@ -32,7 +32,7 @@ public class EditFilterCustom extends EditFilterBase {
     @Override
     public void init(Config par1) {
         super.init(par1);
-        ScriptUtil.callSafely(this.script, "initFilter", null, par1); // port: a failing filter script is reported, not thrown
+        ScriptUtil.callSafely(this.script, "initFilter", null, par1); // a failing filter script is reported, not thrown
     }
 
     @Override

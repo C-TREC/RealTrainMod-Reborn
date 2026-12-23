@@ -25,7 +25,7 @@ public class PacketNBTHandlerServer implements IMessageHandler<PacketNBT, IMessa
     @Override
     public IMessage onMessage(PacketNBT message, MessageContext ctx) {
         if (!message.nbtData.getBoolean("ToClient")) {
-            net.minecraft.server.level.ServerPlayer sender = ctx.getServerHandler().player; // port (security, user decision 2026-11-14)
+            net.minecraft.server.level.ServerPlayer sender = ctx.getServerHandler().player;
             ThreadUtil.runOnServerThread(() -> message.onServerPacket(sender));
         }
         return null;

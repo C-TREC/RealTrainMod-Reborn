@@ -31,7 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * port: 1.12 BLOCK_METAL was a SoundObj("rtm:block.metal"); here it is the registered SoundEvent of the same name.
+ * 1.12 BLOCK_METAL was a SoundObj("rtm:block.metal"); here it is the registered SoundEvent of the same name.
  * registerSoundDomains only builds ALL_OGG_FILES (the domains are served by RTMPackResources).
  */
 public final class RTMSound {
@@ -67,7 +67,7 @@ public final class RTMSound {
     /**
      * 1.12: called on SoundLoadEvent; registered every directory holding a {@code sounds} folder as a resource
      * domain and collected every ogg in the mods dirs into {@link #ALL_OGG_FILES} ("domain:sounds/..ogg", raw names).
-     * port: the domains reach Minecraft through RTMPackResources, so only the ogg list is built here (same scan,
+     * the domains reach Minecraft through RTMPackResources, so only the ogg list is built here (same scan,
      * NGTFileLoader over the mods dirs). Called from a client resource reload listener (RTMClient).
      */
     @Environment(EnvType.CLIENT)

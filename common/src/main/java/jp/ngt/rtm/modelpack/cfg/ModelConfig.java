@@ -64,8 +64,8 @@ public abstract class ModelConfig extends ResourceConfig {
 
     @Override
     public void init() {
-        // port (user decision 2026-11-13): 1.12 / AppleExtended never called ResourceConfig#init here, so the deprecated
-        // "defaultData" of a model json was never converted to defaultValues (PictureMonitor scale 0, ...). It is now;
+        // 1.12 / AppleExtended never called ResourceConfig#init here, so the deprecated
+        // "defaultData" of a model json was never converted to defaultValues (PictureMonitor scale 0, ...). Here it is;
         // "defaultValues" in the json still wins, and DataFormatter#initDataMap only fills keys a DataMap does not have.
         super.init();
 
@@ -122,10 +122,15 @@ public abstract class ModelConfig extends ResourceConfig {
 
         public String rendererPath;
         /**
-         * port (bbmodel support): rotation of a .bbmodel in degrees about x, y, z (x first), instead of the default
+         * rotation of a .bbmodel in degrees about x, y, z (x first), instead of the default
          * {0, 180, 0} that turns the Blockbench front (-Z) to the RTM front (+Z)
          */
         public float[] bbmodelRotation;
+        /**
+         * Bedrock animation files (.animation.json, paths as modelFile's) whose animations the
+         * renderer can play besides the ones in the .bbmodel
+         */
+        public String[] bbAnimations;
         public String vertexShaderPath;
         public String fragmentShaderPath;
     }

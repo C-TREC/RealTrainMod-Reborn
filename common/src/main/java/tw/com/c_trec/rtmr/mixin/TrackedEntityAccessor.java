@@ -13,12 +13,4 @@ import java.util.Set;
 public interface TrackedEntityAccessor {
     @Accessor("seenBy")
     Set<ServerPlayerConnection> rtm$getSeenBy();
-
-    /** dev check (RetrackSelfTest): stop tracking for one player, as when the player leaves the range */
-    @org.spongepowered.asm.mixin.gen.Invoker("removePlayer")
-    void rtm$removePlayer(net.minecraft.server.level.ServerPlayer player);
-
-    /** dev check (RetrackSelfTest): the range / chunk check that starts tracking again */
-    @org.spongepowered.asm.mixin.gen.Invoker("updatePlayer")
-    void rtm$updatePlayer(net.minecraft.server.level.ServerPlayer player);
 }

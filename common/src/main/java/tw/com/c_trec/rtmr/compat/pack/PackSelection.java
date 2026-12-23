@@ -20,10 +20,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 
 /**
- * port addition: the pack folder and the enabled packs of {@link PackLoadMode#RESOURCEPACKS}.
+ * the pack folder and the enabled packs of {@link PackLoadMode#RESOURCEPACKS}.
  * <p>
  * Folder: {@code <gameDir>/resourcepacks/rtm/}; a pack is a {@code .zip} / {@code .jar} file or a folder directly in it
  * (id = its file name). Created when the mode is switched on and at start-up in that mode.
@@ -68,8 +67,7 @@ public final class PackSelection {
     public static boolean isPackFile(File f) {
         if (f.getName().startsWith(".")) return false;
         if (f.isDirectory()) return true;
-        String n = f.getName().toLowerCase(Locale.ROOT);
-        return f.isFile() && (n.endsWith(".zip") || n.endsWith(".jar"));
+        return f.isFile() && PackFileNames.hasArchiveExtension(f.getName());
     }
 
     /** pack ids (file names) in the folder, case-insensitive alphabetical; lists only, opens nothing */
@@ -97,7 +95,8 @@ public final class PackSelection {
                         if (e.isJsonPrimitive()) list.add(e.getAsString());
                     }
                 }
-            } catch (Exception e) {
+            } catch (IOException | RuntimeException e) {
+                // a file players edit: wrong JSON types throw IllegalStateException / UnsupportedOperationException
                 RTMCore.LOGGER.error("[packmgr] could not read {}; no pack is enabled", file, e);
             }
             enabled = dedupe(list);

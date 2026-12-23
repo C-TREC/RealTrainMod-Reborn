@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 import java.io.*;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,13 +18,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * port: opens the 1.12 Swing windows (colour chooser, DataMap editor, signboard font list) in a separate helper JVM
+ * opens the 1.12 Swing windows (colour chooser, DataMap editor, signboard font list) in a separate helper JVM
  * ({@link SwingHelperMain}) when this client cannot show AWT windows itself: macOS (AWT and GLFW both need the AppKit
  * main thread; the client stays headless, see RTMCore#onInitialize) or any other headless client. Windows / Linux keep
- * the in-process windows unless {@code -Drtm.swingHelper=true} forces the helper (testing).
+ * the in-process windows.
  * <p>
  * The game never blocks: the helper's output is read on a background thread and every result is applied on the client
  * thread where 1.12 applied it. One helper per window kind (opening it again brings it to the front); helpers die with
@@ -42,9 +42,6 @@ public final class SwingHelperClient {
     }
 
     private static final Map<String, Process> RUNNING = new ConcurrentHashMap<>();
-    private static final AtomicInteger LAUNCHES = new AtomicInteger();
-    private static volatile String lastFailure;
-    private static volatile long lastPid = -1;
     private static boolean hookAdded;
 
     private SwingHelperClient() {
@@ -52,24 +49,7 @@ public final class SwingHelperClient {
 
     /** true: open the Swing windows through the helper process instead of in this JVM */
     public static boolean useHelper() {
-        return Boolean.getBoolean("rtm.swingHelper") || java.awt.GraphicsEnvironment.isHeadless();
-    }
-
-    public static boolean isRunning(String kind) {
-        Process p = RUNNING.get(kind);
-        return p != null && p.isAlive();
-    }
-
-    public static int launches() {
-        return LAUNCHES.get();
-    }
-
-    public static String lastFailure() {
-        return lastFailure;
-    }
-
-    public static long lastPid() {
-        return lastPid;
+        return java.awt.GraphicsEnvironment.isHeadless();
     }
 
     /**
@@ -85,11 +65,10 @@ public final class SwingHelperClient {
                 w.write("FRONT\n");
                 w.flush();
             } catch (IOException ignored) {
+                // the helper exited meanwhile; its reader thread logs that
             }
             return;
         }
-        String testSpec = System.getProperty("rtm.swingHelper.test." + kind, "");
-        String shot = System.getProperty("rtm.swingHelper.shot." + kind, "");
         Process p;
         try {
             List<String> cmd = new ArrayList<>();
@@ -112,8 +91,6 @@ public final class SwingHelperClient {
             fail(kind, "could not start the Swing helper process", e);
             return;
         }
-        LAUNCHES.incrementAndGet();
-        lastPid = p.pid();
         RUNNING.put(kind, p);
         addShutdownHook();
         RTMCore.LOGGER.info("[swing] {} window opened in helper process {}", kind, p.pid());
@@ -125,10 +102,11 @@ public final class SwingHelperClient {
                     stdin.write('\n');
                     stdin.flush();
                 } catch (IOException ignored) {
+                    // the helper exited; its reader thread logs that
                 }
             }
         };
-        reply.send(kind + "\n" + params + "\n" + (testSpec.isEmpty() ? "" : SwingHelperMain.enc(testSpec)) + "\n" + (shot.isEmpty() ? "" : SwingHelperMain.enc(shot)));
+        reply.send(kind + "\n" + params);
 
         Thread err = new Thread(() -> pump(p.getErrorStream(), kind), "RTM swing helper stderr " + kind);
         err.setDaemon(true);
@@ -189,11 +167,11 @@ public final class SwingHelperClient {
                 RTMCore.LOGGER.info("[swing] helper {} stderr: {}", kind, line);
             }
         } catch (IOException ignored) {
+            // the helper exited and its stderr closed; its reader thread logs the exit
         }
     }
 
     private static void fail(String kind, String what, Throwable t) {
-        lastFailure = kind + ": " + what;
         if (t != null) {
             RTMCore.LOGGER.warn("[swing] {} window: {}", kind, what, t);
         } else {
@@ -243,7 +221,7 @@ public final class SwingHelperClient {
         if (paths.isEmpty()) {
             try {
                 paths.add(Path.of(SwingHelperMain.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString());
-            } catch (Exception e) {
+            } catch (URISyntaxException | RuntimeException e) {
                 throw new IllegalStateException("RTM jar location unknown", e);
             }
         }

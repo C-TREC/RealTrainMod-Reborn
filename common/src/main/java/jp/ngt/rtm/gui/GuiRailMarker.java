@@ -29,9 +29,9 @@ import net.fabricmc.api.Environment;
 
 /**
  * Rail marker settings.
- * KaizPatchX behavior (user decision 2026-11-11): K {@code jp.ngt.rtm.gui.rail.GuiRailMarker}: the seven anchor / cant
- * fields in one column at width - 70, no "Line Script" button and no script args field (the marker's existing
- * scriptName / scriptArgs are left as they are), and cant center / random stay editable on non-core markers.
+ * KaizPatchX {@code jp.ngt.rtm.gui.rail.GuiRailMarker}: the seven anchor / cant fields in one column at width - 70, no
+ * "Line Script" button and no script args field (the marker's existing scriptName / scriptArgs are left as they are),
+ * and cant center / random stay editable on non-core markers.
  */
 @Environment(EnvType.CLIENT)
 public class GuiRailMarker extends GuiScreenCustom {

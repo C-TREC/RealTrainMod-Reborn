@@ -12,32 +12,28 @@ import java.util.List;
 /**
  * Forge 1.12 render pass 1 (translucent entity / tile entity pass) in its 1.12 place in the frame.
  * <p>
- * 1.12 EntityRenderer#renderWorldPass drew: solid / cutout terrain, {@code renderEntities} pass 0 (weather effects =
+ * 1.12 EntityRenderer#renderWorldPass drew solid / cutout terrain, {@code renderEntities} pass 0 (weather effects =
  * RTM vehicles, entities, then TESRs), particles, translucent terrain, then {@code renderEntities} pass 1 in the same
- * order (weather effects, entities, TESRs) with blend on (SRC_ALPHA, ONE_MINUS_SRC_ALPHA), alpha test GREATER 0.1, cull
- * on and <b>no depth writes</b>. So AlphaBlend model parts (pass 1) were drawn after every opaque entity / block
- * entity (rails, signals, platform doors, ...) and after water / stained glass, and never hid anything behind them.
+ * order with blend on (SRC_ALPHA, ONE_MINUS_SRC_ALPHA), alpha test GREATER 0.1, cull on and <b>no depth writes</b>.
+ * So AlphaBlend model parts (pass 1) were drawn after every opaque entity / block entity and after water / stained
+ * glass, and never hid anything behind them.
  * <p>
- * 1.20.4 draws entities before block entities and each legacy renderer used to run pass 1 right after its pass 0 inside
- * its own render call, so pass-1 geometry hid the block entities and translucent terrain drawn later in the frame (e.g.
- * the rails under a train's fake shadow plane). Renderers now run pass 0 in their render call and hand pass 1 to
- * {@link #renderOrDefer}: while the level is being rendered it is queued and drawn at
- * {@link WorldRenderEvents#AFTER_TRANSLUCENT} (after block entities, translucent terrain and particles, before clouds
- * and weather = the 1.12 position), in the 1.12 group order {@link Group#GLOBAL}, {@link Group#ENTITY},
- * {@link Group#BLOCK_ENTITY}; outside level rendering (GUI / item previews) it runs immediately.
+ * 1.20 draws entities before block entities, so running pass 1 inside each render call would let pass-1 geometry hide
+ * block entities and translucent terrain drawn later (e.g. the rails under a train's fake shadow plane). Renderers run
+ * pass 0 in their render call and hand pass 1 to {@link #renderOrDefer}: while the level is being rendered it is
+ * queued and drawn at {@link WorldRenderEvents#AFTER_TRANSLUCENT} (the 1.12 position), in the 1.12 group order
+ * {@link Group#GLOBAL}, {@link Group#ENTITY}, {@link Group#BLOCK_ENTITY}; outside level rendering (GUI / item previews)
+ * it runs immediately.
  * <p>
- * Clouds: 1.12 EntityRenderer#renderWorldPass drew them right after the sky, before the terrain, while the camera was
- * below them (eye y &lt; the cloud height), and after pass 1 only from above. 1.20 always draws them after the
- * translucent terrain, so pass-1 glass (no depth writes) let clouds drawn later show through windows untinted, over the
- * car's interior. While the camera is below the clouds, the queue is therefore drawn right after the vanilla clouds
- * ({@link #afterClouds}, before rain / snow, as 1.12 drew weather after pass 1). Not with a shader pack (the pack draws
- * its own clouds / phases) or Fabulous graphics (clouds go to their own target, composited by depth), and not when no
- * clouds are drawn: those keep the AFTER_TRANSLUCENT position.
+ * Clouds: 1.12 drew them before the terrain while the camera was below them, 1.20 always after the translucent
+ * terrain, so pass-1 glass (no depth writes) would let clouds show through windows untinted. While the camera is below
+ * the clouds, the queue is therefore drawn right after the vanilla clouds ({@link #afterClouds}, before rain / snow).
+ * Not with a shader pack, with Fabulous graphics, or when no clouds are drawn: those keep the AFTER_TRANSLUCENT
+ * position.
  * <p>
- * Each queued call starts from the 1.12 pass-1 state with its own camera pose, lightmap coordinates and white colour
- * (port: 1.12 only reset the lightmap / colour (and the TESR item lighting) between pass-1 calls, so state left behind
- * by one renderer, e.g. depth writes switched back on by a light effect, leaked into the following ones; every call
- * here starts clean, as the port's pass-0 adapters do).
+ * Each queued call starts from the 1.12 pass-1 state with its own camera pose, lightmap coordinates and white colour,
+ * so state left behind by one renderer (e.g. depth writes switched back on by a light effect) does not leak into the
+ * following ones.
  */
 @Environment(EnvType.CLIENT)
 public final class LegacyTranslucentPass {
@@ -65,8 +61,6 @@ public final class LegacyTranslucentPass {
     private static float savedFogStart, savedFogEnd;
     private static final float[] SAVED_FOG_COLOR = new float[4];
     private static com.mojang.blaze3d.shaders.FogShape savedFogShape;
-    /** LegacyGL#DRAW_CALLS at the start of the level pass (LegacyGL#LAST_FRAME_DRAWS) */
-    private static int frameDrawStart;
 
     private LegacyTranslucentPass() {
     }
@@ -74,7 +68,6 @@ public final class LegacyTranslucentPass {
     public static void init() {
         WorldRenderEvents.START.register(ctx -> {
             clear();
-            frameDrawStart = LegacyGL.DRAW_CALLS;
             deferring = true;
             afterCloudsPending = false;
         });
@@ -91,10 +84,7 @@ public final class LegacyTranslucentPass {
             }
         });
         // safety net: a frame that did not reach AFTER_TRANSLUCENT still draws its pass 1 (end of the level pass)
-        WorldRenderEvents.END.register(ctx -> {
-            flush();
-            LegacyGL.LAST_FRAME_DRAWS = LegacyGL.DRAW_CALLS - frameDrawStart;
-        });
+        WorldRenderEvents.END.register(ctx -> flush());
     }
 
     /**
@@ -165,7 +155,6 @@ public final class LegacyTranslucentPass {
             return;
         }
         deferring = false;
-        RenderProfiler.sectionBegin();
         try {
             for (List<Entry> queue : QUEUES) {
                 for (Entry e : queue) {
@@ -175,7 +164,6 @@ public final class LegacyTranslucentPass {
         } finally {
             clear();
             LegacyGL.restoreVanillaState();
-            RenderProfiler.sectionEnd();
         }
     }
 
@@ -199,7 +187,7 @@ public final class LegacyTranslucentPass {
      * 1.12 GL state of renderEntities pass 1 (EntityRenderer#renderWorldPass after the translucent terrain, then
      * enableStandardItemLighting / enableLightmap; per call the lightmap coordinates and a white colour)
      */
-    private static void beginState(int packedLight) {
+    public static void beginState(int packedLight) {
         LegacyGL.setLightmapEnabled(true);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glEnable(GL11.GL_DEPTH_TEST);

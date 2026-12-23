@@ -64,9 +64,9 @@ public final class ModelPackManager {
     public final ReadWriteLock modelSetMapLock = new ReentrantReadWriteLock();
     public final UnconstructSetsQueue unconstructSets = new UnconstructSetsQueue();
 
-    // port: these were HashMaps in 1.12.2, but fixRTM constructs the model sets on a thread pool. A get() that runs
+    // these were HashMaps in 1.12.2, but fixRTM constructs the model sets on a thread pool. A get() that runs
     // while another thread resizes the map can miss an entry that containsKey() just saw: getResource then returned
-    // null and constructOnServer died with an NPE in FIXFileLoader.getInputStream (start-up hang 2026-11-11).
+    // null and constructOnServer died with an NPE in FIXFileLoader.getInputStream (a start-up hang).
     private final Map<String, IModelNGT> modelCache = new ConcurrentHashMap<>(128);
     private final Map<String, Map<String, ResourceLocation>> resourceCache = new ConcurrentHashMap<>(256);
     private final Map<String, String> scriptCache = new ConcurrentHashMap<>(64);
@@ -75,7 +75,7 @@ public final class ModelPackManager {
     public boolean modelLoaded;
     public volatile boolean modelConstructed;
 
-    // ---- port (pack manager): staged pack reload (tw.com.c_trec.rtmr.compat.pack.RtmPackManager) ----
+    // ---- staged pack reload (tw.com.c_trec.rtmr.compat.pack.RtmPackManager) ----
     /**
      * Generation of the model sets in {@link #allModelSetMap}; incremented by {@link #commitStaging()}. A
      * {@link jp.ngt.rtm.modelpack.state.ResourceState} looks its set up again when the generation changed. Stays 0
@@ -196,6 +196,7 @@ public final class ModelPackManager {
     }
 
     public void load(ModelPackLoadThread par1) {
+        tw.com.c_trec.rtmr.serverpack.ServerPacks.beginCoverCheck(); // RTMR: server pack models a local pack replaces
         List<File> fileListTemp = NGTFileLoader.findFile((file) -> {
             String path = file.getAbsolutePath();
             String name = file.getName();
@@ -207,17 +208,21 @@ public final class ModelPackManager {
         par1.setBarValue(ProgressStateHolder.BAR_MAIN, ProgressState.SEARCHING_MODEL);
         par1.setBarMaxValue(ProgressStateHolder.BAR_SUB, 0, "Searching...");
 
+        // KaizPatchX picks the json by file name only (ModelPackLoadThread, "Model.*\\.json"); the 1.12 "path contains
+        // block / item" exclusion dropped packs whose model names or folders say block
+        // (ModelMachine_music_block_sx17.json, hi03Soundblock, blockwall, blockSignalATS-D). Only json named after a
+        // registered type are listed (the same check as below), not every json of the scanned jars
         List<File> fileList = NGTFileLoader.findFile((file) -> {
-            String path = file.getAbsolutePath();
             String name = file.getName();
-            return !path.contains("block") && !path.contains("item") && name.endsWith(".json");
+            int us = name.indexOf('_');
+            return us > 0 && name.endsWith(".json") && this.typeMap.containsKey(name.substring(0, us));
         });
         NGTLog.debug("[ModelPack] Find %d json", fileList.size());
 
         NGTLog.debug("[ModelPack] Start registering json");
         par1.setBarValue(ProgressStateHolder.BAR_MAIN, ProgressState.LOADING_MODEL);
         par1.setBarMaxValue(ProgressStateHolder.BAR_SUB, fileList.size(), "");
-        NGTFileLoader.beginArchiveIndex(); // port: each archive opened once while reading the json (see NGTFileLoader)
+        NGTFileLoader.beginArchiveIndex(); // each archive opened once while reading the json (see NGTFileLoader)
         try {
         int count = 0;
         for (File file : fileList) {
@@ -271,7 +276,7 @@ public final class ModelPackManager {
         this.modelLoaded = true;
     }
 
-    /** port (lazy construct option, 0.3.6): every registered type (incl. sub types), for the stand-in sets */
+    /** every registered type (incl. sub types), for the stand-in sets */
     public final List<ResourceType> registeredTypes = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     public void registerType(ResourceType type) {
@@ -314,7 +319,10 @@ public final class ModelPackManager {
             resourceset.packGeneration = this.getTargetGeneration();
             modelSetMapLock.writeLock().lock();
             try {
-                this.target().get(type).put(cfg.getName(), resourceset);
+                ResourceSet previous = this.target().get(type).put(cfg.getName(), resourceset);
+                if (previous != null && previous.getConfig() != null) {
+                    tw.com.c_trec.rtmr.serverpack.ServerPacks.noteReplaced(previous.getConfig().file, cfg.file, type.name, cfg.getName());
+                }
             } finally {
                 modelSetMapLock.writeLock().unlock();
             }
@@ -327,16 +335,16 @@ public final class ModelPackManager {
     }
 
     /**
-     * port (pack manager): bumped when the sets a ResourceState may resolve to changed: a committed reload, and on a
+     * bumped when the sets a ResourceState may resolve to changed: a committed reload, and on a
      * multiplayer client each complete model list from the server (SentAllModels). States resolve again once.
      */
     public volatile int resolveEpoch;
 
-    /** port (pack manager): polygon faces of the loaded models (heap estimate before an in-game reload) */
+    /** polygon faces of the loaded models (heap estimate before an in-game reload) */
     public final java.util.concurrent.atomic.AtomicLong liveFaces = new java.util.concurrent.atomic.AtomicLong();
     private final java.util.concurrent.atomic.AtomicLong stagingFaces = new java.util.concurrent.atomic.AtomicLong();
 
-    /** rough bytes of the current model data: ~340 bytes per face resident (55 packs: 8.3M faces, 2.8 GB) */
+    /** rough bytes of the current model data: ~340 bytes per face resident */
     public long estimateModelDataBytes() {
         return this.liveFaces.get() * 340L;
     }
@@ -369,14 +377,15 @@ public final class ModelPackManager {
     }
 
     /**
-     * port (deviation from 1.12, user decision 2026-11-11: one broken pack must never stop the rest): a model set
-     * that fails to construct is logged (/rtm packs) and dropped, so lookups get the dummy set as for a model that
-     * is not installed. 1.12 handed the exception to a crash report and never finished model loading.
+     * one broken pack must never stop the rest, unlike 1.12: a model set that fails to construct is logged (/rtm packs)
+     * and dropped, so lookups get the dummy set as for a model that is not installed. 1.12 handed the exception to a
+     * crash report and never finished model loading.
      */
     public void discardFailedSet(ResourceSet set, Throwable t) {
-        if (t instanceof VirtualMachineError) {
-            // out of memory etc. is not a broken pack: crash as 1.12 did instead of skipping every remaining model
-            throw (VirtualMachineError) t;
+        if (t instanceof VirtualMachineError vme && !(t instanceof StackOverflowError)) {
+            // out of memory etc. is not a broken pack: crash as 1.12 did instead of skipping every remaining model; a
+            // stack overflow is a pack script calling itself without end, so only that model is skipped
+            throw vme;
         }
         String name = set.getConfig() == null ? "?" : set.getConfig().getName();
         File file = set.getConfig() == null ? null : set.getConfig().file;
@@ -406,7 +415,7 @@ public final class ModelPackManager {
         }
 
         ResourceType type = this.typeMap.get(typeName);
-        // port (pack manager): the names are kept to map them to the new sets after a pack reload (rebuildSmpMaps)
+        // the names are kept to map them to the new sets after a pack reload (rebuildSmpMaps)
         synchronized (this.smpNames) {
             if (count == 0) {
                 this.smpNames.clear();
@@ -425,9 +434,9 @@ public final class ModelPackManager {
                 // the GetCollisionBoxesEvent side of CollisionHelper is mixin.CollisionPartsMixin
                 final ModelSetBase set = (ModelSetBase) modelSet;
                 if (set.lazyState != 0) {
-                    // port (memory, lazy construct option): the set is not constructed yet. Its collision faces (the
-                    // groups listed in collisionParts) are sent as they would have been at load: constructed for it
-                    // on a background thread first. Without collisionParts a constructed set sends no face.
+                    // the set is not constructed yet. Its collision faces (the groups listed in collisionParts) are
+                    // sent as they would have been at load: constructed for it on a background thread first. Without
+                    // collisionParts a constructed set sends no face.
                     String[] parts = ((jp.ngt.rtm.modelpack.cfg.ModelConfig) set.getConfig()).collisionParts;
                     if (parts != null && parts.length > 0) {
                         Thread thread = new Thread() {
@@ -448,7 +457,7 @@ public final class ModelPackManager {
                             set.getCollisionObj().syncCollisionObj(type, set, this);
                         }
                     };
-                    // port (user decision 2026-11-13): below normal, like the other pack-loading threads
+                    // below normal, like the other pack-loading threads
                     tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.lower(thread);
                     thread.start();
                 }
@@ -474,7 +483,7 @@ public final class ModelPackManager {
     }
 
     /**
-     * port (lazy construct option, 0.3.6): {@link #getResourceSet} for a {@link jp.ngt.rtm.modelpack.state.ResourceState}:
+     * {@link #getResourceSet} for a {@link jp.ngt.rtm.modelpack.state.ResourceState}:
      * on the client main thread a set that is not constructed yet is queued for the background thread and the dummy
      * type's stand-in set is returned meanwhile (drawn as nothing, LazyConstruct#STAND_IN_NAME) instead of constructing it now
      */
@@ -483,8 +492,8 @@ public final class ModelPackManager {
     }
 
     /**
-     * port (lazy construct option, 0.3.6): the registered set even if it is not constructed yet, for reading its config
-     * only; null when there is none (or it failed to construct)
+     * the registered set even if it is not constructed yet, for reading its config only; null when there is none (or it
+     * failed to construct)
      */
     public @org.jetbrains.annotations.Nullable ResourceSet getResourceSetUnconstructed(ResourceType type, String name) {
         ResourceType resourcetype = type.parent != null ? type.parent : type;
@@ -504,15 +513,19 @@ public final class ModelPackManager {
         Map<ResourceType, Map<String, ResourceSet>> map = flag ? this.smpModelSetMap : this.allModelSetMap;
         T t = (T) map.get(resourcetype).get(name);
         if (t == null) {
+            if (flag && tw.com.c_trec.rtmr.serverpack.ServerPacks.isDownloading()) {
+                // RTMR server packs: the set may come with the packs still being downloaded; drawn as nothing until
+                // then (states resolve again after the pack reload)
+                return (T) DummyModelPackManager.getSet(type, tw.com.c_trec.rtmr.modelpack.LazyConstruct.STAND_IN_NAME);
+            }
             return (T) DummyModelPackManager.getSet(type, name);
         }
-        // port (memory, lazy construct option): constructed on first use; one that fails is dropped like at load
+        // constructed on first use; one that fails is dropped like at load
         if (t.lazyState != 0 && !(noWait ? tw.com.c_trec.rtmr.modelpack.LazyConstruct.readyOrRequest(t)
                 : tw.com.c_trec.rtmr.modelpack.LazyConstruct.ensure(t))) {
             if (t.lazyState != tw.com.c_trec.rtmr.modelpack.LazyConstruct.FAILED) {
-                // port (lazy construct option, 0.3.6, user decision 2026-12-06: draw nothing meanwhile): still being built
-                // in the background: the type's stand-in (a fixRTM dummy that draws nothing, made once per type by the
-                // background thread), not a "missing model" box made for this name on this thread
+                // still being built in the background: the type's stand-in (a fixRTM dummy that draws nothing, made
+                // once per type by the background thread), not a "missing model" box made for this name on this thread
                 return (T) DummyModelPackManager.getSet(type, tw.com.c_trec.rtmr.modelpack.LazyConstruct.STAND_IN_NAME);
             }
             return (T) DummyModelPackManager.getSet(type, name);
@@ -522,15 +535,15 @@ public final class ModelPackManager {
 
     public List<ResourceSet> getModelList(ResourceType type) {
         List<ResourceSet> list = this.getModelListUnconstructed(type);
-        // port (memory, lazy construct option): every set of the list constructed (callers may read anything);
+        // every set of the list constructed (callers may read anything);
         // sets that fail are dropped as at load
         list.removeIf(set -> set.lazyState != 0 && !tw.com.c_trec.rtmr.modelpack.LazyConstruct.ensure(set));
         return list;
     }
 
     /**
-     * port (memory, lazy construct option): {@link #getModelList} without constructing the sets; for callers that only
-     * read the configs or construct what they draw (LazyConstruct#ensure). Without the option the same list.
+     * {@link #getModelList} without constructing the sets; for callers that only read the configs or construct what
+     * they draw (LazyConstruct#ensure). Without the option the same list.
      */
     public List<ResourceSet> getModelListUnconstructed(ResourceType type) {
         if (type.parent != null) {
@@ -547,19 +560,18 @@ public final class ModelPackManager {
     }
 
     /**
-     * port (load-time optimization): model files being loaded for the shared model cache. Model sets that use the same
-     * file (car variants of a pack) are constructed side by side on the fixRTM pool, so they all missed the cache and
-     * each parsed the file again; every set but the last kept a private copy (memory) and the parse was repeated
-     * (CPU). Now the later ones wait for the first load and get that model, which is what any set that finds the
-     * file in the cache gets (the 1.12 result when the loads do not overlap). If that load fails, each waiting set
-     * loads the file itself as before, so it gets its own exception.
+     * model files being loaded for the shared model cache. Model sets that use the same file (car variants of a pack)
+     * are constructed side by side on the fixRTM pool, so they would all miss the cache and each parse the file again,
+     * every set but the last keeping a private copy. Instead the later ones wait for the first load and get that model,
+     * which is what any set that finds the file in the cache gets (the 1.12 result when the loads do not overlap). If
+     * that load fails, each waiting set loads the file itself as before, so it gets its own exception.
      */
     private final Map<String, java.util.concurrent.FutureTask<IModelNGT>> modelsLoading = new ConcurrentHashMap<>();
 
     /**
-     * port (memory, lazy construct option): models of sets constructed on first use after the load (the load's
-     * {@link #modelCache} is gone by then), shared between those sets as the load shares them; weak, so a model lives as
-     * long as a set uses it. Keyed by the generation of the set and the model name.
+     * models of sets constructed on first use after the load (the load's {@link #modelCache} is gone by then), shared
+     * between those sets as the load shares them; weak, so a model lives as long as a set uses it. Keyed by the
+     * generation of the set and the model name.
      */
     private final Map<String, java.lang.ref.WeakReference<IModelNGT>> lazyModelCache = new ConcurrentHashMap<>();
 
@@ -636,7 +648,7 @@ public final class ModelPackManager {
         }
 
         VecAccuracy accuracy = (cfg.accuracy == null || cfg.accuracy.equals(VecAccuracy.MEDIUM.toString())) ? VecAccuracy.MEDIUM : VecAccuracy.LOW;
-        // port (bbmodel support): a .bbmodel loaded with the json bbmodelRotation carries it in its key (BBModel#loadKey)
+        // a .bbmodel loaded with the json bbmodelRotation carries it in its key (BBModel#loadKey)
         // (the model is cached under the whole key: the same file with another rotation is another model)
         float[] bbRotation = null;
         String modelFile = modelName;
@@ -669,7 +681,7 @@ public final class ModelPackManager {
             throw new ModelPackException("Can't find model file", cfg.getName());
         }
 
-        // port (pack manager): display lists of the model are deleted when a reload replaced this load (PackGLTracker)
+        // display lists of the model are deleted when a reload replaced this load (PackGLTracker)
         if (model instanceof jp.ngt.ngtlib.renderer.model.NGTOModel ngto) {
             ngto.packGeneration = this.modelGeneration();
         } else if (model instanceof jp.ngt.ngtlib.renderer.model.NGTZModel ngtz) {
@@ -677,7 +689,7 @@ public final class ModelPackManager {
         }
 
         if (model instanceof PolygonModel poly) {
-            // port (pack manager): face count for the heap estimate (before packing; same list sizes after)
+            // face count for the heap estimate (before packing; same list sizes after)
             long faces = 0L;
             for (GroupObject g : poly.groupObjects) {
                 if (g != null && g.faces != null) faces += g.faces.size();
@@ -687,7 +699,7 @@ public final class ModelPackManager {
         }
         if (model instanceof MqoModel || model instanceof com.anatawa12.fixRtm.ngtlib.renderer.model.CachedPolygonModel.CachedModel
                 || model instanceof tw.com.c_trec.rtmr.ngtlib.renderer.model.BBModel) {
-            // port (memory): geometry kept in arrays until something other than rendering reads it (PackedGeometry);
+            // geometry kept in arrays until something other than rendering reads it (PackedGeometry);
             // also models read from the fixRTM model cache (MQO or OBJ files) and Blockbench models
             PackedGeometry.pack((PolygonModel) model);
         }
@@ -758,7 +770,7 @@ public final class ModelPackManager {
         this.resourceCache.clear();
         this.scriptCache.clear();
         this.fileCache.clear();
-        tw.com.c_trec.rtmr.compat.script.PackPersona.clearPackCache(); // port addition (per-pack KaizPatchX persona)
+        tw.com.c_trec.rtmr.compat.script.PackPersona.clearPackCache();
         jp.apple.appleextended.script.api.gif.ScriptGifRenderer.clearCache();
     }
 }

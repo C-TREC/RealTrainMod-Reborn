@@ -15,7 +15,7 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
 
 /**
- * port addition (pack manager): opens {@link PackManagerScreen} from the pause menu (button top left), the title screen
+ * opens {@link PackManagerScreen} from the pause menu (button top left), the title screen
  * (below AppleExtended's "ReLoad Packs", top right) and a key (category RTM, unbound by default).
  */
 @Environment(EnvType.CLIENT)
@@ -47,14 +47,5 @@ public final class PackManagerEntryPoints {
     private static Button button(Screen screen, int x, int y) {
         return Button.builder(Component.translatable("rtm.packmgr.button"),
                 b -> net.minecraft.client.Minecraft.getInstance().setScreen(new PackManagerScreen(screen))).bounds(x, y, BUTTON_W, 20).build();
-    }
-
-    /** dev self-test: the button added to this screen, or null */
-    public static Button findButton(Screen screen) {
-        String label = Component.translatable("rtm.packmgr.button").getString();
-        for (var w : Screens.getButtons(screen)) {
-            if (w instanceof Button b && b.getMessage().getString().equals(label)) return b;
-        }
-        return null;
     }
 }

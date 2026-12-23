@@ -86,7 +86,7 @@ public final class ItemTrain extends ItemWithModel {
             return holder.success();
         }
 
-        // port addition: add-on placement handlers (TrainEvents#onPlace; none registered: unchanged)
+        // add-on placement handlers (TrainEvents#onPlace; none registered: unchanged)
         net.minecraft.world.InteractionResult hooked = tw.com.c_trec.rtmr.api.train.TrainEvents.firePlace(entityplayer, itemstack, world, blockpos);
         if (hooked != net.minecraft.world.InteractionResult.PASS) {
             return hooked.consumesAction() ? holder.success() : holder.fail();

@@ -98,7 +98,7 @@ public class PacketNBT extends PacketCustom {
      * Server side of a client-to-server PacketNBT. 1.12 applied it to any entity (players included: their inventory),
      * any block entity (chests included) and the held item of any player, from any distance, i.e. a forged packet
      * could create items or move entities anywhere.
-     * port (security, user decision 2026-11-14): only what the screens that send it edit:
+     * only what the screens that send it edit:
      * <ul>
      * <li>entity: GuiSalesperson (the menu of an NPC within reach; only its "menu" is applied, the inventory and
      * position stay the server's)</li>
@@ -106,15 +106,21 @@ public class PacketNBT extends PacketCustom {
      * <li>held item: the sender's own selected item, if it is one of the items whose screens send it (model items,
      * paint tool, decoration, MCTE painter / miniature); enchantment / attribute / placement tags stay the server's</li>
      * </ul>
-     * Public for the server self-test.
      */
-    public boolean onServerPacket(ServerPlayer sender) {
+    boolean onServerPacket(ServerPlayer sender) {
         Level world = sender.level();
         byte type = this.nbtData.getByte("DataType");
         if (type == Type_Entity) {
             Entity entity = this.getEntity(world);
             if (!(entity instanceof jp.ngt.rtm.entity.npc.EntityNPC npc) || !tw.com.c_trec.rtmr.network.PacketGuard.inReach(sender, entity)) {
                 tw.com.c_trec.rtmr.network.PacketGuard.refuse("entity NBT (not an NPC within reach)", sender, entity);
+                return false;
+            }
+            // the menu (items and prices the NPC trades) is its owner's; every player's screen sends it when closed,
+            // unchanged unless the owner edited it (by UUID: isOwnedBy looks the owner up among the players of the
+            // level)
+            if (!sender.getUUID().equals(npc.getOwnerUUID())) {
+                tw.com.c_trec.rtmr.network.PacketGuard.refuse("NPC menu (not the owner)", sender, entity);
                 return false;
             }
             npc.setMenu(this.nbtData.getString("menu"));
@@ -194,7 +200,7 @@ public class PacketNBT extends PacketCustom {
             if (entity instanceof Player) {
                 ItemStack stack = ((Player) entity).getInventory().getSelected();
                 if (stack.isEmpty()) {
-                    return true; // port: 1.12.2 got ItemStack.EMPTY (non-null) and setTagCompound on it was a no-op
+                    return true; // 1.12.2 got ItemStack.EMPTY (non-null) and setTagCompound on it was a no-op
                 } else {
                     int index = ((Player) entity).getInventory().selected;
                     CompoundTag data = this.nbtData.getCompound("TagData");

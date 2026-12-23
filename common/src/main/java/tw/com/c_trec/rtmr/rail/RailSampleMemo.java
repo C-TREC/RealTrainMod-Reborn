@@ -4,14 +4,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * port (perf, user decision 2026-11-30): the samples {@code RailMapBasic#getRailPos / getRailHeight / getRailYaw /
+ * the samples {@code RailMapBasic#getRailPos / getRailHeight / getRailYaw /
  * getRailPitch / getRailRoll(split, index)} computed on the client render thread, kept per rail map and split. Rail
  * scripts ask for the same samples every frame (switch rails: LibRenderRail renderRailMapDynamic / renderRailMapStatic,
  * a Bezier evaluation and an atan2 per value); a stored sample is the double / float the same computation returned
  * the first time, and getRailPos still returns a new array per call. The owner ({@code RailMapBasic}) checks the
  * inputs the samples depend on before every use ({@link #matches}) and clears them when one changed.
  * <p>
- * Only the render thread uses it (the server and other client threads compute as before). Memory: at most
+ * Only the render thread uses it (the server and other client threads compute directly). Memory: at most
  * {@link #SLOTS} splits per rail map, splits up to {@link #MAX_SPLIT}, and {@link #BUDGET} samples over all rail maps;
  * splits unused for {@link #IDLE_TICKS} client ticks are freed when the budget is reached and every
  * {@link #SWEEP_TICKS} ticks. {@code -Drtm.perf.railsamples=false} turns it off.
@@ -38,11 +38,6 @@ public final class RailSampleMemo {
 
     public static boolean active() {
         return enabled && Thread.currentThread() == thread;
-    }
-
-    /** samples stored now (dev statistics) */
-    public static int allocatedSamples() {
-        return allocated;
     }
 
     public static final class Split {

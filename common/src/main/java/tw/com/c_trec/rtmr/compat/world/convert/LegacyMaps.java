@@ -9,7 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Map item data ({@code data/map_<n>.dat}) of 1.7.10 / 1.12.2 worlds. Two problems made every old filled map blank
- * ("Not a string", "Invalid map dimension: null"; Toukou 37 / 37 maps, Taichung MRT 252 / 252):
+ * ("Not a string", "Invalid map dimension: null"):
  * <ol>
  * <li>Vanilla 1.20.4 reads a map file without DataVersion as 1.12.2 (1343) and runs {@code DataFixTypes.SAVED_DATA_MAP_DATA}
  * over the whole file. Its {@code MapIdFix} (data version 1925) wraps its input into {@code {data: input}}: it was
@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * not found (a vanilla 1.20.3 / 1.20.4 bug for every map file older than 1925). Here the fixers get the
  * data compound for files older than 1925, so the wrap restores the file layout.</li>
  * <li>A numeric {@code dimension} other than -1 / 0 / 1 cannot be read by {@code DimensionType#parseLegacy}. Forge saved
- * the id of any dimension (mod dimensions, DIM100...), and map art tools wrote ids of no dimension at all (Taichung MRT:
+ * the id of any dimension (mod dimensions, DIM100...), and map art tools wrote ids of no dimension at all (e.g.
  * dimension -128) so that the old game never redrew them. Such ids become the key {@code rtm:legacy/dim<id>} (named
  * like the old DIM folder). No level has that key, so the map keeps its saved image and is never redrawn: what the old
  * game did for a dimension that was not loaded / did not exist.</li>

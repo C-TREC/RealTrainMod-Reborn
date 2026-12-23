@@ -39,9 +39,9 @@ import java.util.WeakHashMap;
  * 1.12 (ModelBakeEvent): the inventory model of every ItemWithModel was wrapped so that a stack whose model set has a
  * customIconTexture resolves (item overrides) to an empty built-in model, i.e. {@link CustomIconItemStackRenderer}
  * draws it; other stacks keep the original model.
- * port: mixin tw.com.c_trec.rtmr.appleextended.mixin.ItemRendererCustomIconMixin on ItemRenderer#getModel (the model every item
- * rendering resolves, overrides included) for the items of {@link ClientIconSetup} (1.12 RTMItem.MODEL_TO_ITEM: the
- * same items): the same result without wrapping baked models.
+ * mixin tw.com.c_trec.rtmr.appleextended.mixin.ItemRendererCustomIconMixin on ItemRenderer#getModel (the model every
+ * item rendering resolves, overrides included) for the items of {@link ClientIconSetup} (1.12 RTMItem.MODEL_TO_ITEM:
+ * the same items): the same result without wrapping baked models.
  * The built-in model keeps the display transforms of the item's own model (item/generated: the held angle in first /
  * third person, dropped, item frame, head), so a custom icon is held like the item's normal icon, as in 1.7.10.
  */

@@ -8,7 +8,7 @@ package tw.com.c_trec.rtmr.fixrtm.utils
 import java.util.concurrent.Callable
 
 /**
- * port: stand-in for Forge 1.12 `net.minecraftforge.fml.common.ICrashCallable`. Forge added every registered callable
+ * stand-in for Forge 1.12 `net.minecraftforge.fml.common.ICrashCallable`. Forge added every registered callable
  * to the "System Details" of each crash report as `label: call()`; here [com.anatawa12.fixRtm.FixRtm.crashCallable]
  * is added the same way by `tw.com.c_trec.rtmr.mixin.fixrtm.CrashReportMixin`.
  */

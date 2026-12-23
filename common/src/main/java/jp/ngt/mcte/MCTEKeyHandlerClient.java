@@ -34,7 +34,7 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * 1.12 MCTEKeyHandlerClient with Fabric key bindings (same names, category and default keys as 1.12).
- * port: 1.12 handled {@code keyDown} on Forge KeyInputEvent (fired while no GUI is open); here it runs at the client
+ * 1.12 handled {@code keyDown} on Forge KeyInputEvent (fired while no GUI is open); here it runs at the client
  * tick start while a player exists, consuming the clicks of its keys (KeyMapping#consumeClick = 1.12 isPressed).
  */
 @Environment(EnvType.CLIENT)
@@ -122,8 +122,7 @@ public class MCTEKeyHandlerClient {
         MCTE.NETWORK_WRAPPER.sendToServer(new PacketMCTEKey(player, keyCode));
     }
 
-    /** port: public for the dev test (1.12 private) */
-    public EntityEditor getClientEditor(Player player) {
+    private EntityEditor getClientEditor(Player player) {
         for (Entity entity : NGTUtilClient.getMinecraft().level.entitiesForRendering()) {
             if (entity instanceof EntityEditor) {
                 EntityEditor editor = (EntityEditor) entity;

@@ -26,7 +26,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
  * 1.12 RTM CommonProxy (@SidedProxy server side). Partially ported: the formation manager, sound and particle
- * entry points used by the vehicle code. port: preInit (empty), init (server ModelPackLoadThread) and complete (empty) are done in RTMCore#onInitialize.
+ * entry points used by the vehicle code. Here: preInit (empty), init (server ModelPackLoadThread) and complete (empty)
+ * are done in RTMCore#onInitialize.
  */
 public class CommonProxy {
     private final FormationManager fm = new FormationManager(false);

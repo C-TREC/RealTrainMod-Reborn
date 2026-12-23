@@ -28,7 +28,7 @@ import java.util.Map;
  * e.g. TrainConfig smoke) to the 1.20 particle with the same look; unknown names give SMOKE_NORMAL ("smoke") as in
  * 1.12. Particles that need an item / block argument in 1.12 (iconcrack, blockcrack, blockdust, fallingdust) and the
  * removed ones (footstep, barrier, take) fall back to that default too.
- * port: 1.12 custom particles registered by int id ({@link #register}: RTMParticle.PARTICLE_SPARK) are 1.20 particle
+ * 1.12 custom particles registered by int id ({@link #register}: RTMParticle.PARTICLE_SPARK) are 1.20 particle
  * types; {@link #spawnParticle} maps the id (RTMParticle.PARTICLE_SPARK -&gt; rtm:spark).
  */
 public final class NGTParticle {

@@ -1,5 +1,7 @@
 package tw.com.c_trec.rtmr.ngtlib.renderer.compat;
 
+import jp.ngt.ngtlib.io.NGTLog;
+import jp.ngt.rtm.RTMCore;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.renderer.texture.AbstractTexture;
@@ -7,11 +9,15 @@ import net.minecraft.client.renderer.texture.SimpleTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 
+import java.io.IOException;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 
 /**
- * port (fix, 2026-12-01): PBR maps (LabPBR {@code <texture>_n.png} / {@code _s.png}) of pack textures under an Iris /
+ * PBR maps (LabPBR {@code <texture>_n.png} / {@code _s.png}) of pack textures under an Iris /
  * Oculus shader pack. Iris loads the PBR maps of a bound texture through a loader registered for its exact class (vanilla
  * SimpleTexture and TextureAtlas only) and finds the texture object of a GL id through its TextureTracker, filled when
  * AbstractTexture#getId generates the id. RTM's pack textures are {@code AsyncPackTexture} (background decode, id swapped
@@ -26,21 +32,17 @@ public final class IrisPbr {
     private IrisPbr() {
     }
 
-    /** dev / comparison: -Drtm.iris.nopbr=true leaves all of this off (the state before the fix) */
-    private static final boolean OFF = Boolean.getBoolean("rtm.iris.nopbr");
-    /** dev: log every PBR lookup (-Drtm.iris.pbrlog=true) */
-    private static final boolean LOG = Boolean.getBoolean("rtm.iris.pbrlog");
     private static boolean tried;
     private static Object tracker;
     private static Method trackTexture;
-    private static Object pipelineManager;
-    private static Method getPipeline;
+    /** PipelineManager#getPipelineNullable bound to Iris's manager, {@code ()Object} */
+    private static MethodHandle getPipeline;
     private static Class<?> pipelineClass;
-    private static Method curNormal, curSpecular;
+    /** the pipeline's current normal / specular texture getters, {@code (Object)int}: called on every texture change */
+    private static MethodHandle curNormal, curSpecular;
 
     /** once, when Iris is there: the loader for {@code textureClass} (location given by {@code location}) */
     public static synchronized void register(Class<? extends AbstractTexture> textureClass, java.util.function.Function<AbstractTexture, ResourceLocation> location) {
-        if (OFF) return;
         if (!IrisCompat.loaded()) return;
         try {
             ClassLoader cl = IrisPbr.class.getClassLoader();
@@ -59,7 +61,6 @@ public final class IrisPbr {
                             if (n != null) acceptNormal.invoke(args[2], n);
                             AbstractTexture s = load(loc, "_s", (ResourceManager) args[1]);
                             if (s != null) acceptSpecular.invoke(args[2], s);
-                            if (LOG) jp.ngt.ngtlib.io.NGTLog.debug("[IrisPbr] " + loc + ": normal " + (n != null) + ", specular " + (s != null));
                         }
                         return null;
                     }
@@ -78,9 +79,9 @@ public final class IrisPbr {
                 }
             });
             reg.getMethod("register", Class.class, loaderI).invoke(registry, textureClass, loader);
-            jp.ngt.ngtlib.io.NGTLog.debug("[IrisPbr] PBR loader registered for " + textureClass.getSimpleName());
-        } catch (Throwable t) {
-            jp.ngt.ngtlib.io.NGTLog.debug("[IrisPbr] no PBR loader (" + t + ")");
+            NGTLog.debug("[IrisPbr] PBR loader registered for " + textureClass.getSimpleName());
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException t) {
+            NGTLog.debug("[IrisPbr] no PBR loader (" + t + ")");
         }
     }
 
@@ -94,7 +95,8 @@ public final class IrisPbr {
         try {
             t.load(rm);
             return t;
-        } catch (Exception e) {
+        } catch (IOException | RuntimeException e) {
+            RTMCore.LOGGER.warn("[RTM] PBR map {} could not be read; the model is drawn without it", loc, e);
             t.close();
             return null;
         }
@@ -102,11 +104,12 @@ public final class IrisPbr {
 
     /** the GL id {@code id} is now the image of {@code texture} (Iris's TextureTracker; AbstractTexture#getId would) */
     public static void track(int id, AbstractTexture texture) {
-        if (OFF || !IrisCompat.loaded() || id < 0) return;
+        if (!IrisCompat.loaded() || id < 0) return;
         try {
             if (!tried) init();
             if (trackTexture != null) trackTexture.invoke(tracker, id, texture);
-        } catch (Throwable t) {
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException t) {
+            RTMCore.LOGGER.warn("[RTM] Iris texture tracking of texture {} failed; PBR maps of pack textures are off", id, t);
             trackTexture = null;
         }
     }
@@ -118,15 +121,18 @@ public final class IrisPbr {
             Class<?> tt = Class.forName("net.irisshaders.iris.texture.TextureTracker", true, cl);
             tracker = tt.getField("INSTANCE").get(null);
             trackTexture = tt.getMethod("trackTexture", int.class, AbstractTexture.class);
-        } catch (Throwable t) {
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException t) {
+            NGTLog.debug("[IrisPbr] no texture tracker (" + t + ")");
             trackTexture = null;
         }
         try {
             ClassLoader cl = IrisPbr.class.getClassLoader();
             Class<?> iris = Class.forName("net.irisshaders.iris.Iris", true, cl);
-            pipelineManager = iris.getMethod("getPipelineManager").invoke(null);
-            getPipeline = pipelineManager.getClass().getMethod("getPipelineNullable");
-        } catch (Throwable t) {
+            Object pipelineManager = iris.getMethod("getPipelineManager").invoke(null);
+            getPipeline = MethodHandles.lookup().unreflect(pipelineManager.getClass().getMethod("getPipelineNullable"))
+                    .bindTo(pipelineManager).asType(MethodType.methodType(Object.class));
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException t) {
+            NGTLog.debug("[IrisPbr] no pipeline manager (" + t + ")");
             getPipeline = null;
         }
     }
@@ -136,25 +142,30 @@ public final class IrisPbr {
      * RenderSystem#setShaderTexture(0)); 0 when unknown / no pipeline (then they cannot change)
      */
     static long currentPbr() {
-        if (OFF) return 0L;
         try {
             if (!tried) init();
             if (getPipeline == null) return 0L;
-            Object p = getPipeline.invoke(pipelineManager);
+            Object p = (Object) getPipeline.invokeExact();
             if (p == null) return 0L;
             if (p.getClass() != pipelineClass) {
                 pipelineClass = p.getClass();
                 try {
-                    curNormal = pipelineClass.getMethod("getCurrentNormalTexture");
-                    curSpecular = pipelineClass.getMethod("getCurrentSpecularTexture");
-                } catch (NoSuchMethodException e) {
+                    curNormal = intGetter(pipelineClass, "getCurrentNormalTexture");
+                    curSpecular = intGetter(pipelineClass, "getCurrentSpecularTexture");
+                } catch (ReflectiveOperationException e) {
                     curNormal = curSpecular = null;
                 }
             }
             if (curNormal == null) return 0L;
-            return ((long) (int) curNormal.invoke(p) << 32) | ((int) curSpecular.invoke(p) & 0xFFFFFFFFL);
+            return ((long) (int) curNormal.invokeExact(p) << 32) | ((int) curSpecular.invokeExact(p) & 0xFFFFFFFFL);
         } catch (Throwable t) {
+            IrisCompat.callFailed("current PBR textures", t);
             return 0L;
         }
+    }
+
+    /** the public no-argument method {@code name} of {@code c} as {@code (Object)int} */
+    private static MethodHandle intGetter(Class<?> c, String name) throws ReflectiveOperationException {
+        return MethodHandles.lookup().unreflect(c.getMethod(name)).asType(MethodType.methodType(int.class, Object.class));
     }
 }

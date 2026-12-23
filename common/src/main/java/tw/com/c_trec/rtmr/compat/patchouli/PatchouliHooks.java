@@ -23,7 +23,7 @@ import java.util.function.Predicate;
  *   <li>{@code rtm:converter}: BlockConverter#shouldCreateConverter (cobblestone origin, fire brick shell y+2..y+6,
  *   the 104 steel material cells of direction 0; the check accepts all 4 directions, Patchouli's visualizer rotates).</li>
  *   <li>{@code rtm:puddling_furnace}: the recommended build of the guide page, {@link tw.com.c_trec.rtmr.block.PuddlingFurnaceLayout}
- *   (ItemPaddle FURNACE_PATTERN direction 0, heat source east), which SurvivalServerSelfTest builds and runs end to end;
+ *   (ItemPaddle FURNACE_PATTERN direction 0, heat source east);
  *   orange carpet = where the pig iron goes, black carpet = the coke pit.</li>
  * </ul>
  */
@@ -69,7 +69,7 @@ public final class PatchouliHooks {
 
     /** relative positions (origin = the pig iron cell) of the puddling furnace, before shifting into the preview box */
     public static Map<BlockPos, IStateMatcher> furnaceCells(PatchouliAPI.IPatchouliAPI api) {
-        // the recommended build (tw.com.c_trec.rtmr.block.PuddlingFurnaceLayout, also built and run by SurvivalServerSelfTest);
+        // the recommended build (tw.com.c_trec.rtmr.block.PuddlingFurnaceLayout);
         // the carpets only mark where the pig iron / coke go (air or a fluid there is fine)
         Predicate<BlockState> open = s -> s.isAir() || !s.isSolid();
         IStateMatcher cobble = api.strictBlockMatcher(Blocks.COBBLESTONE);

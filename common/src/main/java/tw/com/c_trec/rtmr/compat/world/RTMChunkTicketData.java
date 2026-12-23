@@ -32,7 +32,7 @@ import java.util.UUID;
  * (or not found within {@link #ENTITY_WAIT_TICKS}); a ticket the ordered callback does not keep; a kept ticket that no
  * loader took (Forge kept those without chunks until the next restart).</li>
  * </ul>
- * Port: the placeholder tickets are added at the first level tick, not when the level loads: a dedicated server
+ * the placeholder tickets are added at the first level tick, not when the level loads: a dedicated server
  * prepares the spawn area after the level loads and waits until exactly 441 chunks are ticking
  * (MinecraftServer#prepareLevels); placeholder chunks that tick then push the count past 441 and the server never
  * finishes starting. Forge's own forced chunks are reinstated after that wait as well.

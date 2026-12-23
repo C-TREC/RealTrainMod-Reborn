@@ -19,7 +19,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -27,8 +26,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 /**
- * port addition (pack manager, phase 1 "load core"): add-on pack list, enable / order, and the staged in-game pack
- * reload. Phase 2 (pack screen, multiplayer resend, OP commands) plugs into the public API here.
+ * add-on pack list, enable / order, and the staged in-game pack
+ * reload. The pack screen, multiplayer resend and OP commands use the public API here.
  *
  * <h2>Reload</h2>
  * <ol>
@@ -44,7 +43,7 @@ import java.util.function.Consumer;
  *       sounds streaming from the old packs), then the packs that are no longer used are closed (the files can be
  *       deleted / renamed). The resource reload is skipped when the changed pack files are only textures and files
  *       that Minecraft's reload does not read (RTMPackResources#changesSince): the registered changed textures are
- *       loaded again instead (user decision 2026-12-07). A full reload ({@code full}: pack manager button,
+ *       loaded again instead. A full reload ({@code full}: pack manager button,
  *       {@code /rtm packs reload full}) always runs the resource reload.</li>
  * </ol>
  * A failed reload keeps the current sets. Requests during a reload are merged into one more reload after it (a full
@@ -64,9 +63,12 @@ public final class RtmPackManager {
      * One pack. {@code order}: position in the enabled list (0 = top = highest priority), -1 when disabled.
      * {@code modelCount} / {@code errorCount} / {@code failedModels}: from the last completed load (0 / empty for a pack
      * that did not load). Built-in content is listed first with {@code builtin = true} (always enabled).
+     * {@code serverPack}: a pack received from the server this client is on (id {@code server:<name>}); {@code required}:
+     * the server does not let players turn it off.
      */
     public record PackInfo(String id, File file, String displayName, boolean builtin, boolean enabled, int order,
-                           boolean present, int modelCount, int errorCount, List<PackLoadReport.Failure> failedModels) {
+                           boolean present, int modelCount, int errorCount, List<PackLoadReport.Failure> failedModels,
+                           boolean serverPack, boolean required) {
     }
 
     /** progress: stage 0 = rescan, then the load thread's bars (bar 0 = stage, bar 1 = item) */
@@ -242,11 +244,19 @@ public final class RtmPackManager {
             counts = modelCounts;
         }
         Map<String, List<PackLoadReport.Failure>> failures = failuresByPack();
-        // port: RTM's own built-in content, then the add-ons' (mod jars with their own rtm_builtin/ content)
+        // RTM's own built-in content, then the add-ons' (mod jars with their own rtm_builtin/ content)
         for (FIXModelPack p : FIXFileLoader.INSTANCE.getAllModelPacks()) {
             if (!(p instanceof BuiltinModelPack b)) continue;
             if (b.isRtm()) list.add(0, info("builtin", b.getFile(), "RTM built-in", true, true, -1, true, counts, failures));
             else list.add(info("builtin:" + b.getFile().getName(), b.getFile(), displayName(b.getFile()) + " (built-in)", true, true, -1, true, counts, failures));
+        }
+        // RTMR server packs: the packs of the server this client is on (all of them, turned off or not)
+        for (tw.com.c_trec.rtmr.serverpack.VirtualServerPack p : tw.com.c_trec.rtmr.serverpack.ServerPacks.received()) {
+            boolean on = tw.com.c_trec.rtmr.serverpack.ServerPacks.active().contains(p);
+            PackInfo i = info(tw.com.c_trec.rtmr.serverpack.ServerPackSettings.SERVER + p.name(), p.getFile(), p.name().replaceFirst("(?i)\\.(zip|jar)$", ""),
+                    false, on, -1, true, counts, failures);
+            list.add(new PackInfo(i.id(), i.file(), i.displayName(), false, on, -1, true, i.modelCount(), i.errorCount(), i.failedModels(),
+                    true, tw.com.c_trec.rtmr.serverpack.ServerPacks.isRequired(p.name())));
         }
         if (PackLoadMode.current() == PackLoadMode.RESOURCEPACKS) {
             File dir = PackSelection.packDir();
@@ -277,7 +287,7 @@ public final class RtmPackManager {
                                  boolean present, Map<String, int[]> counts, Map<String, List<PackLoadReport.Failure>> failures) {
         int[] c = counts.get(file.getAbsolutePath());
         List<PackLoadReport.Failure> f = failures.getOrDefault(file.getName(), List.of());
-        return new PackInfo(id, file, name, builtin, enabled, order, present, c == null ? 0 : c[0], f.size(), f);
+        return new PackInfo(id, file, name, builtin, enabled, order, present, c == null ? 0 : c[0], f.size(), f, false, false);
     }
 
     private static Map<String, List<PackLoadReport.Failure>> failuresByPack() {
@@ -291,10 +301,7 @@ public final class RtmPackManager {
     }
 
     public static String displayName(File f) {
-        String n = f.getName();
-        String l = n.toLowerCase(Locale.ROOT);
-        if (f.isFile() && (l.endsWith(".zip") || l.endsWith(".jar"))) n = n.substring(0, n.length() - 4);
-        return n;
+        return f.isFile() ? PackFileNames.stripArchiveExtension(f.getName()) : f.getName();
     }
 
     /** enabled packs, top (highest priority) first; RESOURCEPACKS mode. Not saved or applied until {@link #apply}. */
@@ -366,9 +373,10 @@ public final class RtmPackManager {
                     }
                     reload(null);
                 } catch (InterruptedException ignored) {
+                    // RTM never interrupts this thread; an interrupt drops the deferred reload
                 }
             }, "RTM pack reload (after start-up)");
-            tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.lower(t); // port (user decision 2026-11-13): below normal
+            tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.lower(t); // below normal
             t.setDaemon(true);
             t.start();
         }
@@ -440,6 +448,7 @@ public final class RtmPackManager {
                 PackLoadReport.logSummary();
             }
         } catch (Throwable t) {
+            // a reload runs pack scripts; whatever fails, the previous sets stay and the request is answered
             if (mpm.isStaging()) mpm.abortStaging();
             mpm.modelConstructed = true;
             NGTLog.debug("[packmgr] reload failed: " + t);
@@ -483,6 +492,7 @@ public final class RtmPackManager {
                 try {
                     l.accept(result);
                 } catch (Throwable t) {
+                    // the future below must complete for everyone waiting on the reload
                     RTMCore.LOGGER.error("[packmgr] reload listener", t);
                 }
             }
@@ -495,8 +505,8 @@ public final class RtmPackManager {
         if (progress == null) return;
         try {
             progress.accept(new Status(bar, value, max, label));
-        } catch (Throwable t) {
-            RTMCore.LOGGER.error("[packmgr] progress callback", t);
+        } catch (RuntimeException e) {
+            RTMCore.LOGGER.error("[packmgr] progress callback", e);
         }
     }
 

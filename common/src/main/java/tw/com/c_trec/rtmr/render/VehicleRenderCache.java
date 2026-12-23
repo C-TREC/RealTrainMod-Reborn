@@ -1,6 +1,9 @@
 package tw.com.c_trec.rtmr.render;
 
+import jp.ngt.ngtlib.renderer.GLHelper;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
+import jp.ngt.rtm.entity.train.util.TrainState;
+import jp.ngt.rtm.entity.vehicle.EntityVehicle;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import jp.ngt.rtm.modelpack.state.DataMap;
 import jp.ngt.rtm.render.PartsRenderer;
@@ -9,28 +12,32 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.IrisCompat;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL;
+
+import java.util.Arrays;
 
 /**
- * port (perf, user decision 2026-12-01, "A1 + A3" of the many-trains work): the body of a vehicle (one
+ * the body of a vehicle (one
  * {@code ModelObject#renderWithTexture} call: every material of one RenderPass, i.e. the pack's render script once per
  * material) is drawn from a record of what it drew instead of running the script when that gives the same picture:
  * <ul>
- *   <li>A3: a record made earlier in the same frame by the other pass of an Iris shader pack (shadow map / main view)
+ *   <li>a record made earlier in the same frame by the other pass of an Iris shader pack (shadow map / main view)
  *       for the same vehicle and RenderPass: the same vehicle state, the same frame - the script would draw the same;</li>
- *   <li>A1: a "stable" record - the last runs of the script for this vehicle and RenderPass drew exactly the same
+ *   <li>a "stable" record - the last runs of the script for this vehicle and RenderPass drew exactly the same
  *       ({@link LegacyDrawRecorder#sameOutput}) {@link #STABLE} times in a row, nothing the script reads from the
  *       vehicle changed since ({@link #signature}: model set, DataMap version - the train states live there -, door /
  *       pantograph / seat / rollsign animation values, speed, passengers, colour, control power, the aimed
- *       ActionParts outline), no animation is in progress
- *       (a vehicle that moves is replayed with the transform of the frame - its body drew the same relative to it -, P3
- *       of the retained renderer, and rechecked every {@link #recheckMs}), and the last run is less than the body's recheck interval old ({@link #recheckMs}, doubled after
+ *       ActionParts outline; the tick counter for a body drawn by it, EntityPartsRenderer#getTick: its record holds for
+ *       the tick it was made in, and the run of the next tick makes the next one), no animation is in progress
+ *       (a vehicle that moves is replayed with the transform of the frame - its body drew the same relative to it -
+ *       and rechecked every {@link #recheckMs}), and the last run is less than the body's recheck interval old ({@link #recheckMs}, doubled after
  *       every recheck that drew the same again, up to {@link #maxRecheckMs}; back to {@link #recheckMs} when it differed).
  *       Then the script runs again (and is compared
  *       again). Scripts animated by time (clocks, wipers, blinking) draw differently between runs and keep running
  *       every frame; so do calls that change a DataMap value (DataMap#changedWhileCapturing) or cannot be recorded at
  *       all (raw GL, glBegin geometry, nested sections ... see LegacyDrawRecorder).</li>
  * </ul>
- * The approved difference from 1.12: while a body is replayed its script is not called, so state the script keeps
+ * Difference from 1.12: while a body is replayed its script is not called, so state the script keeps
  * for itself (renderer.setData, script globals) is updated only when it runs (at least every {@link #maxRecheckMs}).
  * A record is replayed through the same LegacyGL draw path (fast path / batching); the camera-dependent lightmap
  * gradient / point lights are the ones the renderer set for this frame. The NORMAL pass of a model with ActionParts
@@ -45,7 +52,7 @@ public final class VehicleRenderCache {
     public static boolean enabled = !"false".equals(System.getProperty("rtm.perf.trainreplay"));
     /** a stable record is checked against a new run at least this often (ms) */
     public static int recheckMs = Integer.getInteger("rtm.perf.trainreplay.recheck", 1000);
-    /** the longest recheck interval of a body whose rechecks keep drawing the same (ms; user decision 2026-12-01) */
+    /** the longest recheck interval of a body whose rechecks keep drawing the same (ms) */
     public static int maxRecheckMs = Integer.getInteger("rtm.perf.trainreplay.maxrecheck", 8000);
     /** -Drtm.perf.trainreplay.input=false: bodies reading the mouse / keyboard are replayed like the others (dev comparison) */
     private static final boolean INPUT_RUNS = !"false".equals(System.getProperty("rtm.perf.trainreplay.input"));
@@ -55,11 +62,14 @@ public final class VehicleRenderCache {
     /** rendered frames (GameRenderer#render) */
     public static long frame;
 
+    /** why the body ran instead of a replay: the indices of {@link #RUNS} */
+    private static final int RAN_OFF = 0, RAN_NO_RECORD = 1, RAN_CHANGED = 2, RAN_UNSTABLE = 3, RAN_RECHECK = 4, RAN_REFUSED = 5,
+            RAN_ANIMATING = 6, RAN_INPUT = 7, RAN_GROUP = 8;
     /**
-     * statistics: runs by reason - 0 off / not applicable, 1 no record, 2 changed, 3 unstable, 4 recheck, 5 replay refused,
-     * 6 animating, 7 reads input, 8 the layers of render pass 0 run together (Holder)
+     * statistics: runs by reason ({@link #RAN_OFF} off / not applicable, no record, changed, unstable, recheck, replay
+     * refused, animating, reads input, {@link #RAN_GROUP} the layers of render pass 0 run together (Holder))
      */
-    public static final long[] RUNS = new long[9];
+    public static final long[] RUNS = new long[RAN_GROUP + 1];
     public static long REPLAYS, SHARED, RECORD_FAILS, SIDE_EFFECTS;
 
     private static final class Entry {
@@ -79,6 +89,11 @@ public final class VehicleRenderCache {
         long noCaptureUntil = Long.MIN_VALUE;
         /** the last recorded run read the wheel rotation (LegacyDrawRecorder.Record#readsWheels); kept while it runs plainly */
         boolean readsWheels;
+        /** the last recorded run read the tick counter (LegacyDrawRecorder.Record#readsTick): the tick is in {@link #sig} */
+        boolean readsTick;
+        /** {@link #sig} without the tick, and the tick of the vehicle when {@link #rec} was made */
+        long sigBase;
+        int recTick;
         /** GLHelper's light gradient left suspended by the run {@link #rec} was made from (put back after its replays) */
         boolean gradOut;
         /**
@@ -105,13 +120,17 @@ public final class VehicleRenderCache {
          * layer shows because its depth is equal (GL_LEQUAL). Run in one frame the layers get bit-equal modelviews. A
          * replayed record gets its modelviews from its own start matrix under another camera / vehicle pose: next to a
          * layer run in that frame, or to a record of another frame replayed, they differ in the last bits and the layers
-         * z-fight (CRH1A light strips and lamps, 2026-12-06). So the layers are one group: in each frame and view (Iris
+         * z-fight. So the layers are one group: in each frame and view (Iris
          * shadow pass / main) either all of them replay records made in one frame and view, or all of them run
          * ({@link #replays}, decided by the first layer drawn), and the group is rechecked as one ({@link #lastRun},
          * {@link #interval}). TRANSPARENT (pass 1) draws the texels the NORMAL alpha test leaves out (alpha &lt; 1 vs
-         * = 1), no fight: it keeps its own timing.
+         * = 1): no fight with NORMAL, it keeps its own timing - unless the model has light textures
+         * ({@link #transparentGrouped}): a LIGHT layer drawn before it on the same faces wrote their depth, and the
+         * transparent texels over it are lost in places when the two are drawn by different computations.
          */
         long lastRun, interval;
+        /** TRANSPARENT is a layer of the group: the model draws light textures (ModelObject#light) */
+        boolean transparentGrouped;
         /** the frame the group interval was last set (the first layer run of a frame sets it, a later one may reset it) */
         long intervalFrame = -1L;
         /**
@@ -125,63 +144,75 @@ public final class VehicleRenderCache {
         /** the frame / view {@link #replay} was decided for; whether the layers replay then; whether a recheck is due */
         long decidedFrame = -1L;
         boolean decidedShadow, replay, recheckDue;
+        /**
+         * a layer of render pass 0 read the tick counter: the tick is in the signature of all of them, so they all run in
+         * the frame a new tick starts (one of them run and the others replayed would z-fight, see above)
+         */
+        boolean readsTick;
 
         {
-            java.util.Arrays.fill(this.ownRun, -2L);
-            java.util.Arrays.fill(this.drawn, -2L);
+            Arrays.fill(this.ownRun, -2L);
+            Arrays.fill(this.drawn, -2L);
         }
 
         /**
          * whether the layers of render pass 0 replay in this frame and view ({@code pass} drawn now, with the light
-         * gradient {@code g}): decided by the first of them drawn, from what the others did last - a layer that runs
-         * anyway makes all of them run
+         * gradient {@code lightGradient}): decided by the first of them drawn, from what the others did last - a layer
+         * that runs anyway makes all of them run
          */
-        boolean replays(EntityVehicleBase v, RenderPass pass, int g, boolean shadow, long now, boolean moving) {
+        boolean replays(EntityVehicleBase vehicle, RenderPass pass, int lightGradient, boolean shadow, long now, boolean moving) {
             if (this.decidedFrame != frame || this.decidedShadow != shadow) {
                 this.decidedFrame = frame;
                 this.decidedShadow = shadow;
-                this.replay = this.decide(v, pass, g, shadow, now, moving);
+                this.replay = this.decide(vehicle, pass, lightGradient, shadow, now, moving);
             }
             this.drawn[pass.ordinal()] = frame;
-            this.gradient[pass.ordinal()] = g;
+            this.gradient[pass.ordinal()] = lightGradient;
             return this.replay;
         }
 
-        private boolean decide(EntityVehicleBase v, RenderPass pass, int g, boolean shadow, long now, boolean moving) {
+        private boolean decide(EntityVehicleBase vehicle, RenderPass pass, int lightGradient, boolean shadow, long now, boolean moving) {
             this.recheckDue = false;
-            int d = pass.ordinal();
+            int drawnNow = pass.ordinal();
             // the light gradient is on or off for the vehicle in a frame: a layer drawn with it as the first one is now
             // is drawn with its state of now (the records of that state are replayed)
-            boolean flip = this.drawn[d] >= 0L && this.gradient[d] != g;
+            boolean flip = this.drawn[drawnNow] >= 0L && this.gradient[drawnNow] != lightGradient;
             long recFrame = 0L;
             boolean recShadow = false, first = true, stable = true;
-            for (RenderPass p : PASSES) {
-                if (!grouped(p)) continue;
-                int i = p.ordinal();
+            for (RenderPass layer : PASSES) {
+                if (!this.inGroup(layer)) continue;
+                int i = layer.ordinal();
                 if (this.ownRun[i] >= frame - 1L) return false;
-                int pg;
-                if (i == d) {
-                    pg = g;
+                int layerGradient;
+                if (i == drawnNow) {
+                    layerGradient = lightGradient;
                 } else if (this.drawn[i] >= frame - 1L) {
-                    pg = flip && this.gradient[i] == this.gradient[d] ? g : this.gradient[i];
+                    layerGradient = flip && this.gradient[i] == this.gradient[drawnNow] ? lightGradient : this.gradient[i];
                 } else {
                     continue; // (not drawn lately: lights off)
                 }
-                Entry o = this.entries[i * 2 + pg];
-                if (o == null || o.rec == null) return false;
+                Entry other = this.entries[i * 2 + layerGradient];
+                if (other == null || other.rec == null) return false;
+                // a new tick: the layers drawn by the tick run (all of them, see #readsTick)
+                if (this.readsTick && other.recTick != vehicle.tickCount) return false;
                 if (first) {
-                    recFrame = o.recFrame;
-                    recShadow = o.recShadow;
+                    recFrame = other.recFrame;
+                    recShadow = other.recShadow;
                     first = false;
-                } else if (o.recFrame != recFrame || o.recShadow != recShadow) {
+                } else if (other.recFrame != recFrame || other.recShadow != recShadow) {
                     return false;
                 }
-                if (o.stable < STABLE || v.isBodyAnimating() || (v.isWheelTurning() && o.readsWheels)) stable = false;
+                if (other.stable < STABLE || vehicle.isBodyAnimating() || (vehicle.isWheelTurning() && other.readsWheels)) stable = false;
             }
-            // A3: the other view of this frame ran them
+            // the other view of this frame ran them
             if (recFrame == frame && recShadow != shadow) return true;
             this.recheckDue = now - this.lastRun >= (moving ? recheckMs * 1_000_000L : Math.max(this.interval, recheckMs * 1_000_000L));
             return stable && !this.recheckDue;
+        }
+
+        /** the layers drawn over the faces of another: NORMAL and the light passes, TRANSPARENT too over light textures */
+        boolean inGroup(RenderPass pass) {
+            return grouped(pass) || (pass == RenderPass.TRANSPARENT && this.transparentGrouped);
         }
     }
 
@@ -191,119 +222,168 @@ public final class VehicleRenderCache {
         return pass == RenderPass.NORMAL || pass == RenderPass.LIGHT || pass == RenderPass.LIGHT_FRONT || pass == RenderPass.LIGHT_BACK;
     }
 
+    /** {@link #tryReplay}: the record was replayed */
+    private static final int REPLAYED = 0;
+    /** {@link #tryReplay}: the body runs for a reason of this layer's own (Holder#ownRun) */
+    private static final int RUN_OWN = 1;
+    /** {@link #tryReplay}: the body runs for a recheck / for the group of the layers of render pass 0 */
+    private static final int RUN_RECHECK = 2;
+
     /**
      * draws the body of {@code vehicle} for {@code pass}: {@code body} runs the model's renderWithTexture (the pack
      * script); see the class comment
      */
     public static void render(EntityVehicleBase vehicle, PartsRenderer<?, ?> renderer, RenderPass pass, Runnable body) {
-        if (!enabled || vehicle == null) {
+        if (!enabled || vehicle == null || vehicle.rtmrPreview) { // RTMR: formation tool previews always run their scripts
             body.run();
             return;
         }
         if (pass == RenderPass.NORMAL && renderer != null && renderer.hasActionParts()) {
-            // the NORMAL pass of a model with ActionParts runs their picking pass first (PartsRenderer#render): it reads
-            // the camera and the mouse and calls the script's onRightClick / onRightDrag, so it must run every frame. A
-            // record made while picking was skipped (a screen open) replayed the body without it: after the screen closed,
-            // no part could be aimed at / dragged until the next recheck (up to maxRecheckMs)
-            RUNS[0]++;
-            body.run();
-            Holder a = holder(vehicle);
-            a.ownRun[pass.ordinal()] = frame;
-            a.lastRun = System.nanoTime();
+            runPicking(vehicle, pass, body);
             return;
         }
-        Holder h = holder(vehicle);
-        boolean grouped = grouped(pass);
+        Holder holder = holder(vehicle);
+        if (pass == RenderPass.TRANSPARENT && renderer != null && renderer.modelObj != null && renderer.modelObj.light) holder.transparentGrouped = true;
+        boolean grouped = holder.inGroup(pass);
         // a vehicle whose light differs along it is drawn with a light gradient (RenderVehicleBase): a record of each,
         // so one that moves over a place where it starts or ends (a rail core) is replayed from either - the call draws
         // differently with it (a script that sets full brightness and turns the lighting back on gets the gradient back)
-        int idx = pass.ordinal() * 2 + (tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.lightmapTexGenOn() ? 1 : 0);
-        Entry e = h.entries[idx];
-        if (e == null) h.entries[idx] = e = new Entry();
+        int idx = pass.ordinal() * 2 + (LegacyGL.lightmapTexGenOn() ? 1 : 0);
+        Entry entry = holder.entries[idx];
+        if (entry == null) holder.entries[idx] = entry = new Entry();
         boolean shadow = IrisCompat.loaded() && IrisCompat.isShadowPass();
         // a body whose script reads the mouse / keyboard in its render function runs every frame (a replay would not see the click)
-        if (INPUT_RUNS && e.readsInput && e.inputRenderer == renderer) {
-            RUNS[7]++;
-            if (e.rec != null) {
-                LegacyDrawRecorder.supersede(e.rec, null, false, 1);
-                e.rec = null;
-                e.stable = 0;
-            }
-            body.run();
-            if (grouped) {
-                h.ownRun[pass.ordinal()] = frame;
-                h.lastRun = System.nanoTime();
-            }
+        if (INPUT_RUNS && entry.readsInput && entry.inputRenderer == renderer) {
+            runReadingInput(holder, entry, pass, grouped, body);
             return;
         }
         // (the light gradient state of GLHelper: whether the call's setLightmapMaxBrightness / enableLighting turn it off / on)
-        long sig = signature(vehicle, renderer) * 31 + jp.ngt.ngtlib.renderer.GLHelper.lightGradientState();
+        long sigBase = signature(vehicle, renderer) * 31 + GLHelper.lightGradientState();
+        // a body drawn by the tick counter (EntityPartsRenderer#getTick: a fan turning, wipers, a lamp blinking) draws the
+        // same in all frames of a tick and differently in the next: a record holds for its own tick only. Otherwise, at
+        // more frames than ticks, a few identical runs in one tick would make it stable and the replays would keep the
+        // fan at one angle until the next recheck
+        int tick = vehicle.tickCount;
+        boolean readsTick = grouped ? holder.readsTick : entry.readsTick;
+        long sig = readsTick ? sigBase * 31 + tick : sigBase;
         long now = System.nanoTime();
-        // P3 (retained renderer, user decision 2026-12-05): a vehicle that moves (position, yaw, pitch, roll) is replayed as
+        // a vehicle that moves (position, yaw, pitch, roll) is replayed as
         // well when its body draws the same relative to where the renderer put it (LegacyDrawRecorder#sameOutput compares
         // the draws relative to the start of the record); the replay takes the transform of this frame. Only an animation
         // in progress (doors, pantographs: different every frame) still runs every frame; turning wheels only for a body
         // whose last recorded run read them (Record#readsWheels: rods, wheels drawn with the body), the others draw the same
         boolean moving = isMoving(vehicle);
         // the layers of render pass 0 replay or run together (see Holder)
-        boolean inGroup = !grouped || h.replays(vehicle, pass, idx & 1, shadow, now, moving);
-        boolean animating = vehicle.isBodyAnimating() || (vehicle.isWheelTurning() && e.readsWheels);
+        boolean inGroup = !grouped || holder.replays(vehicle, pass, idx & 1, shadow, now, moving);
+        boolean animating = vehicle.isBodyAnimating() || (vehicle.isWheelTurning() && entry.readsWheels);
+        int outcome = tryReplay(holder, entry, grouped, shadow, sig, now, moving, inGroup, animating);
+        if (outcome == REPLAYED) return;
         // (a run below is for a reason of this layer's own, not a recheck / the group's: Holder#ownRun)
-        boolean own = true;
-        if ((shadow || e.mainRun) && e.rec != null && e.sig == sig) {
-            // A3: the other pass of this frame ran it
-            if (e.recFrame == frame && e.recShadow != shadow && inGroup) {
-                if (LegacyDrawRecorder.replay(e.rec, 0.0D, 0.0D, 0.0D)) {
-                    SHARED++;
-                    jp.ngt.ngtlib.renderer.GLHelper.setLightGradientSuspended(e.gradOut);
-                    return;
-                }
-                RUNS[5]++;
-            } else if (!animating && e.stable >= STABLE && inGroup
-                    && (grouped || now - e.lastRun < (moving ? recheckMs * 1_000_000L : Math.max(e.interval, recheckMs * 1_000_000L)))) {
-                // A1: stable (the layers of render pass 0: the group was rechecked by Holder#decide)
-                int v = VERIFY ? verify(e, body) : 0;
-                if (LegacyDrawRecorder.replay(e.rec, 0.0D, 0.0D, 0.0D)) {
-                    REPLAYS++;
-                    jp.ngt.ngtlib.renderer.GLHelper.setLightGradientSuspended(e.gradOut);
-                    if (v != 0) { // (counted for replays made only)
-                        VERIFIED[moving ? 1 : 0]++;
-                        if (v == 2) VERIFY_DIFFS[moving ? 1 : 0]++;
-                    }
-                    return;
-                }
-                RUNS[5]++;
-            } else {
-                boolean recheck = grouped ? h.recheckDue : inGroup;
-                RUNS[animating ? 6 : e.stable < STABLE ? 3 : recheck ? 4 : 8]++;
-                e.rechecking = !animating && e.stable >= STABLE && recheck;
-                own = animating || e.stable < STABLE;
-            }
-        } else {
-            RUNS[e.rec == null ? 1 : 2]++;
-        }
-        if (grouped && (own || now < e.noCaptureUntil)) h.ownRun[pass.ordinal()] = frame;
+        boolean own = outcome == RUN_OWN;
+        // only the tick changed for a stable record: the run makes the record of the new tick, replayed for the rest of it
+        // (it is not a run of the layer's own: the layers of render pass 0 replay again from the next frame, see Holder);
+        // the identical runs that made the record stable, and the rechecks, compare runs of one tick
+        boolean tickRun = readsTick && entry.rec != null && entry.sigBase == sigBase && entry.recTick != tick && entry.stable >= STABLE
+                && !animating && (shadow || entry.mainRun);
+        if (tickRun) own = false;
+        if (grouped && (own || now < entry.noCaptureUntil)) holder.ownRun[pass.ordinal()] = frame;
         // animating: only the other pass of this frame could use a record (shader pack)
-        if (now < e.noCaptureUntil || (animating && !(IrisCompat.loaded() && IrisCompat.isShaderPackInUse()))) {
-            RUNS[0]++;
-            LegacyDrawRecorder.supersede(e.rec, null, false, 1);
-            e.rec = null;
-            e.rechecking = false;
-            e.stable = 0;
-            body.run();
-            if (grouped) {
-                h.lastRun = now;
-                h.intervalFrame = frame;
-                h.interval = recheckMs * 1_000_000L;
-            }
+        if (now < entry.noCaptureUntil || (animating && !(IrisCompat.loaded() && IrisCompat.isShaderPackInUse()))) {
+            runUncaptured(holder, entry, grouped, now, body);
             return;
         }
+        recordRun(renderer, holder, entry, grouped, shadow, sig, sigBase, tick, now, moving, animating, tickRun, body);
+    }
+
+    /**
+     * the NORMAL pass of a model with ActionParts runs their picking pass first (PartsRenderer#render): it reads the
+     * camera and the mouse and calls the script's onRightClick / onRightDrag, so it must run every frame. A record made
+     * while picking was skipped (a screen open) replayed the body without it: after the screen closed, no part could be
+     * aimed at / dragged until the next recheck (up to maxRecheckMs)
+     */
+    private static void runPicking(EntityVehicleBase vehicle, RenderPass pass, Runnable body) {
+        RUNS[RAN_OFF]++;
+        body.run();
+        Holder holder = holder(vehicle);
+        holder.ownRun[pass.ordinal()] = frame;
+        holder.lastRun = System.nanoTime();
+    }
+
+    private static void runReadingInput(Holder holder, Entry entry, RenderPass pass, boolean grouped, Runnable body) {
+        RUNS[RAN_INPUT]++;
+        if (entry.rec != null) {
+            LegacyDrawRecorder.supersede(entry.rec, null, false, 1);
+            entry.rec = null;
+            entry.stable = 0;
+        }
+        body.run();
+        if (grouped) {
+            holder.ownRun[pass.ordinal()] = frame;
+            holder.lastRun = System.nanoTime();
+        }
+    }
+
+    /**
+     * replays the entry's record when the other view of this frame made it or it is stable and no recheck is due;
+     * {@link #REPLAYED}, else why the body runs ({@link #RUN_OWN}, {@link #RUN_RECHECK})
+     */
+    private static int tryReplay(Holder holder, Entry entry, boolean grouped, boolean shadow, long sig, long now, boolean moving,
+                                 boolean inGroup, boolean animating) {
+        if (!((shadow || entry.mainRun) && entry.rec != null && entry.sig == sig)) {
+            RUNS[entry.rec == null ? RAN_NO_RECORD : RAN_CHANGED]++;
+            return RUN_OWN;
+        }
+        // the other pass of this frame ran it
+        if (entry.recFrame == frame && entry.recShadow != shadow && inGroup) {
+            if (LegacyDrawRecorder.replay(entry.rec, 0.0D, 0.0D, 0.0D)) {
+                SHARED++;
+                GLHelper.setLightGradientSuspended(entry.gradOut);
+                return REPLAYED;
+            }
+            RUNS[RAN_REFUSED]++;
+            return RUN_OWN;
+        }
+        if (!animating && entry.stable >= STABLE && inGroup
+                && (grouped || now - entry.lastRun < (moving ? recheckMs * 1_000_000L : Math.max(entry.interval, recheckMs * 1_000_000L)))) {
+            // stable (the layers of render pass 0: the group was rechecked by Holder#decide)
+            if (LegacyDrawRecorder.replay(entry.rec, 0.0D, 0.0D, 0.0D)) {
+                REPLAYS++;
+                GLHelper.setLightGradientSuspended(entry.gradOut);
+                return REPLAYED;
+            }
+            RUNS[RAN_REFUSED]++;
+            return RUN_OWN;
+        }
+        boolean recheck = grouped ? holder.recheckDue : inGroup;
+        RUNS[animating ? RAN_ANIMATING : entry.stable < STABLE ? RAN_UNSTABLE : recheck ? RAN_RECHECK : RAN_GROUP]++;
+        entry.rechecking = !animating && entry.stable >= STABLE && recheck;
+        return animating || entry.stable < STABLE ? RUN_OWN : RUN_RECHECK;
+    }
+
+    /** a body that keeps changing or cannot be recorded: run without capturing, its record dropped */
+    private static void runUncaptured(Holder holder, Entry entry, boolean grouped, long now, Runnable body) {
+        RUNS[RAN_OFF]++;
+        LegacyDrawRecorder.supersede(entry.rec, null, false, 1);
+        entry.rec = null;
+        entry.rechecking = false;
+        entry.stable = 0;
+        body.run();
+        if (grouped) {
+            holder.lastRun = now;
+            holder.intervalFrame = frame;
+            holder.interval = recheckMs * 1_000_000L;
+        }
+    }
+
+    /** runs the body captured into a record, compared with the entry's last one */
+    private static void recordRun(PartsRenderer<?, ?> renderer, Holder holder, Entry entry, boolean grouped, boolean shadow, long sig,
+                                  long sigBase, int tick, long now, boolean moving, boolean animating, boolean tickRun, Runnable body) {
         boolean capture = LegacyDrawRecorder.begin(0.0D, 0.0D, 0.0D, true);
         boolean wasCapturing = DataMap.capturing, wasChanged = DataMap.changedWhileCapturing;
         DataMap.capturing = capture;
         DataMap.changedWhileCapturing = false;
         boolean ok = false;
-        LegacyDrawRecorder.Record r = null;
+        LegacyDrawRecorder.Record record = null;
         boolean sideEffect;
         try {
             body.run();
@@ -312,112 +392,103 @@ public final class VehicleRenderCache {
             sideEffect = DataMap.changedWhileCapturing;
             DataMap.capturing = wasCapturing;
             DataMap.changedWhileCapturing = wasChanged;
-            if (capture) r = LegacyDrawRecorder.end(ok);
+            if (capture) record = LegacyDrawRecorder.end(ok);
         }
-        if (r == null) {
-            RECORD_FAILS++;
-            LegacyDrawRecorder.supersede(e.rec, null, false, 1);
-            e.rec = null;
-            e.stable = 0;
-            if (++e.failStreak >= 3) {
-                e.failStreak = 0;
-                e.noCaptureUntil = now + 2 * BACKOFF_NANOS;
-            }
+        if (record == null) {
+            tickRun = false;
+            recordFailed(entry, now);
         } else {
-            e.failStreak = 0;
-            if (sideEffect) SIDE_EFFECTS++;
-            e.readsWheels = r.readsWheels;
-            if (!shadow) e.mainRun = true;
-            if (r.readsInput) {
-                e.readsInput = true;
-                e.inputRenderer = renderer;
-            }
-            e.gradOut = (jp.ngt.ngtlib.renderer.GLHelper.lightGradientState() & 2) != 0;
-            // a call that changed a DataMap value is shared within the frame only (it ran this frame), never stable
-            boolean sameOut = !sideEffect && e.rec != null && LegacyDrawRecorder.sameOutput(e.rec, r);
-            e.stable = sameOut && e.sig == sig ? e.stable + 1 : 0;
-            // adaptive recheck: a recheck that drew the same again waits twice as long next time
-            long base = recheckMs * 1_000_000L;
-            // (moving: rechecked every recheckMs, what it passes by may change what it draws)
-            if (!(sameOut && e.sig == sig) || moving) e.interval = base;
-            else if (e.rechecking) e.interval = Math.min(Math.max(e.interval, base) * 2, Math.max(base, maxRecheckMs * 1_000_000L));
-            if (grouped) {
-                // the group's interval: set by the first layer run of the frame (doubled by a recheck that drew the same
-                // again), back to the base by any layer of the frame that drew something else
-                if (h.intervalFrame != frame) {
-                    h.intervalFrame = frame;
-                    if (!(sameOut && e.sig == sig) || moving) h.interval = base;
-                    else if (e.rechecking) h.interval = Math.min(Math.max(h.interval, base) * 2, Math.max(base, maxRecheckMs * 1_000_000L));
-                } else if (!(sameOut && e.sig == sig) || moving) {
-                    h.interval = base;
-                }
-            }
-            // a standing body that keeps drawing something else / writing DataMap values (its own writes also change
-            // the signature) is not captured for a while: no record of it could be replayed, capturing only costs - a
-            // moving body that draws its wheels turning, say. Animations change anyway; under a shader pack their records
-            // still serve the other pass (A3)
-            if (sameOut) {
-                e.unstableStreak = 0;
-            } else if (!animating && (sideEffect || e.rec != null) && ++e.unstableStreak >= UNSTABLE_LIMIT) {
-                e.unstableStreak = 0;
-                e.noCaptureUntil = now + BACKOFF_NANOS;
-            }
-            LegacyDrawRecorder.supersede(e.rec, r, sameOut, 1);
-            e.rec = r;
+            tickRun = keepRecord(renderer, holder, entry, record, grouped, shadow, sig, sideEffect, now, moving, animating, tickRun);
         }
-        e.sig = sig;
-        e.lastRun = now;
-        e.rechecking = false;
-        e.recFrame = frame;
-        e.recShadow = shadow;
-        if (grouped) h.lastRun = now;
+        entry.sig = sig;
+        entry.sigBase = sigBase;
+        entry.recTick = tick;
+        // (a run of a new tick checked nothing: a recheck due stays due)
+        if (!tickRun) entry.lastRun = now;
+        entry.rechecking = false;
+        entry.recFrame = frame;
+        entry.recShadow = shadow;
+        if (grouped && !tickRun) holder.lastRun = now;
     }
 
-    private static Holder holder(EntityVehicleBase vehicle) {
-        Holder h = vehicle.renderCache instanceof Holder k ? k : null;
-        if (h == null) vehicle.renderCache = h = new Holder();
-        return h;
+    private static void recordFailed(Entry entry, long now) {
+        RECORD_FAILS++;
+        LegacyDrawRecorder.supersede(entry.rec, null, false, 1);
+        entry.rec = null;
+        entry.stable = 0;
+        if (++entry.failStreak >= 3) {
+            entry.failStreak = 0;
+            entry.noCaptureUntil = now + 2 * BACKOFF_NANOS;
+        }
     }
 
     /**
-     * dev check (-Drtm.perf.trainreplay.verify=true, benches only): every replay of a stable record also runs the script
-     * recorded only (nothing drawn) and compares what it would draw with the record - {@link #VERIFY_DIFFS} replays that
-     * showed something else than a run would have ({@code [0]} standing, {@code [1]} moving), of {@link #VERIFIED}
+     * the new record becomes the entry's: what it read, whether it drew the same as the last one (stable count, recheck
+     * interval, backing off a body that keeps changing); whether it still counts as a run of a new tick
      */
-    public static final boolean VERIFY = Boolean.getBoolean("rtm.perf.trainreplay.verify");
-    public static final long[] VERIFIED = new long[2], VERIFY_DIFFS = new long[2];
+    private static boolean keepRecord(PartsRenderer<?, ?> renderer, Holder holder, Entry entry, LegacyDrawRecorder.Record record,
+                                      boolean grouped, boolean shadow, long sig, boolean sideEffect, long now, boolean moving,
+                                      boolean animating, boolean tickRun) {
+        entry.failStreak = 0;
+        if (sideEffect) SIDE_EFFECTS++;
+        entry.readsWheels = record.readsWheels;
+        entry.readsTick = record.readsTick;
+        if (grouped && record.readsTick) holder.readsTick = true;
+        if (!shadow) entry.mainRun = true;
+        if (record.readsInput) {
+            entry.readsInput = true;
+            entry.inputRenderer = renderer;
+        }
+        entry.gradOut = (GLHelper.lightGradientState() & 2) != 0;
+        // a call that changed a DataMap value is shared within the frame only (it ran this frame), never stable
+        boolean sameOut = !sideEffect && entry.rec != null && LegacyDrawRecorder.sameOutput(entry.rec, record);
+        // (a run of a new tick: see tickRun - stable, interval and the time of the last check are kept)
+        tickRun &= !sideEffect;
+        if (!tickRun) {
+            boolean same = sameOut && entry.sig == sig;
+            entry.stable = same ? entry.stable + 1 : 0;
+            updateIntervals(holder, entry, grouped, same, moving);
+        }
+        // a standing body that keeps drawing something else / writing DataMap values (its own writes also change
+        // the signature) is not captured for a while: no record of it could be replayed, capturing only costs - a
+        // moving body that draws its wheels turning, say. Animations change anyway; under a shader pack their records
+        // still serve the other pass
+        if (sameOut || tickRun) {
+            entry.unstableStreak = 0;
+        } else if (!animating && (sideEffect || entry.rec != null) && ++entry.unstableStreak >= UNSTABLE_LIMIT) {
+            entry.unstableStreak = 0;
+            entry.noCaptureUntil = now + BACKOFF_NANOS;
+        }
+        LegacyDrawRecorder.supersede(entry.rec, record, sameOut, 1);
+        entry.rec = record;
+        return tickRun;
+    }
 
-    /** 0 = not checked, 1 = a run would draw the same, 2 = something else */
-    private static int verify(Entry e, Runnable body) {
-        // the dry run changes the legacy state as the call does (normal, colour, gradient ...): put back, the replay and
-        // the calls after it see what they would without the check
-        Object[] live = LegacyDrawRecorder.saveLive();
-        int grad = jp.ngt.ngtlib.renderer.GLHelper.lightGradientState();
-        try {
-            return verifyRun(e, body);
-        } finally {
-            LegacyDrawRecorder.restoreLive(live);
-            jp.ngt.ngtlib.renderer.GLHelper.setLightGradientSuspended((grad & 2) != 0);
+    /**
+     * adaptive recheck: a recheck that drew the same again waits twice as long next time; a body that drew something
+     * else, or moves (what it passes by may change what it draws), is rechecked every recheckMs
+     */
+    private static void updateIntervals(Holder holder, Entry entry, boolean grouped, boolean same, boolean moving) {
+        long base = recheckMs * 1_000_000L;
+        if (!same || moving) entry.interval = base;
+        else if (entry.rechecking) entry.interval = Math.min(Math.max(entry.interval, base) * 2, Math.max(base, maxRecheckMs * 1_000_000L));
+        if (grouped) {
+            // the group's interval: set by the first layer run of the frame (doubled by a recheck that drew the same
+            // again), back to the base by any layer of the frame that drew something else
+            if (holder.intervalFrame != frame) {
+                holder.intervalFrame = frame;
+                if (!same || moving) holder.interval = base;
+                else if (entry.rechecking) holder.interval = Math.min(Math.max(holder.interval, base) * 2, Math.max(base, maxRecheckMs * 1_000_000L));
+            } else if (!same || moving) {
+                holder.interval = base;
+            }
         }
     }
 
-    private static int verifyRun(Entry e, Runnable body) {
-        if (!LegacyDrawRecorder.begin(0.0D, 0.0D, 0.0D, true)) return 0;
-        int v = 0;
-        boolean ok = false;
-        LegacyDrawRecorder.dry = true;
-        try {
-            body.run();
-            ok = true;
-        } finally {
-            LegacyDrawRecorder.dry = false;
-            LegacyDrawRecorder.Record r = LegacyDrawRecorder.end(ok);
-            if (r != null) {
-                v = LegacyDrawRecorder.sameOutput(e.rec, r) ? 1 : 2;
-                LegacyDrawRecorder.supersede(r, null, false, 1);
-            }
-        }
-        return v;
+    private static Holder holder(EntityVehicleBase vehicle) {
+        Holder holder = vehicle.renderCache instanceof Holder existing ? existing : null;
+        if (holder == null) vehicle.renderCache = holder = new Holder();
+        return holder;
     }
 
     private static boolean isMoving(EntityVehicleBase v) {
@@ -447,8 +518,8 @@ public final class VehicleRenderCache {
         // (not the wheel rotation: it turns every frame while moving - a body that draws it draws differently every run and
         // is never stable; standing it does not change, and starting changes the speed below)
         // (the light states read through the control power: getVehicleState)
-        h = h * 31 + v.getVehicleState(jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.Light);
-        h = h * 31 + v.getVehicleState(jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.InteriorLight);
+        h = h * 31 + v.getVehicleState(TrainState.TrainStateType.Light);
+        h = h * 31 + v.getVehicleState(TrainState.TrainStateType.InteriorLight);
         h = h * 31 + System.identityHashCode(v.getFirstPassenger());
         h = h * 31 + v.getPassengers().size();
         if (v instanceof EntityTrainBase t) {
@@ -462,7 +533,7 @@ public final class VehicleRenderCache {
             h = h * 31 + (t.complessorActive ? 1 : 0) + (t.onRail ? 2 : 0);
             h = h * 31 + System.identityHashCode(t.getConnectedTrain(0));
             h = h * 31 + System.identityHashCode(t.getConnectedTrain(1));
-        } else if (v instanceof jp.ngt.rtm.entity.vehicle.EntityVehicle c) {
+        } else if (v instanceof EntityVehicle c) {
             h = h * 31 + Float.floatToRawIntBits(c.vibration);
         }
         // the outline ActionParts draw on the aimed part (LIGHT pass, white / orange while the right button is held)
@@ -470,22 +541,4 @@ public final class VehicleRenderCache {
         return h;
     }
 
-    /** statistics since {@link #resetStats}, per frame */
-    public static String stats(double frames) {
-        double n = Math.max(1.0D, frames);
-        StringBuilder sb = new StringBuilder("runs(off/first/changed/unstable/recheck/refused/animating/input/group)=");
-        for (int i = 0; i < RUNS.length; ++i) sb.append(i == 0 ? "" : "/").append(String.format(java.util.Locale.ROOT, "%.1f", RUNS[i] / n));
-        sb.append(String.format(java.util.Locale.ROOT, " replays=%.1f shared=%.1f recordFails=%.1f sideEffects=%.1f fails=%s refused=%s",
-                REPLAYS / n, SHARED / n, RECORD_FAILS / n, SIDE_EFFECTS / n,
-                java.util.Arrays.toString(LegacyDrawRecorder.FAILS), java.util.Arrays.toString(LegacyDrawRecorder.REFUSED)));
-        if (VERIFY) sb.append(String.format(java.util.Locale.ROOT, " verify(standing/moving) differ %d/%d of %d/%d", VERIFY_DIFFS[0], VERIFY_DIFFS[1], VERIFIED[0], VERIFIED[1]));
-        return sb.toString();
-    }
-
-    public static void resetStats() {
-        java.util.Arrays.fill(RUNS, 0L);
-        REPLAYS = SHARED = RECORD_FAILS = SIDE_EFFECTS = 0L;
-        java.util.Arrays.fill(VERIFIED, 0L);
-        java.util.Arrays.fill(VERIFY_DIFFS, 0L);
-    }
 }

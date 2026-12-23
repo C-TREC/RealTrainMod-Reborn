@@ -5,6 +5,7 @@ import com.anatawa12.fixRtm.io.FIXModelPack;
 import jp.ngt.rtm.RTMCore;
 
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -49,7 +50,7 @@ public final class LegacyLang {
                         if (eq <= 0) continue;
                         map.put(line.substring(0, eq), line.substring(eq + 1));
                     }
-                } catch (Exception e) {
+                } catch (IOException | RuntimeException e) {
                     RTMCore.LOGGER.warn("Broken lang file {} in {}: {}", raw, pack.getFile().getName(), e.toString());
                 }
             }

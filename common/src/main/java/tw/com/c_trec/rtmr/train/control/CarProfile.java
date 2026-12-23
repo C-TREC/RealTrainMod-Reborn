@@ -3,7 +3,7 @@ package tw.com.c_trec.rtmr.train.control;
 import jp.ngt.rtm.modelpack.cfg.TrainConfig;
 
 /**
- * The notch layout of one train model as the automatic control sees it (TrainControl, user decisions 2026-12-10).
+ * The notch layout of one train model as the automatic control sees it (TrainControl).
  * <p>
  * Positions are measured on the car's own notches: power 0 .. {@link #powerNotches} (P1 = 1), service brake
  * 0 .. {@link #serviceBrakes} (B1 = 1); the emergency brake is a flag. A position between two notches is a stepless
@@ -46,11 +46,6 @@ public final class CarProfile {
         int p = steps != null && steps.length == 2 ? steps[0] : DEFAULT_AUTO_STEPS;
         int b = steps != null && steps.length == 2 ? steps[1] : DEFAULT_AUTO_STEPS;
         return new CarProfile(cfg.getPowerNotchCount(), cfg.deccelerations.length, p, b, cfg.autoControlStepless, cfg.deccelerations);
-    }
-
-    /** a profile from raw numbers (self tests) */
-    public static CarProfile of(int powerNotches, float[] decelerations, int autoPowerSteps, int autoBrakeSteps, boolean stepless) {
-        return new CarProfile(powerNotches, decelerations.length, autoPowerSteps, autoBrakeSteps, stepless, decelerations);
     }
 
     public boolean hasBrake() {

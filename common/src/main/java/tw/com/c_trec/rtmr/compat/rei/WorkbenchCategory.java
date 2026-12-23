@@ -15,7 +15,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** port: REI category of the RTM workbench 5x5 grid (and the rail workbench: the same grid + ballast note) */
+/** REI category of the RTM workbench 5x5 grid (and the rail workbench: the same grid + ballast note) */
 final class WorkbenchCategory implements DisplayCategory<WorkbenchDisplay> {
     private final CategoryIdentifier<WorkbenchDisplay> id;
     private final Kind kind;

@@ -24,7 +24,7 @@ import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 
 /**
- * port: Minecraft-free (1.12 took the GuiSelectModel and read its ResourceState here). The rows, suggestions, filter
+ * Minecraft-free (1.12 took the GuiSelectModel and read its ResourceState here). The rows, suggestions, filter
  * and the OK action come from {@link GuiSelectModel}, so the same window also runs in the Swing helper process on
  * macOS ({@link tw.com.c_trec.rtmr.gui.swing.SwingHelperMain}). Look and behaviour are the 1.12 ones.
  */
@@ -34,8 +34,6 @@ public class DataMapEditor extends JFrame {
     /** key, value -> accepted (1.12: the DataFormatter filter of the key; no filter = accepted) */
     private final BiPredicate<String, Object> filter;
     private final String[][] suggestions;
-    private JTable table;
-    private JButton buttonOK;
 
     /**
      * @param scale       1.12: Minecraft window height / 720 (at least 1)
@@ -61,7 +59,6 @@ public class DataMapEditor extends JFrame {
 
         String[] columnNames = {"Key", "Type", "Data"};
         JTable table = new DMEditorTable(font, fontSize, rowData, columnNames);
-        this.table = table;
 
         JScrollPane scrollPane = new JScrollPane(table);
         this.getContentPane().add(scrollPane, BorderLayout.CENTER);
@@ -70,7 +67,6 @@ public class DataMapEditor extends JFrame {
         buttonPanel.setLayout(new FlowLayout());
 
         JButton buttonOK = new JButton("OK");
-        this.buttonOK = buttonOK;
         buttonOK.setFont(font);
         buttonOK.addActionListener((event) -> {
             String[][] result = new String[rowData.length][];
@@ -93,16 +89,6 @@ public class DataMapEditor extends JFrame {
         buttonPanel.add(buttonCancel);
 
         this.getContentPane().add(buttonPanel, BorderLayout.SOUTH);
-    }
-
-    /** self-test hook (EDT only) */
-    public JTable getTable() {
-        return this.table;
-    }
-
-    /** self-test hook (EDT only) */
-    public JButton getOkButton() {
-        return this.buttonOK;
     }
 
     public class DMEditorTable extends JTable {

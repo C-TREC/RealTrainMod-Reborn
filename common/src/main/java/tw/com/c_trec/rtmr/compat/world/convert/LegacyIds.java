@@ -213,9 +213,8 @@ public final class LegacyIds {
         K_ENTITIES.put("RTM.E.Floor", "rtm:floor");
         K_ENTITIES.put("RTM.E.FreightCar", "rtm:freight_car");
         K_ENTITIES.put("RTM.E.Tanker", "rtm:tanker");
-        // bogies are not saved in 1.12 / this port: the train spawns them (BogieController#setupBogieOnServer)
+        // bogies are not saved in 1.12 / RTMR: the train spawns them (BogieController#setupBogieOnServer)
         K_ENTITIES.put("RTM.E.Bogie", DROP);
-        // ported after the first converter version (wip/entities, 2026-11-11)
         K_ENTITIES.put("RTM.E.Car", "rtm:car");
         K_ENTITIES.put("RTM.E.Ship", "rtm:ship");
         K_ENTITIES.put("RTM.E.Plane", "rtm:plane");

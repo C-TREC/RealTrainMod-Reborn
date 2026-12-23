@@ -24,15 +24,14 @@ import net.fabricmc.api.Environment;
 import net.minecraft.world.level.Level;
 
 /**
- * KaizPatchX behavior (user decision 2026-11-11): K {@code GuiSelectRailModel} (Kotlin): the rail item's model selection
- * with a "Disable Auto Split" check box (ResourceStateRail#autoSplit, the "AutoSplit" NBT key AppleExtended already
- * reads), applied when a model is picked.
+ * KaizPatchX {@code GuiSelectRailModel} (Kotlin): the rail item's model selection with a "Disable Auto Split" check box
+ * (ResourceStateRail#autoSplit, the "AutoSplit" NBT key AppleExtended already reads), applied when a model is picked.
  */
 @Environment(EnvType.CLIENT)
 public class GuiSelectRailModel extends GuiSelectModel {
     private static final int AUTO_SPLIT_BUTTON_ID = 10002;
     private GuiCheckBox disableAutoSplitButton;
-    /** port (user decision 2026-11-28): the check box as the screen opened, and whether the player clicked it */
+    /** the check box as the screen opened, and whether the player clicked it */
     private boolean initialChecked;
     private boolean autoSplitClicked;
 
@@ -60,10 +59,10 @@ public class GuiSelectRailModel extends GuiSelectModel {
 
     @Override
     protected boolean saveData(ResourceState state) {
-        // K applyRailOptions (also run before a model button's action): the item's AutoSplit from the check box.
-        // port (user decision 2026-11-28): stored as the player's choice only when they used the check box; otherwise
+        // KaizPatchX applyRailOptions (also run before a model button's action): the item's AutoSplit from the check box.
+        // stored as the player's choice only when they used the check box; otherwise
         // the item keeps what it had (its choice, or none: the Rail/disableAutoSplitByDefault setting). The same
-        // value as K when the box was not touched (it showed the item's value).
+        // value as KaizPatchX when the box was not touched (it showed the item's value).
         if (state instanceof ResourceStateRail rail
                 && (this.autoSplitClicked || this.disableAutoSplitButton.isChecked() != this.initialChecked)) {
             rail.setAutoSplit(!this.disableAutoSplitButton.isChecked());

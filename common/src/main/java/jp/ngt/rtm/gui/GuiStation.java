@@ -27,8 +27,8 @@ import net.fabricmc.api.Environment;
 
 /**
  * Station settings.
- * KaizPatchX behavior (user decision 2026-11-11): K {@code GuiStation}: name plus width / height / depth fields (the
- * station frame), sent with {@link PacketStationData}.
+ * KaizPatchX {@code GuiStation}: name plus width / height / depth fields (the station frame), sent with
+ * {@link PacketStationData}.
  */
 @Environment(EnvType.CLIENT)
 public class GuiStation extends GuiScreenCustom {

@@ -26,7 +26,7 @@ import java.util.function.IntUnaryOperator;
 import java.util.function.Supplier;
 
 /**
- * Item flattening (docs/ItemFlattening.md): the 14 RTM items whose kind was the 1.12 metadata (kept by the port in the
+ * Item flattening (docs/ItemFlattening.md): the 14 RTM items whose kind was the 1.12 metadata (kept in the
  * stack's "Damage" tag) are one item per kind. This class is the table shared by everything that meets an old stack:
  * <ul>
  *   <li>{@link jp.ngt.ngtlib.item.ItemUtil#create} / {@link jp.ngt.ngtlib.item.ItemUtil#getMetadata}: family + meta
@@ -38,7 +38,7 @@ import java.util.function.Supplier;
  * </ul>
  * The table is strings only (old id + meta -> new id), so it can convert stacks read before the items are registered
  * (hotbar.nbt); the items are bound when RTM registers them.
- * <p>User decisions (docs/ItemFlattening.md section 10): installed objects get ids of their own (the hidden block items
+ * <p>Installed objects get ids of their own (the hidden block items
  * of the placed blocks stay as they are); the 8 old non-block ids stay registered as hidden legacy items that turn into
  * the new item in an inventory; the 5 block items keep their id for meta 0; an unknown meta becomes the kind the code
  * treated it as, or {@code rtm:legacy_placeholder} when it did nothing.
@@ -132,7 +132,7 @@ public final class ItemFlattening {
     private static final Map<Item, Family> FAMILY_ITEMS = new IdentityHashMap<>();
 
     static {
-        // installed objects: own ids (user decision Q1, option B), the 1.12 names of the placed blocks with "istl_"
+        // installed objects: own ids, the 1.12 names of the placed blocks with "istl_"
         family("installed_object", false, m -> -1,
                 0, "istl_fluorescent", 1, "istl_plant_ornament", 3, "istl_insulator", 4, "istl_pipe", 5, "istl_crossing",
                 6, "istl_rrs", 7, "istl_signal", 8, "istl_connector_in", 9, "istl_connector_out", 10, "istl_atc",
@@ -168,7 +168,7 @@ public final class ItemFlattening {
             }
         }
         family("bullet", false, m -> m < 0 || (m & 3) == 3 ? -1 : 4 + (m & 3), b);
-        // block items: the block item keeps the old id for meta 0 (user decision Q3); other metas place the block meta 0
+        // block items: the block item keeps the old id for meta 0; other metas place the block meta 0
         family("train_workbench", true, m -> 0, 0, "train_workbench", 1, "rail_workbench");
         family("signal_converter", true, m -> 0,
                 0, "signal_converter", 1, "signal_converter_rs_out", 2, "signal_converter_increment", 3, "signal_converter_decrement",
@@ -241,7 +241,7 @@ public final class ItemFlattening {
         }
     }
 
-    /** the hidden safety-net items under the 8 old non-block ids (user decision Q2): not in a creative tab */
+    /** the hidden safety-net items under the 8 old non-block ids: not in a creative tab */
     public static void registerLegacyItems() {
         for (Map.Entry<String, Family> e : BY_PATH.entrySet()) {
             Family f = e.getValue();
@@ -300,7 +300,7 @@ public final class ItemFlattening {
     }
 
     /**
-     * Script layer (user decision Q11): what a pack script's {@code stack.getItem()} returns. A 1.12 script compares it
+     * Script layer: what a pack script's {@code stack.getItem()} returns. A 1.12 script compares it
      * with {@code RTMItem.installedObject} / {@code Item.getItemFromBlock(RTMBlock.marker)} and reads the kind with
      * {@code getItemDamage()}; the representative is exactly that object.
      */
@@ -400,7 +400,7 @@ public final class ItemFlattening {
         return false;
     }
 
-    /** a legacy placeholder stack for a family meta that does nothing (user decision Q4) */
+    /** a legacy placeholder stack for a family meta that does nothing */
     public static ItemStack placeholderStack(String legacyId, int meta, CompoundTag tag, int count) {
         CompoundTag c = new CompoundTag();
         c.putString("id", PLACEHOLDER_ID);

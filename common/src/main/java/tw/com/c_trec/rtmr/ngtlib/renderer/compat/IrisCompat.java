@@ -4,10 +4,14 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Iris shader pack support of the legacy GL layer (see PORTING.md "Iris 光影包").
@@ -23,6 +27,9 @@ import java.lang.invoke.MethodType;
 public final class IrisCompat {
     private IrisCompat() {
     }
+
+    /** not RTMCore's: this class is used before the mods are loaded, RTMCore must not be initialized that early */
+    private static final Logger LOGGER = LoggerFactory.getLogger("RTM");
 
     // Iris (Fabric) or Oculus (Forge, same net.irisshaders.iris.api.v0 API). By its API class file, not the loader's mod
     // list: LegacyGL reads this while Minecraft's constructor makes the main frame buffer, before Forge has loaded the mods
@@ -41,7 +48,8 @@ public final class IrisCompat {
                 api = c.getMethod("getInstance").invoke(null);
                 h = MethodHandles.publicLookup().findVirtual(c, "isRenderingShadowPass", MethodType.methodType(boolean.class));
                 p = MethodHandles.publicLookup().findVirtual(c, "isShaderPackInUse", MethodType.methodType(boolean.class));
-            } catch (Throwable t) {
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException t) {
+                LOGGER.info("[RTM] Iris API not usable, shader pack checks are off: {}", t.toString());
                 h = null;
             }
         }
@@ -54,12 +62,29 @@ public final class IrisCompat {
         return LOADED;
     }
 
+    private static final Set<String> FAILED_CALLS = ConcurrentHashMap.newKeySet();
+
+    /**
+     * A call into Iris through a method handle failed. An Iris API change (LinkageError, RuntimeException) is reported
+     * once per call and the caller falls back; anything else is not an integration failure and goes on.
+     */
+    static void callFailed(String call, Throwable t) {
+        if (!(t instanceof LinkageError) && !(t instanceof RuntimeException)) {
+            if (t instanceof Error e) throw e;
+            throw new IllegalStateException("Iris " + call, t);
+        }
+        if (FAILED_CALLS.add(call)) {
+            LOGGER.warn("[RTM] Iris call {} failed (reported once); RTM goes on without it", call, t);
+        }
+    }
+
     /** Iris with a shader pack enabled (can change at runtime) */
     public static boolean isShaderPackInUse() {
         if (PACK_IN_USE == null) return false;
         try {
             return (boolean) PACK_IN_USE.invoke(API);
         } catch (Throwable t) {
+            callFailed("isShaderPackInUse", t);
             return false;
         }
     }
@@ -75,7 +100,8 @@ public final class IrisCompat {
                 Class<?> c = Class.forName("net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings", false, IrisCompat.class.getClassLoader());
                 settings = c.getField("INSTANCE").get(null);
                 e = MethodHandles.publicLookup().findVirtual(c, "shouldUseExtendedVertexFormat", MethodType.methodType(boolean.class));
-            } catch (Throwable t) {
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException t) {
+                LOGGER.info("[RTM] Iris vertex format setting not readable, the extended format is assumed: {}", t.toString());
                 e = null;
                 settings = null;
             }
@@ -95,6 +121,7 @@ public final class IrisCompat {
         try {
             return (boolean) EXTENDED_FORMAT.invoke(RENDERING_SETTINGS);
         } catch (Throwable t) {
+            callFailed("shouldUseExtendedVertexFormat", t);
             return true;
         }
     }
@@ -104,6 +131,7 @@ public final class IrisCompat {
         try {
             return (boolean) SHADOW_PASS.invoke(API);
         } catch (Throwable t) {
+            callFailed("isRenderingShadowPass", t);
             return false;
         }
     }
@@ -121,7 +149,8 @@ public final class IrisCompat {
                 Class<?> rs = Class.forName("net.irisshaders.iris.gl.IrisRenderSystem", false, IrisCompat.class.getClassLoader());
                 bind = MethodHandles.publicLookup().findStatic(rs, "bindTextureToUnit",
                         MethodType.methodType(void.class, int.class, int.class, int.class));
-            } catch (Throwable t) {
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException t) {
+                LOGGER.info("[RTM] Iris program state not readable, legacy draws bind textures themselves: {}", t.toString());
                 last = null;
                 bind = null;
             }
@@ -136,6 +165,7 @@ public final class IrisCompat {
         try {
             return LAST_APPLIED.invoke();
         } catch (Throwable t) {
+            callFailed("ExtendedShader.lastApplied", t);
             return null;
         }
     }
@@ -173,8 +203,9 @@ public final class IrisCompat {
             return prev;
         } catch (NoSuchFieldException e) {
             return Float.NaN; // FallbackShader
-        } catch (Throwable t) {
+        } catch (ReflectiveOperationException | RuntimeException t) {
             alphaFieldFailed = true;
+            LOGGER.warn("[RTM] Iris program alpha test of {} not writable; legacy alpha tests keep Iris' value", sh.getClass().getName(), t);
             return Float.NaN;
         }
     }

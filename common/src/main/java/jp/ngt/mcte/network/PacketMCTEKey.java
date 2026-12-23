@@ -50,10 +50,10 @@ public class PacketMCTEKey implements IMessage, IMessageHandler<PacketMCTEKey, I
 
     @Override
     public IMessage onMessage(PacketMCTEKey message, MessageContext ctx) {
-        // port: on the server thread (1.12: network thread; the key opens GUIs and edits the world)
+        // on the server thread (1.12: network thread; the key opens GUIs and edits the world)
         ctx.getServerHandler().player.server.execute(() -> {
-            // port (security, user decision 2026-11-14): 1.12 looked the player up by the name in the packet, so a
-            // client could press MCTE keys for another player (or for null, which PermissionManager treats as OP)
+            // 1.12 looked the player up by the name in the packet, so a client could press MCTE keys for another player
+            // (or for null, which PermissionManager treats as OP)
             Player player = ctx.getServerHandler().player;
             if (!jp.ngt.mcte.editor.EditorManager.getName(player).equals(message.playerName)) {
                 tw.com.c_trec.rtmr.network.PacketGuard.refuse("MCTE key for another player", player, message.playerName);

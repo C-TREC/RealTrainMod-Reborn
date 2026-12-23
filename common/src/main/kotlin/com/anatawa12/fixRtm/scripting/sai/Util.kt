@@ -9,7 +9,7 @@ import com.anatawa12.sai.Context
 import com.anatawa12.sai.ContextFactory
 
 inline fun <T> usingContext(script: (Context) -> T): T {
-    // port (perf, same result): a thread keeps its sai context entered once it has one (see below); 1.12
+    // same result: a thread keeps its sai context entered once it has one (see below); 1.12
     //  made and released a new Context for every script call (each render script function call of every frame)
     val current = Context.getCurrentContext()
     if (current != null && current.factory == FixRTMContextFactory) return script(current)
@@ -31,13 +31,13 @@ inline fun <T> usingContext(script: (Context) -> T): T {
 
 object FixRTMContextFactory : ContextFactory() {
     init {
-        // port: every context resolves Java classes with ScriptCompiledClassCache.Loader (1.12: only the contexts that
+        // every context resolves Java classes with ScriptCompiledClassCache.Loader (1.12: only the contexts that
         //  ran ScriptCompiledClassCache.initContext; the others used the thread context loader = the same mod classes).
         //  The Loader also answers the 1.7.10 / 1.12.2 class names of pack scripts (see Loader.loadClass).
         initApplicationClassLoader(ScriptCompiledClassCache.Loader)
     }
 
-    // port: every context wraps Java values like the Nashorn path (legacy member names, Java primitives as JS values;
+    // every context wraps Java values like the Nashorn path (legacy member names, Java primitives as JS values;
     //  see tw.com.c_trec.rtmr.compat.script.SaiCompat). 1.12 only set isJavaPrimitiveWrap = false in invokeFunction.
     override fun makeContext(): Context = super.makeContext().also {
         it.wrapFactory = tw.com.c_trec.rtmr.compat.script.SaiCompat.WRAP_FACTORY

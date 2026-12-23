@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import java.util.function.Predicate;
 
 /**
- * port addition (crosshair on moving trains): the entity part of the crosshair pick tests the boxes of RTM vehicles,
+ * Crosshair on moving trains: the entity part of the crosshair pick tests the boxes of RTM vehicles,
  * bogies and seats where this frame draws them ({@link tw.com.c_trec.rtmr.client.VehiclePick}).
  */
 @Mixin(GameRenderer.class)

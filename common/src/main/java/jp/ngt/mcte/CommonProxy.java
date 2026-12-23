@@ -22,7 +22,7 @@ public class CommonProxy {
     public void init() {
     }
 
-    /** port: /mcte clr_m (1.12 called the client class RenderMiniature directly) */
+    /** /mcte clr_m (1.12 called the client class RenderMiniature directly) */
     public void clearMiniatureTextures() {
     }
 }

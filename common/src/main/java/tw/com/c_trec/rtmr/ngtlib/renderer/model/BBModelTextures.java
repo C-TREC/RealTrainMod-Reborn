@@ -44,7 +44,7 @@ public final class BBModelTextures {
 
     /**
      * The texture of an embedded image location, made on its first bind (render thread); null for any other
-     * location (the caller loads it as before).
+     * location (the caller loads it).
      */
     public static AbstractTexture create(ResourceLocation rl) {
         if (!NAMESPACE.equals(rl.getNamespace()) || !rl.getPath().startsWith(PREFIX)) {

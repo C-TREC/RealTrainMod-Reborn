@@ -27,7 +27,7 @@ interface GpuMesh {
     void close();
 
     /**
-     * port (perf, LegacyDrawRecorder): false once closed (its storage may hold other geometry since); a recorded draw of
+     * false once closed (its storage may hold other geometry since); a recorded draw of
      * a mesh that is no longer live is not replayed
      */
     default boolean live() {
@@ -51,7 +51,7 @@ interface GpuMesh {
     }
 
     /**
-     * port (perf, ReplayBake): the vertex format of a mesh whose vertices {@link #readVertices} can copy (sequential
+     * the vertex format of a mesh whose vertices {@link #readVertices} can copy (sequential
      * QUADS / TRIANGLES); null = cannot
      */
     default VertexFormat bakeFormat() {
@@ -63,7 +63,7 @@ interface GpuMesh {
     }
 
     /**
-     * port (perf, RegionBake): like {@link #bakeFormat} for any triangle mode (TRIANGLE_STRIP / TRIANGLE_FAN as well:
+     * like {@link #bakeFormat} for any triangle mode (TRIANGLE_STRIP / TRIANGLE_FAN as well:
      * {@link #readVertices} copies the {@link #bakeCount} vertices as drawn, the caller makes triangles of them)
      */
     default VertexFormat rawFormat() {
@@ -85,7 +85,7 @@ interface GpuMesh {
     }
 
     /**
-     * port (perf, retained renderer P0): CPU copies of mesh vertices for the bakes (ReplayBake, RegionBake). Reading a
+     * CPU copies of mesh vertices for the bakes (ReplayBake, RegionBake). Reading a
      * vertex buffer back (glGetBufferSubData) waits for the driver (milliseconds with a threaded driver, every time a
      * region was rebuilt): each mesh is read once and its copy kept while the mesh exists (weak keys); immediate geometry
      * kept as a static mesh (RawMeshCache) keeps the copy it was uploaded from and is never read back.
@@ -98,9 +98,6 @@ interface GpuMesh {
         /** statistics: meshes read back, copies used, copies kept from uploads */
         public static long READS, HITS, KEPT;
         private static final int MAX = 16384;
-        /** -Drtm.perf.cpucopy.verify: every copy used is compared with the vertex buffer (MISMATCH counts differences) */
-        static final boolean VERIFY = Boolean.getBoolean("rtm.perf.cpucopy.verify");
-        public static long MISMATCH;
     }
 
     /** copies the {@link #bakeCount} vertices of {@code gm} into {@code dst} from its position, read back once only */
@@ -115,11 +112,6 @@ interface GpuMesh {
             CpuCopies.READS++;
         } else {
             CpuCopies.HITS++;
-            if (CpuCopies.VERIFY) {
-                ByteBuffer g = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder());
-                gm.readVertices(g);
-                if (!g.equals(c.duplicate().position(0).limit(bytes))) CpuCopies.MISMATCH++;
-            }
         }
         org.lwjgl.system.MemoryUtil.memCopy(org.lwjgl.system.MemoryUtil.memAddress(c, 0), org.lwjgl.system.MemoryUtil.memAddress(dst), bytes);
     }

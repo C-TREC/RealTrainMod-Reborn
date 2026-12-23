@@ -28,13 +28,13 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * 1.12 CommandNGT ("/ngt", permission level 0, 1.12 no tab completion; port: "clearMedia" where it works): "/ngt clearMedia" (not on a multiplayer server)
+ * 1.12 CommandNGT ("/ngt", permission level 0, 1.12 no tab completion; here: "clearMedia" where it works): "/ngt
+ * clearMedia" (not on a multiplayer server)
  * clears the client media (debug), "/ngt &lt;key&gt;" registers an NGT certificate key.
- * port: a Brigadier command via {@link LegacyCommand}.
- * port (security, user decision 2026-11-12): "/ngt &lt;key&gt;" makes the server open an HTTP connection (Dropbox,
- * NGTCore.CERTIFICATION_URL) on the server thread, so the command needs permission level 2 (OP) like the other admin
- * commands. The owner of a singleplayer world keeps using it without cheats (1.12 level 0 there; "/ngt clearMedia"
- * only works in singleplayer anyway).
+ * a Brigadier command via {@link LegacyCommand}.
+ * "/ngt &lt;key&gt;" makes the server open an HTTP connection (Dropbox, NGTCore.CERTIFICATION_URL) on the server
+ * thread, so the command needs permission level 2 (OP) like the other admin commands. The owner of a singleplayer world
+ * keeps using it without cheats (1.12 level 0 there; "/ngt clearMedia" only works in singleplayer anyway).
  */
 public class CommandNGT {
     public static final int PERMISSION_LEVEL = 2;
@@ -55,7 +55,7 @@ public class CommandNGT {
     public static void execute(CommandSourceStack source, String[] args) {
         if (args.length > 0) {
             if (args[0].equals("clearMedia") && !NGTUtil.isSMP()) {
-                // port: 1.12 called the client-only MediaBase.clear() on the integrated server thread (texture deletion
+                // 1.12 called the client-only MediaBase.clear() on the integrated server thread (texture deletion
                 //  without a GL context there); here it runs on the client thread. isSMP() is false only with the client present.
                 CommandNGTClient.clearMedia();
                 return;
@@ -70,7 +70,7 @@ public class CommandNGT {
         }
 
         if (args.length == 1) {
-            // port: the certification fetch runs off the server thread, once per game run (NGTCertificate)
+            // the certification fetch runs off the server thread, once per game run (NGTCertificate)
             NGTCertificate.registerKeyAsync(player, args[0], source.getServer(),
                     () -> NGTCore.NETWORK_WRAPPER.sendTo(new PacketNotice(PacketNotice.Side_CLIENT, "regKey"), player));
         } else {

@@ -1,15 +1,11 @@
 package tw.com.c_trec.rtmr.platform.fabric;
 
-import com.mojang.authlib.GameProfile;
 import tw.com.c_trec.rtmr.platform.RtmPlatform;
-import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityTypeBuilder;
 import net.fabricmc.fabric.api.registry.LandPathNodeTypesRegistry;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
@@ -24,18 +20,6 @@ import java.util.List;
 /** Fabric implementation of {@link RtmPlatform} (the Fabric API calls the 1.20.4 port made directly) */
 public final class RtmPlatformImpl {
     private RtmPlatformImpl() {
-    }
-
-    public static ServerPlayer fakePlayer(ServerLevel level) {
-        return FakePlayer.get(level);
-    }
-
-    public static ServerPlayer fakePlayer(ServerLevel level, GameProfile profile) {
-        return FakePlayer.get(level, profile);
-    }
-
-    public static ServerGamePacketListenerImpl fakeConnection(ServerPlayer player) {
-        return new net.fabricmc.fabric.impl.event.interaction.FakePlayerNetworkHandler(player);
     }
 
     public static <T extends Entity> EntityType<T> entityType(EntityType.EntityFactory<T> factory, EntityDimensions dimensions,

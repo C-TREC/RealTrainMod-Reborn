@@ -5,7 +5,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
- * port (perf, retained renderer): one type of block entity drawn through a {@link RetainedCache}. It says what the
+ * one type of block entity drawn through a {@link RetainedCache}. It says what the
  * drawing of one of them reads ({@link #signature}) and where its cache state lives.
  */
 @Environment(EnvType.CLIENT)

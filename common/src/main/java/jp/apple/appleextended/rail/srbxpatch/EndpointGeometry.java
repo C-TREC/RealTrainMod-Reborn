@@ -18,7 +18,7 @@
 package jp.apple.appleextended.rail.srbxpatch;
 
 /**
- * Pure geometry shared by the runtime and regression tests.
+ * Pure geometry, without world or game state.
  */
 public final class EndpointGeometry {
     private EndpointGeometry() {

@@ -42,10 +42,10 @@ public class GuiButtonItem extends GuiButton {
 
     public GuiButtonItem(int id, int xPos, int yPos, int width, String string, BlockSet set) {
         super(id, xPos, yPos, width, 20, string);
-        // 1.12 new ItemStack(set.block, 1, set.metadata): port: the 1.20 item of the block (flattened, no metadata)
+        // 1.12 new ItemStack(set.block, 1, set.metadata); 1.20 items are flattened, so the block's item without metadata
         this.displayItem = new ItemStack(set.block, 1);
         if (this.displayItem.isEmpty()) {
-            // 1.12: getItem() == null for blocks without an item (air); port: the empty stack
+            // 1.12: getItem() == null for blocks without an item (air); here: the empty stack
             this.displayItem = null;
         }
     }
@@ -100,13 +100,13 @@ public class GuiButtonItem extends GuiButton {
         }
 
         Block block = Block.byItem(this.displayItem.getItem());
-        // port: 1.12 getItemDamage() (legacy metadata of a 1.20 vanilla block item, see EntityEditor)
+        // 1.12 getItemDamage() (legacy metadata of a 1.20 vanilla block item, see EntityEditor)
         int meta = EntityEditor.getLegacyItemMetadata(this.displayItem, block);
         return new BlockSet(block, meta);
     }
 
     /**
-     * port: 1.12 GuiPainter / GuiGenerator block lists: every block of Block.REGISTRY with an item, expanded by
+     * 1.12 GuiPainter / GuiGenerator block lists: every block of Block.REGISTRY with an item, expanded by
      * getSubBlocks(CreativeTabs.SEARCH). 1.20: registry order, NGT blocks through ISubBlocks, others one stack.
      */
     public static NonNullList<ItemStack> getBlockItems() {

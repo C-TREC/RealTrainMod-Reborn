@@ -40,7 +40,7 @@ object NashornScriptRuntimeImpl : IScriptRuntime<CompiledScript, FIXNashornScrip
         val context = SimpleScriptContext()
         val bindings = engine.createBindings()
         context.setBindings(bindings, ScriptContext.ENGINE_SCOPE)
-        // port addition (per-pack KaizPatchX persona): this script's own global, before its top-level code runs
+        // this script's own global, before its top-level code runs
         tw.com.c_trec.rtmr.compat.script.PackPersona.bindNashorn(bindings, tw.com.c_trec.rtmr.compat.script.PackPersona.loadingPack())
 
         engine.eval("""load("nashorn:mozilla_compat.js");""", context)

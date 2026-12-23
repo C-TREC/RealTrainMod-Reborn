@@ -10,12 +10,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.Optional;
 
 /**
  * 1.12 GUI sheet textures for 1.12 GUI code (and pack scripts) that bind them and draw with 1.12 UVs.
- * port (1.20.1): vanilla 1.20.1 still has {@code textures/gui/widgets.png} (hotbar (0,0), hotbar selection (0,22),
+ * vanilla 1.20.1 still has {@code textures/gui/widgets.png} (hotbar (0,0), hotbar selection (0,22),
  * buttons disabled / normal / hovered (0,46) (0,66) (0,86)) and {@code textures/gui/container/stats_icons.png} (slot
  * frame at (0,0)) in the 1.12 layout and uses them itself: they are used as they are (the 1.20.4 port rebuilt them
  * from the 1.20.2+ GUI sprites). Only the creative tab sheet differs: 1.20.1 tabs are 26 wide at u = column * 26,
@@ -49,7 +50,7 @@ public final class LegacyGuiTextures {
                 src.close();
             }
             register(TABS, tabs);
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             RTMCore.LOGGER.error("[gui] could not build the 1.12 GUI textures", e);
         }
     }
@@ -68,7 +69,8 @@ public final class LegacyGuiTextures {
         }
         try (InputStream in = res.get().open()) {
             return NativeImage.read(in);
-        } catch (Exception e) {
+        } catch (IOException | RuntimeException e) {
+            // resource pack content: a broken image is treated like a missing one
             RTMCore.LOGGER.warn("[gui] cannot read texture {}", rl, e);
             return null;
         }

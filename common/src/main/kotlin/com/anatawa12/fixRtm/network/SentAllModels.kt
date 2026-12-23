@@ -22,7 +22,7 @@ class SentAllModels() : IMessage {
     companion object : IMessageHandler<SentAllModels, IMessage?> {
         override fun onMessage(message: SentAllModels, ctx: MessageContext): IMessage? {
             DummyModelPackManager.gotAllModels = true
-            // port (pack manager): states resolve against the new list once; chat notice for model sets not installed here
+            // states resolve against the new list once; chat notice for model sets not installed here
             tw.com.c_trec.rtmr.compat.pack.PackReloadClient.onServerModelListComplete()
             return null
         }

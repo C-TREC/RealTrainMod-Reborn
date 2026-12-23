@@ -32,10 +32,10 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * KaizPatchX behavior (user decision 2026-11-11): K {@code ContainerRailItemSettings}, the container of the rail item
- * settings screen (sneak + right click with a rail item in creative). The ballast slot only shows a copy of the clicked
- * block item (the stack stays in the inventory); the rail item's hotbar slot is locked. The applied values are written
- * to the rail item's ResourceStateRail (the 1.12 item format: "State" compound) instead of K's 1.7.10 "Property".
+ * KaizPatchX {@code ContainerRailItemSettings}, the container of the rail item settings screen (sneak + right click
+ * with a rail item in creative). The ballast slot only shows a copy of the clicked block item (the stack stays in the
+ * inventory); the rail item's hotbar slot is locked. The applied values are written to the rail item's
+ * ResourceStateRail (the 1.12 item format: "State" compound) instead of KaizPatchX's 1.7.10 "Property".
  */
 public class ContainerRailItemSettings extends LegacyContainer {
     private static final int BALLAST_SLOT_INDEX = 0;
@@ -99,8 +99,8 @@ public class ContainerRailItemSettings extends LegacyContainer {
     }
 
     /**
-     * K returns a copy of the clicked stack for a valid ballast, which made 1.7.10 retry the shift click without end
-     * (Container#retrySlotClick recursion); here the ballast is shown once and nothing is returned, as for
+     * KaizPatchX returns a copy of the clicked stack for a valid ballast, which made 1.7.10 retry the shift click
+     * without end (Container#retrySlotClick recursion); here the ballast is shown once and nothing is returned, as for
      * LegacyContainer's default.
      */
     @Override
@@ -141,7 +141,7 @@ public class ContainerRailItemSettings extends LegacyContainer {
         this.detectAndSendChanges();
     }
 
-    /** K getCurrentProperty: the rail item's state, or the default rail */
+    /** KaizPatchX getCurrentProperty: the rail item's state, or the default rail */
     public ResourceStateRail getCurrentProperty() {
         ItemStack rail = this.getRailItem();
         ResourceStateRail prop = (rail.isEmpty() || !(rail.getItem() instanceof ItemRail) || !rail.hasTag()) ? null
@@ -150,10 +150,9 @@ public class ContainerRailItemSettings extends LegacyContainer {
     }
 
     /**
-     * K createAppliedProperty: the current model with the ballast block (air for "No Ballast", unchanged without a
-     * ballast) and the height. K builds a new RailProperty with the 4-argument constructor, so AutoSplit is reset (K:
-     * true; port, user decision 2026-11-28: back to no choice, i.e. the Rail/disableAutoSplitByDefault setting, true by
-     * default).
+     * KaizPatchX createAppliedProperty: the current model with the ballast block (air for "No Ballast", unchanged
+     * without a ballast) and the height. KaizPatchX builds a new RailProperty with the 4-argument constructor, so
+     * AutoSplit is reset (KaizPatchX: true; here: no choice, i.e. the Rail/disableAutoSplitByDefault setting).
      */
     public ResourceStateRail createAppliedProperty(float height, boolean noBallast) {
         ResourceStateRail current = this.getCurrentProperty();

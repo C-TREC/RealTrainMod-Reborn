@@ -100,7 +100,7 @@ public class TileEntityMarker extends TileEntityCustom implements ITickableTileE
         return nbt;
     }
 
-    // port: 1.12 searched World#loadedTileEntityList for markers; 1.20 has no global block entity list, so the
+    // 1.12 searched World#loadedTileEntityList for markers; 1.20 has no global block entity list, so the
     // markers of a level are tracked here (added when the block entity joins a loaded chunk, removed when it is
     // removed or its chunk unloads), which is the same set.
     private static final java.util.Map<Level, java.util.Set<TileEntityMarker>> LOADED = new java.util.WeakHashMap<>();
@@ -180,8 +180,8 @@ public class TileEntityMarker extends TileEntityCustom implements ITickableTileE
     }
 
     /**
-     * KaizPatchX behavior (user decision 2026-11-11): K TileEntityMarker#setMarkerHeight (the height of a marker placed
-     * from an ItemBlockMarker, 0..15). Creates the RailPosition as {@link #update} would when it does not exist yet.
+     * KaizPatchX TileEntityMarker#setMarkerHeight (the height of a marker placed from an ItemBlockMarker, 0..15).
+     * Creates the RailPosition as {@link #update} would when it does not exist yet.
      */
     public void setMarkerHeight(int height) {
         if (this.rp == null) {

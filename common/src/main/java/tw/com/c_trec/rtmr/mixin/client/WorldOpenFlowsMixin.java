@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Vanilla only offers a backup for snapshot upgrades / downgrades, not for a 1.7.10 / 1.12.2 world opened in a 1.20.1
  * release. Before the RTM conversion of an old Forge world starts, ask with vanilla's backup screen.
- * port (1.20.1): {@code doLoadLevel(lastScreen, name, safeMode, checkAskForBackup = true)} is the call made when a
+ * {@code doLoadLevel(lastScreen, name, safeMode, checkAskForBackup = true)} is the call made when a
  * world is opened ({@code loadLevel}); 1.20.4 had {@code loadLevel(access, data, safeMode, askForBackup, onCancel)}.
  * Cancelling returns to {@code lastScreen} (BackupConfirmScreen's own cancel), as the 1.20.4 onCancel did.
  */

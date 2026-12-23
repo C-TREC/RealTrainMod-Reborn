@@ -15,11 +15,11 @@ import java.nio.IntBuffer;
 
 /**
  * fixRTM MainConfig.expandPlayableSoundCount (1.12: SoundSystemConfig.setNumberNormalChannels(1024) and
- * setNumberStreamingChannels(32) in FixRtm.preInit, client). port: 1.20 sizes its channel pools from the number of
+ * setNumberStreamingChannels(32) in FixRtm.preInit, client). 1.20 sizes its channel pools from the number of
  * mono sources the OpenAL context has: streaming = clamp(sqrt(n), 2, 8), static = clamp(n - streaming, 8, 255).
  * With the option on, the context is asked for 1024 + 32 mono sources and the upper bounds are raised to 32 / 1024,
  * which gives the 1.12 pools of 1024 normal and 32 streaming channels when OpenAL grants them (fewer sources granted
- * = smaller pools, as before). If OpenAL refuses the request, the context is created as without the option.
+ * = smaller pools). If OpenAL refuses the request, the context is created as without the option.
  */
 @Mixin(Library.class)
 public abstract class SoundLibraryMixin {

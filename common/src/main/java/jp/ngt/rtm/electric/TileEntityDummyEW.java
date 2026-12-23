@@ -24,7 +24,7 @@ import net.minecraft.world.level.block.Blocks;
 /**
  * The wiring "tile entity" of a wiring entity (ATC, train detector). It is never placed in the world (as in 1.12).
  * <p>
- * port: 1.20 block entity positions are final, the 1.12 code moved this one to the entity's block
+ * 1.20 block entity positions are final, the 1.12 code moved this one to the entity's block
  * ({@code setPos}, and {@code readFromNBT} read x/y/z), so the position is kept in {@link #pos}. The 1.20 base needs
  * a block entity type: the insulator one (never used: this tile is not placed nor saved by type; 1.20 does not
  * allow unregistered block entity types).

@@ -20,10 +20,9 @@ import net.minecraft.world.level.entity.EntityInLevelCallback;
 import net.minecraft.world.phys.AABB;
 
 import java.util.Set;
-import java.util.concurrent.atomic.LongAdder;
 
 /**
- * port (perf, behaviour-equivalent): indexes that let the per-entity RTM hooks skip work that cannot have any effect.
+ * Behaviour-equivalent indexes that let the per-entity RTM hooks skip work that cannot have any effect.
  * <ul>
  * <li>collisionParts ({@code CollisionHelper#onCollison}, every player move): every Level keeps the set of its entities
  * that implement {@link IResourceSelector} (added when the entity gets a level callback = joins the level's entity
@@ -37,19 +36,8 @@ import java.util.concurrent.atomic.LongAdder;
  * section in the entity box, or a clear cell bit, the original scan would not find a scaffold block there, so it is
  * skipped (the original then returns false without side effects).</li>
  * </ul>
- * Both were checked against the original scans (every call compared, 2026-11). -Drtm.perftime=true sums the time spent in
- * both hooks.
  */
 public final class EntityPerfIndex {
-    /** time sums of the two hooks */
-    public static final boolean TIME = Boolean.getBoolean("rtm.perftime");
-
-    /** [0] server, [1] client */
-    public static final LongAdder[] COLLISION_NS = {new LongAdder(), new LongAdder()};
-    public static final LongAdder[] COLLISION_CALLS = {new LongAdder(), new LongAdder()};
-    public static final LongAdder[] CONVEYOR_NS = {new LongAdder(), new LongAdder()};
-    public static final LongAdder[] CONVEYOR_CALLS = {new LongAdder(), new LongAdder()};
-
     /**
      * set when a scaffold state was written into a chunk section by another path than LevelChunk#setBlockState (proto
      * chunks, mods writing sections directly): its chunk / level is unknown, so the level-wide shortcut is off for good

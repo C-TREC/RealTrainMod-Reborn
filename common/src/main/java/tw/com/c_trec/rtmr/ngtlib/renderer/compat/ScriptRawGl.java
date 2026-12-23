@@ -7,7 +7,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.regex.Pattern;
 
 /**
- * port (perf, LegacyGL draw batching): whether a pack script (with its //include files) calls OpenGL functions outside
+ * whether a pack script (with its //include files) calls OpenGL functions outside
  * the GL11 emulation - LWJGL classes other than GL11 (GL12.., GL11C, ARB / EXT / NV / AMD / KHR, Java.type of an LWJGL
  * class). Such calls change or read GL state the batching cannot see, so PartsRenderer draws the pending batched draws
  * before every call of that script and batches nothing while it runs. Constants (GL12.GL_RESCALE_NORMAL ...) do not
@@ -31,6 +31,7 @@ public final class ScriptRawGl {
             String src = jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.getScript(script.toString());
             return src == null || RAW.matcher(src).find();
         } catch (Throwable e) {
+            // pack data: an unreadable script or one including itself (StackOverflowError) counts as raw GL
             return true;
         }
     }

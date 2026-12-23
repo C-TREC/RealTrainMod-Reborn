@@ -39,7 +39,7 @@ public final class FormationManager {
     }
 
     public void loadData(Level world) {
-        // port: 1.12 dimension 0 = overworld; world.loadData / setData = the overworld data storage
+        // 1.12 dimension 0 = overworld; world.loadData / setData = the overworld data storage
         if (world instanceof ServerLevel && world.dimension() == Level.OVERWORLD) {
             FormationData data = tw.com.c_trec.rtmr.ngtlib.world.SavedDataFactory.computeIfAbsent(((ServerLevel) world).getDataStorage(), FormationData.factory(SAVE_NAME), SAVE_NAME);
             this.saveData = data;
@@ -70,7 +70,7 @@ public final class FormationManager {
         //パケット送る
     }
 
-    /** KaizPatchX FormationManager#clearFormations ("/rtm delAllTrain", user decision 2026-11-12: K) */
+    /** KaizPatchX FormationManager#clearFormations ("/rtm delAllTrain") */
     public int clearFormations() {
         int count = this.formationMap.size();
         this.formationMap.clear();
@@ -103,12 +103,12 @@ public final class FormationManager {
 		}
 	}*/
 
-    /** port: the last id {@link #getNewFormationId} gave (both sides) */
+    /** the last id {@link #getNewFormationId} gave (both sides) */
     private static final java.util.concurrent.atomic.AtomicLong LAST_NEW_ID = new java.util.concurrent.atomic.AtomicLong();
 
     /**
-     * 1.12: {@code System.currentTimeMillis()}. port (fix, 2026-11-30): two formations made in the same millisecond (two
-     * trains placed in one tick: traintest, scripts, commands) got the same id, and the second replaced the first in
+     * 1.12: {@code System.currentTimeMillis()}. two formations made in the same millisecond (two
+     * trains placed in one tick by scripts or commands) got the same id, and the second replaced the first in
      * this map; a car of the first then joined the second when its NBT arrived (readFormationData: setTrain on the
      * formation of that id), so on the client the other car kept a formation without its entry (E259 render:
      * formation.getEntry(entity) null every frame), and on the server the saved formation data kept only one of them.
@@ -133,9 +133,9 @@ public final class FormationManager {
     }
 
     /**
-     * KaizPatchX behavior (user decision 2026-11-11): rebuild a formation that is missing from the saved data from a
-     * loaded car (K FormationManager#createNewFormation(EntityTrainBase, long, byte, byte, int)); the other cars of the
-     * same id join it when they load.
+     * KaizPatchX behavior: rebuild a formation that is missing from the saved data from a loaded car (KaizPatchX
+     * FormationManager#createNewFormation(EntityTrainBase, long, byte, byte, int)); the other cars of the same id join
+     * it when they load.
      */
     public Formation createNewFormation(EntityTrainBase par1, long id, byte pos, byte dir, int size) {
         Formation formation = new Formation(id, size);

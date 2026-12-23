@@ -200,7 +200,7 @@ public abstract class EntityInstalledObject extends EntityCustom implements IRes
 
     @Override
     public int[] getSelectorPos() {
-        return new int[]{this.getId(), jp.ngt.rtm.network.PacketSelectResource.ENTITY_Y, 0}; // port: was -1
+        return new int[]{this.getId(), jp.ngt.rtm.network.PacketSelectResource.ENTITY_Y, 0}; // 1.12: -1
     }
 
     @Override

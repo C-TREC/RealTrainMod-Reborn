@@ -44,7 +44,7 @@ public abstract class TextureSetBase<T extends TextureConfig> extends ResourceSe
     public void constructOnClient() {
         super.constructOnClient();
 
-        this.texture = PackPaths.toMinecraft(new ResourceLocationCustom("minecraft", this.getConfig().texture));
-        tw.com.c_trec.rtmr.compat.pack.PackTextures.notePreload(this.texture); // port (async pack textures): preload candidate
+        this.texture = PackPaths.toMinecraftTexture(new ResourceLocationCustom("minecraft", this.getConfig().texture));
+        tw.com.c_trec.rtmr.compat.pack.PackTextures.notePreload(this.texture); // preload candidate
     }
 }

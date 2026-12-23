@@ -92,7 +92,7 @@ public class WorldSnapshot {
     public void restore(Editor editor) {
         if (this.hasOrigPos) {
             for (BlockSet blockSet : this.blockList) {
-                // KaizPatchX behavior (user decision 2026-11-11): undo writes with client sync (1.7.10 flag 2); 1.12 used
+                // KaizPatchX behavior: undo writes with client sync (1.7.10 flag 2); 1.12 used
                 // syncClient = false, so clients kept the undone blocks until the chunk was resent
                 editor.setBlock(blockSet.x, blockSet.y, blockSet.z, blockSet, true);
             }

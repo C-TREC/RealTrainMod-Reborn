@@ -12,7 +12,7 @@ import tw.com.c_trec.rtmr.render.retained.RetainedCache;
 import tw.com.c_trec.rtmr.render.retained.RetainedKind;
 
 /**
- * port (perf, user decision 2026-12-05): insulators / connectors (their model and the wires they are the root of, one
+ * insulators / connectors (their model and the wires they are the root of, one
  * RenderElectricalWiring#renderElectricalWiring call per render pass) drawn from records ({@link RetainedCache}) and
  * merged per 16 x 16 block column (rtm.cfg Render/replayUnchangedModels, Render/replayRegionMerge). The signature: the
  * connector's model, colour and placement, its wire position, every connection - type, end, model, colour - and the
@@ -28,18 +28,9 @@ public final class WiringRenderCache implements RetainedKind<TileEntityConnector
     private WiringRenderCache() {
     }
 
-    /** draws {@code te} at {@code x, y, z} (block - camera) for render pass {@code pass}; {@code body} draws it as before */
+    /** draws {@code te} at {@code x, y, z} (block - camera) for render pass {@code pass}; {@code body} draws it directly */
     public static void render(TileEntityConnectorBase te, int pass, double x, double y, double z, float partialTicks, Runnable body) {
         CACHE.render(te, pass, x, y, z, partialTicks, body);
-    }
-
-    /** statistics since {@link #resetStats}, per frame */
-    public static String stats(double frames) {
-        return CACHE.stats(frames);
-    }
-
-    public static void resetStats() {
-        CACHE.resetStats();
     }
 
     @Override

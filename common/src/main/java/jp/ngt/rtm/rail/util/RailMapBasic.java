@@ -111,12 +111,12 @@ public class RailMapBasic extends RailMap {
         }
     }
 
-    /** port (perf): the horizontal line (replaced only by createLine / RailMapTurntable), for render caches' keys */
+    /** the horizontal line (replaced only by createLine / RailMapTurntable), for render caches' keys */
     public ILine getLineHorizontal() {
         return this.lineHorizontal;
     }
 
-    /** port (perf): the vertical line, see {@link #getLineHorizontal} */
+    /** the vertical line, see {@link #getLineHorizontal} */
     public ILine getLineVertical() {
         return this.lineVertical;
     }
@@ -264,11 +264,11 @@ public class RailMapBasic extends RailMap {
         return this.getRailRoll(ratio);
     }
 
-    /** port (perf): render-thread sample memo ({@link RailSampleMemo}) */
+    /** render-thread sample memo ({@link RailSampleMemo}) */
     private RailSampleMemo sampleMemo;
 
     /**
-     * port (perf): the stored samples of {@code split} when {@code index} is one of its sample points and this is the
+     * the stored samples of {@code split} when {@code index} is one of its sample points and this is the
      * render thread, else null (computed as before). Only RailMapBasic / RailMapSwitch: their lines are only replaced
      * by createLine (RailMapTurntable moves its line); every input of the samples is checked on each use.
      */

@@ -21,7 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Standing on cars (user decisions 2026-11-28), replacing the AppleExtended floor (TrainPlatformHandler: a level plane
+ * Standing on cars, replacing the AppleExtended floor (TrainPlatformHandler: a level plane
  * at the car centre's height, world block collisions, yaw only):
  * <ul>
  * <li>an entity on a car is kept in the car's model space ({@link Standing}); its movement (vanilla physics) is applied

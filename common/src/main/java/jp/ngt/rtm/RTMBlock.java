@@ -111,7 +111,7 @@ public final class RTMBlock {
         converterCore = NGTRegHandler.register(new BlockConverter(true), "converter_core", "rtm:converter_core", null, RTMCore.MODID);
         converterBase = NGTRegHandler.register(new BlockConverter(false), "converter_base", "rtm:converter_base", null, RTMCore.MODID);
         paint = NGTRegHandler.register(new BlockPaint(), "paint", "rtm:paint", null, RTMCore.MODID);
-        // port (user decision 2026-11-28): the barrier (meta 0) is not offered any more (no creative tab entry); the block
+        // the barrier (meta 0) is not offered any more (no creative tab entry); the block
         // stays registered for the atomic bomb (EntityBullet places meta RTMCore.ATOMIC_BOM_META)
         effect = NGTRegHandler.register(new BlockEffect(), "effect", "rtm:effect", null, RTMCore.MODID);
         decoration = NGTRegHandler.register(new BlockDecoration(), "decoration", "decoration", null, RTMCore.MODID);
@@ -123,9 +123,9 @@ public final class RTMBlock {
                 "steel_material", "rtm:steel_material", CreativeTabRTM.INDUSTRY, RTMCore.MODID);
         stationCore = NGTRegHandler.register(new BlockStation(), "station_core", "rtm:station_core", CreativeTabRTM.RAILWAY, RTMCore.MODID);
 
-        // KaizPatchX behavior (user decision 2026-11-11): K ItemBlockMarker (marker height setting) instead of ItemColored
+        // KaizPatchX ItemBlockMarker (marker height setting) instead of ItemColored
         marker = NGTRegHandler.register(new BlockMarker(MarkerType.STANDARD), "marker", "rtm:marker", CreativeTabRTM.RAILWAY, jp.ngt.rtm.item.ItemBlockMarker::new, RTMCore.MODID);
-        // port (item flattening, docs/ItemFlattening.md): the other 1.12 metas of a block item are items of their own
+        // the other 1.12 metas of a block item are items of their own (docs/ItemFlattening.md)
         tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerBlockKinds(marker, "marker", b -> new jp.ngt.rtm.item.ItemBlockMarker(b, true), "rtm:marker", true);
         markerSwitch = NGTRegHandler.register(new BlockMarker(MarkerType.SWITCH), "marker_switch", "rtm:marker_switch", CreativeTabRTM.RAILWAY, jp.ngt.rtm.item.ItemBlockMarker::new, RTMCore.MODID);
         tw.com.c_trec.rtmr.item.flattening.ItemFlattening.registerBlockKinds(markerSwitch, "marker_switch", b -> new jp.ngt.rtm.item.ItemBlockMarker(b, true), "rtm:marker_switch", true);

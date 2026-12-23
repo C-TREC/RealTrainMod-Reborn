@@ -113,7 +113,7 @@ public abstract class Vertex implements Comparable<Vertex> {
         return (int) (myF * 10.0F - argF * 10.0F);
     }
 
-    // port (load-time memory): raw access for PackedGeometry, which stores the vertices of loaded pack models in
+    // raw access for PackedGeometry, which stores the vertices of loaded pack models in
     // arrays and recreates identical objects (same class, same stored fields) when something reads them.
 
     /** 0 = VertexFloat, 1 = VertexShort, -1 = another subclass (not packed) */
@@ -186,7 +186,7 @@ public abstract class Vertex implements Comparable<Vertex> {
             this.setVec(x, y, z);
         }
 
-        /** port: the stored shorts as they are (PackedGeometry) */
+        /** the stored shorts as they are (PackedGeometry) */
         VertexShort(short x, short y, short z) {
             this.x = x;
             this.y = y;

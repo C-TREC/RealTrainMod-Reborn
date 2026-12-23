@@ -71,7 +71,7 @@ public abstract class ModelSetBase<T extends ModelConfig> extends ResourceSet<T>
 
             if (this.cfg.guiScriptPath != null) {
                 this.guiSE = ScriptLoader.load(((ModelConfig) this.cfg).guiScriptPath);
-                this.guiTexture = PackPaths.toMinecraft(ModelPackManager.INSTANCE.getResource(this.cfg.guiTexture));
+                this.guiTexture = PackPaths.toMinecraftTexture(ModelPackManager.INSTANCE.getResource(this.cfg.guiTexture));
             }
         }
     }
@@ -104,14 +104,21 @@ public abstract class ModelSetBase<T extends ModelConfig> extends ResourceSet<T>
         }
     }
 
-    /** port (security): the player whose faces are being / were kept, and whether that player is an operator */
+    /** the player whose faces are being / were kept, and whether that player is an operator */
     private java.util.UUID colSource;
     private boolean colSourceOp;
+    /** vertices (plus one per face) of the faces kept so far */
+    private int colVertices;
+    /**
+     * most vertices (plus one per face) one player's collision faces of a model set may have; a client that never ends
+     * its set could otherwise fill the server's memory. Far above a real collision model (about 12 MB kept at most).
+     */
+    public static final int MAX_COLLISION_VERTICES = 1 << 18;
 
     /**
-     * port (security, user decision 2026-11-12): server side of PacketCollisionObj. As in 1.12 the first player's
-     * complete set is kept (faces of other players are ignored while it is being received), but an operator's set
-     * replaces a set sent by a non-operator, and once an operator's set is used nobody else can replace it.
+     * server side of PacketCollisionObj. As in 1.12 the first player's complete set is kept (faces of other players are
+     * ignored while it is being received), but an operator's set replaces a set sent by a non-operator, and once an
+     * operator's set is used nobody else can replace it.
      * @return false when the face was ignored
      */
     public synchronized boolean addColFaceFrom(String partsName, ColFace face, byte status, java.util.UUID sender, boolean op) {
@@ -127,11 +134,24 @@ public abstract class ModelSetBase<T extends ModelConfig> extends ResourceSet<T>
             this.syncFinished = false;
             this.colSource = sender;
             this.colSourceOp = true;
+            this.colVertices = 0;
         } else if (this.syncFinished) {
             if (!op || this.colSourceOp) {
                 return false;
             }
         }
+        int cost = face.vertices.length + 1;
+        if (!this.syncFinished && this.colVertices > MAX_COLLISION_VERTICES - cost) {
+            // too many: this player's faces are dropped, the next complete set (any player's) is kept instead
+            jp.ngt.rtm.RTMCore.LOGGER.warn("[RTM] Collision faces of {} from {} dropped: more than {} vertices",
+                    this.getConfig().getName(), sender, MAX_COLLISION_VERTICES);
+            this.collisionObj = null;
+            this.colSource = null;
+            this.colSourceOp = false;
+            this.colVertices = 0;
+            return false;
+        }
+        this.colVertices += cost;
         this.addColFace(partsName, face, status);
         return true;
     }

@@ -202,7 +202,9 @@ public final class LegacyMappingsReborn {
 
     private static void chunks() {
         method(ChunkSource.class, (c, a) -> c.getChunkNow(i(a[0]), i(a[1])), "func_186026_b", "getLoadedChunk");
-        method(ChunkSource.class, (c, a) -> c.hasChunk(i(a[0]), i(a[1])), "func_73149_a", "chunkExists", "isChunkGeneratedAt");
+        // 1.7.10 / 1.12 ChunkProviderServer#chunkExists: the chunk is loaded (not hasChunk: true while still loading)
+        method(ChunkSource.class, (c, a) -> c.getChunkNow(i(a[0]), i(a[1])) != null, "func_73149_a", "chunkExists");
+        method(ChunkSource.class, (c, a) -> c.hasChunk(i(a[0]), i(a[1])), "isChunkGeneratedAt");
         // 1.7.10 ChunkProviderServer#provideChunk / 1.12 provideChunk: loads the chunk when needed
         method(ChunkSource.class, (c, a) -> c.getChunk(i(a[0]), i(a[1]), true), "func_73154_d", "func_186025_d", "provideChunk", "loadChunk");
         // 1.12 Chunk#getTileEntityMap; 1.7.10 Chunk#chunkTileEntityMap (keyed by ChunkPosition: scripts use the values)

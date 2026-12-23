@@ -36,7 +36,7 @@ import java.util.List;
 
 public final class NGTUtil {
     public static MinecraftServer getServer() {
-        // port: FMLCommonHandler#getMinecraftServerInstance = integrated server on the client, dedicated server otherwise
+        // FMLCommonHandler#getMinecraftServerInstance = integrated server on the client, dedicated server otherwise
         if (Platform.getEnv() == EnvType.CLIENT) {
             return tw.com.c_trec.rtmr.client.CommonClassClientAccess.getIntegratedServer();
         }
@@ -44,7 +44,7 @@ public final class NGTUtil {
     }
 
     public static boolean isServer() {
-        // port: same rule as FMLCommonHandler#getEffectiveSide (1.12.2)
+        // same rule as FMLCommonHandler#getEffectiveSide (1.12.2)
         Thread thr = Thread.currentThread();
         return thr.getName().equals("Server thread") || thr.getName().startsWith("Netty Server IO");
     }
@@ -58,8 +58,9 @@ public final class NGTUtil {
     }
 
     public static boolean openedLANWorld() {
-        // port: a dedicated server has no Minecraft client class (1.12 NGTUtilClient.getMinecraft() threw NoClassDefFoundError
-        // there; RTM only asked after isSMP() was true). A dedicated server never hosts a LAN world.
+        // a dedicated server has no Minecraft client class (1.12 NGTUtilClient.getMinecraft() threw
+        // NoClassDefFoundError there; RTM only asked after isSMP() was true). A dedicated server never hosts a LAN
+        // world.
         if (Platform.getEnv() != EnvType.CLIENT) {
             return false;
         }
@@ -88,7 +89,7 @@ public final class NGTUtil {
     public static int getLightValue(Level world, int x, int y, int z) {
         BlockPos pos = new BlockPos(x, y, z);
         int skyLight = getSkyLight(world, x, y, z);
-        int blockLight = world.getMaxLocalRawBrightness(pos); // port: 1.12.2 World#getLightFromNeighbors
+        int blockLight = world.getMaxLocalRawBrightness(pos); // 1.12.2 World#getLightFromNeighbors
         return skyLight > blockLight ? skyLight : blockLight;
     }
 
@@ -126,7 +127,7 @@ public final class NGTUtil {
     }
 
     public static void setValueToField(Class<?> clazz, Object instance, Object value, String... names) {
-        // port: legacy MCP / SRG names of Minecraft members (pack scripts) through the script compat tables
+        // legacy MCP / SRG names of Minecraft members (pack scripts) through the script compat tables
         for (String n : names) {
             if (tw.com.c_trec.rtmr.compat.script.LegacyMembers.reflectSet(clazz, instance, n, value)) return;
         }
@@ -141,7 +142,7 @@ public final class NGTUtil {
     }
 
     public static Object getField(Class<?> clazz, Object instance, String... names) {
-        // port: legacy MCP / SRG names of Minecraft members (pack scripts) through the script compat tables
+        // legacy MCP / SRG names of Minecraft members (pack scripts) through the script compat tables
         for (String n : names) {
             Object v = tw.com.c_trec.rtmr.compat.script.LegacyMembers.reflectGet(clazz, instance, n);
             if (v != tw.com.c_trec.rtmr.compat.script.LegacyMembers.NOT_FOUND) return v;
@@ -200,14 +201,14 @@ public final class NGTUtil {
     }
 
     public static String translate(String par1) {
-        return Language.getInstance().getOrDefault(par1); // port: 1.12.2 I18n#translateToLocal
+        return Language.getInstance().getOrDefault(par1); // 1.12.2 I18n#translateToLocal
     }
 
-    // port: replacements for Forge ReflectionHelper#findField / #findMethod (same lookup rules).
-    // port: getField / setValueToField translate MCP / SRG names of Minecraft fields first (LegacyMembers legacy table,
-    //  then the Mojang-name index). port (limitation): getMethod looks up the given name only, so MCP / SRG names of
+    // replacements for Forge ReflectionHelper#findField / #findMethod (same lookup rules).
+    // getField / setValueToField translate MCP / SRG names of Minecraft fields first (LegacyMembers legacy table,
+    //  then the Mojang-name index). getMethod looks up the given name only, so MCP / SRG names of
     //  Minecraft methods are not found at runtime (intermediary names); RTM itself does not call it.
-    // port (perf): the found Field / Method per class and name(s) is kept (the lookup copies the declared members of the
+    // the found Field / Method per class and name(s) is kept (the lookup copies the declared members of the
     //  class each time; add-ons and pack scripts call these every tick); a failed lookup is not kept and throws again.
     private static final ClassValue<java.util.concurrent.ConcurrentHashMap<String, Field>> FIELDS = new ClassValue<>() {
         @Override

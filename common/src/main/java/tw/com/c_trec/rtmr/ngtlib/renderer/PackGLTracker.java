@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * port addition (pack manager): display lists compiled for the model geometry of model sets (Parts, NGTO / NGTZ
+ * display lists compiled for the model geometry of model sets (Parts, NGTO / NGTZ
  * models), by the {@code ModelPackManager#generation} of the load that built those sets. When a pack reload replaced a
  * generation, its lists are deleted ({@link #retireUpTo}) so that repeated reloads do not keep the old geometry
  * (LegacyGL lists hold VertexBuffers). Without a reload nothing is ever deleted here.

@@ -59,7 +59,7 @@ public class CommonProxy {
     }
 
     public void breakBlock(Level world, int x, int y, int z, int meta) {
-        world.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 3); // port: 1.12.2 World#setBlockToAir
+        world.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 3); // 1.12.2 World#setBlockToAir
     }
 
     public void zoom(Player player, int count) {

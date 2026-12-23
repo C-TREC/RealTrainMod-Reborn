@@ -183,7 +183,7 @@ public class ItemBucketLiquid extends ItemCustom {
         }
     }
 
-    /** 1.12 new ItemStack(bucketLiquid, 1, damage) + setTagCompound (port: the damage stays in the 1.20 tag) */
+    /** 1.12 new ItemStack(bucketLiquid, 1, damage) + setTagCompound (here: the damage stays in the 1.20 tag) */
     private static ItemStack getItem(FluidType type, int amount, float temperture) {
         ItemStack itemstack = new ItemStack(RTMItem.bucketLiquid, 1);
         CompoundTag nbt = new CompoundTag();

@@ -56,13 +56,28 @@ public final class CollisionObj {
         this.box = this.initAABB();
     }
 
+    private static final long SYNC_WAIT_NANOS = 120_000_000_000L;
+
     @Environment(EnvType.CLIENT)
     public void syncCollisionObj(ResourceType type, ModelSetBase modelSet, Thread thread) {
+        // the model names come while joining, before the client is in the game: 1.12 sent the faces after it (Forge
+        // threw "Unable to send packet to the server while not in game!" and the thread died; Fabric dropped them), so
+        // the faces wait until the server can receive them (a client that never gets in sends none)
+        long until = System.nanoTime() + SYNC_WAIT_NANOS;
+        while (!jp.ngt.rtm.RTMCore.NETWORK_WRAPPER.canSendToServer()) {
+            if (System.nanoTime() > until) return;
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                return;
+            }
+        }
         for (int i = 0; i < this.partsList.size(); ++i) {
             ColParts parts = this.partsList.get(i);
             for (int j = 0; j < parts.faces.size(); ++j) {
                 ColFace face = parts.faces.get(j);
                 byte status = (byte) ((i == this.partsList.size() - 1) ? 2 : ((j == parts.faces.size() - 1) ? 1 : 0));
+                if (!jp.ngt.rtm.RTMCore.NETWORK_WRAPPER.canSendToServer()) return; // left the server meanwhile
                 jp.ngt.rtm.RTMCore.NETWORK_WRAPPER.sendToServer(
                         new jp.ngt.rtm.network.PacketCollisionObj(type, modelSet.getConfig().getName(), parts.name, face, status));
                 try {
@@ -290,14 +305,14 @@ public final class CollisionObj {
     }
 
     /**
-     * port addition (standing floor, tw.com.c_trec.rtmr.train.standing.CarShape): the parts in model space. The list
+     * the parts in model space (tw.com.c_trec.rtmr.train.standing.CarShape). The list
      * can grow while the faces arrive from a client (server); read it by index.
      */
     public List<ColParts> getParts() {
         return this.partsList;
     }
 
-    /** port addition: the number of faces of every part (changes while faces arrive) */
+    /** the number of faces of every part (changes while faces arrive) */
     public int faceCount() {
         int n = 0;
         for (int i = 0; i < this.partsList.size(); ++i) {

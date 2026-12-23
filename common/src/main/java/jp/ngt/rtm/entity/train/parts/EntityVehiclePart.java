@@ -34,7 +34,7 @@ import net.minecraft.world.level.Level;
 import java.util.UUID;
 
 /**
- * port: 1.12 {@code getVehicle()} (the parent vehicle) clashes with the 1.20 {@code Entity#getVehicle()} (the entity
+ * 1.12 {@code getVehicle()} (the parent vehicle) clashes with the 1.20 {@code Entity#getVehicle()} (the entity
  * this one rides, used by vanilla to decide riding / ticking), so it is {@link #getParentVehicle()} here. Pack
  * scripts calling {@code getVehicle()} on a vehicle part are linked to it by
  * {@code tw.com.c_trec.rtmr.compat.script.LegacyMappings}.
@@ -200,7 +200,7 @@ public abstract class EntityVehiclePart extends EntityCustom {
     }
 
     /**
-     * port: 1.12 EntityLivingBase#dismountEntity searched a free spot from the passenger position; the passenger is
+     * 1.12 EntityLivingBase#dismountEntity searched a free spot from the passenger position; the passenger is
      * moved beside the vehicle by {@link #onDismount} on the next update (as in 1.12). With RTMConfig#dismountInPlace a
      * player stays here (the seat) unless the spot is inside blocks (see EntityVehicleBase#fixRiderPosOnDismount).
      */
@@ -214,7 +214,7 @@ public abstract class EntityVehiclePart extends EntityCustom {
         v3 = v3.rotateAroundZ(-vehicle.rotationRoll);
         v3 = v3.rotateAroundX(vehicle.getXRot());
         v3 = v3.rotateAroundY(vehicle.getYRot());
-        // port addition: + the add-on lift offset of a train (BogieMaintenance; 0 = as before)
+        // + the add-on lift offset of a train (BogieMaintenance; 0 = as before)
         this.setPos(vehicle.getX() + v3.getX(), vehicle.getY() + v3.getY() + vehicle.getLiftOffset(), vehicle.getZ() + v3.getZ());
         this.setRotation(vehicle.getYRot(), vehicle.getXRot());
         this.needsUpdatePos = false;
@@ -258,7 +258,7 @@ public abstract class EntityVehiclePart extends EntityCustom {
     /**
      * 1.12 EntityVehiclePart#getVehicle (see class comment)
      */
-    /** port addition (crosshair pick, tw.com.c_trec.rtmr.client.VehiclePick): an independent part does not follow a vehicle */
+    /** an independent part does not follow a vehicle (tw.com.c_trec.rtmr.client.VehiclePick) */
     public boolean isIndependentPart() {
         return this.isIndependent;
     }

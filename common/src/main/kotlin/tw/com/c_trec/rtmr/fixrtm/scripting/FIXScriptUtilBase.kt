@@ -8,7 +8,7 @@
 
 package tw.com.c_trec.rtmr.fixrtm.scripting
 
-// port: FIXScriptUtil.kt is split into this file (members without dependencies) and FIXScriptUtilLoad.kt;
+// FIXScriptUtil.kt is split into this file (members without dependencies) and FIXScriptUtilLoad.kt;
 // both form the multifile facade class FIXScriptUtil as before.
 
 const val SCRIPT_NAME_PROPERTY = "com.anataw12.fix-rtm.scripting.file-name"

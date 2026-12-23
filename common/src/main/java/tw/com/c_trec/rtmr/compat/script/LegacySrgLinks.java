@@ -4,6 +4,7 @@ import dev.architectury.platform.Platform;
 import jp.ngt.rtm.RTMCore;
 
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Method;
@@ -273,7 +274,7 @@ public final class LegacySrgLinks {
             for (String line; (line = r.readLine()) != null; ) {
                 if (!line.isEmpty() && line.charAt(0) != '#') out.add(line.split("\t"));
             }
-        } catch (Exception e) {
+        } catch (IOException e) {
             RTMCore.LOGGER.error("Failed to load " + res, e);
         }
         return out;

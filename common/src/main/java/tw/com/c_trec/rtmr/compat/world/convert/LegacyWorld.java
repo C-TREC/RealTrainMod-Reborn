@@ -64,16 +64,6 @@ public final class LegacyWorld {
         if (record.contains("Stats", Tag.TAG_COMPOUND)) this.stats.read(record.getCompound("Stats"));
     }
 
-    /** dev self tests (FlatteningConversionSelfTest): an in-memory world of this source, no file, no id tables */
-    static LegacyWorld forTest(Source source) {
-        return forTest(source, null);
-    }
-
-    /** dev checks: a legacy world without id tables whose files (e.g. the MiniatureStorageExtended store) are under {@code root} */
-    static LegacyWorld forTest(Source source, Path root) {
-        return new LegacyWorld(root, source, new String[0], new String[0], new CompoundTag());
-    }
-
     public boolean isLegacy() {
         return this.source != null;
     }
@@ -156,7 +146,7 @@ public final class LegacyWorld {
     // ------------------------------------------------------------------ lookup
 
     /** the legacy world for a world root folder; NONE (not legacy) when it has neither our record nor an FML id table */
-    /** port (1.20.1): the world whose level.dat is being read (LevelStorageSourceMixin -> PrimaryLevelDataMixin) */
+    /** the world whose level.dat is being read (LevelStorageSourceMixin -> PrimaryLevelDataMixin) */
     public static final ThreadLocal<LegacyWorld> READING_LEVEL_DAT = new ThreadLocal<>();
 
     public static LegacyWorld forRoot(Path root) {

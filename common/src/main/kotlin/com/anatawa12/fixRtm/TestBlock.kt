@@ -25,7 +25,7 @@ import net.minecraft.world.phys.AABB
 
 /**
  * fixRTM's debug block "fix-rtm:test" (no creative tab; /give only): its tile entity renders a [DummyModelObject].
- * port: 1.12 Material.WOOD; 1.12 registered TestTileEntity only on the client (ClientRegistry.registerTileEntity,
+ * 1.12 Material.WOOD; 1.12 registered TestTileEntity only on the client (ClientRegistry.registerTileEntity,
  * id "minecraft:test"); 1.20 needs the block entity type on both sides, registered as "fix-rtm:test".
  */
 object TestBlock : BlockContainerCustom(LegacyBlockProps.of(WOOD)) {
@@ -49,7 +49,7 @@ object TestBlock : BlockContainerCustom(LegacyBlockProps.of(WOOD)) {
     }
 }
 
-/** 1.12 Material.WOOD: MapColor.WOOD, opaque, blocks movement, no tool needed (port: burning is not modelled) */
+/** 1.12 Material.WOOD: MapColor.WOOD, opaque, blocks movement, no tool needed (here: burning is not modelled) */
 private val WOOD = LegacyMaterial("wood", MapColor.WOOD, false, PushReaction.NORMAL, false, false, true, true)
 
 class TestTileEntity(pos: BlockPos, state: BlockState) :

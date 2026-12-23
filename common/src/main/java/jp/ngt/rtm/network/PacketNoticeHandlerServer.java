@@ -19,14 +19,15 @@ import tw.com.c_trec.rtmr.network.PacketGuard;
 
 import com.anatawa12.fixRtm.ThreadUtil;
 import jp.ngt.ngtlib.item.ItemUtil;
+import jp.ngt.ngtlib.util.PermissionManager;
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.RTMItem;
 import tw.com.c_trec.rtmr.compat.net.IMessage;
 import tw.com.c_trec.rtmr.compat.net.IMessageHandler;
 import tw.com.c_trec.rtmr.compat.net.MessageContext;
 import jp.ngt.rtm.modelpack.IResourceSelector;
-import jp.ngt.rtm.modelpack.init.ModelPackUploadThread;
 import jp.ngt.rtm.modelpack.state.DataMap;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -37,8 +38,8 @@ public class PacketNoticeHandlerServer implements IMessageHandler<PacketNotice, 
     public IMessage onMessage(PacketNotice message, MessageContext ctx) {
         Player player = ctx.getServerHandler().player;
         if (message.notice != null && message.notice.startsWith("vendor") && player.getServer() != null) {
-            // port (security, user decision 2026-11-14): the vendor check looks at the open container, so run in order
-            // with the vanilla packets (a container close sent right after the button is processed after this)
+            // the vendor check looks at the open container, so run in order with the vanilla packets (a container close
+            // sent right after the button is processed after this)
             player.getServer().execute(() -> doMessage(message, player));
         } else {
             ThreadUtil.runOnServerThread(() -> doMessage(message, player));
@@ -47,11 +48,10 @@ public class PacketNoticeHandlerServer implements IMessageHandler<PacketNotice, 
     }
 
     /**
-     * port (security, user decision 2026-11-14): every notice that names a block / entity checks that the sender can
-     * see it ({@link PacketGuard}); "vendor" and "StartCrafting" need the matching container open. Public for the
-     * server self-test (-PrtmSectest).
+     * every notice that names a block / entity checks that the sender can see it ({@link PacketGuard}); "vendor" and
+     * "StartCrafting" need the matching container open.
      */
-    public void doMessage(PacketNotice message, Player player) {
+    private void doMessage(PacketNotice message, Player player) {
         Level world = player.level();
         String msg = message.notice;
 
@@ -64,7 +64,7 @@ public class PacketNoticeHandlerServer implements IMessageHandler<PacketNotice, 
                     ((IResourceSelector) entity).updateResourceState();
                 }
             } else if (msg.equals(tw.com.c_trec.rtmr.compat.pack.RtmPackManager.REQUEST_MODEL_SETS)) {
-                // port (pack manager): a joined client reloaded its packs; rate-limited per player
+                // a joined client reloaded its packs; rate-limited per player
                 net.minecraft.server.MinecraftServer server = player.getServer();
                 if (server != null && player instanceof net.minecraft.server.level.ServerPlayer sp
                         && tw.com.c_trec.rtmr.compat.pack.RtmPackManager.sendsModelLists(server)
@@ -72,15 +72,9 @@ public class PacketNoticeHandlerServer implements IMessageHandler<PacketNotice, 
                         && tw.com.c_trec.rtmr.compat.pack.RtmPackManager.acceptListRequest(sp.getUUID(), System.currentTimeMillis())) {
                     jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.sendModelSetsToClient(sp);
                 }
-            } else if (msg.startsWith("getModelPack")) {
-                // port (security, user decision 2026-11-12): per-player rate limit (ModelPackUploadThread#acceptRequest)
-                if (ModelPackUploadThread.acceptRequest(player.getUUID(), System.currentTimeMillis())) {
-                    RTMCore.NETWORK_WRAPPER.sendToAll(new PacketNotice(PacketNotice.Side_CLIENT, "setConnected"));
-                    ModelPackUploadThread.startThread(player.getUUID());
-                }
             } else if (msg.startsWith("StartCrafting")) {
-                // port (security, user decision 2026-11-14): only the work bench whose container the sender has open
-                // (1.12 cast player.openContainer unchecked: a forged packet threw / crafted at any loaded bench)
+                // only the work bench whose container the sender has open (1.12 cast player.openContainer unchecked: a
+                // forged packet threw / crafted at any loaded bench)
                 if (!(player.containerMenu instanceof jp.ngt.rtm.gui.ContainerRTMWorkBench container) || !container.stillValid(player)) {
                     PacketGuard.refuse("StartCrafting (no work bench open)", player, message.getTargetPos());
                     return;
@@ -95,7 +89,7 @@ public class PacketNoticeHandlerServer implements IMessageHandler<PacketNotice, 
                 String[] sa = msg.split(",");
                 int tabIndex = Integer.valueOf(sa[1]);
                 Entity entity = message.getEntity(world);
-                // port (security, user decision 2026-11-14): the sender's own panel (the GUI sends its own player)
+                // the sender's own panel (the GUI sends its own player)
                 if (entity == player) {
                     net.minecraft.world.inventory.AbstractContainerMenu container = ((Player) entity).containerMenu;
                     if (container instanceof jp.ngt.rtm.gui.ContainerTrainControlPanel) {
@@ -112,7 +106,7 @@ public class PacketNoticeHandlerServer implements IMessageHandler<PacketNotice, 
                 }
             } else if (msg.startsWith("TMacro")) {
                 Entity entity = message.getEntity(world);
-                // port (security, user decision 2026-11-14): GuiMotorman is opened by right-clicking the motorman
+                // GuiMotorman is opened by right-clicking the motorman
                 if (entity instanceof jp.ngt.rtm.entity.npc.EntityMotorman && !PacketGuard.inReach(player, entity)) {
                     PacketGuard.refuse("TMacro (motorman out of reach)", player, entity);
                 } else if (entity instanceof jp.ngt.rtm.entity.npc.EntityMotorman) {
@@ -121,15 +115,20 @@ public class PacketNoticeHandlerServer implements IMessageHandler<PacketNotice, 
                     ((jp.ngt.rtm.entity.npc.EntityMotorman) entity).setMacro(sa);
                 }
             } else if (msg.startsWith("decoration")) {
-                // (the model name is checked in DecorationStore#registerModel(String, Level): it is a file name)
+                // (the model name and the number of models are checked in DecorationStore#registerModel(String, Level))
                 String json = msg.replace("decoration:", "");
-                jp.ngt.rtm.block.decoration.DecorationStore.INSTANCE.registerModel(json, world);
+                jp.ngt.rtm.block.decoration.DecorationStore store = jp.ngt.rtm.block.decoration.DecorationStore.INSTANCE;
+                if (!store.takeFrom(player.getUUID(), System.currentTimeMillis())) {
+                    PacketGuard.refuse("decoration (too often)", player, null);
+                    return;
+                }
+                store.registerModel(json, world);
             } else if (msg.startsWith("DM")) {
-                // port (security, user decision 2026-11-14): only an entity / block the sender can see (DataMap#canReceive)
+                // only an entity / block the sender can see (DataMap#canReceive)
                 DataMap.receivePacket(msg, message, world, false, player);
             } else if (msg.startsWith("vendor")) {
-                // port (security, user decision 2026-11-14): AppleExtended's vendor buttons drop a ticket for free; only
-                // while the sender has a ticket vendor open (block still there, within 8 blocks: ContainerTicketVendor)
+                // AppleExtended's vendor buttons drop a ticket for free; only while the sender has a ticket vendor open
+                // (block still there, within 8 blocks: ContainerTicketVendor)
                 if (!(player.containerMenu instanceof jp.ngt.rtm.gui.vendor.ContainerTicketVendor) || !player.containerMenu.stillValid(player)) {
                     PacketGuard.refuse("vendor ticket (no ticket vendor open)", player, msg);
                     return;
@@ -145,7 +144,7 @@ public class PacketNoticeHandlerServer implements IMessageHandler<PacketNotice, 
                 player.drop(stack, false);
             } else if (msg.startsWith("notch")) {
                 Entity entity = message.getEntity(world);
-                // port (security, user decision 2026-11-14): only a train the sender can see
+                // only a train the sender can see
                 if (entity instanceof jp.ngt.rtm.entity.train.EntityTrainBase && !PacketGuard.canSee(player, entity)) {
                     PacketGuard.refuse("notch (train not visible)", player, entity);
                 } else if (entity instanceof jp.ngt.rtm.entity.train.EntityTrainBase) {
@@ -153,11 +152,20 @@ public class PacketNoticeHandlerServer implements IMessageHandler<PacketNotice, 
                     ((jp.ngt.rtm.entity.train.EntityTrainBase) entity).addNotch(player, notchInc);
                 }
             } else if (msg.startsWith("speaker")) {
-                // port (security, user decision 2026-11-14): "speaker,<1..64>,<sound>" only (an out-of-range id threw)
+                // "speaker,<1..64>,<sound>" only (an out-of-range id threw)
                 String[] sa = msg.split(",");
                 int id = sa.length == 3 ? parseInt(sa[1]) : 0;
                 if (id < 1 || id > jp.ngt.rtm.sound.SpeakerSounds.MAX_SOUND_ID) {
                     PacketGuard.refuse("speaker (bad id)", player, msg);
+                    return;
+                }
+                // the sound list is the whole server's (saved, sent to everyone): operators only. Others get the
+                // server's entry back, undoing their screen's change.
+                if (!PermissionManager.INSTANCE.isOp(player)) {
+                    PacketGuard.refuse("speaker (not an operator)", player, msg);
+                    String sound = jp.ngt.rtm.sound.SpeakerSounds.getInstance(true).getSound(id);
+                    RTMCore.NETWORK_WRAPPER.sendTo(new PacketNotice(PacketNotice.Side_CLIENT, String.format("speaker,%d,%s", id, sound)), player);
+                    player.sendSystemMessage(Component.translatable("rtmr.speaker.op_only"));
                     return;
                 }
                 jp.ngt.rtm.sound.SpeakerSounds.getInstance(true).onGetPacket(msg, true);

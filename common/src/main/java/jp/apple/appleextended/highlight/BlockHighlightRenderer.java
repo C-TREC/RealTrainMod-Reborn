@@ -44,21 +44,18 @@ import java.util.List;
 /**
  * While the player holds a matching item (main or off hand), outlines every matching block within 16 blocks of the
  * player (a 33^3 scan per entry and frame, as 1.12), without depth test, in the entry's colour and line width.
- * port: GL_LINES immediate mode -> a DEBUG_LINES BufferBuilder with the position-colour shader; the 1.12 translate by
+ * GL_LINES immediate mode -> a DEBUG_LINES BufferBuilder with the position-colour shader; the 1.12 translate by
  * the interpolated player position (1.12 modelview origin) is the camera position here (1.20 pose origin).
  */
 @Environment(EnvType.CLIENT)
 public class BlockHighlightRenderer {
     private static final int SCAN_RADIUS = 16;
-    /** dev self test: boxes drawn in the last frame */
-    public static int lastBoxCount;
 
     private BlockHighlightRenderer() {
     }
 
     public static void onRenderWorldLast(WorldRenderContext context) {
         Minecraft mc = Minecraft.getInstance();
-        lastBoxCount = 0;
         if (mc.player == null || mc.level == null) return;
 
         for (HighlightEntry entry : HighlightRegistry.getEntries()) {
@@ -67,7 +64,6 @@ public class BlockHighlightRenderer {
             List<AABB> boxes = collectBoxes(mc.level, mc.player.blockPosition(), entry);
             if (boxes.isEmpty()) continue;
 
-            lastBoxCount += boxes.size();
             renderHighlights(context, boxes, entry);
         }
     }

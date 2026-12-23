@@ -42,7 +42,7 @@ public class ItemProtectionKey extends ItemCustom {
     @Override
     protected void addInformation(ItemArgHolder holder, List<String> list, TooltipFlag flag) {
         CompoundTag nbt = holder.getItemStack().getTag();
-        // port: 1.12 threw a NullPointerException (client crash) for a key without NBT (e.g. /give); shows "ID:" here
+        // 1.12 threw a NullPointerException (client crash) for a key without NBT (e.g. /give); shows "ID:" here
         list.add(ChatFormatting.GRAY + "ID:" + (nbt == null ? "" : nbt.getString(ProtectionManager.KEY_ID)));
     }
 }

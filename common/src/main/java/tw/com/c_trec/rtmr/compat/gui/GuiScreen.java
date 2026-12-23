@@ -139,11 +139,6 @@ public abstract class GuiScreen extends Screen implements LegacyScreenInput.Targ
         return true;
     }
 
-    @Override
-    public List<GuiButton> legacyButtons() {
-        return this.buttonList;
-    }
-
     // ------------------------------------------------------------------------------------------- 1.12 API
 
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
@@ -499,7 +494,7 @@ public abstract class GuiScreen extends Screen implements LegacyScreenInput.Targ
     }
 
     // ------------------------------------------------------------------------------------------- SRG hooks
-    // port: a pack script subclassing this with Java.extend overrides the 1.12 SRG names (SuperRailBuilderX:
+    // a pack script subclassing this with Java.extend overrides the 1.12 SRG names (SuperRailBuilderX:
     // func_73863_a, func_73869_a ...); Nashorn only overrides methods that exist, so the bridge calls these, which
     // fall through to the MCP-named methods that Java subclasses override
 

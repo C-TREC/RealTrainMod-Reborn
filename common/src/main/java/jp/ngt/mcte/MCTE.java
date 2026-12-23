@@ -60,7 +60,7 @@ import org.apache.logging.log4j.Logger;
  * names stay in the {@code mcte} namespace (fabric.mod.json "provides": mcte, so {@code Loader.isModLoaded("mcte")}
  * is true as in 1.12).
  * <p>
- * port: preInit / init run from this Fabric main entrypoint (listed after RTMCore, so NGTLib is initialized).
+ * preInit / init run from this Fabric main entrypoint (listed after RTMCore, so NGTLib is initialized).
  * The world types "pictorial" / "script" and the MEGA_CITY dimension: {@link tw.com.c_trec.rtmr.mcte.world.MCTEWorldGen}
  * (chunk generator / biome source types; presets, dimension and dimension type are data in data/mcte). MCTEGenerator
  * (an empty IWorldGenerator) is not ported (it did nothing).
@@ -90,7 +90,7 @@ public class MCTE implements IMod {
     public static final byte KEY_Undo = 8;
 
     public static final int DIMID_MEGA_CITY = 100;
-    /** 1.12 public static DimensionType MEGA_CITY (port: a level key) */
+    /** 1.12 public static DimensionType MEGA_CITY (here: a level key) */
     public static final net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> MEGA_CITY = jp.ngt.mcte.world.WorldProviderMegaCity.LEVEL;
 
     public static final String USE_EDITOR = "useEditor";
@@ -108,7 +108,7 @@ public class MCTE implements IMod {
     public static float rotationInterval;
     public static int numberOfUndo;
 
-    /** port: entity / block entity types (1.12 registered classes) */
+    /** entity / block entity types (1.12 registered classes) */
     public static EntityType<EntityEditor> EDITOR;
     public static BlockEntityType<TileEntityMinesweeper> TE_MINESWEEPER;
     public static BlockEntityType<TileEntityMiniature> TE_MINIATURE;
@@ -176,7 +176,7 @@ public class MCTE implements IMod {
 
         LegacyGuiHandler.registerGuiHandler(MODID, new MCTEGuiHandler());
 
-        // 1.12 WorldTypePictorial.init(); WorldTypeScript.init(); (port: generator types + data world presets)
+        // 1.12 WorldTypePictorial.init(); WorldTypeScript.init(); (here: generator types + data world presets)
         tw.com.c_trec.rtmr.mcte.world.MCTEWorldGen.init();
     }
 

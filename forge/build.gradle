@@ -1,5 +1,5 @@
 // Forge loader part (Forge 47.x = Minecraft 1.20.1; NeoForge 1.20.1 loads Forge 47 mods): @Mod classes / Forge event glue
-// (jp.ngt.rtm.forge), META-INF/mods.toml, the dev runs (shared with fabric/: gradle/rtm-devruns.gradle) and the jar
+// (jp.ngt.rtm.forge), META-INF/mods.toml and the jar
 // forge/build/libs/rtm-forge-1201-<version>.jar (common classes shadowed in, remapped to SRG).
 plugins {
 	id 'com.github.johnrengelman.shadow'
@@ -17,11 +17,10 @@ base {
 // The mixin configs (common's + the forge-only ones) are named in the jar manifest (MixinConfigs), which FML reads once
 // the mods are on the game layer, as in a production jar. Not loom.forge.mixinConfig: its "-mixin.config" arguments are
 // read at bootstrap, where the dev common jar (Architectury transformer, a mod of its own) is not visible yet.
-// Dev runs: src/main/resources/META-INF/MANIFEST.MF (its MixinConfigs line is set from this list by processResources);
-// jars: the same attribute below. The dev-chain config (tw.com.c_trec.rtmr.forge.devtest, optional dev code) is named
-// only when it is checked out.
-def rtmMixinConfigs = "rtm.mixins.json,rtm.ae.mixins.json,rtm.fixrtm.mixins.json,mcte.mixins.json,rtm.forge.mixins.json" +
-		(file('src/main/resources/rtm.forge.devtest.mixins.json').isFile() ? ",rtm.forge.devtest.mixins.json" : "")
+// runClient / runServer: src/main/resources/META-INF/MANIFEST.MF, whose MixinConfigs line processResources sets from
+// rtmMixinConfigs; the release jar: rtmReleaseMixinConfigs.
+def rtmReleaseMixinConfigs = ["rtm.mixins.json", "rtm.ae.mixins.json", "rtm.fixrtm.mixins.json", "mcte.mixins.json", "rtm.forge.mixins.json"]
+ext.rtmMixinConfigs = new ArrayList<String>(rtmReleaseMixinConfigs)
 
 configurations {
 	common
@@ -31,17 +30,14 @@ configurations {
 	developmentForge.extendsFrom common
 }
 
-// dev runs (run directory, -Prtm... self tests, chain; plain runs in run/ without the optional dev code) and the dev
-// class exclusion: gradle/rtm-devclasses.gradle, shared with fabric/
-apply from: rootProject.file('gradle/rtm-devclasses.gradle')
-
+// runClient / runServer use run/ of the repository root
 loom {
 	runs {
 		client {
-			rtmClientRun(delegate)
+			runDir '../run'
 		}
 		server {
-			rtmServerRun(delegate)
+			runDir '../run'
 		}
 	}
 }
@@ -108,7 +104,7 @@ dependencies {
 	modApi "dev.architectury:architectury-forge:${rootProject.architectury_version}"
 	// Kotlin for Forge: the Kotlin runtime of the fixRTM / NGTLib Kotlin code (mods.toml dependency "kotlinforforge")
 	modImplementation "thedarkcolour:kotlinforforge:${rootProject.kotlin_for_forge_version}"
-	// dev runs: the KFF jar is found on the class path as a plain library, without its jar-in-jar mod (kffmod = mod id
+	// runClient / runServer: the KFF jar is found on the class path as a plain library, without its jar-in-jar mod (kffmod = mod id
 	// "kotlinforforge"), language provider and library; those three go on the class path themselves (in a game's mods/
 	// folder the KFF jar unpacks them)
 	runtimeOnly files(provider { kffNestedJars() })
@@ -121,8 +117,8 @@ dependencies {
 	implementation(include("io.github.llamalad7:mixinextras-forge:${rootProject.mixinextras_version}"))
 
 	// jar-in-jar script runtimes (see common/build.gradle) as Forge GAMELIBRARY jars (rtmGameLibs below): on the game
-	// layer, where pack scripts see the game classes and NashornContextMixin (legacy class names) can apply. Dev runs:
-	// the same jars on the class path (Forge's ClasspathLocator puts them on the game layer as well).
+	// layer, where pack scripts see the game classes and NashornContextMixin (legacy class names) can apply.
+	// runClient / runServer: the same jars on the class path (Forge's ClasspathLocator puts them on the game layer as well).
 	rtmGameLibs.each { coord ->
 		def (g, a, v) = coord.split(':')
 		include("${g}:${a}-gamelib:${v}")
@@ -140,36 +136,30 @@ dependencies {
 	modCompileOnly("me.shedaniel:RoughlyEnoughItems-forge:${rootProject.rei_version}") { transitive = false }
 	modCompileOnly("mezz.jei:jei-${rootProject.minecraft_version}-common-api:${rootProject.jei_version}") { transitive = false }
 
-	// dev runs only: other Forge mod jars (SRG, remapped by Loom) for compatibility tests, e.g. Oculus + Embeddium:
-	// -PrtmForgeDevMods="<jar>;<jar>" (not a dependency of the build; nothing of them goes into the RTMR jar)
-	if (project.hasProperty("rtmForgeDevMods")) {
-		modLocalRuntime files(project.findProperty("rtmForgeDevMods").toString().split(";").findAll { !it.isEmpty() })
-	}
-	// and plain libraries those mods unpack themselves in a game (Oculus: META-INF/jars/jcpp): -PrtmForgeDevLibs="<jar>;..."
-	if (project.hasProperty("rtmForgeDevLibs")) {
-		runtimeOnly files(project.findProperty("rtmForgeDevLibs").toString().split(";").findAll { !it.isEmpty() })
-	}
+	// runClient / runServer only: the Distant Horizons API classes (not DH), which Architectury's dev-time class
+	// transformer needs to compute the frames of RTMR's DH classes (the production jar is transformed with them on the
+	// compile classpath)
+	localRuntime("maven.modrinth:distanthorizonsapi:${rootProject.dh_api_version}") { transitive = false }
 }
 
 processResources {
 	def version = project.version
 	inputs.property 'version', version
-	inputs.property 'mixinConfigs', rtmMixinConfigs
+	inputs.property 'mixinConfigs', provider { rtmMixinConfigs.join(',') }
 
 	filesMatching('META-INF/mods.toml') {
 		expand 'version': version
 	}
-	// the manifest the dev runs read (the jars set the attribute themselves)
+	// the manifest runClient / runServer read (the jars set the attribute themselves)
 	filesMatching('META-INF/MANIFEST.MF') {
-		filter { it.startsWith('MixinConfigs:') ? 'MixinConfigs: ' + rtmMixinConfigs : it }
+		filter { it.startsWith('MixinConfigs:') ? 'MixinConfigs: ' + rtmMixinConfigs.join(',') : it }
 	}
 }
 
 shadowJar {
-	rtmExcludeDevClasses(delegate) // common/src/dev stays out of the release jar
 	exclude 'fabric.mod.json'
 	exclude 'META-INF/MANIFEST.MF'
-	manifest { attributes('MixinConfigs': rtmMixinConfigs) }
+	manifest { attributes('MixinConfigs': rtmReleaseMixinConfigs.join(',')) }
 	exclude 'architectury.common.json'
 	configurations = [project.configurations.shadowCommon]
 	archiveClassifier = 'dev-shadow'
@@ -183,7 +173,7 @@ remapJar {
 
 jar {
 	exclude 'META-INF/MANIFEST.MF'
-	manifest { attributes('MixinConfigs': rtmMixinConfigs) }
+	manifest { attributes('MixinConfigs': rtmMixinConfigs.join(',')) }
 	archiveClassifier = 'dev'
 	from(rootProject.file('LICENSE')) {
 		rename { "${it}_rtm" }
@@ -200,4 +190,10 @@ components.java {
 	withVariantsFromConfiguration(project.configurations.shadowRuntimeElements) {
 		skip()
 	}
+}
+
+// optional additions to this build that are not part of the repository
+def extraBuild = rootProject.file("gradle/extra/${project.name}.gradle")
+if (extraBuild.isFile()) {
+	apply from: extraBuild
 }

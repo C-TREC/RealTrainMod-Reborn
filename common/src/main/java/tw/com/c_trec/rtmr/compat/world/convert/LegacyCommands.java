@@ -39,7 +39,7 @@ import java.util.TreeSet;
 import java.util.function.Consumer;
 
 /**
- * {@code /rtm legacy} (level 2, user decision 2026-11-14):
+ * {@code /rtm legacy} (level 2):
  * <ul>
  *   <li>{@code scan}: remaining placeholders by original mod / id from the placeholder store (no chunk is loaded), and
  *       what restores each now; the full list goes to {@code <world>/rtm_legacy/scan.tsv};</li>
@@ -53,6 +53,8 @@ import java.util.function.Consumer;
  * </ul>
  */
 public final class LegacyCommands {
+    /** restore / redo rewrite many chunks of the world: owners only, not command blocks */
+    public static final int PERMISSION_LEVEL = 4;
     private static final Set<String> SCANNED_NAMESPACES = new TreeSet<>();
     private static RestoreJob job;
 
@@ -63,7 +65,7 @@ public final class LegacyCommands {
         SuggestionProvider<CommandSourceStack> mods = (ctx, b) -> SharedSuggestionProvider.suggest(namespaces(), b);
         dispatcher.register(Commands.literal("rtm")
                 .then(Commands.literal("legacy")
-                        .requires(source -> source.hasPermission(2))
+                        .requires(source -> source.hasPermission(PERMISSION_LEVEL))
                         .then(Commands.literal("scan").executes(LegacyCommands::scan))
                         .then(Commands.literal("restore")
                                 .executes(ctx -> restore(ctx, null))
@@ -225,7 +227,7 @@ public final class LegacyCommands {
             src.sendFailure(Component.literal("[RTM legacy] a restore is already running (" + (job.chunks.size() + job.waiting.size()) + " chunks left)"));
             return 0;
         }
-        start(src, modid == null ? null : modid.toLowerCase(Locale.ROOT), null);
+        start(src, modid == null ? null : modid.toLowerCase(Locale.ROOT));
         return 1;
     }
 
@@ -245,12 +247,12 @@ public final class LegacyCommands {
             src.sendFailure(Component.literal("[RTM legacy] the placeholder archives are still being read, try again in a moment"));
             return 0;
         }
-        startRedo(src, chunks, null);
+        startRedo(src, chunks);
         return 1;
     }
 
-    /** starts the C&amp;B redo over the given chunks (command / tests) */
-    static void startRedo(CommandSourceStack src, List<Object[]> chunks, Consumer<RestoreJob> onDone) {
+    /** starts the C&amp;B redo over the given chunks */
+    private static void startRedo(CommandSourceStack src, List<Object[]> chunks) {
         MinecraftServer server = src.getServer();
         RestoreJob j = new RestoreJob(src, LegacyChiselsAndBits.MODID);
         int before = LegacyChiselsAndBits.redoneTotal;
@@ -259,7 +261,6 @@ public final class LegacyCommands {
             say(src, "[RTM legacy] Chisels & Bits blocks restored again: " + (LegacyChiselsAndBits.redoneTotal - before)
                     + " (archive: Redo = result per block)");
             LegacyChiselsAndBits.logUnknownSummary();
-            if (onDone != null) onDone.accept(r);
         };
         j.action = LegacyChiselsAndBits::redoChunk;
         j.chunks.addAll(chunks);
@@ -268,12 +269,11 @@ public final class LegacyCommands {
         backupAndBegin(server, server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize(), j);
     }
 
-    /** starts a restore (command / tests): collect chunks off-thread, back up, then restore over the next ticks */
-    static void start(CommandSourceStack src, String ns, Consumer<RestoreJob> onDone) {
+    /** starts a restore: collect chunks off-thread, back up, then restore over the next ticks */
+    private static void start(CommandSourceStack src, String ns) {
         MinecraftServer server = src.getServer();
         Path root = server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
         RestoreJob j = new RestoreJob(src, ns);
-        j.onDone = onDone;
         job = j;
         LegacyPlaceholderStore.saveAll();
         say(src, "[RTM legacy] looking for restorable placeholders" + (ns == null ? "" : " of " + ns) + "...");
@@ -472,10 +472,6 @@ public final class LegacyCommands {
         if (j == null) return false;
         it.unimi.dsi.fastutil.longs.LongOpenHashSet set = j.claimed.get(level.dimension());
         return set != null && set.contains(cp.toLong());
-    }
-
-    static boolean running() {
-        return job != null;
     }
 
     static void stop() {

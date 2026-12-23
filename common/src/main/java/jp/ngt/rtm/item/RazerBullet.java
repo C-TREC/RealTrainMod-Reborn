@@ -32,7 +32,7 @@ import net.minecraft.world.phys.AABB;
 import java.util.List;
 
 /**
- * port: the 1.12 world height check (y 0..256) uses the 1.20 world build limits (as the other y < 0 decisions).
+ * the 1.12 world height check (y 0..256) uses the 1.20 world build limits (as the other y < 0 decisions).
  */
 public class RazerBullet implements TickProcessEntry {
     protected static final int RANGE = 4;

@@ -15,7 +15,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 /**
- * port (user decision 2026-11-12: K): KaizPatchX draws the ballast in the chunk mesh (ISBRH RenderBlockLargeRail), so
+ * KaizPatchX draws the ballast in the chunk mesh (ISBRH RenderBlockLargeRail), so
  * it is rebuilt whenever its chunk section is (a block placed or broken next to it - side faces -, a light change).
  * The port draws it in the core's display list (RenderRailBlock); every section vanilla marks dirty
  * (LevelRenderer#setSectionDirty, mixin LevelRendererBallastMixin) marks the ballast of the rail base blocks in it for

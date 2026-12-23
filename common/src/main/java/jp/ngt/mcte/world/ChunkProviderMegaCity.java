@@ -52,7 +52,7 @@ import java.util.stream.Stream;
  * The MEGA_CITY dimension's generator (1.12 {@code WorldProviderMegaCity#createChunkGenerator}): see
  * {@link jp.ngt.mcte.world.StructureManager}. No structures, no mob spawn lists (1.12 getPossibleCreatures = empty).
  * <p>
- * port: 1.12 wrote MCTEBiome.MEGA_CITY into the chunk biome array, but that biome was never registered
+ * 1.12 wrote MCTEBiome.MEGA_CITY into the chunk biome array, but that biome was never registered
  * (id -1 -> byte 255 -> {@code Chunk#getBiome} falls back to PLAINS): the dimension was plains everywhere. The
  * dimension json gives this generator a fixed {@code minecraft:plains} biome source.
  */

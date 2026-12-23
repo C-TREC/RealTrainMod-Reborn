@@ -29,11 +29,11 @@ import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
 /**
- * KaizPatchX behavior (user decision 2026-11-11): K {@code jp.kaiz.kaizpatch.gui.GuiButtonWithScrollingListBox} (Kotlin)
+ * KaizPatchX {@code jp.kaiz.kaizpatch.gui.GuiButtonWithScrollingListBox} (Kotlin)
  * in Java. The label is drawn from the live index ({@code displayFormat} with the current entry, "null" when out of
  * range); pressing the button opens a {@link GuiScrollingListBox} below it and disables the button (the parent screen
- * rebuilds its buttons when it is shown again). Like K, the tips of {@link GuiButtonCustom} are not drawn (K overrides
- * drawButton without calling super).
+ * rebuilds its buttons when it is shown again). Like KaizPatchX, the tips of {@link GuiButtonCustom} are not drawn
+ * (KaizPatchX overrides drawButton without calling super).
  */
 @Environment(EnvType.CLIENT)
 public class GuiButtonWithScrollingListBox extends GuiButtonCustom {

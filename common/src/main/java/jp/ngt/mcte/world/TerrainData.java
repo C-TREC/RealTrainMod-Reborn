@@ -94,7 +94,7 @@ public class TerrainData {
                     int y0 = y + k;
                     int z0 = z + i;
                     MCTE.NETWORK_WRAPPER.sendToServer(new PacketGenerator(x0, y0, z0,
-                            set.writeToNBT().getString("Block"), (byte) set.metadata)); // port: the 1.12 registry name
+                            set.writeToNBT().getString("Block"), (byte) set.metadata)); // the 1.12 registry name
                 }
             }
         }
@@ -177,7 +177,7 @@ public class TerrainData {
                 try {
                     int color = Integer.decode(sa0[0]);
                     int meta = Integer.valueOf(sa1[1]);
-                    // port: 1.12 Block.getBlockFromName through the BlockSet name resolution (LegacyBlocks)
+                    // 1.12 Block.getBlockFromName through the BlockSet name resolution (LegacyBlocks)
                     net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
                     tag.putString("Block", sa1[0]);
                     tag.putInt("Meta", meta);

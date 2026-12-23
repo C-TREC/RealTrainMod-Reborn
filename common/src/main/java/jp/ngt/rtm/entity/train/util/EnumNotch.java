@@ -105,8 +105,8 @@ public enum EnumNotch {
     }
 
     public static float getAcceleration(int notch, float prevSpeed, TrainConfig cfg, EntityTrainBase train) {
-        // port addition (TrainControl, user decision 2026-12-10): a stepless command of an automatic system between two
-        // notches is interpolated; any whole notch (always without automatic systems) is computed as before
+        // a stepless command of an automatic system between two notches is interpolated; any whole notch (always
+        // without automatic systems) is computed as before
         if (train != null && notch != 0) {
             tw.com.c_trec.rtmr.train.control.ControlResult r = train.getControlResult();
             if (r != null && r.fractional && r.notch == notch) {
@@ -125,7 +125,7 @@ public enum EnumNotch {
     }
 
     /**
-     * port (split out of getAcceleration, unchanged): the acceleration of power notch {@code notch} (1..) at this speed:
+     * part of getAcceleration: the acceleration of power notch {@code notch} (1..) at this speed:
      * 0 at / above its maxSpeed, else the pack script (useVariableAcceleration) or the accelerateions table
      */
     public static float getNotchAcceleration(int notch, float prevSpeed, TrainConfig cfg, EntityTrainBase train) {
@@ -145,7 +145,7 @@ public enum EnumNotch {
     }
 
     /**
-     * port (split out of getAcceleration, unchanged): the deceleration of brake notch {@code notch} (-1..) before the
+     * part of getAcceleration: the deceleration of brake notch {@code notch} (-1..) before the
      * "never reverse" clamp: the pack script (useVariableDeceleration) or the deccelerations table
      */
     public static float getNotchDeceleration(int notch, float prevSpeed, TrainConfig cfg, EntityTrainBase train) {

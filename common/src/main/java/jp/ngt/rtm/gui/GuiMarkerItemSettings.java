@@ -29,8 +29,8 @@ import net.minecraft.world.entity.player.Inventory;
 import java.io.IOException;
 
 /**
- * KaizPatchX behavior (user decision 2026-11-11): K {@code GuiMarkerItemSettings} (Kotlin): the marker item's height
- * (0..15) in a number field at the top right, Apply / Cancel at the bottom; Enter applies.
+ * KaizPatchX {@code GuiMarkerItemSettings} (Kotlin): the marker item's height (0..15) in a number field at the top
+ * right, Apply / Cancel at the bottom; Enter applies.
  */
 @Environment(EnvType.CLIENT)
 public class GuiMarkerItemSettings extends GuiScreenCustom {

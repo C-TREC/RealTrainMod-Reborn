@@ -140,7 +140,7 @@ public class ItemEditor extends ItemCustom {
             int x = NGTMath.floor(vec31.x);
             int y = NGTMath.floor(vec31.y);
             int z = NGTMath.floor(vec31.z);
-            // 1.20 world bottom instead of 1.12 y<=0 (user decision 2026-11-11):
+            // 1.20 world bottom instead of 1.12 y<=0:
             // 1.12 "y >= 0" / clamp to 255 -> the 1.20 world bottom / top
             if (y >= player.level().getMinBuildHeight()) {
                 if (y > player.level().getMaxBuildHeight() - 1) {

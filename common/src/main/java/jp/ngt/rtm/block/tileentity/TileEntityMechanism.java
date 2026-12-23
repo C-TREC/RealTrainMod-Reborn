@@ -51,14 +51,14 @@ import net.minecraft.world.phys.AABB;
  * Gears / pulleys / power sources (1.12 TileEntityMechanism). Name mapping: EnumFacing = Direction
  * (getIndex = get3DDataValue, getFront = from3DDataValue, getFacingFromVector = getNearest).
  * <p>
- * port: a pulley connected to a player (wire item, first click) stored {@code (playerId, 0, 0)} as its source; y = 0
+ * a pulley connected to a player (wire item, first click) stored {@code (playerId, 0, 0)} as its source; y = 0
  * is a normal block height in 1.20, so the marker is y = {@link #PLAYER_SOURCE_Y} (same convention as
  * PacketSelectResource). A saved 1.12 player connection (y = 0) is read as a block position (no pulley there: no
  * input, as in 1.12).
  */
 @SuppressWarnings({"rawtypes", "unchecked"})
 public class TileEntityMechanism extends TileEntityCustom implements IResourceSelector, ITickableTileEntity {
-    /** port: y of the "connected to a player" source marker (1.12: 0) */
+    /** y of the "connected to a player" source marker (1.12: 0) */
     public static final int PLAYER_SOURCE_Y = Integer.MIN_VALUE;
 
     private static TileEntityMechanism SELECT_TARGET;
@@ -499,7 +499,7 @@ public class TileEntityMechanism extends TileEntityCustom implements IResourceSe
     }
 
     public boolean isConnectedToPlayer() {
-        return (this.pulleySource != null && this.pulleySource.getY() == PLAYER_SOURCE_Y); // port: 1.12 y == 0
+        return (this.pulleySource != null && this.pulleySource.getY() == PLAYER_SOURCE_Y); // 1.12 y == 0
     }
 
     /**

@@ -27,14 +27,14 @@ import net.fabricmc.api.EnvType;
 public class ModelPackConstructThread extends Thread {
     private final EnvType threadSide;
     private final ModelPackLoadThread parent;
-    private boolean loading;
+    private volatile boolean loading; // volatile, stopConstruct comes from the load thread
     private int index;
 
     private boolean barStateChanged;
 
     public ModelPackConstructThread(EnvType par1, ModelPackLoadThread par2) {
         super("RTM ModelPack Construct");
-        this.setPriority(tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.PRIORITY); // port (user decision 2026-11-13)
+        this.setPriority(tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.PRIORITY);
         this.threadSide = par1;
         this.parent = par2;
         this.loading = true;
@@ -48,7 +48,7 @@ public class ModelPackConstructThread extends Thread {
             if (this.threadSide == EnvType.CLIENT) {
                 CrashReport crashReport = CrashReport.forThrowable(e, "Constructing RTM ModelPack");
                 crashReport.addCategory("Initialization");
-                // port: NGTUtilClient.getMinecraft().addGraphicsAndWorldToCrashReport + displayCrashReport
+                // NGTUtilClient.getMinecraft().addGraphicsAndWorldToCrashReport + displayCrashReport
                 LoadThreadClientAccess.displayCrashReport(crashReport);
             } else {
                 e.printStackTrace();
@@ -58,7 +58,7 @@ public class ModelPackConstructThread extends Thread {
 
     private void runThread() throws InterruptedException {
         while (this.loading) {
-            while (true) {
+            while (this.loading) { // 1.12: while (true); a stopped construct takes no more sets
                 ResourceSet set = ModelPackManager.INSTANCE.unconstructSets.poll();
                 if (set == null) break;
                 boolean deferred = false;
@@ -66,12 +66,12 @@ public class ModelPackConstructThread extends Thread {
                     if (this.threadSide == EnvType.SERVER) {
                         set.constructOnServer();
                     } else if (!(deferred = tw.com.c_trec.rtmr.modelpack.LazyConstruct.defer(set, this.threadSide))) {
-                        // port (memory): with the lazy construct option a set is constructed on its first use instead
+                        // with the lazy construct option a set is constructed on its first use instead
                         set.constructOnClient();
                         set.finishConstruct();
                     }
                 } catch (Throwable t) {
-                    // port (deviation, user decision 2026-11-11): only this model is skipped (1.12 crashed the game)
+                    // only this model is skipped (1.12 crashed the game)
                     ModelPackManager.INSTANCE.discardFailedSet(set, t);
                     ++this.index;
                     continue;
@@ -97,6 +97,15 @@ public class ModelPackConstructThread extends Thread {
 
             sleep(500L);
         }
+    }
+
+    /**
+     * the load this thread constructs for failed (its pack files went away, e.g. the server's
+     * packs when the player left): it takes no more sets. It used to go on polling the shared queue, took the sets of
+     * the next load, and that load waited for them for ever (every later pack load queued behind it).
+     */
+    public void stopConstruct() {
+        this.loading = false;
     }
 
     public boolean setFinish() {

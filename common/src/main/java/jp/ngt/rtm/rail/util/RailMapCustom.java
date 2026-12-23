@@ -64,7 +64,7 @@ public final class RailMapCustom extends RailMap {
     }
 
     /**
-     * port (user decision 2026-11-22): the shape script's answer; a script that fails (or answers nothing) leaves the
+     * the shape script's answer; a script that fails (or answers nothing) leaves the
      * rail a plain one between its two ends (reported once) instead of crashing the game
      */
     private Object shape(String func, Object... args) {

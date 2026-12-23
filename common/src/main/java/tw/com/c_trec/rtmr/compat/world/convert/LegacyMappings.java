@@ -44,7 +44,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Stream;
 
 /**
- * Pluggable restore of other mods' placeholders (user decision 2026-11-14): old {@code modid:name[@meta]} (+ optional
+ * Pluggable restore of other mods' placeholders: old {@code modid:name[@meta]} (+ optional
  * tile entity / NBT condition) -> 1.20.4 block state / item / entity, with NBT transform rules and an optional Java hook.
  * <p>
  * Sources, first match wins: Java restorers ({@link LegacyRestore#registerBlockRestorer} / {@link

@@ -26,7 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 1.12 extends ContainerPlayer (= 1.20 InventoryMenu). port: InventoryMenu has the fixed window id 0; the window id of
+ * 1.12 extends ContainerPlayer (= 1.20 InventoryMenu). Here: InventoryMenu has the fixed window id 0; the window id of
  * the openGui call is set after construction, as Forge did. The tab switch replaces the slot list in place (1.12
  * assigned a new inventorySlots list; the 1.20 slot list is final).
  */

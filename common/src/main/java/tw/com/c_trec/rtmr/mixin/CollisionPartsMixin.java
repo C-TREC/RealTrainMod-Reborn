@@ -2,7 +2,6 @@ package tw.com.c_trec.rtmr.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
 import jp.ngt.rtm.event.RTMEventHandler;
-import tw.com.c_trec.rtmr.util.EntityPerfIndex;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
@@ -21,7 +20,7 @@ import java.util.List;
  * Entity#move asked World#getCollisionBoxes(entity, box expanded by the motion) and the handler added the RTM model
  * collision boxes for players. Here the boxes join the entity collision shapes that Entity#collide stores before
  * resolving the movement (the local is modified at its STORE, so this also applies when another mod redirects the
- * getEntityCollisions call). port (perf): the movement is the collide argument itself (MixinExtras @Local, never
+ * getEntityCollisions call). The movement is the collide argument itself (MixinExtras @Local, never
  * reassigned before the STORE) instead of a field written at HEAD for every entity.
  */
 @Mixin(Entity.class)
@@ -34,14 +33,7 @@ public abstract class CollisionPartsMixin {
         }
         AABB box = self.getBoundingBox().expandTowards(movement);
         List<AABB> boxes = new ArrayList<>();
-        if (EntityPerfIndex.TIME) {
-            long t0 = System.nanoTime();
-            RTMEventHandler.onCollison(self, box, boxes);
-            EntityPerfIndex.COLLISION_NS[self.level().isClientSide ? 1 : 0].add(System.nanoTime() - t0);
-            EntityPerfIndex.COLLISION_CALLS[self.level().isClientSide ? 1 : 0].increment();
-        } else {
-            RTMEventHandler.onCollison(self, box, boxes);
-        }
+        RTMEventHandler.onCollison(self, box, boxes);
         if (boxes.isEmpty()) {
             return shapes;
         }

@@ -35,7 +35,7 @@ import tw.com.c_trec.rtmr.compat.net.MessageContext;
 
 public class PacketSelectResource implements IMessage, IMessageHandler<PacketSelectResource, IMessage> {
     /**
-     * port: selectors that are entities report {entityId, ENTITY_Y, 0}. 1.12 used y = -1, which is a valid block
+     * selectors that are entities report {entityId, ENTITY_Y, 0}. 1.12 used y = -1, which is a valid block
      * height on 1.20.4.
      */
     public static final int ENTITY_Y = Integer.MIN_VALUE;
@@ -79,8 +79,8 @@ public class PacketSelectResource implements IMessage, IMessageHandler<PacketSel
         Level world = player.level();
         IResourceSelector selector = null;
 
-        // port (security, user decision 2026-11-14): only a block / entity the sender can see; the block position is
-        // checked before the lookup (1.12 loaded, or generated, the chunk of any coordinate)
+        // only a block / entity the sender can see; the block position is checked before the lookup (1.12 loaded, or
+        // generated, the chunk of any coordinate)
         if (message.pos[1] != ENTITY_Y && !PacketGuard.canSee(player, new net.minecraft.core.BlockPos(message.pos[0], message.pos[1], message.pos[2]))) {
             PacketGuard.refuse("model selection (block not visible)", player, java.util.Arrays.toString(message.pos));
         } else if (message.pos[1] != ENTITY_Y) {

@@ -125,7 +125,7 @@ public class NGTObject {
     }
 
     /**
-     * port: 1.12 NGTWorld#setBlockState wrote {@code setBlockSet(x, y, z, block, getMetaFromState(state))}; this keeps
+     * 1.12 NGTWorld#setBlockState wrote {@code setBlockSet(x, y, z, block, getMetaFromState(state))}; this keeps
      * the exact 1.20 state (same 1.12 block / metadata in NBT). False when out of range or unchanged.
      */
     public boolean setBlockState(int x, int y, int z, net.minecraft.world.level.block.state.BlockState state) {
@@ -338,7 +338,7 @@ public class NGTObject {
 
     /**
      * 1.12 {@code template.takeBlocksFromWorld(new NGTWorld(par1, this), (0,0,0), (xSize-1, ySize-1, zSize-1), true, Blocks.AIR)}.
-     * port: the 1.20 StructureTemplate only captures from a real Level, so the same capture is written as structure
+     * the 1.20 StructureTemplate only captures from a real Level, so the same capture is written as structure
      * NBT and loaded: size (xSize-1, ySize-1, zSize-1) — 1.12 passed the last index as the size, so the last layer
      * of each axis is not captured (kept) — air skipped, block entities = the NGTO NBT loaded into the block entity and
      * written back (1.12 readFromNBT / writeToNBT; vanilla NBT upgraded as {@link NGTWorld#getBlockEntity}), without

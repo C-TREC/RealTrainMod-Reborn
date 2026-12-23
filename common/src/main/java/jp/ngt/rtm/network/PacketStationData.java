@@ -29,9 +29,9 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
 
 /**
- * KaizPatchX behavior (user decision 2026-11-11): K {@code PacketStationData} (client -> server): the station GUI's
- * name and width / height / depth as the station's NBT, applied with TileEntityStation#setData. Registered after the
- * 1.12 RTM packets (AppleExtended sent the station name with the generic PacketNBT).
+ * KaizPatchX {@code PacketStationData} (client -> server): the station GUI's name and width / height / depth as the
+ * station's NBT, applied with TileEntityStation#setData. Registered after the 1.12 RTM packets (AppleExtended sent the
+ * station name with the generic PacketNBT).
  */
 public class PacketStationData extends PacketCustom implements IMessageHandler<PacketStationData, IMessage> {
     private CompoundTag nbt;
@@ -64,10 +64,10 @@ public class PacketStationData extends PacketCustom implements IMessageHandler<P
     }
 
     /**
-     * port (security, user decision 2026-11-14): the station screen is opened by right-clicking the block; only a
-     * station within reach (K / 1.12 accepted any loaded coordinate). Public for the server self-test.
+     * the station screen is opened by right-clicking the block; only a station within reach (KaizPatchX / 1.12 accepted
+     * any loaded coordinate).
      */
-    public static boolean doMessage(PacketStationData message, net.minecraft.world.entity.player.Player player) {
+    private static boolean doMessage(PacketStationData message, net.minecraft.world.entity.player.Player player) {
         net.minecraft.core.BlockPos pos = message.getTargetPos();
         if (message.nbt == null || !PacketGuard.inReach(player, pos) || !(player.level().getBlockEntity(pos) instanceof TileEntityStation tile)) {
             PacketGuard.refuse("station data (not a station within reach)", player, pos);

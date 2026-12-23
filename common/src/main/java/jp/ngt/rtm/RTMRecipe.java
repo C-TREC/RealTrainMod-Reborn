@@ -22,19 +22,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * port (item flattening step 7, docs/ItemFlattening.md): RTM's recipes are data pack JSON in
+ * RTM's recipes are data pack JSON (see docs/ItemFlattening.md) in
  * {@code data/rtm/recipes/<id>.json} (types {@code rtm:shaped55} / {@code rtm:repair}, same ids as the 1.12 code
  * recipes), exported once from the code recipes this class used to register and checked cell by cell against them.
  * 1.12 ingredients in 1.20 terms, as written there:
  * <ul>
  *   <li>Plain items map 1:1; a 1.12 Block ingredient (any meta) = its item; a flattened RTM item = its kind item.</li>
- *   <li>Steel ingot: {@code [rtm:ingot_steel, #rtm:steel_ingots]} (user decision 2026-11-14: other mods' steel too).</li>
+ *   <li>Steel ingot: {@code [rtm:ingot_steel, #rtm:steel_ingots]} (other mods' steel too).</li>
  *   <li>Stone / dirt / sandstone (any meta) and the ore names blockGlass / paneGlass: explicit item
  *       lists of the 1.12 set (the vanilla tags have more members); planks (plankWood) = #minecraft:planks.</li>
- *   <li>Dyes: ink sac or black dye, lapis lazuli or blue dye; red / green / yellow / orange dye items (user decision 2026-11-13).</li>
+ *   <li>Dyes: ink sac or black dye, lapis lazuli or blue dye; red / green / yellow / orange dye items.</li>
  *   <li>Full magazines (gun recipes): {@code "damage": 0}; magazine / ticket results carry their Damage as result NBT.</li>
  * </ul>
- * Fixed while exporting (user decision 2026-11-23): rtm_work_bench used the undefined symbol I (1.12: empty, one crafting
+ * Differences from the 1.12 code: rtm_work_bench used the undefined symbol I (1.12: empty, one crafting
  * table made a workbench) = steel ingot; the 9mm ammo recipe (1.12 id ammo_4, overridden by the rocket recipe) is
  * ammo_handgun_9mm; magazine_rifle's unused key and the rail result's meta 5 are gone.
  * <p>{@link RecipeManager#addRecipe} stays for other mods (their recipes are added after each data pack load).

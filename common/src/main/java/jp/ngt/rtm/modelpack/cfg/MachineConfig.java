@@ -33,7 +33,7 @@ public class MachineConfig extends ModelConfig implements IConfigWithType {
     public boolean followRailAngle;//ACTなどをカントに追従
     public int[] brightness;
     /**
-     * KaizPatchX behavior (user decision 2026-11-11): K MachineConfig#customForm (DataForm GUI on a plain right click)
+     * KaizPatchX MachineConfig#customForm (DataForm GUI on a plain right click)
      */
     public DataFormConfig customForm;
 
@@ -48,7 +48,7 @@ public class MachineConfig extends ModelConfig implements IConfigWithType {
             this.brightness = new int[]{0, 0};
         }
 
-        // KaizPatchX behavior (user decision 2026-11-11): K MachineConfig#init
+        // KaizPatchX MachineConfig#init
         if (this.customForm != null) {
             this.customForm.initialize(this.defaultValues, this.name);
         }

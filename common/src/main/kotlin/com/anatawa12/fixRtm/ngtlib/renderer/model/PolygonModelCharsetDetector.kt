@@ -98,7 +98,7 @@ object PolygonModelCharsetDetector {
         // empty: any charset should return empty string so use default one
         if (c == 0) return Pair(Charset.defaultCharset(), inputStream)
         val returnInputStream: InputStream = SequenceInputStream(ByteArrayInputStream(buf, 0, c), inputStream)
-        // port (load-time optimization): the loop below decodes the whole buffer into a String per charset. When the
+        // the loop below decodes the whole buffer into a String per charset. When the
         // bytes are well-formed UTF-8 without any U+FFFD (the usual case), its first iteration returns UTF-8; that is
         // checked here without building the String. Anything else (malformed bytes anywhere, a literal U+FFFD, fewer
         // than 10 chars: substring below throws) still goes through the original loop.

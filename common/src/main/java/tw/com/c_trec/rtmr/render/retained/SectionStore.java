@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import org.joml.Matrix4f;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.RegionBake;
@@ -15,11 +16,10 @@ import tw.com.c_trec.rtmr.render.VehicleRenderCache;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
-import java.util.Locale;
 import java.util.Map;
 
 /**
- * port (perf, retained renderer): block entities of one kind whose drawing is replayed from a stable record
+ * block entities of one kind whose drawing is replayed from a stable record
  * ({@link RetainedCache}) are drawn together per region ({@link #size} x {@link #size} blocks, {@link #height} blocks
  * high or the whole column): their records are baked into one mesh set ({@link RegionBake}) and the first of them called
  * in a pass draws it; the others draw nothing and leave the state as their replay would. Under a shader pack this
@@ -29,7 +29,7 @@ import java.util.Map;
  * same record, the same signature, the same light at its block. Any difference: the region is not drawn, its members
  * draw on their own at once (replayed or run) and the region is made again from the members that are stable again once
  * nothing changed for {@link #SETTLE_NANOS}. A member whose recheck is due runs its call as well (its result is drawn
- * over the region's copy of it: the same geometry). Pass 0 (opaque); P2: the pass 1 records of the members in a mesh of
+ * over the region's copy of it: the same geometry). Pass 0 (opaque); the pass 1 records of the members in a mesh of
  * their own in the same frame ({@link Region#overlay}, drawn in pass 1; a recheck there is recorded only), and the Iris
  * shadow pass draws the regions of the main view (RetainedCache#SHARED_SHADOW; else main view and shadow map apart).
  * Builds of all kinds share one time budget per frame. Render thread only.
@@ -37,6 +37,12 @@ import java.util.Map;
 @Environment(EnvType.CLIENT)
 public final class SectionStore<T extends BlockEntity> {
     private static final long SETTLE_NANOS = 250_000_000L;
+    /**
+     * a region of one member is made when its record has at least this many draws (a turnout: hundreds of small parts,
+     * each under its own transform, that the record's own bake cannot merge); fewer draws: one object gains nothing and
+     * waits for a second member. 0 = never alone (-Drtm.perf.region.soloMinDraws)
+     */
+    private static final int SOLO_MIN_DRAWS = Integer.getInteger("rtm.perf.region.soloMinDraws", 16);
     private static final long BUDGET_NANOS = (long) (Double.parseDouble(System.getProperty("rtm.perf.wireregion.budgetMs", "2.0")) * 1.0E6D);
     /** a region nothing drew for this long is freed (its members out of view / unloaded) */
     private static final long DROP_NANOS = 10_000_000_000L;
@@ -54,8 +60,18 @@ public final class SectionStore<T extends BlockEntity> {
 
     /** statistics: region draws, members not drawn on their own, regions found changed, builds, build ns, rechecks over a region */
     public long regionDraws, covered, invalid, builds, buildNanos, rechecks, sharedShadow, overlayDraws, overlayCovered;
-    /** why regions were made again / members left: 0 draw refused, 1 mesh gone, 2 member record / stability, 3 signature, 4 light, 5 drew differently, 6 removed, 7 not stable / not eligible, 8 changed before the build, 9 state before the call not the recorded one, 10 held out (changed often), 11 pass 1 record not stable yet, 12 pass 1 record of another light, 13 pass 1 record not eligible, 14 record not eligible */
-    public final long[] why = new long[15];
+    /** why regions were made again / members left: the indices of {@link #why} */
+    static final int WHY_DRAW_REFUSED = 0, WHY_MESH_GONE = 1, WHY_MEMBER_RECORD = 2, WHY_SIGNATURE = 3, WHY_LIGHT = 4,
+            WHY_DREW_DIFFERENTLY = 5, WHY_REMOVED = 6, WHY_NOT_STABLE = 7, WHY_CHANGED_BEFORE_BUILD = 8, WHY_STATE = 9,
+            WHY_HELD_OUT = 10, WHY_PASS1_NOT_STABLE = 11, WHY_PASS1_OTHER_LIGHT = 12, WHY_PASS1_NOT_ELIGIBLE = 13,
+            WHY_NOT_ELIGIBLE = 14;
+    /**
+     * statistics, by the WHY_ indices: draw refused, mesh gone, member record / stability, signature, light, drew
+     * differently, removed, not stable / not eligible, changed before the build, state before the call not the recorded
+     * one, held out (changed often), pass 1 record not stable yet, pass 1 record of another light, pass 1 record not
+     * eligible, record not eligible
+     */
+    public final long[] why = new long[WHY_NOT_ELIGIBLE + 1];
 
     static final class Member<T extends BlockEntity> {
         final T obj;
@@ -77,12 +93,19 @@ public final class SectionStore<T extends BlockEntity> {
         final int shadow, ox, oy, oz;
         final ArrayList<Member<T>> members = new ArrayList<>(), candidates = new ArrayList<>();
         RegionBake.Mesh mesh;
-        /** P2: the pass 1 records of its members (RetainedCache#OVERLAYS) in the same frame, drawn in pass 1, or null */
+        /** the pass 1 records of its members (RetainedCache#OVERLAYS) in the same frame, drawn in pass 1, or null */
         RegionBake.Mesh overlay;
         long overlayFrame = Long.MIN_VALUE, overlayPass = Long.MIN_VALUE;
         boolean dirty;
         long lastChange, lastUsed, touched = Long.MIN_VALUE / 2;
         long checkedFrame = Long.MIN_VALUE, drawnFrame = Long.MIN_VALUE, drawnPass = Long.MIN_VALUE;
+        /**
+         * the modelview the mesh was drawn with in {@link #drawnFrame} / {@link #drawnPass}; the overlay is drawn with the
+         * same. Each member's section derives the camera transform from its own block position, so two members give
+         * modelviews differing in the last bits, and the pass 1 calls come in another order (back to front): the overlay
+         * drawn under the member that came first there would z-fight the mesh drawn under the first of pass 0
+         */
+        final Matrix4f drawnMv = new Matrix4f();
         boolean valid;
 
         Region(long key, int shadow, int ox, int oy, int oz) {
@@ -103,28 +126,6 @@ public final class SectionStore<T extends BlockEntity> {
         this.cache = cache;
         this.size = Math.max(1, size);
         this.height = Math.max(0, height);
-    }
-
-    /** regions with a mesh, members in them (statistics) */
-    public String stats(double frames) {
-        int regions = 0, members = 0, ops = 0, candidates = 0;
-        for (Map<Long, Region<T>> m : this.regions) {
-            for (Region<T> g : m.values()) {
-                candidates += g.candidates.size();
-                if (g.mesh == null) continue;
-                regions++;
-                members += g.members.size();
-                ops += g.mesh.ops();
-            }
-        }
-        double n = Math.max(1.0D, frames);
-        return String.format(Locale.ROOT, "regions on=%b size=%d: %d (%d members, %d draws each frame at most, %d waiting) draws=%.1f covered=%.1f shadowCovered=%.1f overlayDraws=%.1f overlayCovered=%.1f rechecks=%.1f changed=%d builds=%d buildMs=%.1f why=%s cpuCopies(read/used/kept/bad)=%s",
-                this.enabled, this.size, regions, members, ops, candidates, this.regionDraws / n, this.covered / n, this.sharedShadow / n, this.overlayDraws / n, this.overlayCovered / n, this.rechecks / n, this.invalid, this.builds, this.buildNanos / 1e6, java.util.Arrays.toString(this.why),
-                RegionBake.cpuCopyStats());
-    }
-
-    public void resetStats() {
-        this.regionDraws = this.covered = this.rechecks = this.sharedShadow = this.overlayDraws = this.overlayCovered = 0L;
     }
 
     /** every region freed (switch turned off, level left) */
@@ -189,9 +190,10 @@ public final class SectionStore<T extends BlockEntity> {
         long pass = shadowPass ? -1L : LegacyGL.blockEntityPasses;
         if (g.drawnFrame != frame || g.drawnPass != pass) {
             BlockPos p = obj.getBlockPos();
-            if (!RegionBake.draw(g.mesh, x + (g.ox - p.getX()), y + (g.oy - p.getY()), z + (g.oz - p.getZ()))) {
+            RegionBake.modelviewAt(x + (g.ox - p.getX()), y + (g.oy - p.getY()), z + (g.oz - p.getZ()), g.drawnMv);
+            if (!RegionBake.draw(g.mesh, g.drawnMv)) {
                 g.valid = false;
-                this.why[0]++;
+                this.why[WHY_DRAW_REFUSED]++;
                 this.invalidate(g, now);
                 return false;
             }
@@ -213,21 +215,21 @@ public final class SectionStore<T extends BlockEntity> {
     }
 
     /**
-     * P2: the pass 1 call of member {@code e0} (its pass 0 entry) whose pass 1 record is baked into the region: true = the
+     * the pass 1 call of member {@code e0} (its pass 0 entry) whose pass 1 record is baked into the region: true = the
      * region's overlay mesh is drawn in this pass (drawn now if this is the first member called), false = draw it on its
-     * own. Only after the region drew pass 0 in the same pass (validated this frame).
+     * own. Only after the region drew pass 0 in the same pass (validated this frame), with the modelview it drew pass 0
+     * with ({@link Region#drawnMv}).
      */
-    boolean drawOverlay(T obj, RetainedCache.Entry e0, double x, double y, double z, boolean shadowPass) {
+    boolean drawOverlay(RetainedCache.Entry e0, boolean shadowPass) {
         Region<T> g = regionOf(e0);
         if (g == null || g.overlay == null || !g.valid || e0.region != g) return false;
         long frame = VehicleRenderCache.frame;
         long pass = shadowPass ? -1L : LegacyGL.blockEntityPasses;
         if (g.checkedFrame != frame || g.drawnFrame != frame || g.drawnPass != pass) return false;
         if (g.overlayFrame != frame || g.overlayPass != pass) {
-            BlockPos p = obj.getBlockPos();
-            if (!RegionBake.draw(g.overlay, x + (g.ox - p.getX()), y + (g.oy - p.getY()), z + (g.oz - p.getZ()))) {
+            if (!RegionBake.draw(g.overlay, g.drawnMv)) {
                 g.valid = false;
-                this.why[0]++;
+                this.why[WHY_DRAW_REFUSED]++;
                 this.invalidate(g, System.nanoTime());
                 return false;
             }
@@ -239,7 +241,7 @@ public final class SectionStore<T extends BlockEntity> {
         return true;
     }
 
-    /** P2: member {@code e0}'s pass 1 recheck (recorded only) drew the same as its baked overlay ({@code r}), or not */
+    /** member {@code e0}'s pass 1 recheck (recorded only) drew the same as its baked overlay ({@code r}), or not */
     void overlayRecorded(RetainedCache.Entry e0, LegacyDrawRecorder.Record r, boolean same, long now) {
         Region<T> g = regionOf(e0);
         if (g == null || !e0.baked) return;
@@ -250,7 +252,7 @@ public final class SectionStore<T extends BlockEntity> {
             }
             return;
         }
-        this.why[5]++;
+        this.why[WHY_DREW_DIFFERENTLY]++;
         strike(e0, now);
         this.invalidate(g, now);
     }
@@ -258,7 +260,7 @@ public final class SectionStore<T extends BlockEntity> {
     /** every member as its replay would find it; false = the region is made again */
     private boolean validate(Region<T> g, float pt, long now) {
         if (!RegionBake.live(g.mesh)) {
-            this.why[1]++;
+            this.why[WHY_MESH_GONE]++;
             this.invalidate(g, now);
             return false;
         }
@@ -280,11 +282,11 @@ public final class SectionStore<T extends BlockEntity> {
 
     private boolean stillSame(Member<T> m, Region<T> g, float pt) {
         RetainedCache.Entry e = m.entry;
-        if (m.obj.isRemoved() || m.obj.getLevel() != this.level || e.region != g || e.rec != m.rec || !RetainedCache.stable(e)) return this.why(2);
-        if (this.cache.signatureOf(m.obj, m.holder, pt) != m.sig) return this.why(3);
+        if (m.obj.isRemoved() || m.obj.getLevel() != this.level || e.region != g || e.rec != m.rec || !RetainedCache.stable(e)) return this.why(WHY_MEMBER_RECORD);
+        if (this.cache.signatureOf(m.obj, m.holder, pt) != m.sig) return this.why(WHY_SIGNATURE);
         // the pass 1 record baked with it is still the one its pass 1 would replay (and it draws no other)
-        if (RetainedCache.OVERLAYS && RetainedCache.overlayOf(m.obj, m.holder, g.shadow) != e.overlay) return this.why(2);
-        return LevelRenderer.getLightColor(this.level, m.obj.getBlockPos()) == m.light || this.why(4);
+        if (RetainedCache.OVERLAYS && RetainedCache.overlayOf(m.obj, m.holder, g.shadow) != e.overlay) return this.why(WHY_MEMBER_RECORD);
+        return LevelRenderer.getLightColor(this.level, m.obj.getBlockPos()) == m.light || this.why(WHY_LIGHT);
     }
 
     /**
@@ -336,7 +338,7 @@ public final class SectionStore<T extends BlockEntity> {
                 }
                 return;
             }
-            this.why[5]++;
+            this.why[WHY_DREW_DIFFERENTLY]++;
             strike(e, now);
             this.invalidate(g, now);
         } else {
@@ -383,7 +385,7 @@ public final class SectionStore<T extends BlockEntity> {
         if (!e.baked && e.rec != null) {
             // a region of two or more is coming: the record waits for it instead of taking video memory for a bake of its
             // own (with a full budget no region could be made)
-            boolean bound = g.members.size() + g.candidates.size() >= 2;
+            boolean bound = g.members.size() + g.candidates.size() >= 2 || solo(e.rec);
             if (bound && !e.rec.regionBound) LegacyDrawRecorder.dropBake(e.rec);
             e.rec.regionBound = bound;
         }
@@ -402,75 +404,14 @@ public final class SectionStore<T extends BlockEntity> {
         if (budgetSpent >= BUDGET_NANOS) return;
         long t0 = System.nanoTime();
         try {
-            ArrayList<Member<T>> all = new ArrayList<>(g.members.size() + g.candidates.size());
-            all.addAll(g.members);
-            all.addAll(g.candidates);
-            ArrayList<Member<T>> ok = new ArrayList<>(all.size());
-            HashMap<Long, Integer> texParams = new HashMap<>();
-            HashMap<Long, Integer> texParams1 = new HashMap<>();
-            for (Member<T> m : all) {
-                RetainedCache.Entry e = m.entry;
-                if (m.obj.isRemoved() || m.obj.getLevel() != this.level || e.region != g) {
-                    this.why[6]++;
-                    release(e, g);
-                    continue;
-                }
-                if (now < e.heldOutUntil) {
-                    this.why[10]++;
-                    release(e, g);
-                    continue;
-                }
-                if (!RetainedCache.stable(e) || e.ineligible == e.rec || !RegionBake.eligible(e.rec)) {
-                    // not stable now: leaves, offers itself again once it is
-                    if (e.rec != null && e.ineligible != e.rec && RetainedCache.stable(e)) e.ineligible = e.rec;
-                    this.why[RetainedCache.stable(e) ? 14 : 7]++;
-                    if (!RetainedCache.stable(e)) strike(e, now);
-                    release(e, g);
-                    continue;
-                }
-                long sig = this.cache.signatureOf(m.obj, m.holder, pt);
-                int light = LevelRenderer.getLightColor(this.level, m.obj.getBlockPos());
-                if (sig != e.sig || light != RegionBake.inLight(e.rec)) {
-                    this.why[8]++;
-                    strike(e, now);
-                    release(e, g);
-                    continue;
-                }
-                if (RetainedCache.overlaysPass0(m.obj, m.holder, g.shadow, sig)) {
-                    // draws over itself in pass 1 and that is not baked with it (RetainedCache#overlaysPass0): on its own
-                    this.why[11]++;
-                    release(e, g);
-                    continue;
-                }
-                LegacyDrawRecorder.Record ov = RetainedCache.overlayOf(m.obj, m.holder, g.shadow);
-                if (ov != null && (RegionBake.inLight(ov) != light || !RegionBake.eligible(ov, true) || !RegionBake.texOpsAgree(texParams1, ov))) {
-                    // its pass 1 record cannot be baked with it (another light, not eligible): on its own
-                    boolean otherLight = RegionBake.inLight(ov) != light;
-                    if (!otherLight) e.ineligible = e.rec;
-                    this.why[otherLight ? 12 : 13]++;
-                    release(e, g);
-                    continue;
-                }
-                if (!RegionBake.texOpsAgree(texParams, e.rec)) {
-                    // sets a texture parameter to another value than a member before it: drawn on its own
-                    e.ineligible = e.rec;
-                    this.why[7]++;
-                    release(e, g);
-                    continue;
-                }
-                m.rec = e.rec;
-                m.overlay = ov;
-                m.sig = sig;
-                m.light = light;
-                ok.add(m);
-            }
+            ArrayList<Member<T>> ok = this.bakeableMembers(g, pt, now);
             RegionBake.free(g.mesh);
             g.mesh = null;
             g.members.clear();
             g.candidates.clear();
             g.valid = false;
             g.dirty = false;
-            if (ok.size() < 2) {
+            if (ok.size() < 2 && (ok.isEmpty() || !solo(ok.get(0).rec))) {
                 // one object gains nothing: drawn on its own, the region waits for another
                 g.candidates.addAll(ok);
                 for (Member<T> m : ok) m.entry.baked = false;
@@ -490,60 +431,140 @@ public final class SectionStore<T extends BlockEntity> {
             RegionBake.Mesh mesh = RegionBake.bake(recs, pos, recs.length, g.ox, g.oy, g.oz);
             if (mesh == null) {
                 // video memory limit / upload failure: on their own, tried again later
-                g.candidates.addAll(ok);
-                for (Member<T> m : ok) m.entry.baked = false;
-                g.dirty = true;
-                g.lastChange = now;
+                retryLater(g, ok, now);
                 return;
             }
             // the region draws them: no second copy of their vertices (before the overlay bake, whose budget they free)
             for (Member<T> m : ok) LegacyDrawRecorder.dropBake(m.rec);
-            // P2: the pass 1 records in the same frame, moved there by the same computation (the same depth as pass 0)
-            int n1 = 0;
+            // the pass 1 records in the same frame, moved there by the same computation (the same depth as pass 0)
+            int overlays = 0;
             for (Member<T> m : ok) {
-                if (m.overlay != null) n1++;
+                if (m.overlay != null) overlays++;
             }
             RegionBake.Mesh overlay = null;
-            if (n1 > 0) {
-                LegacyDrawRecorder.Record[] recs1 = new LegacyDrawRecorder.Record[n1];
-                int[] pos1 = new int[n1 * 3];
-                int j = 0;
-                for (int i = 0; i < recs.length; ++i) {
-                    Member<T> m = ok.get(i);
-                    if (m.overlay == null) continue;
-                    recs1[j] = m.overlay;
-                    System.arraycopy(pos, i * 3, pos1, j * 3, 3);
-                    j++;
-                }
-                overlay = RegionBake.bake(recs1, pos1, n1, g.ox, g.oy, g.oz, true);
+            if (overlays > 0) {
+                overlay = bakeOverlay(g, ok, pos, overlays);
                 if (overlay == null) {
                     RegionBake.free(mesh);
-                    g.candidates.addAll(ok);
-                    for (Member<T> m : ok) m.entry.baked = false;
-                    g.dirty = true;
-                    g.lastChange = now;
+                    retryLater(g, ok, now);
                     return;
                 }
             }
-            g.mesh = mesh;
-            g.overlay = overlay;
-            g.members.addAll(ok);
-            for (Member<T> m : ok) {
-                m.entry.baked = true;
-                m.entry.bakedAt = now;
-                m.entry.overlay = m.overlay;
-                if (m.overlay != null) LegacyDrawRecorder.dropBake(m.overlay);
-            }
-            g.checkedFrame = Long.MIN_VALUE;
-            g.drawnFrame = Long.MIN_VALUE;
-            g.overlayFrame = Long.MIN_VALUE;
-            g.lastUsed = now;
-            this.builds++;
+            this.install(g, ok, mesh, overlay, now);
         } finally {
             long dt = System.nanoTime() - t0;
             budgetSpent += dt;
             this.buildNanos += dt;
         }
+    }
+
+    /** the members and candidates of the region that can be baked now; the others leave it */
+    private ArrayList<Member<T>> bakeableMembers(Region<T> g, float pt, long now) {
+        ArrayList<Member<T>> all = new ArrayList<>(g.members.size() + g.candidates.size());
+        all.addAll(g.members);
+        all.addAll(g.candidates);
+        ArrayList<Member<T>> ok = new ArrayList<>(all.size());
+        HashMap<Long, Integer> texParams = new HashMap<>();
+        HashMap<Long, Integer> texParams1 = new HashMap<>();
+        for (Member<T> m : all) {
+            if (this.bakeable(m, g, pt, now, texParams, texParams1)) {
+                ok.add(m);
+            } else {
+                release(m.entry, g);
+            }
+        }
+        return ok;
+    }
+
+    /**
+     * {@code m} can be baked into the region now (its record, overlay, signature and light taken into the member);
+     * false = it leaves the region (counted in {@link #why}, struck when it changed)
+     */
+    private boolean bakeable(Member<T> m, Region<T> g, float pt, long now, HashMap<Long, Integer> texParams, HashMap<Long, Integer> texParams1) {
+        RetainedCache.Entry e = m.entry;
+        if (m.obj.isRemoved() || m.obj.getLevel() != this.level || e.region != g) return this.why(WHY_REMOVED);
+        if (now < e.heldOutUntil) return this.why(WHY_HELD_OUT);
+        if (!RetainedCache.stable(e) || e.ineligible == e.rec || !RegionBake.eligible(e.rec)) {
+            // not stable now: leaves, offers itself again once it is
+            if (e.rec != null && e.ineligible != e.rec && RetainedCache.stable(e)) e.ineligible = e.rec;
+            this.why[RetainedCache.stable(e) ? WHY_NOT_ELIGIBLE : WHY_NOT_STABLE]++;
+            if (!RetainedCache.stable(e)) strike(e, now);
+            return false;
+        }
+        long sig = this.cache.signatureOf(m.obj, m.holder, pt);
+        int light = LevelRenderer.getLightColor(this.level, m.obj.getBlockPos());
+        if (sig != e.sig || light != RegionBake.inLight(e.rec)) {
+            this.why[WHY_CHANGED_BEFORE_BUILD]++;
+            strike(e, now);
+            return false;
+        }
+        if (RetainedCache.overlaysPass0(m.obj, m.holder, g.shadow, sig)) {
+            // draws over itself in pass 1 and that is not baked with it (RetainedCache#overlaysPass0): on its own
+            return this.why(WHY_PASS1_NOT_STABLE);
+        }
+        LegacyDrawRecorder.Record ov = RetainedCache.overlayOf(m.obj, m.holder, g.shadow);
+        if (ov != null && (RegionBake.inLight(ov) != light || !RegionBake.eligible(ov, true) || !RegionBake.texOpsAgree(texParams1, ov))) {
+            // its pass 1 record cannot be baked with it (another light, not eligible): on its own
+            boolean otherLight = RegionBake.inLight(ov) != light;
+            if (!otherLight) e.ineligible = e.rec;
+            return this.why(otherLight ? WHY_PASS1_OTHER_LIGHT : WHY_PASS1_NOT_ELIGIBLE);
+        }
+        if (!RegionBake.texOpsAgree(texParams, e.rec)) {
+            // sets a texture parameter to another value than a member before it: drawn on its own
+            e.ineligible = e.rec;
+            return this.why(WHY_NOT_STABLE);
+        }
+        m.rec = e.rec;
+        m.overlay = ov;
+        m.sig = sig;
+        m.light = light;
+        return true;
+    }
+
+    /** the region could not be baked: its members draw on their own and wait as candidates for the next build */
+    private static <T extends BlockEntity> void retryLater(Region<T> g, ArrayList<Member<T>> ok, long now) {
+        g.candidates.addAll(ok);
+        for (Member<T> m : ok) m.entry.baked = false;
+        g.dirty = true;
+        g.lastChange = now;
+    }
+
+    /** the pass 1 records of the members that have one, baked in the frame of the region's mesh; null = failed */
+    private static <T extends BlockEntity> RegionBake.Mesh bakeOverlay(Region<T> g, ArrayList<Member<T>> ok, int[] pos, int overlays) {
+        LegacyDrawRecorder.Record[] recs1 = new LegacyDrawRecorder.Record[overlays];
+        int[] pos1 = new int[overlays * 3];
+        int j = 0;
+        for (int i = 0; i < ok.size(); ++i) {
+            Member<T> m = ok.get(i);
+            if (m.overlay == null) continue;
+            recs1[j] = m.overlay;
+            System.arraycopy(pos, i * 3, pos1, j * 3, 3);
+            j++;
+        }
+        return RegionBake.bake(recs1, pos1, overlays, g.ox, g.oy, g.oz, true);
+    }
+
+    /** the baked meshes become the region's, its members those baked into them */
+    private void install(Region<T> g, ArrayList<Member<T>> ok, RegionBake.Mesh mesh, RegionBake.Mesh overlay, long now) {
+        g.mesh = mesh;
+        g.overlay = overlay;
+        g.members.addAll(ok);
+        for (Member<T> m : ok) {
+            m.entry.baked = true;
+            m.entry.bakedAt = now;
+            m.entry.overlay = m.overlay;
+            if (m.overlay != null) LegacyDrawRecorder.dropBake(m.overlay);
+        }
+        g.checkedFrame = Long.MIN_VALUE;
+        g.drawnFrame = Long.MIN_VALUE;
+        g.overlayFrame = Long.MIN_VALUE;
+        g.lastUsed = now;
+        this.builds++;
+    }
+
+    /** {@code r} is worth a region of its own ({@link #SOLO_MIN_DRAWS}) */
+    private static boolean solo(LegacyDrawRecorder.Record r) {
+        return SOLO_MIN_DRAWS > 0 && r != null && r.draws() >= SOLO_MIN_DRAWS;
     }
 
     /** regions nothing drew or joined for {@link #DROP_NANOS} are freed (once a second) */

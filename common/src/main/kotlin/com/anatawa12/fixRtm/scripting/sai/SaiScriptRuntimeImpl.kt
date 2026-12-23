@@ -20,7 +20,7 @@ import net.minecraft.resources.ResourceLocation
 
 object SaiScriptRuntimeImpl : IScriptRuntime<Script, FIXSaiScriptEngine> {
     /**
-     * port: fixRTM's cache of the executed scope (top-level code not run again on the next start) is off unless
+     * fixRTM's cache of the executed scope (top-level code not run again on the next start) is off unless
      * -Dfixrtm.sai.scopeCache=true: a restored scope skips the script's top-level side effects and keeps only what
      * serializes, so scripts would not behave as under Nashorn. The compiled classes are cached either way.
      */
@@ -34,7 +34,7 @@ object SaiScriptRuntimeImpl : IScriptRuntime<Script, FIXSaiScriptEngine> {
         if (!scopeCache) return null
         return getScriptAndDoScriptByCache(filePath, resource.pack, makeDependenciesData(dependencies))
             ?.let { scope ->
-                // port addition (per-pack KaizPatchX persona): the restored global of a script of this pack
+                // the restored global of a script of this pack
                 tw.com.c_trec.rtmr.compat.script.PackPersona.bind(scope, resource.pack.file.name)
                 FIXSaiScriptEngine().also { it.scope = scope }
             }
@@ -48,7 +48,7 @@ object SaiScriptRuntimeImpl : IScriptRuntime<Script, FIXSaiScriptEngine> {
         val engine = FIXSaiScriptEngine()
         usingContext { cx ->
             val scope = makeNewScope()
-            // port addition (per-pack KaizPatchX persona): this script's own global, before its top-level code runs
+            // this script's own global, before its top-level code runs
             tw.com.c_trec.rtmr.compat.script.PackPersona.bind(scope, tw.com.c_trec.rtmr.compat.script.PackPersona.loadingPack())
 
             script.exec(cx, scope)
@@ -75,7 +75,7 @@ object SaiScriptRuntimeImpl : IScriptRuntime<Script, FIXSaiScriptEngine> {
         it.initStandardObjects(scope)
 
         ImportScriptSaiFunctionImpl.init(scope)
-        // port: Nashorn's Java object (Java.type / from / to / extend ...), which pack scripts use (1.12: not defined)
+        // Nashorn's Java object (Java.type / from / to / extend ...), which pack scripts use (1.12: not defined)
         tw.com.c_trec.rtmr.compat.script.SaiCompat.defineJava(it, scope)
 
         scope.sealObject()
@@ -88,7 +88,7 @@ object SaiScriptRuntimeImpl : IScriptRuntime<Script, FIXSaiScriptEngine> {
     private fun makeNewScope(): ScriptableObject = usingContext {
         ScriptCompiledClassCache.initContext(it)
 
-        // port: mozilla_compat's importPackage / importClass as the Nashorn path has them (SaiCompat.ScriptScope)
+        // mozilla_compat's importPackage / importClass as the Nashorn path has them (SaiCompat.ScriptScope)
         val scope = tw.com.c_trec.rtmr.compat.script.SaiCompat.ScriptScope(it)
         scope.prototype = baseScope
         return scope

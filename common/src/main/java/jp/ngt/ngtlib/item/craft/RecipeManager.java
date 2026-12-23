@@ -46,7 +46,7 @@ public final class RecipeManager {
     private RecipeManager() {
     }
 
-    /** port: 1.12 RecipeSorter names ("rtm:shaped55", "rtm:repair") as the 1.20 serializer ids (client sync) */
+    /** 1.12 RecipeSorter names ("rtm:shaped55", "rtm:repair") as the 1.20 serializer ids (client sync) */
     public static void registerSerializers() {
         tw.com.c_trec.rtmr.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.RECIPE_SERIALIZER, new ResourceLocation("rtm", "shaped55"), ShapedRecipes55.SERIALIZER);
         tw.com.c_trec.rtmr.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.RECIPE_SERIALIZER, new ResourceLocation("rtm", "repair"), RepairRecipe.SERIALIZER);
@@ -54,7 +54,7 @@ public final class RecipeManager {
 
     /**
      * 1.12 {@code registerRecipes(RegistryEvent.Register<IRecipe>)}: the recipes go into the vanilla registry after
-     * the vanilla ones. port: called by {@code RecipeManagerMixin} at the end of every data pack (re)load with the
+     * the vanilla ones. Here: called by {@code RecipeManagerMixin} at the end of every data pack (re)load with the
      * maps the vanilla RecipeManager just built; a data pack recipe with the same id wins (data packs can override).
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -87,7 +87,7 @@ public final class RecipeManager {
 
     /**
      * 1.12 addRecipe(output, pattern..., char, Item / Block / ItemStack ...).
-     * port: an ingredient may also be a {@link LegacyIngredient} (a 1.12 stack that is several 1.20 items).
+     * an ingredient may also be a {@link LegacyIngredient} (a 1.12 stack that is several 1.20 items).
      * A Block is the 1.12 {@code new ItemStack(block, 1, 32767)} (any meta of its item).
      */
     public static ShapedRecipes55 addRecipe(ItemStack output, Object... objs) {
@@ -125,7 +125,7 @@ public final class RecipeManager {
             if (objs[i + 1] instanceof Item) {
                 itemstack1 = LegacyIngredient.of(new ItemStack((Item) objs[i + 1]));
             } else if (objs[i + 1] instanceof Block) {
-                // port (item flattening): any meta of a flattened block item = any of its kind items
+                // any meta of a flattened block item = any of its kind items
                 tw.com.c_trec.rtmr.item.flattening.ItemFlattening.Family family = tw.com.c_trec.rtmr.item.flattening.ItemFlattening.familyOf(((Block) objs[i + 1]).asItem());
                 itemstack1 = family != null ? LegacyIngredient.anyOf(family.items().toArray(new Item[0]))
                         : LegacyIngredient.of(ItemUtil.create((Block) objs[i + 1], 1, 32767));
@@ -165,7 +165,7 @@ public final class RecipeManager {
         return this.recipes;
     }
 
-    /** port: the order of the workbench recipe list for these ids (RTMRecipe: the 1.12 registration order) */
+    /** the order of the workbench recipe list for these ids (RTMRecipe: the 1.12 registration order) */
     public void setListOrder(List<ResourceLocation> order) {
         this.listOrder.clear();
         for (ResourceLocation id : order) {
@@ -174,7 +174,7 @@ public final class RecipeManager {
     }
 
     /**
-     * port: every NGTLib recipe of the world (data pack JSON + the ones added with {@link #addRecipe}), as the 1.12
+     * every NGTLib recipe of the world (data pack JSON + the ones added with {@link #addRecipe}), as the 1.12
      * workbench recipe page listed them: the ids of {@link #setListOrder} in that order, then the others by id.
      * Without a world: {@link #getRecipeList()}.
      */
@@ -197,7 +197,7 @@ public final class RecipeManager {
      * The recipes as the 1.12 vanilla registry held them: a later recipe with the same registry name overrides the
      * earlier one in its place (Forge registry override). 1.12 RTMRecipe registered the magazine refill recipes under the
      * names of four magazine recipes (rtm:magazine_handgun / _rifle / _smg / _amr), so in 1.12 those four magazines
-     * could only be refilled, not crafted; the port gives the refills own ids (*_refill, user decision 2026-11-13).
+     * could only be refilled, not crafted; the port gives the refills own ids (*_refill).
      */
     public Map<ResourceLocation, LegacyRecipe> getRegisteredRecipes() {
         Map<ResourceLocation, LegacyRecipe> map = new LinkedHashMap<>();
@@ -211,7 +211,7 @@ public final class RecipeManager {
 
     /**
      * 1.12: the first recipe of the vanilla registry (vanilla recipes, then these) whose output is {@code par1}.
-     * port: the world's other crafting recipes first, then its NGTLib recipes in {@link #getRecipeList(Level)} order
+     * the world's other crafting recipes first, then its NGTLib recipes in {@link #getRecipeList(Level)} order
      * (without a world: the registered recipes in registration order).
      */
     public Recipe<?> getRecipe(Level world, ItemStack par1) {
@@ -259,7 +259,7 @@ public final class RecipeManager {
             }
             return items;
         } else if (par1 instanceof ShapelessRecipe) {
-            // port: 1.12 cast the Ingredient list elements to ItemStack here (ClassCastException); the first stack of
+            // 1.12 cast the Ingredient list elements to ItemStack here (ClassCastException); the first stack of
             //  each ingredient is shown like the shaped branch does
             ShapelessRecipe recipe = (ShapelessRecipe) par1;
             List<Ingredient> arraylist = new ArrayList<>(recipe.getIngredients());
@@ -281,13 +281,13 @@ public final class RecipeManager {
         return items;
     }
 
-    /** 1.12 Ingredient#getMatchingStacks()[0] (port: EMPTY for an empty ingredient instead of an exception) */
+    /** 1.12 Ingredient#getMatchingStacks()[0] (here: EMPTY for an empty ingredient instead of an exception) */
     private static ItemStack firstStack(Ingredient ingredient) {
         ItemStack[] stacks = ingredient.getItems();
         return stacks.length > 0 ? stacks[0] : ItemStack.EMPTY;
     }
 
-    /** port helper for RTMRecipe: several 1.20 items for one 1.12 ingredient */
+    /** helper for RTMRecipe: several 1.20 items for one 1.12 ingredient */
     public static LegacyIngredient anyOf(ItemLike... items) {
         return LegacyIngredient.anyOf(items);
     }

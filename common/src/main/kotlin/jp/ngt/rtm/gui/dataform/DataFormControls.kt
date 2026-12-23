@@ -14,7 +14,7 @@
 
 package jp.ngt.rtm.gui.dataform
 
-// KaizPatchX behavior (user decision 2026-11-11): K DataFormControls.kt (DataForm GUI), on the port's 1.12 GUI compat layer.
+// KaizPatchX DataFormControls.kt (DataForm GUI), on the port's 1.12 GUI compat layer.
 
 import jp.ngt.rtm.modelpack.cfg.DataFormConfig
 import jp.ngt.rtm.modelpack.cfg.DataFormValidator

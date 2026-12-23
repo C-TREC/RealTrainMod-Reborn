@@ -33,7 +33,7 @@ import java.util.Map;
 /**
  * 1.12: NGTLib replaced {@code TileEntityItemStackRenderer.instance} and sent the items registered here to their
  * {@link IItemRendererCustom} (item models "builtin/entity"), the rest to the vanilla renderer.
- * port: each registered item gets a Fabric builtin item renderer that runs {@link IItemRendererCustom#renderItem} in a
+ * each registered item gets a Fabric builtin item renderer that runs {@link IItemRendererCustom#renderItem} in a
  * LegacyGL section on the item pose (the GL state 1.12 RenderItem set up for TEISR: lighting, lightmap, colour white).
  */
 @Environment(EnvType.CLIENT)
@@ -51,7 +51,7 @@ public class ItemRenderHandler {
             return;
         }
         LegacyGL.begin(matrices.last().pose(), matrices.last().normal());
-        // port: the item's GL state stays with the item (an item drawn inside a GUI section would otherwise leave the
+        // the item's GL state stays with the item (an item drawn inside a GUI section would otherwise leave the
         // lightmap on in the GUI's state)
         LegacyGL.pushAttrib();
         try {

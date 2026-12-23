@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * port: one cell of a 1.12 {@link ShapedRecipes55}. 1.12 compared a cell with
+ * one cell of a 1.12 {@link ShapedRecipes55}. 1.12 compared a cell with
  * {@code ShapedRecipes55#itemMatches}: item + metadata ({@link ItemUtil#isItemEqual}, 32767 = any meta), Forge ore
  * dictionary ids if both stacks had some, dyes by exact meta.
  * <p>A cell is a list of alternatives (any of them matches; none = the cell must be empty):
@@ -147,7 +147,7 @@ public final class LegacyIngredient {
     }
 
     /**
-     * port (recipe data / parity check): the alternatives as strings: {@code #tag}, {@code item} (any damage) or
+     * the alternatives as strings: {@code #tag}, {@code item} (any damage) or
      * {@code item@damage}; a flattened kind item (meta = id) and a fixed meta 0 on an item that cannot be damaged
      * count as any damage (they accept the same stacks).
      */

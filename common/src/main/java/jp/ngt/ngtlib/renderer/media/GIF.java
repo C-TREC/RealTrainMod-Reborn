@@ -54,7 +54,7 @@ public class GIF {
     public static GIF load(String source) {
         InputStream stream = null;
         if (source.startsWith("http")) {
-            // port (user decision 2026-11-13): at most MediaLimits#maxBytes, frames within MediaLimits#maxImageSize
+            // at most MediaLimits#maxBytes, frames within MediaLimits#maxImageSize
             try {
                 stream = new ByteArrayInputStream(MediaLimits.readLimited(new URL(source)));
             } catch (MalformedURLException e) {
@@ -92,7 +92,7 @@ public class GIF {
         }
     }
 
-    /** @param checkSize port: reject frames larger than MediaLimits#maxImageSize (http GIFs) before decoding them */
+    /** @param checkSize reject frames larger than MediaLimits#maxImageSize (http GIFs) before decoding them */
     private static GIF load(InputStream stream, boolean checkSize) throws MediaLimits.RejectedException {
         List<BufferedImage> tempList = new ArrayList<>();
 

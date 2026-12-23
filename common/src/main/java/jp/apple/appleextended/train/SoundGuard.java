@@ -31,8 +31,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * port: was in ARTPE (registered by ARTPECore#preInit); kept when the AppleLibs blocks were removed.
- * 1.12: subscribed to EntityJoinWorldEvent (client worlds only). port: Fabric ClientEntityEvents.ENTITY_LOAD (an entity
+ * was in ARTPE (registered by ARTPECore#preInit); kept when the AppleLibs blocks were removed.
+ * 1.12: subscribed to EntityJoinWorldEvent (client worlds only). Here: Fabric ClientEntityEvents.ENTITY_LOAD (an entity
  * added to the client level). MovingSoundMaker.NAME_COMPATIBLE_MAP is RTM's own private field, read by reflection as in
  * 1.12 (RTM names are not remapped).
  */

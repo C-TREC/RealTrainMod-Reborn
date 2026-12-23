@@ -85,7 +85,7 @@ public class GL11 extends org.lwjgl.opengl.GL11 {
     public static void glPolygonOffset(float factor, float units) { LegacyGL.polygonOffset(factor, units); }
 
     /**
-     * The face culling mode is part of the emulated state (port, perf): applied with each draw and part of the batch key
+     * The face culling mode is part of the emulated state: applied with each draw and part of the batch key
      * and of records, so the draws made with GL_FRONT (the outline of the aimed ActionParts) keep it when batched /
      * replayed and the GL_BACK draws that follow keep theirs.
      */
@@ -93,7 +93,7 @@ public class GL11 extends org.lwjgl.opengl.GL11 {
         LegacyGL.setCullFace(mode);
     }
     // smooth shading is always on in the shader; the mode is only kept for glGetInteger(GL_SHADE_MODEL)
-    static int shadeModel = org.lwjgl.opengl.GL11.GL_SMOOTH; // port (perf): also read / put back by LegacyDrawRecorder
+    static int shadeModel = org.lwjgl.opengl.GL11.GL_SMOOTH; // also read / put back by LegacyDrawRecorder
     public static void glShadeModel(int mode) { shadeModel = mode; }
     // GL_MODULATE is the only mode reproduced; the mode is only kept for glGetTexEnvi(GL_TEXTURE_ENV_MODE)
     static int texEnvMode = org.lwjgl.opengl.GL11.GL_MODULATE;

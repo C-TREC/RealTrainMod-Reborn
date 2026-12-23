@@ -57,7 +57,7 @@ import java.util.function.Predicate;
  * LegacyPlaceholders.ItemLegacyPlaceholder}) and ender chests. Placeholders that still have no equivalent stay as they are.
  * <p>
  * Other mods' content (blocks in {@link LegacyPlaceholderStore}, placeholder items / entities) is restored through
- * {@link LegacyMappings} (user decision 2026-11-14): json mappings (config / mod data / data packs), the Java
+ * {@link LegacyMappings}: json mappings (config / mod data / data packs), the Java
  * restorers registered here, and the optional same-name rule. Chunks are only looked at when they hold a placeholder
  * block and some mapping exists, and the store palette is checked before decoding, so worlds without matching content
  * pay almost nothing. Restored store entries are archived, never deleted. Active in worlds with the conversion record
@@ -74,8 +74,6 @@ public final class LegacyRestore {
     /** the world was converted (record) or has a placeholder store */
     private static boolean active;
     private static int logged;
-    /** dev counters: chunks looked at for stored placeholders, blocks restored through mappings */
-    static long storeChecks, mappedBlocks;
 
     private LegacyRestore() {
     }
@@ -246,7 +244,7 @@ public final class LegacyRestore {
             @SuppressWarnings("unchecked")
             ServerLevel level = server.getLevel((ResourceKey<Level>) job[0]);
             ChunkPos cp = (ChunkPos) job[1];
-            if (level == null || !level.hasChunk(cp.x, cp.z)) continue;
+            if (level == null || !loaded(level, cp.x, cp.z)) continue;
             if (LegacyCommands.claims(level, cp)) {
                 claimed.add(job); // /rtm legacy restore does it first: looked at again after
                 continue;
@@ -385,7 +383,6 @@ public final class LegacyRestore {
      * does. The others go through it one by one.
      */
     static int[] restoreStoredCounting(ServerLevel level, ChunkPos cp, String namespace, long deadline) {
-        storeChecks++;
         // old names repeat (the same String per palette entry): looked up once each
         Map<String, Boolean> may = new java.util.IdentityHashMap<>();
         Predicate<String> names = nm -> may.computeIfAbsent(nm, x -> (namespace == null || LegacyMappings.namespace(x).equals(namespace))
@@ -397,7 +394,7 @@ public final class LegacyRestore {
         int n = 0, failed = 0, more = 0, k = 0;
         List<LegacyPlaceholderStore.Entry> entries = LegacyPlaceholderStore.chunkMatching(level, cp, names);
         int sides = deadline != Long.MAX_VALUE && !entries.isEmpty() ? sides(entries, plans) : 0;
-        if (sides != 0 && level.hasChunk(cp.x, cp.z) && !neighboursLoaded(level, cp, sides)) {
+        if (sides != 0 && loaded(level, cp.x, cp.z) && !neighboursLoaded(level, cp, sides)) {
             return new int[]{0, 0, 2};
         }
         try {
@@ -427,14 +424,12 @@ public final class LegacyRestore {
                         }
                         g.blocks().add(LegacyPlaceholderStore.RestoredGroup.pack(pos));
                         n++;
-                        mappedBlocks++;
                         if (logged++ < 20) RTMCore.LOGGER.info("[RTM legacy] restored {}:{} -> {} at {}", e.name(), e.meta(), p.to(), pos);
                         continue;
                     }
                     String to = LegacyMappings.restoreBlock(level, e);
                     if (to != null) {
                         n++;
-                        mappedBlocks++;
                         if (w != null) w.stats.inc("restored block " + e.name() + " -> " + to);
                         if (logged++ < 20) RTMCore.LOGGER.info("[RTM legacy] restored {}:{} -> {} at {}", e.name(), e.meta(), to, e.pos());
                     } else if (LegacyMappings.wouldRestoreBlock(e) && LegacyPlaceholders.isPlaceholder(level.getBlockState(e.pos()))) {
@@ -466,9 +461,17 @@ public final class LegacyRestore {
     static final net.minecraft.server.level.TicketType<ChunkPos> TICKET =
             net.minecraft.server.level.TicketType.create("rtm_legacy_restore", java.util.Comparator.comparingLong(ChunkPos::toLong), 200);
 
+    /**
+     * the chunk is loaded. Not Level#hasChunk: it is already true while the chunk is still loading (a ticket was just
+     * added), and reading the chunk then made the server thread wait for it, which this class exists to avoid
+     */
+    static boolean loaded(ServerLevel level, int cx, int cz) {
+        return level.getChunkSource().getChunkNow(cx, cz) != null;
+    }
+
     /** loads the chunk off the server thread (ticket) unless it is loaded; true when it is loaded now */
     static boolean request(ServerLevel level, int cx, int cz) {
-        if (level.hasChunk(cx, cz)) return true;
+        if (loaded(level, cx, cz)) return true;
         ChunkPos p = new ChunkPos(cx, cz);
         level.getChunkSource().addRegionTicket(TICKET, p, 0, p);
         return false;
@@ -706,27 +709,6 @@ public final class LegacyRestore {
             }
         }
         return null;
-    }
-
-    /** dev check (world tests): placeholder stacks of RTM items as an earlier converter wrote them restore to the item */
-    static void selfCheck(ServerLevel level) {
-        LegacyWorld w = world(level);
-        if (w == null) return;
-        String[][] cases = w.is1710()
-                ? new String[][]{{"RTM:handgun", "0", "rtm:handgun"}, {"RTM:itemVehicle", "1", "rtm:vehicle_ship"}, {"RTM:installedObject", "24", null}}
-                : new String[][]{{"rtm:handgun", "0", "rtm:handgun"}, {"rtm:item_vehicle", "1", "rtm:vehicle_ship"}, {"rtm:no_such_item", "0", null}};
-        for (String[] c : cases) {
-            CompoundTag legacy = new CompoundTag();
-            legacy.putString(LegacyConverter.PLACEHOLDER_KEY_NAME, c[0]);
-            legacy.putInt("Meta", Integer.parseInt(c[1]));
-            legacy.putString("Source", w.source.name);
-            ItemStack s = new ItemStack(LegacyPlaceholders.ITEM, 2);
-            s.getOrCreateTag().put(LegacyConverter.PLACEHOLDER_KEY, legacy);
-            ItemStack r = restoreStack(s, level);
-            String got = r == null ? null : BuiltInRegistries.ITEM.getKey(r.getItem()) + (r.getCount() == 2 ? "" : " x" + r.getCount());
-            boolean ok = c[2] == null ? got == null : c[2].equals(got);
-            RTMCore.LOGGER.info("[worldtest] restore item {}:{} -> {}: {}", c[0], c[1], got, ok ? "PASS" : "FAIL (expected " + c[2] + ")");
-        }
     }
 
     // ================================================================== helpers

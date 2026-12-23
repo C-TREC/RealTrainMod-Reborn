@@ -18,17 +18,16 @@ import java.util.ArrayList;
 import java.util.Comparator;
 
 /**
- * port (perf, user decision 2026-11-30, "C", 2+3 hybrid; an approved change from 1.12, which runs the script every
- * frame): the pack script's renderRailDynamic (turnouts: the moving rails, every half block a few Parts) of rail cores
- * farther than {@link #nearBlocks} from the camera is not run every frame. When it runs, what it draws is recorded
- * ({@link LegacyDrawRecorder}); on the other frames the record is drawn again (camera transform of the frame, the same
- * draw path and batching as the script's own draws).
+ * Unlike 1.12, which runs the script every frame, the pack script's renderRailDynamic (turnouts: the moving rails,
+ * every half block a few Parts) of rail cores farther than {@link #nearBlocks} from the camera is not run every frame.
+ * When it runs, what it draws is recorded ({@link LegacyDrawRecorder}); on the other frames the record is drawn again
+ * (camera transform of the frame, the same draw path and batching as the script's own draws).
  * <ul>
- *   <li>within {@link #nearBlocks} (distance from the camera to the core's render box): every frame, as before, unless
- *       {@link #nearReplay} (user decision 2026-12-01, rtm.cfg Render/replayUnchangedModels, was nearRailScriptReplay): then like a standing train
+ *   <li>within {@link #nearBlocks} (distance from the camera to the core's render box): every frame, unless
+ *       {@link #nearReplay} (rtm.cfg Render/replayUnchangedModels): then like a standing train
  *       (VehicleRenderCache) - recorded every run, replayed once the last {@link #NEAR_STABLE} runs of every rail of the
- *       core drew exactly the same (LegacyDrawRecorder#sameOutput) with the switch state unchanged, run again when the
- *       switch state changes or moves (immediately, as before) and at least every {@link #nearRecheckMs}; a core whose
+ *       core drew exactly the same (LegacyDrawRecorder#sameOutput) with the switch state unchanged, run again at once
+ *       when the switch state changes or moves and at least every {@link #nearRecheckMs}; a core whose
  *       script keeps drawing differently (animated) or writes DataMap values is run plainly for a while;</li>
  *   <li>farther: run (and record) when there is no record yet / it cannot be replayed (state before it differs, a mesh was
  *       recompiled), when the switch state changed or moves (the movement of every point, Point#getMovement), when the
@@ -39,7 +38,7 @@ import java.util.Comparator;
  *   <li>with an Iris shader pack in use as well (the replayed draws go through the Iris programs like the script's own;
  *       RenderPerf.iristhrottle), not in pass 1, not for scripts using raw GL (ScriptRawGl).</li>
  * </ul>
- * Cores off screen are not rendered at all (as before), so neither run nor replayed; a core coming into view with a
+ * Cores off screen are not rendered at all, so neither run nor replayed; a core coming into view with a
  * record older than the staleness bound runs. Render thread only. Settings: rtm.cfg Render (RTMConfig) with
  * {@code -Drtm.perf.railthrottle[.near|.budget|.stale]} as overrides (RenderConfig).
  */
@@ -58,14 +57,6 @@ public final class RailScriptThrottle {
     public static int nearRecheckMs = Integer.getInteger("rtm.perf.railthrottle.nearrecheck", 1000);
     /** identical runs in a row before a near core is replayed */
     static final int NEAR_STABLE = 2;
-    /** statistics: near cores - 0 run plainly, 1 run (recorded), 2 replayed */
-    public static final long[] NEAR_STATS = new long[3];
-
-    /** statistics: runs by reason - 0 near, 1 no record, 2 switch changed / moving, 3 stale, 4 round robin, 5 replay refused, 6 not recordable */
-    public static final long[] RUNS = new long[7];
-    public static long REPLAYS, FRAMES, DISTANT_NANOS;
-    /** dev check: the longest time (ns) a core was drawn with another switch state than its current one */
-    public static long MAX_LAG_NANOS;
 
     private static final int NEAR = 0, PLAIN = 1, RUN = 2, REPLAY = 3;
     private static final long DEFAULT_COST = 100_000L, NO_CAPTURE_NANOS = 10_000_000_000L;
@@ -90,10 +81,6 @@ public final class RailScriptThrottle {
         long nearPlainUntil = Long.MIN_VALUE;
         /** decided near this frame */
         boolean near;
-        // dev check: drawn switch state
-        Object drawnSw;
-        float[] drawnMoves;
-        long changeSeen;
     }
 
     private static long frame;
@@ -120,7 +107,6 @@ public final class RailScriptThrottle {
             seenPrev.clear();
             return;
         }
-        FRAMES++;
         // the distant cores of the last frame, oldest run first, as many as the budget holds (at least one): those that
         // ran at or before the last of them are due this frame
         seenPrev.sort(OLDEST_FIRST);
@@ -133,7 +119,7 @@ public final class RailScriptThrottle {
             k++;
         }
         seenPrev.clear();
-        // shader pack in use: replayed as well since the Iris draw path (RenderPerf.iristhrottle; was: always run)
+        // shader pack in use: replayed through the Iris draw path as well (RenderPerf.iristhrottle)
         irisPack = !tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderPerf.iristhrottle && IrisCompat.loaded() && IrisCompat.isShaderPackInUse();
     }
 
@@ -165,21 +151,11 @@ public final class RailScriptThrottle {
         switch (c.mode) {
             case NEAR, PLAIN -> {
                 r.runRailDynamicScript(te, x, y, z, pt);
-                drawn(c);
                 return;
             }
             case REPLAY -> {
                 LegacyDrawRecorder.Record rec = c.recs[index];
-                if (rec != null && LegacyDrawRecorder.replay(rec, x, y, z)) {
-                    REPLAYS++;
-                    if (c.near) NEAR_STATS[2]++;
-                    if (index == 0) {
-                        c.drawnSw = c.recSw[0];
-                        c.drawnMoves = c.recMoves[0];
-                    }
-                    return;
-                }
-                RUNS[5]++;
+                if (rec != null && LegacyDrawRecorder.replay(rec, x, y, z)) return;
             }
             default -> {
             }
@@ -228,11 +204,7 @@ public final class RailScriptThrottle {
             c.cost = 0L;
         }
         c.cost += dt;
-        if (!c.near) {
-            spent += dt;
-            DISTANT_NANOS += dt;
-        }
-        if (index == 0) drawn(c);
+        if (!c.near) spent += dt;
     }
 
     private static void decide(Core c, TileEntityLargeRailCore te, double x, double y, double z) {
@@ -251,20 +223,14 @@ public final class RailScriptThrottle {
             dz = Math.max(Math.max(box.minZ - camZ, camZ - box.maxZ), 0.0D);
         }
         signature(c, te);
-        if (c.drawnMoves != null || c.drawnSw != null || c.curSw != null) {
-            boolean same = c.drawnSw == c.curSw && java.util.Arrays.equals(c.drawnMoves, c.curMoves);
-            if (!same && c.changeSeen == 0L) c.changeSeen = frameNanos;
-        }
         double near = nearBlocks;
         c.near = dx * dx + dy * dy + dz * dz <= near * near;
         if (c.near) {
-            RUNS[0]++;
             decideNear(c);
             return;
         }
         if (c.noCaptureUntil > frameNanos) {
             c.mode = PLAIN;
-            RUNS[6]++;
             return;
         }
         seen.add(c);
@@ -273,41 +239,27 @@ public final class RailScriptThrottle {
             if (c.recs[i] == null) missing = true;
             else if (c.recSw[i] != c.curSw || !java.util.Arrays.equals(c.recMoves[i], c.curMoves)) changed = true;
         }
-        if (missing) {
+        if (missing || changed || frameNanos - c.lastRun >= (long) maxStaleMs * 1_000_000L) {
             c.mode = RUN;
-            RUNS[1]++;
-        } else if (changed) {
-            c.mode = RUN;
-            RUNS[2]++;
-        } else if (frameNanos - c.lastRun >= (long) maxStaleMs * 1_000_000L) {
-            c.mode = RUN;
-            RUNS[3]++;
         } else if (c.lastRun <= threshold && (spent < budgetNanos() || rrRuns == 0)) {
             c.mode = RUN;
             rrRuns++;
-            RUNS[4]++;
         } else {
             c.mode = REPLAY;
         }
     }
 
-    /** a core within {@link #nearBlocks}: run every frame (as before), or with {@link #nearReplay} see the class comment */
+    /** a core within {@link #nearBlocks}: run every frame, or with {@link #nearReplay} see the class comment */
     private static void decideNear(Core c) {
         if (!nearReplay || c.noCaptureUntil > frameNanos || c.nearPlainUntil > frameNanos) {
             c.mode = NEAR;
-            NEAR_STATS[0]++;
             return;
         }
         boolean replay = frameNanos - c.lastRun < (long) nearRecheckMs * 1_000_000L;
         for (int i = 0; i < c.recs.length && replay; ++i) {
             replay = c.recs[i] != null && c.stable[i] >= NEAR_STABLE && c.recSw[i] == c.curSw && java.util.Arrays.equals(c.recMoves[i], c.curMoves);
         }
-        if (replay) {
-            c.mode = REPLAY;
-        } else {
-            c.mode = RUN;
-            NEAR_STATS[1]++;
-        }
+        c.mode = replay ? REPLAY : RUN;
     }
 
     /** the switch state the script draws: the switch object and the movement of each of its points */
@@ -328,37 +280,5 @@ public final class RailScriptThrottle {
         if (m == null || m.length != points.length) m = new float[points.length];
         for (int i = 0; i < points.length; ++i) m[i] = points[i] == null ? 0.0F : points[i].getMovement();
         c.curMoves = m;
-    }
-
-    /** dev check: the core now shows its current switch state */
-    private static void drawn(Core c) {
-        if (c.changeSeen != 0L) {
-            MAX_LAG_NANOS = Math.max(MAX_LAG_NANOS, frameNanos - c.changeSeen);
-            c.changeSeen = 0L;
-        }
-        c.drawnSw = c.curSw;
-        c.drawnMoves = c.curMoves == null ? null : c.curMoves.clone();
-    }
-
-    /** statistics since {@link #resetStats}, per frame over {@code frames} frames */
-    public static String stats(double frames) {
-        double n = Math.max(1.0D, frames);
-        StringBuilder sb = new StringBuilder();
-        sb.append(String.format(java.util.Locale.ROOT, "on=%b near=%d budget=%.2fms stale=%dms runs(near/first/changed/stale/rr/refused/plain)=", enabled, nearBlocks, budgetMs, maxStaleMs));
-        for (int i = 0; i < RUNS.length; ++i) sb.append(i == 0 ? "" : "/").append(String.format(java.util.Locale.ROOT, "%.1f", RUNS[i] / n));
-        sb.append(String.format(java.util.Locale.ROOT, " replays=%.1f replayDraws=%.1f lane=%.1f moved=%.1f distantScriptMs=%.3f recorded=%.1f fails=%s refused=%s maxLagMs=%.1f",
-                REPLAYS / n, LegacyDrawRecorder.REPLAYED_DRAWS / n, LegacyDrawRecorder.LANE_DRAWS / n, LegacyDrawRecorder.MOVED_REPLAYS / n, DISTANT_NANOS / 1e6 / n,
-                LegacyDrawRecorder.RECORDED / n, java.util.Arrays.toString(LegacyDrawRecorder.FAILS), java.util.Arrays.toString(LegacyDrawRecorder.REFUSED),
-                MAX_LAG_NANOS / 1e6));
-        sb.append(String.format(java.util.Locale.ROOT, " nearReplay=%b near(plain/run/replay)=%.1f/%.1f/%.1f", nearReplay, NEAR_STATS[0] / n, NEAR_STATS[1] / n, NEAR_STATS[2] / n));
-        return sb.toString();
-    }
-
-    public static void resetStats() {
-        java.util.Arrays.fill(NEAR_STATS, 0L);
-        java.util.Arrays.fill(RUNS, 0L);
-        REPLAYS = FRAMES = DISTANT_NANOS = 0L;
-        MAX_LAG_NANOS = 0L;
-        LegacyDrawRecorder.resetStats();
     }
 }

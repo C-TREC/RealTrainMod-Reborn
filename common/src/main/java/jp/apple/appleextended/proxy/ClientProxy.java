@@ -31,7 +31,7 @@ import net.fabricmc.api.Environment;
 
 /**
  * 1.12 client proxy (preInit): event handlers, key bindings, block highlights.
- * port: a "client" entrypoint of the rtm mod (after RTMClient). The Forge event subscribers register Fabric callbacks
+ * a "client" entrypoint of the rtm mod (after RTMClient). The Forge event subscribers register Fabric callbacks
  * or are called from mixins (rtm.ae.mixins.json): SoundBlocker by SoundEnginePlayMixin, PlayerCameraCant by
  * GameRendererCameraMixin. ReloadGuiHandler (title screen pack reload button) belongs to the pack reloader port.
  * IProxy / ServerProxy (empty init hooks) are not needed on Fabric.
@@ -47,12 +47,12 @@ public class ClientProxy {
     public void preInit() {
         BlockHighlightHandler.register();
         TrainFrontLightRenderer.register(); // also LIGHT_KEY / BEAM_KEY
-        // port (2026-11-28): the standing floor (replaces PlayerCameraTrain / the AppleExtended floor)
+        // the standing floor (replaces PlayerCameraTrain / the AppleExtended floor)
         tw.com.c_trec.rtmr.train.standing.client.StandingClient.init();
+        // rails in the far view of Distant Horizons (client levels)
+        dev.architectury.event.events.client.ClientTickEvent.CLIENT_POST.register(mc -> tw.com.c_trec.rtmr.compat.dh.DistantHorizonsCompat.tick(true));
         // 1.12: in the ItemWithModel constructor
         ClientIconSetup.applyAll();
-        // dev-only: -PrtmAetest
-        tw.com.c_trec.rtmr.devtest.DevHooks.site("ae.client");
 
         HighlightRegistry.register( //試しにやってみたけど別に需要ないなと後から気づいたコネクター
                 HighlightEntry.builder()

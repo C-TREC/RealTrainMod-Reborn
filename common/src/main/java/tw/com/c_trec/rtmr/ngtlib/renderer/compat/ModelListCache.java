@@ -15,13 +15,13 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
- * port (perf, RenderPerf.modelcache): PolygonModel#renderAll drawn outside a display list (immediate: wires draw their
+ * PolygonModel#renderAll drawn outside a display list (immediate: wires draw their
  * model once per section every frame, RenderElectricalWiring / WirePartsRenderer#renderWireStraight; 1.12 too) is
  * recorded into a display list the first time and replayed after that. The tessellator output of the model is the same
  * every time (NGTTessellator#startDrawing resets its color / brightness / normal state; every vertex of a packed group
  * has its own normal, so nothing depends on the GL current normal), and LegacyGL replays a list draw with the state of
  * the moment exactly as an immediate draw (texture, color, lightmap, matrices, shade model, the current normal
- * afterwards). Not while a list is being compiled (the draws stay inline in that list, as before), not in GL_SELECT
+ * afterwards). Not while a list is being compiled (the draws stay inline in that list), not in GL_SELECT
  * picking, only for models whose groups are all packed (PackedGeometry). The lists of a model are deleted after the
  * model is garbage collected (pack reload).
  */
@@ -30,8 +30,6 @@ public final class ModelListCache {
     private static final Map<PolygonModel, Lists> MAP = new WeakHashMap<>();
     private static final ReferenceQueue<PolygonModel> QUEUE = new ReferenceQueue<>();
     private static final Set<Ref> REFS = new HashSet<>();
-    /** list compilations / replays (statistics) */
-    public static long COMPILED, REPLAYED;
 
     private static final class Lists {
         int flat, smooth;
@@ -90,10 +88,8 @@ public final class ModelListCache {
             } else {
                 lists.flat = id;
             }
-            ++COMPILED;
         }
         LegacyGL.callList(id);
-        ++REPLAYED;
         return true;
     }
 

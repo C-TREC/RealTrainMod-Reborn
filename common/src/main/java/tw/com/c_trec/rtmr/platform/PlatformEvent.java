@@ -17,11 +17,6 @@ public final class PlatformEvent<T> {
         this.listeners.add(listener);
     }
 
-    /** dev-only (tw.com.c_trec.rtmr.devtest.SelfTestChain): removes a finished self test's listener */
-    public void unregister(T listener) {
-        this.listeners.remove(listener);
-    }
-
     /** for the loader glue: the listeners in registration order */
     public List<T> listeners() {
         return this.listeners;

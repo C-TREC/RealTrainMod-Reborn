@@ -32,7 +32,7 @@ public class Picture extends ImageBase {
     protected final String url;
     protected BufferedImage image;
     protected int textureId = -1;
-    /** port: the response was rejected (MediaLimits); not loaded again */
+    /** the response was rejected (MediaLimits); not loaded again */
     protected boolean rejected;
 
     protected Picture(String par1) {
@@ -54,7 +54,7 @@ public class Picture extends ImageBase {
      * Kept as in 1.12 (see PORTING.md, media): any URL scheme java.net.URL opens (http(s), ftp, file, jar), read
      * synchronously on the render thread without timeouts; on an IOException (404, no connection) the texture id stays
      * -1 and the next frame tries again.
-     * Port (user decision 2026-11-13): the response is read up to {@link MediaLimits#maxBytes} and decoded only when it
+     * the response is read up to {@link MediaLimits#maxBytes} and decoded only when it
      * is an image within {@link MediaLimits#maxImageSize}; a larger response, a non-image or a decode error is logged
      * and the picture stays empty, not loaded again until /ngt clearMedia (1.12 threw an NPE out of uploadTexture on a
      * non-image, crashing the client, and did not load it again either). Every BufferedImage type is uploaded (ImageBase).
@@ -95,7 +95,7 @@ public class Picture extends ImageBase {
     public BufferedImage getImage() {
         if (this.textureId < 0 && !this.rejected) {
             this.loadImage();
-            // port (retained renderer): not loaded, tried again next frame: the monitor is drawn every frame, not replayed
+            // not loaded, tried again next frame: the monitor is drawn every frame, not replayed
             if (this.textureId < 0 && !this.rejected) {
                 tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyDrawRecorder.mediaChanging();
             }

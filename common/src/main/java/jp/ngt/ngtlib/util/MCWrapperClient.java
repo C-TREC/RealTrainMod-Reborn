@@ -67,7 +67,7 @@ public final class MCWrapperClient {
 
     /**
      * 1.12 World#spawnParticle(EnumParticleTypes.getByName(name), ...).
-     * port: the 1.12 EnumParticleTypes names are mapped to the 1.20 particle with the same factory (NGTParticle table)
+     * the 1.12 EnumParticleTypes names are mapped to the 1.20 particle with the same factory (NGTParticle table)
      *  and the same use of the arguments:
      *  <ul>
      *  <li>reddust: the speeds are the colour (red 0 -&gt; 1, 1.12 ParticleRedstone), the particle starts without motion;
@@ -98,7 +98,7 @@ public final class MCWrapperClient {
         }
     }
 
-    /** the 1.20 particle and arguments of a 1.12 spawnParticle call; null = nothing is spawned (dev test entry too) */
+    /** the 1.20 particle and arguments of a 1.12 spawnParticle call; null = nothing is spawned */
     public static Resolved resolve(String name, double sx, double sy, double sz, int... params) {
         if (params == null) params = new int[0];
         // 1.7.10 names with the ids appended: iconcrack_<id>_<meta>, blockcrack_<id>_<meta>, blockdust_<id>_<meta>

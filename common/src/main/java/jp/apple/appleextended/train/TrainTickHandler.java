@@ -28,10 +28,10 @@ import java.util.WeakHashMap;
 
 /**
  * 1.12: WorldTickEvent END (server worlds) over loadedEntityList -> TrainSafetyManager; EntityEvent.EnteringChunk of
- * a dead train -> cleanup. port: Fabric END_WORLD_TICK over the level's trains; the cleanup on Fabric's entity
+ * a dead train -> cleanup. Here: Fabric END_WORLD_TICK over the level's trains; the cleanup on Fabric's entity
  * unload of a removed train (1.12 only cleaned up when a dead train still crossed a chunk border, which mostly never
  * happened; the set only suppresses repeated messages).
- * port (perf, 2026-11-28): the trains of each level are kept in a set while they are loaded (entity load / unload)
+ * the trains of each level are kept in a set while they are loaded (entity load / unload)
  * instead of going through every entity of the level each tick; the same trains are handled (each one on its own, so
  * the order does not matter).
  */
@@ -51,12 +51,14 @@ public class TrainTickHandler {
                 if (set != null) {
                     set.remove(train);
                 }
+                // an unloaded car takes its bogies along (no orphan bogies)
+                train.bogiesLeaveWithCar();
             }
             onEntityRemove(entity);
         });
     }
 
-    /** the loaded trains of a level (port addition, also used by the standing floor); do not modify */
+    /** the loaded trains of a level (also used by the standing floor); do not modify */
     public static java.util.Collection<EntityTrainBase> trains(ServerLevel level) {
         Set<EntityTrainBase> set = TRAINS.get(level);
         return set == null ? java.util.List.of() : set;

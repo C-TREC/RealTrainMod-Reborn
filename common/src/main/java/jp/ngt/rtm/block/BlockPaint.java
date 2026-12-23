@@ -64,5 +64,6 @@ public class BlockPaint extends BlockContainerCustom {
         return Collections.emptyList();
     }
 
-    // port: 1.12 isReplaceableOreGen = true (Forge ore generation hook) is dropped: RTM generates no ores, 1.20 has no such hook
+    // 1.12 isReplaceableOreGen = true (Forge ore generation hook) is dropped: RTM generates no ores, 1.20 has no such
+    // hook
 }

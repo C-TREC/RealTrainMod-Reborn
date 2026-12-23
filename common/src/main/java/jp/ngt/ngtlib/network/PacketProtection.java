@@ -50,7 +50,7 @@ public class PacketProtection implements IMessage, IMessageHandler<PacketProtect
 
     @Override
     public IMessage onMessage(PacketProtection message, MessageContext ctx) {
-        // port: run on the client thread. The login-time packets (ProtectionManager#sendDataToClient on join) reach
+        // run on the client thread. The login-time packets (ProtectionManager#sendDataToClient on join) reach
         //  the network thread before the client thread has processed the login packet that creates the client world,
         //  so the 1.12 world check below would drop them; queued, they run after the world exists.
         com.anatawa12.fixRtm.ThreadUtil.runOnClientThread(() -> {

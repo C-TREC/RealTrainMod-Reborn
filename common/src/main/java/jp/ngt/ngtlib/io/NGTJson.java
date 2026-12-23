@@ -59,7 +59,7 @@ public final class NGTJson {
 
     public static Gson getGson() {
         if (GSON_OBJ == null) {
-            // port: ResourceConfig has a java.io.File field. Gson on Java 8 handled it reflectively as {"path": ...};
+            // ResourceConfig has a java.io.File field. Gson on Java 8 handled it reflectively as {"path": ...};
             // Java 17 forbids reflection into java.io, so the same shape is written/read by an explicit adapter.
             GSON_OBJ = new GsonBuilder().setPrettyPrinting()
                     .registerTypeAdapter(File.class, new FileAdapter().nullSafe()).create();
@@ -67,7 +67,7 @@ public final class NGTJson {
         return GSON_OBJ;
     }
 
-    /** port: same JSON shape as Gson's reflective adapter for java.io.File on Java 8 (only the non-transient "path"). */
+    /** same JSON shape as Gson's reflective adapter for java.io.File on Java 8 (only the non-transient "path"). */
     private static final class FileAdapter extends TypeAdapter<File> {
         @Override
         public void write(JsonWriter out, File value) throws IOException {

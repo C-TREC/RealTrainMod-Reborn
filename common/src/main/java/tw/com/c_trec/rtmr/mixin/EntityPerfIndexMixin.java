@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * port (perf): IResourceSelector entities join / leave {@link EntityPerfIndex.LevelIndex#rtm$resourceSelectors()} when
+ * IResourceSelector entities join / leave {@link EntityPerfIndex.LevelIndex#rtm$resourceSelectors()} when
  * the entity section manager (persistent: server, transient: client) sets / resets their level callback
  */
 @Mixin(Entity.class)

@@ -43,7 +43,6 @@ public class GifAnimation {
     private final List<Integer> delays = new ArrayList<>();
     private int totalDuration = 0;
     private boolean uploaded = false;
-    private int lastFrame = -1; // port: frame drawn last (self-test)
 
     public GifAnimation(InputStream stream) throws IOException {
         ImageInputStream iis = ImageIO.createImageInputStream(stream);
@@ -125,7 +124,7 @@ public class GifAnimation {
     private void ensureUploaded() {
         if (uploaded) return;
         for (BufferedImage img : rawFrames) {
-            frames.add(new DynamicTexture(toNativeImage(img))); // port: 1.12 DynamicTexture(BufferedImage)
+            frames.add(new DynamicTexture(toNativeImage(img))); // 1.12 DynamicTexture(BufferedImage)
         }
         rawFrames.clear();
         uploaded = true;
@@ -151,7 +150,6 @@ public class GifAnimation {
             }
         }
 
-        this.lastFrame = currentFrame; // port: for the self-test
         DynamicTexture texture = this.frames.get(currentFrame);
 
         GlStateManager.pushMatrix();
@@ -181,7 +179,7 @@ public class GifAnimation {
         GlStateManager.popMatrix();
     }
 
-    /** port: 1.12 DynamicTexture(BufferedImage) uploaded the ARGB ints; NativeImage#setPixelRGBA takes ABGR */
+    /** 1.12 DynamicTexture(BufferedImage) uploaded the ARGB ints; NativeImage#setPixelRGBA takes ABGR */
     private static NativeImage toNativeImage(BufferedImage img) {
         int w = img.getWidth();
         int h = img.getHeight();
@@ -196,7 +194,7 @@ public class GifAnimation {
     }
 
     /**
-     * port: frees the GPU textures (render thread). 1.12 dropped the cached animations without deleting their
+     * frees the GPU textures (render thread). 1.12 dropped the cached animations without deleting their
      * textures; nothing draws a released animation (it is no longer in the cache).
      */
     void release() {
@@ -204,19 +202,5 @@ public class GifAnimation {
             t.close();
         }
         this.frames.clear();
-    }
-
-    /** port (self-test): number of frames, -1 before the first draw uploaded them */
-    public int getFrameCount() {
-        return this.uploaded ? this.frames.size() : -1;
-    }
-
-    /** port (self-test): index of the frame drawn last, -1 before the first draw */
-    public int getLastFrame() {
-        return this.lastFrame;
-    }
-
-    public int getTotalDuration() {
-        return this.totalDuration;
     }
 }

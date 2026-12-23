@@ -39,7 +39,7 @@ object CompiledImportedScriptCache {
     }
 
     private class Threaded {
-        // port: the class loader of the mod (Knot), as jp.ngt.ngtlib.io.ScriptUtil#doScript: Nashorn looks up script
+        // the class loader of the mod (Knot), as jp.ngt.ngtlib.io.ScriptUtil#doScript: Nashorn looks up script
         //  classes and the legacy name linker (META-INF/services) through it. Default options (no -doe / es6) as in 1.12.
         val engine = engineFactory.getScriptEngine(jp.ngt.ngtlib.io.ScriptUtil::class.java.classLoader) as NashornScriptEngine
 

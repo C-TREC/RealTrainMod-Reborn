@@ -20,7 +20,7 @@ import jp.ngt.rtm.modelpack.ModelPackManager
 import javax.script.ScriptEngine
 
 val scriptRuntime: IScriptRuntime<*, *> by lazy {
-    // port: lazy (1.12: initialized with the FIXScriptUtil facade class) so that the sai runtime and its caches are
+    // lazy (1.12: initialized with the FIXScriptUtil facade class) so that the sai runtime and its caches are
     //  only created when that mode is selected; the selected runtime is the same.
     when (MainConfig.scriptingMode) {
         MainConfig.ScriptingMode.CacheWithSai -> SaiScriptRuntimeImpl
@@ -47,13 +47,13 @@ fun <CompiledScript, Engine : ScriptEngine> getScriptAndDoScript(
     runtime: IScriptRuntime<CompiledScript, Engine>,
     fileName: String,
 ): ScriptEngine {
-    // port: ResourceLocationCustom (1.12 ResourceLocation accepted any pack path)
+    // ResourceLocationCustom (1.12 ResourceLocation accepted any pack path)
     val filePath = ResourceLocationCustom(fileName)
     val resource = FIXFileLoader.getResource(filePath)
     val scriptStr = resource.inputStream.reader().use { it.readText() }
     val dependencies = ScriptImporter.getAllDependenceScripts(filePath, scriptStr)
 
-    // port addition (per-pack KaizPatchX persona): the runtime marks the script's global for its pack while setting it up
+    // the runtime marks the script's global for its pack while setting it up
     val previousPack = tw.com.c_trec.rtmr.compat.script.PackPersona.loading(resource.pack.file.name)
     val cached: Engine?
     val engine: Engine

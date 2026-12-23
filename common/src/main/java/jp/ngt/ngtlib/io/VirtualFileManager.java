@@ -51,7 +51,7 @@ public class VirtualFileManager extends ForwardingJavaFileManager<JavaFileManage
     }
 
     private class Loader extends SecureClassLoader {
-        public final ClassLoader parent = VirtualFileManager.class.getClassLoader(); // port: was Launch.classLoader (LaunchClassLoader); unused, kept for API
+        public final ClassLoader parent = VirtualFileManager.class.getClassLoader(); // 1.12: Launch.classLoader (LaunchClassLoader); unused, kept for API
 
         @Override
         protected Class<?> findClass(String name) throws ClassNotFoundException {

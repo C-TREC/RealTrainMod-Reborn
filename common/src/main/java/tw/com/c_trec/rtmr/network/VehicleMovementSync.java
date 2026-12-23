@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Vehicle / bogie movement sending (port addition, user decision 2026-12-10, config Mod/vehicleMovementBatching).
+ * Vehicle / bogie movement sending (config Mod/vehicleMovementBatching).
  * <p>
  * The 1.12 tracker sent a {@link PacketVehicleMovement} for every car and bogie every {@code FREQ_VEHICLE} ticks to
  * every player tracking it, standing or not, each as a packet of its own: with many trains thousands of packets a
@@ -36,9 +36,6 @@ public final class VehicleMovementSync {
     static final int MAX_BATCH = 512;
 
     private static final Map<ServerPlayer, List<PacketVehicleMovement>> PENDING = new IdentityHashMap<>();
-
-    /** dev / test counters: updates due, entries sent (to the trackers), updates left out; packets and entries sent to players */
-    public static long due, sent, skipped, packets, entries;
 
     private VehicleMovementSync() {
     }
@@ -75,14 +72,11 @@ public final class VehicleMovementSync {
     public static void update(Entity entity, State state, int trackerTick) {
         PacketVehicleMovement now = new PacketVehicleMovement(entity, false);
         if (!RTMConfig.vehicleMovementBatching) {
-            due++;
             state.last = null;
             state.leftOut = null;
             // 1.12 behaviour: every update, a packet each (sendToTracking)
             for (ServerPlayer p : tw.com.c_trec.rtmr.platform.RtmPlatform.trackingPlayers(entity)) {
                 RTMCore.NETWORK_WRAPPER.sendTo(now, p);
-                packets++;
-                entries++;
             }
             return;
         }
@@ -96,13 +90,11 @@ public final class VehicleMovementSync {
         }
     }
 
-    /** what to send for this update (pure: the decision only, also used by the dev self test) */
-    public static List<PacketVehicleMovement> decide(State state, PacketVehicleMovement now, int trackerTick) {
-        due++;
+    /** what to send for this update (the decision only, nothing sent) */
+    private static List<PacketVehicleMovement> decide(State state, PacketVehicleMovement now, int trackerTick) {
         boolean same = state.last != null && sameState(state.last, now);
         if (same && !state.force && trackerTick - state.lastSentTick < HEARTBEAT_TICKS) {
             state.leftOut = now;
-            skipped++;
             return List.of();
         }
         List<PacketVehicleMovement> out = new ArrayList<>(2);
@@ -114,7 +106,6 @@ public final class VehicleMovementSync {
         state.lastSentTick = trackerTick;
         state.leftOut = null;
         state.force = false;
-        sent += out.size();
         return out;
     }
 
@@ -142,8 +133,6 @@ public final class VehicleMovementSync {
             for (int i = 0; i < list.size(); i += MAX_BATCH) {
                 List<PacketVehicleMovement> part = list.subList(i, Math.min(list.size(), i + MAX_BATCH));
                 RTMCore.NETWORK_WRAPPER.sendTo(new PacketVehicleMovementBatch(part), p);
-                packets++;
-                entries += part.size();
             }
         }
         PENDING.clear();

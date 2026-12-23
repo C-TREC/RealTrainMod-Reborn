@@ -6,9 +6,9 @@ import net.fabricmc.api.EnvType
 import java.io.File
 
 /**
- * port (user decision 2026-11-13): the start-up memory check. At the start of a model pack load the maximum heap is
- * compared with an estimate for the packs found; when it is lower a warning is logged and (client) shown in the chat
- * after joining a world. Not a hard block: the load goes on (throttled by [MemoryThrottle] when the heap fills up).
+ * the start-up memory check. At the start of a model pack load the maximum heap is compared with an estimate for the
+ * packs found; when it is lower a warning is logged and (client) shown in the chat after joining a world. Not a hard
+ * block: the load goes on (throttled by [MemoryThrottle] when the heap fills up).
  */
 object PackLoadMemory {
     /** set by [MemoryThrottle] when the construct tasks were throttled for low memory */
@@ -27,8 +27,7 @@ object PackLoadMemory {
 
     /**
      * Estimate of the heap a load needs: the game itself (client 1 GiB, dedicated server 512 MiB) plus 6x (client) /
-     * 2x (server) the size of the pack files. Measured on the 55-pack test set (626 MB of pack files): 3.3 GB stays on
-     * the client heap after the load, -Xmx4G runs out of memory, so the estimate (4.7 GB) asks for 5 GB.
+     * 2x (server) the size of the pack files.
      */
     @JvmStatic
     fun recommendedBytes(side: EnvType, packBytes: Long): Long =

@@ -5,7 +5,7 @@ import jp.ngt.rtm.entity.train.util.EnumNotch;
 import jp.ngt.rtm.modelpack.cfg.TrainConfig;
 
 /**
- * The acceleration of a stepless command between two notches (TrainControl, user decision 2026-12-10): the two
+ * The acceleration of a stepless command between two notches (TrainControl): the two
  * neighbouring notches are computed the way RTM computes a notch (table, speed cut-off, or the pack's variable
  * acceleration / deceleration script, called once per notch with getEffectiveNotch() returning that notch) and
  * interpolated linearly. Between 0 and the first notch: traction from 0, braking from the coasting resistance.

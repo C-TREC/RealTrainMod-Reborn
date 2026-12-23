@@ -6,7 +6,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 
 /**
- * port: the client half of "/ngt clearMedia" (1.12 called the client-only MediaBase directly from the integrated
+ * the client half of "/ngt clearMedia" (1.12 called the client-only MediaBase directly from the integrated
  * server thread). Only loaded when the command runs on an integrated server.
  */
 @Environment(EnvType.CLIENT)

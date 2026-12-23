@@ -36,7 +36,7 @@ import java.awt.image.BufferedImage;
 import java.util.Arrays;
 
 /**
- * port: 1.12 drew a MapData through MapItemRenderer (renderMap / updateMapTexture). The 1.20 MapRenderer is keyed by
+ * 1.12 drew a MapData through MapItemRenderer (renderMap / updateMapTexture). The 1.20 MapRenderer is keyed by
  * map id and draws through RenderType buffers, so the 1.12 MapItemRenderer.Instance it used is reproduced here: a
  * 128x128 dynamic texture filled from the map colours once (1.12 updateMapTexture is called only by the constructor),
  * drawn as the 1.12 POSITION_TEX quad with the same GL state changes. The map has no decorations (1.12 drew none either:

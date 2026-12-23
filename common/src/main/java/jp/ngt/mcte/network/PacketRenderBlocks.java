@@ -66,7 +66,7 @@ public class PacketRenderBlocks implements IMessage, IMessageHandler<PacketRende
 
     @Override
     public IMessage onMessage(PacketRenderBlocks message, MessageContext ctx) {
-        // port: on the client thread (1.20 client entities must not be read from the network thread)
+        // on the client thread (1.20 client entities must not be read from the network thread)
         com.anatawa12.fixRtm.ThreadUtil.runOnClientThread(() -> handleClient(message));
         return null;
     }

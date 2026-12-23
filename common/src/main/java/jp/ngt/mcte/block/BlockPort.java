@@ -44,7 +44,7 @@ public class BlockPort extends BlockCustomWithMeta {
     //隣からRS入力
     @Override
     protected void neighborChanged(BlockArgHolder holder) {
-        // 1.12: only inside a miniature (world instanceof MCTEWorld); port: the ServerLevel view of an MCTEWorld
+        // 1.12: only inside a miniature (world instanceof MCTEWorld); here: the ServerLevel view of an MCTEWorld
         //  (a miniature without simulation calls onMiniatureNeighborChanged itself)
         if (holder.getWorld() instanceof MiniatureServerLevel level) {
             this.onMiniatureNeighborChanged(level.getMCTEWorld(), holder.getBlockPos());

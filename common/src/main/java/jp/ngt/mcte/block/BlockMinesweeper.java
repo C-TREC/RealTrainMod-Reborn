@@ -41,7 +41,7 @@ import java.util.List;
 public class BlockMinesweeper extends BlockContainerCustom {
     public static final EnumProperty<MinesweeperType> TYPE = EnumProperty.create("type", MinesweeperType.class, MinesweeperType.values());
 
-    /** port: 1.20 calls wasExploded after the block is gone; onRemove records a mine removed by the explosion */
+    /** 1.20 calls wasExploded after the block is gone; onRemove records a mine removed by the explosion */
     private static final ThreadLocal<BlockPos> REMOVED_MINE = new ThreadLocal<>();
 
     public BlockMinesweeper() {
@@ -137,7 +137,7 @@ public class BlockMinesweeper extends BlockContainerCustom {
         for (int i = -1; i < 2; ++i) {
             for (int j = -1; j < 2; ++j) {
                 BlockState s = world.getBlockState(pos.offset(i, 0, j));
-                // port: 1.12 read TYPE before checking the block; a neighbour of another block threw
+                // 1.12 read TYPE before checking the block; a neighbour of another block threw
                 //  IllegalArgumentException (1.12 crash) -> such neighbours are skipped (logged once)
                 if (s.getBlock() != this) {
                     logForeignNeighbour();

@@ -30,7 +30,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * 1.12 CommandUsage ("/usage", permission level 0, no tab completion): the usage of the held item / ridden vehicle.
- * port: a Brigadier command via {@link LegacyCommand}.
+ * a Brigadier command via {@link LegacyCommand}.
  */
 public class CommandUsage {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {

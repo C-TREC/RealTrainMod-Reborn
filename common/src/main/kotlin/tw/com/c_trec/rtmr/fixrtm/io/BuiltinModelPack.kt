@@ -15,7 +15,7 @@ import java.nio.file.Path
 import java.nio.file.Paths
 
 /**
- * Port-only: RTM / NGTLib / MCTE's own assets. In 1.12 they sat in the mod jar under assets/ and were read like any
+ * RTM / NGTLib / MCTE's own assets. In 1.12 they sat in the mod jar under assets/ and were read like any
  * pack; 1.20.4 rejects their mixed-case paths in the normal mod resource pack, so they live under `rtm_builtin/`
  * in the jar and reach Minecraft through the same bridge as add-on packs.
  */
@@ -56,7 +56,7 @@ class BuiltinModelPack private constructor(val root: Path, override val file: Fi
         fun find(): BuiltinModelPack? = findAll().firstOrNull()
 
         /**
-         * port: every mod jar with `rtm_builtin/rtm_builtin.marker` brings built-in content (RTM's own, and add-ons
+         * every mod jar with `rtm_builtin/rtm_builtin.marker` brings built-in content (RTM's own, and add-ons
          * that ship their models in the jar, e.g. RTMR:RealityCatenary), loaded whatever packLoadMode is. RTM's own
          * comes first.
          */
@@ -86,13 +86,13 @@ class BuiltinModelPack private constructor(val root: Path, override val file: Fi
                 } catch (e: FileSystemAlreadyExistsException) {
                     FileSystems.getFileSystem(uri)
                 }
-                // port: schemeSpecificPart is decoded, so re-parsing it as a URI failed for a path with a space
+                // schemeSpecificPart is decoded, so re-parsing it as a URI failed for a path with a space
                 //  ("1.20.4 RTM測試伺服器"); quote the decoded path again with the multi-argument URI constructor
                 val jarUri = uri.schemeSpecificPart.substringBefore("!")
                 val jar = File(java.net.URI("file", null, jarUri.removePrefix("file:"), null))
                 BuiltinModelPack(fs.getPath("/rtm_builtin"), jar)
             } else if (uri.scheme == "union") {
-                // port (Forge): the mod jar is a "union" file system ("union:/C:/.../x.jar%23215!/rtm_builtin/...")
+                // Forge: the mod jar is a "union" file system ("union:/C:/.../x.jar%23215!/rtm_builtin/...")
                 val dir = Paths.get(uri).parent
                 val jarPath = url.path.substringBefore('!').let { p -> p.lastIndexOf("%23").let { i -> if (i >= 0) p.substring(0, i) else p } }
                 BuiltinModelPack(dir, File(java.net.URI("file:$jarPath")))

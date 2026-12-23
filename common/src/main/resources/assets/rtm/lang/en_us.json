@@ -22,6 +22,7 @@
   "rtm.config.groupBlockEntityDrawsByState.tooltip": "With crossBlockEntityBatching: draw the opaque parts of neighbouring RTM block entities grouped by their render settings, with fewer GPU calls.\nThe drawing order between groups changes, so surfaces at exactly the same depth can show the other one. Client side, takes effect at once.",
   "rtm.config.railListPrewarm.tooltip": "Rails that have not been on screen yet are prepared for drawing a little at a time in the background,\ninstead of all in the frame that first shows them (turning around, enabling a shader pack).\nRemoves the stutter when many rails come into view at once; they look the same. Client side, takes effect at once.",
   "rtm.config.railListPrewarmBudgetMs.tooltip": "Time (milliseconds) per frame, on average, for preparing rails that have not been on screen yet (railListPrewarm).",
+  "rtm.config.distantHorizonsFarView.tooltip": "With Distant Horizons installed, RTM rails show in its far view (beyond the normal render distance)\nas their ballast instead of faint strips.\nLand already in the far view changes when Distant Horizons builds it again.",
   "rtm.config.replayUnchangedModels.tooltip": "Models that keep drawing exactly the same are drawn again from what they drew instead of running their model scripts every frame:\nstanding trains, turnouts within distantRailScriptNear blocks, insulators and their wires, ornaments, railroad signs, machines, signals and rails.\nDrawn anew at once when something changes (model, placement, server data, doors, lights, signal, redstone, neighbouring blocks, brightness), and at least every few seconds;\nscripts reading the time, the camera or a tick counter, and models that animate by themselves, keep drawing every frame.\nThe scripts' own counters update less often. Much faster with many objects, most of all with a shader pack. Client side, takes effect at once.",
   "rtm.config.replayRegionMerge.tooltip": "Insulators, ornaments, railroad signs, machines, signals and rails drawn again from what they drew (replayUnchangedModels) are drawn together,\none draw per 16 x 16 block area instead of one per object. The picture is the same; much faster with a shader pack.\nAn object that changes is drawn on its own at once. Client side, takes effect at once.",
   "rtm.config.kaizPatchXPersonaPacks.tooltip": "The scripts of the chosen add-on packs are told they run on KaizPatchX (RTMCore.VERSION reads \"2.4.24 KaizPatchX/1.10.4\", their KaizPatchX branches run); every other pack still reads \"2.4.24\".\nThe button opens the \"KaizPatchX compatibility\" screen, which lists only installed packs whose scripts check for KaizPatchX.\nTakes effect the next time the packs load (restart or pack reload). On a server the server's setting is used.",
@@ -42,6 +43,7 @@
   "rtm.config.packLoadMode.tooltip": "Where RTM add-on packs are loaded from (takes effect at once: the packs are reloaded).\nmods: every pack in the mods folder (as in 1.12).\nresourcepacks: only the packs enabled in resourcepacks/rtm/ (config/rtm_modelpacks.json), in that order;\npacks in mods are ignored. Built-in RTM content always loads."
   ,"rtm.config.preloadTextures.tooltip": "Decode and upload every model texture of the add-on packs while the model packs load (the load window stays open until they are ready), so a model is never drawn without its texture the first time it comes into view.\nWithout it a texture loads in the background the first time it is used; meanwhile the parts using it are not drawn (a moment, longer for very large textures).\nUses video memory for every model texture (at most half of it; the rest load on first use). Switching it on in game preloads in the background. Client side."
   ,"rtm.config.lazyModelConstruct.tooltip": "Save memory: the models of the add-on packs are built the first time they are needed (placed, shown, selected) instead of all while the packs load. Loading is faster and uses less memory; a model is built in the background the first time it is shown, so it appears a moment late (the game does not pause). Takes effect the next time the packs load (restart or pack reload)."
+  ,"rtm.config.newModelScreen.tooltip": "Use the redesigned model screen: models grouped by pack with a search, a 3D preview of the model under the mouse (drag to turn, wheel to zoom, full screen), name / parameters / colour / DataMap set in the drawer on the right and in panels inside the game.\nOff = RTM's own model screen. Client side, used the next time a model screen opens. Default off."
   ,"rtm.texpreload.over_budget": "§e[RTM] Texture preload: the model textures need %1$s MB of video memory, more than the preload limit of %2$s MB; %3$s textures load the first time they are used."
   ,"rtm.packmgr.button": "RTM Packs"
   ,"key.rtm.packmanager": "RTM ModelPackManager"
@@ -74,10 +76,15 @@
   ,"rtm.packmgr.cmd.mode": "Pack load mode: %s"
   ,"rtm.packmgr.cmd.mods_mode": "Packs come from the mods folder; set ModelPack/packLoadMode=resourcepacks in config/rtm.cfg to manage them here."
   ,"rtm.packmgr.cmd.unknown": "No pack %s in resourcepacks/rtm"
+  ,"rtm.packmgr.cmd.server_pack": "%s is a server pack in rtm_server_packs/; use /rtm serverpack %s %s"
   ,"rtm.packmgr.cmd.already": "%s is already enabled"
   ,"rtm.packmgr.cmd.not_enabled": "%s is not enabled"
   ,"rtm.packmgr.cmd.enabled": "Enabled %s (top priority). Run /rtm packs reload to apply."
   ,"rtm.packmgr.cmd.disabled": "Disabled %s. Run /rtm packs reload to apply."
+  ,"rtm.packmgr.cmd.all_already": "Every pack is already enabled"
+  ,"rtm.packmgr.cmd.none_enabled": "No pack is enabled"
+  ,"rtm.packmgr.cmd.enabled_all": "Enabled %s more packs (below the ones already enabled). Run /rtm packs reload to apply."
+  ,"rtm.packmgr.cmd.disabled_all": "Disabled all %s packs. Run /rtm packs reload to apply."
   ,"rtm.packmgr.cmd.busy": "A pack reload is already running"
   ,"rtm.packmgr.cmd.reloading": "Reloading RTM packs..."
   ,"rtm.packmgr.cmd.reloaded": "RTM packs reloaded in %s ms: %s pack files, %s model sets, %s skipped"
@@ -292,4 +299,164 @@
   ,"rtm.renderdiag.switch.vdepth": "Depth writes for translucent vehicle parts (CR400AF fix)"
   ,"rtm.gui.model_constructing": "Building model"
   ,"rtm.gui.model_loading_texture": "Loading texture"
+  ,"rtmr.serverpack.hud.connecting": "[RTM] Server packs: connecting..."
+  ,"rtmr.serverpack.hud.queued": "[RTM] Server packs: waiting for a download slot (%s in line)"
+  ,"rtmr.serverpack.hud.progress": "[RTM] Server packs: %s%% (%s / %s MB), %s, %s left"
+  ,"rtmr.serverpack.loaded": "[RTM] Loaded %s server pack(s)."
+  ,"rtmr.serverpack.update.ready": "[RTM] The server updated its packs; the new version is downloaded (packs added %s, removed %s, files changed %s, %s MB)."
+  ,"rtmr.serverpack.update.now": "Load now"
+  ,"rtmr.serverpack.update.now.hover": "Reload the packs now (the game may pause for a moment)"
+  ,"rtmr.serverpack.update.later": "At next join"
+  ,"rtmr.serverpack.update.later.hover": "Keep the packs loaded now; the new version is loaded when you join this server again"
+  ,"rtmr.serverpack.update.toast.title": "RTM server packs updated"
+  ,"rtmr.serverpack.update.toast": "Choose in the chat when to load them."
+  ,"rtmr.serverpack.update.none": "[RTM] No new version of the server packs is waiting."
+  ,"rtmr.serverpack.update.loading": "[RTM] Loading the new server packs..."
+  ,"rtmr.serverpack.update.deferred": "[RTM] The new server packs will be loaded when you join this server again."
+  ,"rtmr.serverpack.reload.dedicated": "Server packs can only be reloaded on a dedicated server."
+  ,"rtmr.serverpack.reload.start": "Scanning rtm_server_packs/ again..."
+  ,"rtmr.serverpack.reload.failed": "Server pack reload failed: %s"
+  ,"rtmr.serverpack.reload.unchanged": "Server packs unchanged (%s pack(s)); nothing sent."
+  ,"rtmr.serverpack.reload.done": "Server packs reloaded: %s pack(s), %s added, %s removed, %s file(s) new or changed, %s removed, %s MB to send; offered to %s player(s)."
+  ,"rtmr.serverpack.reload.terms": "  The terms changed: players are asked to agree again."
+  ,"rtmr.serverpack.disable.unknown": "No pack %s in rtm_server_packs/."
+  ,"rtmr.serverpack.disable.already": "%s is already turned off."
+  ,"rtmr.serverpack.disable.comma": "%s has a comma in its name and cannot be listed in rtm.cfg; rename it first."
+  ,"rtmr.serverpack.disable.done": "Turned off %s (kept in rtm.cfg disabledPacks over a restart). Once the reload is done its file can be replaced or deleted."
+  ,"rtmr.serverpack.enable.not_disabled": "%s is not turned off."
+  ,"rtmr.serverpack.enable.done": "Turned %s on again."
+  ,"rtmr.serverpack.failed": "[RTM] The server packs could not be downloaded: %s"
+  ,"rtmr.serverpack.notused": "[RTM] This server hands out RTM packs, but your settings do not take them (useServerPacks=false in config/rtm.cfg); their models stay missing."
+  ,"rtmr.serverpack.consent.title": "Server packs"
+  ,"rtmr.serverpack.consent.intro": "%s provides %s pack(s) (%s MB) for RTM. They are downloaded into this game's folder."
+  ,"rtmr.serverpack.consent.scripts": "These packs contain %s script(s). Scripts run as program code on your computer, like a mod does. Accept only if you trust this server."
+  ,"rtmr.serverpack.consent.pack_scripts": "%s script(s)"
+  ,"rtmr.serverpack.consent.terms": "Server's terms:"
+  ,"rtmr.serverpack.consent.accept": "Accept and download"
+  ,"rtmr.serverpack.consent.decline": "Decline"
+  ,"rtmr.serverpack.consent.next": "Accept and continue"
+  ,"rtmr.serverpack.consent.docs_next": "Next, the documents of %s pack(s) are shown one by one. The download starts once you have accepted them all."
+  ,"rtmr.serverpack.consent.docs": "Documents of the packs (click to open or close):"
+  ,"rtmr.serverpack.consent.doc_title": "Pack documents (%s/%s)"
+  ,"rtmr.serverpack.protocol": "[RTM] This server uses another version of the server pack download. Use the RTM:Reborn version of the server to get its packs."
+  ,"rtm.packmgr.server_pack": "Server pack: %s models"
+  ,"rtm.packmgr.server_pack_off": "Server pack: downloaded, not loaded"
+  ,"rtm.packmgr.server_required": "Required by the server"
+  ,"rtm.packmgr.server_required_tip": "The server requires this pack: it cannot be turned off.\nYou can still move it among your packs."
+  ,"rtm.packmgr.covered_line": "%s models replaced by your packs"
+  ,"rtm.packmgr.covered_tip": "Packs above this server pack replace these models of it:"
+  ,"rtm.packmgr.kpx_differs": "Differs from the server (the server uses %s for this pack).\nScripts may behave differently from what the server expects."
+  ,"rtm.config.jumpDoorKeys.tooltip": "While driving, hold jump (space) and press A / D to open or close the left / right doors as seen from the cab.\nOff = these keys do nothing; the doors are still worked from the control panel. Client setting, takes effect at once.",
+  "item.rtm:signal_flag_red.name": "Red Signal Flag",
+  "item.rtm:signal_flag_green.name": "Green Signal Flag",
+  "rtm.signal_flag.wheel": "Signal flags",
+  "rtm.signal_flag.wheel.unfurl": "Unfurl %s",
+  "rtm.signal_flag.wheel.furl": "Furl %s",
+  "rtm.signal_flag.wheel.unfurl_both": "Unfurl both",
+  "rtm.signal_flag.wheel.furl_both": "Furl both",
+  "rtm.signal_flag.wheel.main_hand": "%s (main hand)",
+  "rtm.signal_flag.wheel.off_hand": "%s (off hand)",
+  "rtm.signal_flag.action.none": "Stand by",
+  "rtm.signal_flag.action.couple_notice": "Coupling notice",
+  "rtm.signal_flag.action.inch_forward": "Inch forward",
+  "rtm.signal_flag.action.stop": "Stop",
+  "item.rtm:formation_tool.name": "Formation Tool",
+  "rtmr.formation.title": "Formation",
+  "rtmr.formation.button.prev": "Previous car",
+  "rtmr.formation.button.next": "Next car",
+  "rtmr.formation.button.first": "View the front of the formation",
+  "rtmr.formation.button.last": "View the back of the formation",
+  "rtmr.formation.button.delete": "Remove this car (Delete)",
+  "rtmr.formation.button.copy": "Copy this car (Ctrl+D)",
+  "rtmr.formation.button.flip": "Turn this car around",
+  "rtmr.formation.button.zoom_in": "Zoom in",
+  "rtmr.formation.button.zoom_out": "Zoom out",
+  "key.rtm.formation_prev": "Formation tool: previous car",
+  "key.rtm.formation_next": "Formation tool: next car",
+  "rtmr.formation.button.data_all": "Data of the whole formation",
+  "rtmr.formation.button.save": "Save as template",
+  "rtmr.formation.button.load": "Load a template",
+  "rtmr.formation.button.add": "Add a car",
+  "rtmr.formation.kind.EC": "Electric (EC)",
+  "rtmr.formation.kind.DC": "Diesel (DC)",
+  "rtmr.formation.kind.CC": "Freight (CC)",
+  "rtmr.formation.kind.TC": "Special (TC)",
+  "rtmr.formation.kind.Test": "Test",
+  "rtmr.formation.search": "Search",
+  "rtmr.model_list.builtin": "RTM built-in",
+  "rtmr.formation.empty_hint": "Click + to add the first car",
+  "rtmr.formation.missing_model": "Missing model: %s",
+  "rtmr.formation.loading": "Loading…",
+  "rtmr.formation.info.empty_slot": "Empty place: click + to add a car",
+  "rtmr.formation.info.missing": "No loaded pack has this model; replace or remove the car to place the formation.",
+  "rtmr.formation.info.kind_length": "%s  Length %s m",
+  "rtmr.formation.info.speed": "Top speed %s km/h",
+  "rtmr.formation.info.notches": "Power %s notches, brake %s notches",
+  "rtmr.formation.info.shift": "Hold Shift for more",
+  "rtmr.formation.kind.ec": "Electric car",
+  "rtmr.formation.kind.dc": "Diesel car",
+  "rtmr.formation.kind.cc": "Freight car",
+  "rtmr.formation.kind.tc": "Tank car",
+  "rtmr.formation.kind.test": "Test car",
+  "rtmr.formation.panel.car": "Car %s: %s",
+  "rtmr.formation.panel.light": "Head lights",
+  "rtmr.formation.panel.interior_light": "Interior lights",
+  "rtmr.formation.panel.pantograph": "Pantograph",
+  "rtmr.formation.panel.chunk_loader": "Chunk loading",
+  "rtmr.formation.panel.custom_buttons": "Custom buttons (%s)",
+  "rtmr.formation.panel.mixed": "(mixed)",
+  "rtmr.formation.panel.apply_all": "Set every car to this",
+  "rtmr.formation.panel.settings": "Car settings",
+  "rtmr.formation.panel.button": "Button %s",
+  "rtmr.formation.panel.group": "Cars %s-%s: %s",
+  "rtmr.formation.panel.group_others": "Others: %s",
+  "rtmr.formation.template.save_title": "Save as template",
+  "rtmr.formation.template.name": "Template name",
+  "rtmr.formation.template.save": "Save",
+  "rtmr.formation.template.replace": "Replaces the template of this name",
+  "rtmr.formation.template.load_title": "Load a template",
+  "rtmr.formation.template.entry": "%s (%s cars)",
+  "rtmr.formation.template.delete": "Delete this template",
+  "rtmr.formation.template.delete_confirm": "Click again to delete it",
+  "rtmr.formation.template.none": "No templates yet",
+  "rtmr.formation.placed": "[RTM] Placed a formation of %s cars.",
+  "rtmr.formation.short": "[RTM] The rail is too short for this formation: %s m more are needed. Nothing was placed.",
+  "rtmr.formation.missing": "[RTM] No loaded pack has these models: %s. Nothing was placed.",
+  "rtmr.formation.too_many": "[RTM] %s cars are more than the %s allowed.",
+  "rtmr.formation.no_rail": "[RTM] There is no rail here.",
+  "rtmr.formation.empty": "[RTM] The formation tool holds no cars yet.",
+  "rtmr.formation.creative_only": "[RTM] The formation tool places trains in creative mode or for operators only.",
+  "rtmr.formation.read": "[RTM] Read a formation of %s cars into the tool.",
+  "rtmr.formation.tooltip.empty": "Right click to build a formation",
+  "rtmr.formation.tooltip.cars": "%s cars, %s m",
+  "rtmr.formation.rail_loading": "[RTM] The rail goes on into a part of the world that is not loaded yet. Nothing was placed; try again in a moment.",
+  "rtmr.mcte.permission": "/mcte %s needs operator permission (level 2).",
+  "rtmr.speaker.op_only": "Only operators can change the speaker sound list.",
+  "rtm.config.distantHorizonsFarTrainRange.tooltip": "With Distant Horizons on the players' side: the farthest (blocks) this server tells a player's far view where trains are.\n0 = never (far trains are not shown). Any player can ask, so a smaller value keeps far train positions to themselves.\nServer side, takes effect at once.",
+  "rtmr.selectmodel.search": "Search",
+  "rtmr.selectmodel.done_close": "Done and close",
+  "rtmr.selectmodel.name": "Name",
+  "rtmr.selectmodel.args": "Custom parameters",
+  "rtmr.selectmodel.color": "Colour",
+  "rtmr.selectmodel.edit_datamap": "Edit DataMap…",
+  "rtmr.selectmodel.done": "Done",
+  "rtmr.selectmodel.cancel": "Cancel",
+  "rtmr.selectmodel.disable_auto_split": "Disable Auto Split",
+  "rtmr.selectmodel.dm.key": "Key",
+  "rtmr.selectmodel.dm.type": "Type",
+  "rtmr.selectmodel.dm.value": "Value",
+  "rtmr.selectmodel.dm.add": "+ Add",
+  "rtmr.selectmodel.dm.err_key": "A key is needed (no = or ,)",
+  "rtmr.selectmodel.dm.err_same_key": "This key is already in the list",
+  "rtmr.selectmodel.dm.err_value": "Not a value this key accepts",
+  "rtmr.selectmodel.color.new": "New",
+  "rtmr.selectmodel.color.original": "Original",
+  "rtmr.selectmodel.color.hex": "Hex",
+  "rtmr.selectmodel.color.preview": "Preview",
+  "rtmr.selectmodel.color.favorites": "Favourites",
+  "rtmr.selectmodel.color.favorites_hint": "Right click: remove, drag: move",
+  "rtmr.selectmodel.color.recent": "Recent",
+  "rtmr.selectmodel.color.err_rgb": "R, G and B must be whole numbers from 0 to 255",
+  "rtmr.selectmodel.color.err_hex": "The colour code is 0xRRGGBB",
+  "rtmr.selectmodel.color.err_dup": "This colour is already a favourite"
 }

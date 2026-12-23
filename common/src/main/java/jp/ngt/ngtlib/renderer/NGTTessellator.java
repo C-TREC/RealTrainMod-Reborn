@@ -75,7 +75,7 @@ public final class NGTTessellator implements IRenderer {
 
             if (this.vertexCount > 0) {
                 // client-array glDrawArrays -> legacy GL mesh; unset attributes fall back to the current GL values
-                // (port, perf: under an Iris shader pack a repeated input reuses its mesh, RawMeshCache)
+                // (perf: under an Iris shader pack a repeated input reuses its mesh, RawMeshCache)
                 LegacyGL.drawRaw(this.drawMode, this.rawBuffer, this.vertexCount,
                         this.hasTexture, this.hasColor, this.hasNormals, this.hasBrightness);
             }

@@ -40,7 +40,7 @@ public class BlockDecoration extends BlockContainerCustom {
     }
 
     /**
-     * port: user decision 2026-11-13: decoration blocks are craftable and placing one consumes the item (1.12 never
+     * decoration blocks are craftable and placing one consumes the item (1.12 never
      * consumed it and dropped nothing), so breaking one drops the decoration item with its model (creative breaks drop
      * nothing, as for every block).
      */

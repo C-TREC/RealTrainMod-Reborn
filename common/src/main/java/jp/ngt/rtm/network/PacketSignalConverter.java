@@ -64,11 +64,10 @@ public class PacketSignalConverter extends PacketCustom implements IMessageHandl
     }
 
     /**
-     * port (security, user decision 2026-11-14): the converter screen is opened by right-clicking the block; only a
-     * signal converter within reach (1.12 cast whatever block entity was at any coordinate, loading its chunk).
-     * Public for the server self-test.
+     * the converter screen is opened by right-clicking the block; only a signal converter within reach (1.12 cast
+     * whatever block entity was at any coordinate, loading its chunk).
      */
-    public static boolean doMessage(PacketSignalConverter message, net.minecraft.world.entity.player.Player player) {
+    private static boolean doMessage(PacketSignalConverter message, net.minecraft.world.entity.player.Player player) {
         net.minecraft.core.BlockPos pos = message.getTargetPos();
         if (!PacketGuard.inReach(player, pos) || !(player.level().getBlockEntity(pos) instanceof TileEntitySignalConverter tile)) {
             PacketGuard.refuse("signal converter settings (not a converter within reach)", player, pos);

@@ -172,7 +172,7 @@ public class BlockScaffold extends BlockContainerCustomWithMeta {
     }
 
     /**
-     * port: 1.12 Entity#handleWaterMovement -&gt; World#handleMaterialAcceleration(box.grow(0, -0.4, 0).shrink(0.001),
+     * 1.12 Entity#handleWaterMovement -&gt; World#handleMaterialAcceleration(box.grow(0, -0.4, 0).shrink(0.001),
      * WATER, entity) asked every block in the box (block cells) isEntityInsideMaterial; TRUE (a moving conveyor) made
      * the entity "in water" and called modifyAcceleration. Called from {@code mixin.ConveyorEntityMixin} right after
      * the 1.20 water state update (same point of the entity tick).
@@ -183,7 +183,7 @@ public class BlockScaffold extends BlockContainerCustomWithMeta {
         if (entity.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat) {
             return false;
         }
-        // port (perf, same results and side effects as the 1.12 scan): returns false before reading any block when
+        // same results and side effects as the 1.12 scan: returns false before reading any block when
         // EntityPerfIndex says that no cell of the box can hold a scaffold state (the original loop would find no
         // scaffold block: no block entity lookup, nothing pushed, false); on a scaffold block the block entity is
         // fetched once (the original fetched the same one twice: getSpeed, modifyAcceleration) and no immutable BlockPos

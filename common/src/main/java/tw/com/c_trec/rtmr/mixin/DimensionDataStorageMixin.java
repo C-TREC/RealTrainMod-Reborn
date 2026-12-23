@@ -23,7 +23,7 @@ import java.util.Collections;
 import java.util.Map;
 
 /**
- * port: map data files of old worlds through vanilla's map data fixers ({@link LegacyMaps#beforeFixers}). 1.20.1 fixes
+ * map data files of old worlds through vanilla's map data fixers ({@link LegacyMaps#beforeFixers}). 1.20.1 fixes
  * every saved data file as SAVED_DATA (1.20.2+: SAVED_DATA_MAP_DATA for the maps): the map files are "map_&lt;id&gt;".
  * <p>
  * The saved data cache is a synchronized map. Vanilla upgrades pre-1.13 chunks on the chunk loading worker threads

@@ -40,7 +40,7 @@ import java.nio.IntBuffer;
 public final class RenderMiniature extends TileEntitySpecialRenderer<TileEntityMiniature> {
     private static final int TOTAL_PASS = 5;//5
     private static final int[] BLOCK_TEX_ALPHA = new int[TOTAL_PASS];
-    /** port: the textures behind BLOCK_TEX_ALPHA (1.12 TextureUtil.glGenTextures ids) */
+    /** the textures behind BLOCK_TEX_ALPHA (1.12 TextureUtil.glGenTextures ids) */
     private static final DynamicTexture[] ALPHA_TEXTURES = new DynamicTexture[TOTAL_PASS];
 
     public static RenderMiniature INSTANCE = new RenderMiniature();
@@ -210,7 +210,7 @@ public final class RenderMiniature extends TileEntitySpecialRenderer<TileEntityM
         int w = GLHelper.getBlockTextureWidth();
         int h = GLHelper.getBlockTextureHeight();
         IntBuffer buffer = GLHelper.getBlockTexture(w, h);
-        // 1.12 BufferedImage(TYPE_INT_ARGB) + TextureUtil.uploadTextureImage; port: NativeImage (ABGR) + DynamicTexture
+        // 1.12 BufferedImage(TYPE_INT_ARGB) + TextureUtil.uploadTextureImage; here: NativeImage (ABGR) + DynamicTexture
         NativeImage image = new NativeImage(w, h, false);
         for (int i = 0; i < buffer.capacity(); ++i) {
             float alpha = (float) (TOTAL_PASS - mPass) / (float) TOTAL_PASS;

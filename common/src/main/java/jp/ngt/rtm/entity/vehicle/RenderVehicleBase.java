@@ -59,7 +59,7 @@ import org.joml.Matrix4f;
 /**
  * 1.12 RenderVehicleBase on a 1.20 {@link EntityRenderer}, drawing through {@link LegacyGL}.
  * <p>
- * port: in AppleExtended 1.12 the vehicle itself was not rendered by this renderer (shouldRender false); a
+ * in AppleExtended 1.12 the vehicle itself was not rendered by this renderer (shouldRender false); a
  * WeatherEffectDummy (rendered in both passes, no frustum / distance check) called {@link #renderVehicleBase} with
  * the interpolated vehicle position. Here the vehicle's own renderer does that: {@link #shouldRender} is always true,
  * and {@link #render} runs pass 0 with the GL state 1.12 entity rendering started with and hands pass 1 to
@@ -84,9 +84,7 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
         // the dispatcher translated the pose to the entity; 1.12 renderers got the camera transform + x, y, z
         Matrix4f base = new Matrix4f(poseStack.last().pose()).translate((float) -x, (float) -y, (float) -z);
 
-        if (DEBUG_LIGHT) this.debugLight(vehicle, packedLight, partialTicks);
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.sectionBegin();
-        LegacyGL.begin(base, true); // port (perf, C1): carries in the entity loop like a block entity section (LegacyGL#beginEntityPass)
+        LegacyGL.begin(base, true); // carries in the entity loop like a block entity section (LegacyGL#beginEntityPass)
         try {
             MinecraftForgeClient.setRenderPass(0);
             beginLegacyEntityState(packedLight);
@@ -98,43 +96,11 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
             LegacyGL.endLightmapTexGen();
             LegacyGL.end();
             LegacyGL.restoreVanillaState();
-            tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.sectionEnd();
         }
-        // port: pass 1 (AlphaBlend parts, light effect) in the 1.12 pass-1 slot, after block entities and translucent
+        // pass 1 (AlphaBlend parts, light effect) in the 1.12 pass-1 slot, after block entities and translucent
         // terrain, without depth writes (see LegacyTranslucentPass); 1.12 vehicles were weather effects (GLOBAL group)
         LegacyTranslucentPass.renderOrDefer(LegacyTranslucentPass.Group.GLOBAL, base, packedLight,
                 () -> this.renderVehicleBase(vehicle, x, y, z, entityYaw, partialTicks));
-    }
-
-    // debug (-Drtm.debug.vehicleLight=true): light values used for a vehicle body, once per 200 frames per vehicle
-    private static final boolean DEBUG_LIGHT = Boolean.getBoolean("rtm.debug.vehicleLight");
-    private static final java.util.Map<Integer, Integer> DEBUG_FRAMES = new java.util.HashMap<>();
-
-    private void debugLight(EntityVehicleBase vehicle, int packedLight, float partialTicks) {
-        int n = DEBUG_FRAMES.merge(vehicle.getId(), 1, Integer::sum);
-        if (n % 200 != 1) return;
-        Level w = vehicle.level();
-        BlockPos eye = BlockPos.containing(vehicle.getLightProbePosition(partialTicks));
-        BlockPos rail = BlockPos.containing(vehicle.getX(), vehicle.getY() + 0.5D, vehicle.getZ());
-        String name = vehicle.getResourceState().getResourceSet() instanceof ModelSetVehicleBase ms ? ms.getConfig().getName() : "?";
-        String front = "", interior = "";
-        if (vehicle.getResourceState().getResourceSet() instanceof ModelSetVehicleBase ms) {
-            interior = "interiorLights=" + (ms.getConfig().interiorLights != null) + " state=" + vehicle.getVehicleState(TrainStateType.InteriorLight)
-                    + " useShader=" + ms.modelObj.useShader;
-            if (ms.getConfig() instanceof TrainConfig tc) {
-                double half = tc.trainDistance;
-                double yaw = Math.toRadians(vehicle.getYRot());
-                BlockPos f = BlockPos.containing(vehicle.getX() + Math.sin(yaw) * half, rail.getY(), vehicle.getZ() + Math.cos(yaw) * half);
-                BlockPos r = BlockPos.containing(vehicle.getX() - Math.sin(yaw) * half, rail.getY(), vehicle.getZ() - Math.cos(yaw) * half);
-                front = String.format(" front %s b%d s%d rear %s b%d s%d", f.toShortString(), w.getBrightness(LightLayer.BLOCK, f), w.getBrightness(LightLayer.SKY, f),
-                        r.toShortString(), w.getBrightness(LightLayer.BLOCK, r), w.getBrightness(LightLayer.SKY, r));
-            }
-        }
-        RTMCore.LOGGER.info("[vehlight] {} {} pos {} {} {} packed b{} s{} eye {} b{} s{} rail {} b{} s{} lightValue {} {}{}",
-                vehicle.getId(), name, vehicle.getX(), vehicle.getY(), vehicle.getZ(), (packedLight & 0xFFFF) >> 4, packedLight >> 20,
-                eye.toShortString(), w.getBrightness(LightLayer.BLOCK, eye), w.getBrightness(LightLayer.SKY, eye),
-                rail.toShortString(), w.getBrightness(LightLayer.BLOCK, rail), w.getBrightness(LightLayer.SKY, rail),
-                this.getLightValue(vehicle), interior, front);
     }
 
     /**
@@ -155,14 +121,30 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
+    /**
+     * for tw.com.c_trec.rtmr.compat.dh.FarTrains: the vehicle drawn at x, y, z as it is now (its
+     * rotation as set), into the legacy GL section of the caller
+     */
+    public void renderForFarView(EntityVehicleBase vehicle, double x, double y, double z) {
+        this.renderVehicleBase(vehicle, x, y, z, vehicle.getYRot(), 1.0F);
+    }
+
+    /**
+     * formation tool, client: a preview car drawn at x, y, z with its own rotation into the legacy GL
+     * section of the caller (the render pass set by the caller)
+     */
+    public void renderForPreview(EntityVehicleBase vehicle, double x, double y, double z, float partialTicks) {
+        this.renderVehicleBase(vehicle, x, y, z, vehicle.getYRot(), partialTicks);
+    }
+
     protected void renderVehicleBase(EntityVehicleBase vehicle, double par2, double par4, double par6, float par8, float par9) {
         GL11.glPushMatrix();
         GL11.glEnable(32826);
-        // KaizPatchX behavior (user decision 2026-11-11): K renders at posY with no extra offset, but a 1.7.10 train's
-        // posY already includes yOffset = TRAIN_HEIGHT (K EntityBogie: py = railHeight + yOffset), while the 1.12 port
-        // keeps posY at rail height and adds getVehicleYOffset() (= TRAIN_HEIGHT) here. Removing it would sink every
-        // train by 1.1875 blocks, so this line is what reproduces K's on-screen position and is kept.
-        // port addition: getRenderYOffset = getVehicleYOffset + the interpolated add-on lift offset of trains (0 = as before)
+        // KaizPatchX renders at posY with no extra offset, but a 1.7.10 train's posY already includes yOffset =
+        // TRAIN_HEIGHT (KaizPatchX EntityBogie: py = railHeight + yOffset), while the 1.12 port keeps posY at rail
+        // height and adds getVehicleYOffset() (= TRAIN_HEIGHT) here. Removing it would sink every train by 1.1875
+        // blocks, so this line is what reproduces KaizPatchX's on-screen position and is kept.
+        // getRenderYOffset = getVehicleYOffset + the interpolated add-on lift offset of trains (0 = as before)
         GL11.glTranslated(par2, par4 + vehicle.getRenderYOffset(par9), par6);
 
         float f = vehicle.yRotO + NGTMath.wrapAngle(vehicle.getYRot() - vehicle.yRotO) * par9;
@@ -171,8 +153,8 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
         GL11.glRotatef(-f1, 1.0F, 0.0F, 0.0F);
         float f2 = vehicle.prevRotationRoll + (vehicle.rotationRoll - vehicle.prevRotationRoll) * par9;
         GL11.glRotatef(f2, 0.0F, 0.0F, 1.0F);
-        // KaizPatchX behavior (user decision 2026-11-11): no car body sway (AppleExtended TrainBodySway, removed 2026-11-28;
-        // K RenderVehicleBase.renderVehicleBase only applies yaw, pitch, roll and the config offset)
+        // KaizPatchX behavior: no car body sway (unlike AppleExtended TrainBodySway;
+        // KaizPatchX RenderVehicleBase.renderVehicleBase only applies yaw, pitch, roll and the config offset)
         if (Minecraft.getInstance().getEntityRenderDispatcher().shouldRenderHitBoxes()) {
             this.debugCollision(vehicle);
         }
@@ -206,7 +188,7 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
             GL11.glDisable(GL11.GL_CULL_FACE);
         }
 
-        // KaizPatchX behavior (user decision 2026-11-11): K's pass split (K RenderVehicleBase.renderVehicleMain).
+        // KaizPatchX's pass split (KaizPatchX RenderVehicleBase.renderVehicleMain).
         // Main pass (pass != 1): body, then the light parts (passes 2/3/4 via renderBodyLight), then (after culling and
         // smoothing are restored) the rollsign. Translucent pass (pass 1): transparent parts only, then the light
         // volume effect. OUTLINE (253) is never passed to scripts.
@@ -271,7 +253,7 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
 
     private void renderBody(EntityVehicleBase vehicle, ModelSetVehicleBase modelSet, RenderPass pass, float par4) {
         modelSet.modelObj.preRender();
-        // port (perf, user decision 2026-12-01): drawn from a record when that draws the same (VehicleRenderCache)
+        // drawn from a record when that draws the same (VehicleRenderCache)
         tw.com.c_trec.rtmr.render.VehicleRenderCache.render(vehicle, modelSet.modelObj.renderer, pass, () -> modelSet.modelObj.renderWithTexture(vehicle, pass, par4));
         modelSet.modelObj.postRender();
     }
@@ -286,8 +268,8 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
 
         this.preRenderBody(modelSet, state, useInteriorLighting, customLighting);
 
-        // per-car light gradient: AppleExtended only with RTMConfig.vehicleLightGradient (default on since user decision
-        // 2026-11-12; off = KaizPatchX, which has none)
+        // per-car light gradient: AppleExtended only with RTMConfig.vehicleLightGradient (off = KaizPatchX, which has
+        // none)
         boolean maxBright = (state > 0 && useInteriorLighting) || customLighting;
         boolean gradient = !maxBright && this.beginLightGradient(vehicle, modelSet, par4);
 
@@ -375,7 +357,8 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
                     default:
                         pass = RenderPass.LIGHT;
                 }
-                // AppleExtended light gradient on the unlit light pass, only with RTMConfig.vehicleLightGradient (K: none)
+                // AppleExtended light gradient on the unlit light pass, only with RTMConfig.vehicleLightGradient
+                // (KaizPatchX: none)
                 boolean gradient = !isLightON && this.beginLightGradient(vehicle, modelSet, par4);
                 this.renderBody(vehicle, modelSet, pass, par4);
                 if (gradient) {
@@ -390,17 +373,16 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
                 }
             }
         }
-        // KaizPatchX behavior (user decision 2026-11-11): no OUTLINE (253) pass (K renderLight ends here)
+        // KaizPatchX behavior: no OUTLINE (253) pass (KaizPatchX renderLight ends here)
     }
 
     private void renderBodyTransparent(EntityVehicleBase vehicle, ModelSetVehicleBase modelSet, float par4) {
         GL11.glAlphaFunc(GL11.GL_LESS, 1.0F);
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        // port (user decision 2026-12-05, differs from 1.12): the car's own translucent parts are drawn with depth
-        // writes, so a part drawn after a window and behind it (material order) stays behind it: CR400AF-2001's cab
-        // labels (material after the 90 % black windscreen) had their semi-transparent edges drawn over the glass,
-        // undimmed, as bright specks. The rest of pass 1 keeps the 1.12 state (no depth writes)
+        // unlike 1.12, the car's own translucent parts are drawn with depth writes, so a part drawn after a window
+        // and behind it (material order) stays behind it instead of drawing its semi-transparent edges over the
+        // glass as bright specks. The rest of pass 1 keeps the 1.12 state (no depth writes)
         if (tw.com.c_trec.rtmr.render.RenderDiag.vehicleTranslucentDepth) GL11.glDepthMask(true);
         this.renderBody(vehicle, modelSet, RenderPass.TRANSPARENT, par4);
         GL11.glDepthMask(false);
@@ -449,6 +431,10 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
     }
 
     private int getLightValue(EntityVehicleBase vehicle) {
+        if (vehicle.rtmrPreview) {
+            // RTMR (formation tool preview): daylight, or dark enough for the interior lights while they are on
+            return vehicle.getVehicleState(TrainStateType.InteriorLight) > 0 ? 0 : 15;
+        }
         Level world = NGTUtil.getClientWorld();
         int x = NGTMath.floor(vehicle.getX());
         int y = NGTMath.floor(vehicle.getY() + 0.5D);
@@ -463,14 +449,14 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
     }
 
     /**
-     * AppleExtended per-car light gradient (A of K/A item 3): the lightmap coordinates of the body follow the light
+     * AppleExtended per-car light gradient: the lightmap coordinates of the body follow the light
      * along the car instead of the single entity brightness. AppleExtended sampled the two bogies only (a light beside
-     * the middle of the car was missed); the port samples up to {@link LegacyGL#LIGHT_TABLE_MAX} points from end to
+     * the middle of the car was missed); here up to {@link LegacyGL#LIGHT_TABLE_MAX} points are sampled from end to
      * end, linear in between (lightmap table texgen). Only with the config option
-     * {@link RTMConfig#vehicleLightGradient} (default on since user decision 2026-11-12; off = KaizPatchX).
+     * {@link RTMConfig#vehicleLightGradient} (off = KaizPatchX).
      */
     private boolean beginLightGradient(EntityVehicleBase vehicle, ModelSetVehicleBase modelSet, float partialTick) {
-        if (!RTMConfig.vehicleLightGradient) {
+        if (!RTMConfig.vehicleLightGradient || vehicle.rtmrPreview) {
             return false;
         }
         if (NGTUtilClient.usingShader() || !(modelSet.getConfig() instanceof TrainConfig)
@@ -491,10 +477,10 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
         double cosYaw = Math.cos(yaw);
         int y = NGTMath.floor(cy + 0.5D);
 
-        // port (user decision 2026-11-22): sampled along the whole car, not only at the two bogies (AppleExtended),
-        // so a light beside the middle of the car lights the middle; between samples the light is linear, beyond the
-        // last sample at each end it stays at that sample. The car runs a little past its bogies (no length in the
-        // config): the samples cover the bogie distance plus 40 %.
+        // sampled along the whole car, not only at the two bogies (AppleExtended), so a light beside the middle of the
+        // car lights the middle; between samples the light is linear, beyond the last sample at each end it stays at
+        // that sample. The car runs a little past its bogies (no length in the config): the samples cover the bogie
+        // distance plus 40 %.
         double reach = half * 1.4D + 0.5D;
         int n = Math.max(2, Math.min(LegacyGL.LIGHT_TABLE_MAX, (int) Math.ceil(2.0D * reach / 1.5D) + 1));
         double step = 2.0D * reach / (n - 1);
@@ -726,7 +712,7 @@ public class RenderVehicleBase extends EntityRenderer<EntityVehicleBase> {
     }
 
     /**
-     * port: 1.12 rendered vehicles through the always-visible WeatherEffectDummy (no frustum / distance check)
+     * 1.12 rendered vehicles through the always-visible WeatherEffectDummy (no frustum / distance check)
      */
     @Override
     public boolean shouldRender(EntityVehicleBase entity, Frustum camera, double camX, double camY, double camZ) {

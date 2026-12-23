@@ -75,7 +75,7 @@ public final class VertexArray extends GLObject implements IRenderer {
         }
         if (this.compiled != null) {
             // client-array glDrawArrays -> legacy GL mesh (recorded with its own copy when a display list is compiling)
-            // port (perf): drawn now (no Iris shadow-map split outside the shadow pass, see LegacyGL.Mesh)
+            // drawn now (no Iris shadow-map split outside the shadow pass, see LegacyGL.Mesh)
             LegacyGL.meshFromRaw(this.drawMode, this.compiled, this.compiledCount,
                     this.cTexture, this.cColor, this.cNormals, this.cBrightness, true).end();
         }

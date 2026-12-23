@@ -5,7 +5,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import java.util.EnumSet;
 
 /**
- * port: 1.12 {@code net.minecraft.entity.ai.EntityAIBase} names on a 1.20 {@link Goal}, so the RTM AI tasks keep
+ * 1.12 {@code net.minecraft.entity.ai.EntityAIBase} names on a 1.20 {@link Goal}, so the RTM AI tasks keep
  * their 1.12 code. canUse = shouldExecute, canContinueToUse = shouldContinueExecuting (1.12 default: shouldExecute),
  * start = startExecuting, stop = resetTask, tick = updateTask, isInterruptable = isInterruptible.
  * <ul>

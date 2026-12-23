@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** port (perf): a scaffold state written into a loaded chunk flags its section and registers the chunk in its level */
+/** a scaffold state written into a loaded chunk flags its section and registers the chunk in its level */
 @Mixin(LevelChunk.class)
 public abstract class LevelChunkPerfMixin {
     @Inject(method = "setBlockState", at = @At("HEAD"))

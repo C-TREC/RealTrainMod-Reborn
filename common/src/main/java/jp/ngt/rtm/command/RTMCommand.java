@@ -23,7 +23,7 @@ import jp.ngt.ngtlib.command.CommandUsage;
 import net.minecraft.commands.CommandSourceStack;
 
 /**
- * port: FMLServerStartingEvent#registerServerCommand -> Fabric CommandRegistrationCallback (RTMCore).
+ * FMLServerStartingEvent#registerServerCommand -> Fabric CommandRegistrationCallback (RTMCore).
  */
 public final class RTMCommand {
     public static void init(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -33,7 +33,7 @@ public final class RTMCommand {
         CommandTRec.register(dispatcher);
     }
 
-    /** port: 1.12 NGTCore#serverStarting (NGTLib's commands) */
+    /** 1.12 NGTCore#serverStarting (NGTLib's commands) */
     public static void initNGT(CommandDispatcher<CommandSourceStack> dispatcher) {
         CommandNGT.register(dispatcher);
         CommandProtection.register(dispatcher);

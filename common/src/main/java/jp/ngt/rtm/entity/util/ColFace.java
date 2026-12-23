@@ -176,7 +176,7 @@ public final class ColFace {
         return aabb.move(myself.getX(), myself.getY() + offsetY, myself.getZ());
     }
 
-    /** port addition (standing floor CarShape): the box of {@link #toBox} in the face's own space (not moved to the entity) */
+    /** the box of {@link #toBox} in the face's own space (not moved to the entity) */
     public AABB toLocalBox() {
         double minX = this.vertices[0].getX();
         double maxX = this.vertices[0].getX();

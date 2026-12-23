@@ -251,8 +251,8 @@ public final class LegacyConverter {
                 rtmEntity(p, e, ents, w);
             } else if (k ? id.contains(".") : !id.startsWith("minecraft:")) {
                 // another mod's entity: an inert placeholder entity keeping the original NBT (riders included), which
-                // LegacyMappings / registered restorers can turn into an entity later (user decision 2026-11-30: no
-                // other mod's content is deleted by the conversion any more)
+                // LegacyMappings / registered restorers can turn into an entity later. No other mod's content is
+                // deleted by the conversion
                 ents.remove(i);
                 try {
                     p.entities.add(LegacyNbt.placeholderEntity(e, w));
@@ -509,10 +509,17 @@ public final class LegacyConverter {
 
     // ================================================================== players
 
+    /**
+     * set on old player data once converted: 1.20.1 keeps the level.dat Player tag of the singleplayer host raw (fixed
+     * only when a host loads it) and a dedicated server saves it back unchanged, old data version included - without the
+     * mark it would be converted again (to the same) at every start and counted in the world totals
+     */
+    private static final String PLAYER_DONE = "RTMRLegacyConverted";
+
     /** player data (playerdata/*.dat, level.dat Player) before vanilla's player fixes */
     public static void prePlayer(LegacyWorld w, CompoundTag player) {
         int version = NbtUtils.getDataVersion(player, -1);
-        if (version >= LegacyWorld.FLATTENING_DATA_VERSION || player.isEmpty()) return;
+        if (version >= LegacyWorld.FLATTENING_DATA_VERSION || player.isEmpty() || player.getBoolean(PLAYER_DONE)) return;
         w.markStarted();
         boolean k = w.is1710();
         // riding an RTM vehicle: the vehicle stays in its chunk (1.12 also saved it here: dropped, the player stands)
@@ -527,6 +534,7 @@ public final class LegacyConverter {
         }
         walkStacks(player, w, version);
         w.stats.inc("player");
+        player.putBoolean(PLAYER_DONE, true);
     }
 
     // ================================================================== bullets

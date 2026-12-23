@@ -38,26 +38,35 @@ import java.util.regex.Pattern;
 public final class DataMap {
     public static final byte SYNC_FLAG = 1;
     public static final byte SAVE_FLAG = 2;
+    /**
+     * a player's DataMap notice may add a key only while the map has fewer than this many keys and the key is at most
+     * {@link #MAX_PLAYER_KEY_LENGTH} characters (keys already there can always be set): the keys are saved with the
+     * entity / block and sent to every player.
+     */
+    public static final int MAX_PLAYER_KEYS = 512;
+    public static final int MAX_PLAYER_KEY_LENGTH = 128;
 
     private static final Pattern VAL_TYPE = Pattern.compile("\\([a-zA-Z]+\\)");
     /**
-     * KaizPatchX behavior (user decision 2026-11-11): the list part of K's {@code ^\([a-zA-Z]+(?:<[a-zA-Z]+>)?\)}.
+     * KaizPatchX behavior: the list part of KaizPatchX's {@code ^\([a-zA-Z]+(?:<[a-zA-Z]+>)?\)}.
      * Only "(List)" / "(List&lt;X&gt;)" prefixes use it; every other value keeps the 1.12 {@link #VAL_TYPE} handling.
      */
     private static final Pattern LIST_VAL_TYPE = Pattern.compile("^\\((List(?:<[a-zA-Z]+>)?)\\)");
-    /** K's anchored type prefix, see {@link #set(String, String, int)} */
+    /** KaizPatchX's anchored type prefix, see {@link #set(String, String, int)} */
     private static final Pattern K_VAL_TYPE = Pattern.compile("^\\([a-zA-Z]+(?:<[a-zA-Z]+>)?\\)");
 
     private final Map<String, DataEntry> map = new HashMap<>();
     /**
-     * port (perf, vehicle render replay): bumped whenever a stored value changes (a write of the value already stored
-     * does not count); the vehicle renderer replays a recorded body only while it is the same
+     * bumped whenever a stored value changes (a write of the value already stored does not count); the vehicle renderer
+     * replays a recorded body only while it is the same
      */
     public int version;
+    /** formation tool preview: every write is kept here and nothing is sent (a car not in the level) */
+    public boolean localOnly;
     /**
-     * port (perf, vehicle render replay, render thread): set while a vehicle body call is being recorded; a write that
-     * changes a value (or sends a changed value to the server) during it sets {@link #changedWhileCapturing}: such a
-     * call is not replayed instead of run (the write would be skipped)
+     * render thread: set while a vehicle body call is being recorded; a write that changes a value (or sends a changed
+     * value to the server) during it sets {@link #changedWhileCapturing}: such a call is not replayed instead of run
+     * (the write would be skipped)
      */
     public static boolean capturing, changedWhileCapturing;
     private Object entity;
@@ -72,13 +81,32 @@ public final class DataMap {
         this.dataFormatter = formatter;
     }
 
+    /**
+     * true for the client's copy of a server entity / block entity. Its synced values come
+     * from the server; the client's own synced writes are sent to the server and come back from there (see set).
+     */
+    public boolean isClientCopy() {
+        return this.entity != null && !NGTUtil.isServer();
+    }
+
     public void readFromNBT(CompoundTag nbt) {
+        // on the client this is the whole state the server sent (spawn / requestSync
+        // PacketNBT, block entity update tag). 1.12 did not keep the synced values of it: set() sent each one back to
+        // the server, which sent it to every player again, and only that answer was kept (as a value without the sync
+        // flag). The server does not send a value the players were already sent (dataMapSkipUnchangedSync), so that
+        // answer may never come and a player who joined later or entered the world again would see the default
+        // values. The client therefore keeps the values as they are in the state, exactly as the answer would have
+        // left them.
+        boolean clientCopy = this.isClientCopy();
         ListTag list = nbt.getList("DataList", 10);
         for (int i = 0; i < list.size(); ++i) {
             CompoundTag entry = list.getCompound(i);
             String type = entry.getString("Type");
             String name = entry.getString("Name");
             int flag = entry.getInt("Flag");
+            if (clientCopy) {
+                flag &= ~SYNC_FLAG;
+            }
             DataEntry de = DataEntry.getEntry(type, "", flag);
             de.readFromNBT(entry);
             this.set(name, de, flag);
@@ -86,6 +114,12 @@ public final class DataMap {
     }
 
     public CompoundTag writeToNBT() {
+        // the whole state is written to be sent (a player starts seeing the entity / block)
+        // or saved. A player that gets it from now on was not sent the earlier messages: the next write of each value
+        // is sent to the players again (values without the save flag are not in the state at all).
+        if (this.lastBroadcast != null) {
+            this.lastBroadcast.clear();
+        }
         CompoundTag nbt = new CompoundTag();
 
         ListTag list = new ListTag();
@@ -111,7 +145,7 @@ public final class DataMap {
                     "E",
                     entity.getId(),
                     key,
-                    value.getTypeName(), // KaizPatchX behavior (user decision 2026-11-11): "List<X>" for lists, else getType().key
+                    value.getTypeName(), // KaizPatchX behavior: "List<X>" for lists, else getType().key
                     value.toString(),
                     value.flag);
 
@@ -123,7 +157,7 @@ public final class DataMap {
                     "T",
                     pos,
                     key,
-                    value.getTypeName(), // KaizPatchX behavior (user decision 2026-11-11): "List<X>" for lists, else getType().key
+                    value.getTypeName(), // KaizPatchX behavior: "List<X>" for lists, else getType().key
                     value.toString(),
                     value.flag);
 
@@ -132,20 +166,19 @@ public final class DataMap {
 
         if (packet != null) {
             if (toClient) {
-                // port (perf, user decision 2026-12-11): a server script that writes the same synced value every tick
-                // (TIDS displays, ATP train scripts) sent it to every player every tick. The exact message the players
-                // were last sent for this key is not sent again: they already have it, and a player who starts seeing
-                // the entity / block later gets the whole DataMap with it (spawn NBT / block entity update tag).
-                if (RTMConfig.dataMapSkipUnchangedSync) {
+                // a server script that writes the same synced value every tick (TIDS displays, ATP train scripts) sent
+                // it to every player every tick. The exact message the players were last sent for this key is not sent
+                // again: they already have it, and a player who starts seeing the entity / block later gets the whole
+                // DataMap with it (spawn NBT / block entity update tag).
+                // a change a player sent is always answered, as in 1.12 (see applyPlayerChange)
+                if (RTMConfig.dataMapSkipUnchangedSync && playerChange == 0) {
                     if (this.lastBroadcast == null) this.lastBroadcast = new HashMap<>();
                     if (packet.notice.equals(this.lastBroadcast.put(key, packet.notice))) {
-                        broadcastsSkipped++;
                         return;
                     }
                 } else {
                     this.lastBroadcast = null;
                 }
-                broadcastsSent++;
                 RTMCore.NETWORK_WRAPPER.sendToAll(packet);
             } else {
                 RTMCore.NETWORK_WRAPPER.sendToServer(packet);
@@ -158,11 +191,41 @@ public final class DataMap {
     }
 
     /**
-     * port (security, user decision 2026-11-14): on the server, sender is the player who sent the notice; the target
-     * must be an entity / block it can see (PacketGuard#canSee: a client only syncs DataMaps of what it was sent).
+     * on the server, sender is the player who sent the notice; the target must be an entity / block it can see
+     * (PacketGuard#canSee: a client only syncs DataMaps of what it was sent).
      * The block position is checked before the lookup, so a forged one never loads a chunk.
      */
     public static void receivePacket(String msg, PacketNotice packet, Level world, boolean onClient, net.minecraft.world.entity.player.Player sender) {
+        if (sender != null) {
+            applyPlayerChange(() -> receivePacket0(msg, world, onClient, sender));
+        } else {
+            receivePacket0(msg, world, onClient, null);
+        }
+    }
+
+    /**
+     * server thread, above 0 while a change a player sent is applied ({@link #applyPlayerChange}); its synced writes
+     * are sent to the players even when unchanged
+     */
+    private static int playerChange;
+
+    /**
+     * applies a change a player sent (a DataMap notice, PacketSetTrainState). Its synced
+     * writes are sent to the players even when the server already had the value (dataMapSkipUnchangedSync leaves
+     * those out only for the server's own writes), as in 1.12: the player's client shows the value from the server's
+     * answer, so a player whose client showed something else (a key pressed again, a button pressed on an old view)
+     * gets it.
+     */
+    public static void applyPlayerChange(Runnable change) {
+        ++playerChange;
+        try {
+            change.run();
+        } finally {
+            --playerChange;
+        }
+    }
+
+    private static void receivePacket0(String msg, Level world, boolean onClient, net.minecraft.world.entity.player.Player sender) {
         String[] sa = msg.split(",");
         String target = sa[1];
         String targetId = sa[2];
@@ -171,7 +234,7 @@ public final class DataMap {
         String data;
         int flag;
         if (DataEntryList.isListTypeName(type)) {
-            // KaizPatchX behavior (user decision 2026-11-11): a list value is a JSON array, which contains commas.
+            // KaizPatchX behavior: a list value is a JSON array, which contains commas.
             // It is everything between the type and the trailing flag. Other types keep the 1.12 parsing below.
             String[] parts = msg.split(",", -1);
             data = String.join(",", java.util.Arrays.copyOfRange(parts, 5, parts.length - 1));
@@ -195,7 +258,7 @@ public final class DataMap {
             if (sender != null && !tw.com.c_trec.rtmr.network.PacketGuard.canSee(sender, entity)) {
                 tw.com.c_trec.rtmr.network.PacketGuard.refuse("DataMap edit (entity not visible)", sender, msg);
             } else if (entity instanceof IResourceSelector) {
-                ((IResourceSelector) entity).getResourceState().getDataMap().set(key, de, flag);
+                setFrom(((IResourceSelector) entity).getResourceState().getDataMap(), key, de, flag, sender, msg);
             }
         } else if (target.equals("T")) {
             String[] sa2 = targetId.split(" ");
@@ -206,10 +269,19 @@ public final class DataMap {
             }
             BlockEntity entity = world.getBlockEntity(pos);
             if (entity instanceof IResourceSelector) {
-                ((IResourceSelector) entity).getResourceState().getDataMap().set(key, de, flag);
+                setFrom(((IResourceSelector) entity).getResourceState().getDataMap(), key, de, flag, sender, msg);
             }
         }
         }
+
+    /** a value from a notice; a player's may not add keys past {@link #MAX_PLAYER_KEYS} / {@link #MAX_PLAYER_KEY_LENGTH} */
+    private static void setFrom(DataMap map, String key, DataEntry value, int flag, net.minecraft.world.entity.player.Player sender, String msg) {
+        if (sender != null && !map.map.containsKey(key) && (map.map.size() >= MAX_PLAYER_KEYS || key.length() > MAX_PLAYER_KEY_LENGTH)) {
+            tw.com.c_trec.rtmr.network.PacketGuard.refuse("DataMap edit (no room for a new key)", sender, msg);
+            return;
+        }
+        map.set(key, value, flag);
+    }
 
     public boolean contains(String key) {
         return this.map.containsKey(key);
@@ -225,6 +297,11 @@ public final class DataMap {
             return;
         }
 
+        if (this.localOnly) {
+            DataEntry prev = this.map.put(key, value);
+            if (prev == null || prev.getClass() != value.getClass() || !java.util.Objects.equals(prev.get(), value.get())) this.version++;
+            return;
+        }
         boolean flag2 = ((flag & SYNC_FLAG) != 0);
         boolean flag1 = NGTUtil.isServer();
         DataEntry old = this.map.get(key);
@@ -233,35 +310,48 @@ public final class DataMap {
         if (flag1 || !flag2 || (this.entity == null)) {
             this.map.put(key, value);
             if (changed) this.version++;
+            // a value from the server (or set here without sync): the client's last send of the key was answered
+            if (!flag1 && this.lastSentAt != null) this.lastSentAt.remove(key);
         }
 
         if (flag2) {
-            // port (perf, B2): a client write (render scripts write their state every frame) of the value the client
+            // a client write (render scripts write their state every frame) of the value the client
             // already has and last sent itself is not sent again: the server already has it. Any other write is sent
             // as before (a value of another client / the server that came in since, a send still in flight)
-            if (!flag1 && this.entity != null && !changed) {
+            if (!flag1 && this.entity != null) {
                 Object sent = this.lastSent == null ? null : this.lastSent.get(key);
-                if (sent != null && java.util.Objects.equals(sent, value.get())) return;
+                if (sent != null && java.util.Objects.equals(sent, value.get())) {
+                    if (!changed) return;
+                    // the same value again while the server has not answered the last send (it is
+                    // in flight, or the server refused it: an entity it does not see near the player). 1.12 sent it
+                    // every frame until the answer came, hundreds of packets a second that the server refused one by one;
+                    // it is sent again once a second. Any value from the server for the key ends this (set above).
+                    Long at = this.lastSentAt == null ? null : this.lastSentAt.get(key);
+                    if (at != null && System.currentTimeMillis() - at < RESEND_MS) return;
+                }
             }
             this.sendPacket(key, value, flag1);
             if (!flag1 && this.entity != null && value.get() != null) {
                 if (this.lastSent == null) this.lastSent = new HashMap<>();
+                if (this.lastSentAt == null) this.lastSentAt = new HashMap<>();
                 this.lastSent.put(key, value.get());
+                this.lastSentAt.put(key, System.currentTimeMillis());
             }
         }
     }
 
     /** client: the value this DataMap last sent to the server per key (B2, see set) */
     private Map<String, Object> lastSent;
+    /** client: when that value was sent (see set) */
+    private Map<String, Long> lastSentAt;
+    private static final long RESEND_MS = 1000L;
 
     /** server: the message this DataMap last sent to the players per key (see sendPacket) */
     private Map<String, String> lastBroadcast;
-    /** server thread: synced writes sent to the players / left out as unchanged (diagnostics, dev tests) */
-    public static long broadcastsSent, broadcastsSkipped;
 
     /**
-     * KaizPatchX behavior (user decision 2026-11-11): K DataMap#setEntry(key, value, flag) (used by PacketDataForm and
-     * the LIST defaults of DataFormatter); same path as the typed setters.
+     * KaizPatchX DataMap#setEntry(key, value, flag) (used by PacketDataForm and the LIST defaults of DataFormatter);
+     * same path as the typed setters.
      */
     public void setEntry(String key, DataEntry value, int flag) {
         this.set(key, value, flag);
@@ -273,10 +363,10 @@ public final class DataMap {
         Matcher matcher = VAL_TYPE.matcher(value);
         DataEntry entry = null;
         if (listMatcher.find()) {
-            // KaizPatchX behavior (user decision 2026-11-11): K DataMap#set, "(List<X>)[...]" / "(List)[...]"
+            // KaizPatchX DataMap#set, "(List<X>)[...]" / "(List)[...]"
             entry = DataEntry.getEntry(listMatcher.group(1), value.substring(listMatcher.end()), flag);
         } else if (current instanceof DataEntryList && !K_VAL_TYPE.matcher(value).find()) {
-            // KaizPatchX behavior (user decision 2026-11-11): K DataMap#set, untyped value for an existing list entry
+            // KaizPatchX DataMap#set, untyped value for an existing list entry
             entry = DataEntryList.fromString(value, ((DataEntryList) current).getElementType(), flag);
         } else if (matcher.find()) {
             String type = matcher.group().replace("(", "").replace(")", "");
@@ -307,7 +397,7 @@ public final class DataMap {
             ++i;
             stringbuilder.append(entry.getKey());
             stringbuilder.append("=(");
-            // KaizPatchX behavior (user decision 2026-11-11): K getArg uses typeName ("List<X>" for lists)
+            // KaizPatchX getArg uses typeName ("List<X>" for lists)
             stringbuilder.append(entry.getValue().getTypeName());
             stringbuilder.append(")");
             stringbuilder.append((entry.getValue()).toString());
@@ -349,9 +439,9 @@ public final class DataMap {
     }
 
     /**
-     * KaizPatchX behavior (user decision 2026-11-11): K DataMap.splitArguments - splits on commas outside of
-     * [] / {} and "..." so list values (JSON arrays) stay in one argument. Like the 1.12 {@code split(",")}, trailing
-     * empty parts are dropped, so strings without brackets or quotes split exactly as before.
+     * KaizPatchX DataMap.splitArguments - splits on commas outside of [] / {} and "..." so list values (JSON arrays)
+     * stay in one argument. Like the 1.12 {@code split(",")}, trailing empty parts are dropped, so strings without
+     * brackets or quotes split exactly as before.
      */
     private static String[] splitArguments(String value) {
         java.util.List<String> parts = new java.util.ArrayList<>();
@@ -402,13 +492,14 @@ public final class DataMap {
     }
 
     public int getInt(String key) {
-        try {
-            DataEntryInt de = this.get(key);
-            return (de != null) ? de.get() : 0;
-        } catch (Exception e) {
-            NGTLog.debug("%s is not Integer", key);
-            return 0;
+        DataEntry de = this.map.get(key);
+        if (de == null) return 0;
+        if (de instanceof DataEntryInt e) {
+            Integer v = e.get();
+            if (v != null) return v;
         }
+        NGTLog.debug("%s is not Integer", key);
+        return 0;
     }
 
     public void setInt(String key, int value, int flag) {
@@ -416,14 +507,14 @@ public final class DataMap {
     }
 
     public double getDouble(String key) {
-        try {
-            DataEntryDouble de = this.get(key);
-            double value = (de != null) ? de.get() : 0.0D;
-            return value;
-        } catch (Exception e) {
-            NGTLog.debug("%s is not Double", key);
-            return 0.0D;
+        DataEntry de = this.map.get(key);
+        if (de == null) return 0.0D;
+        if (de instanceof DataEntryDouble e) {
+            Double v = e.get();
+            if (v != null) return v;
         }
+        NGTLog.debug("%s is not Double", key);
+        return 0.0D;
     }
 
     public void setDouble(String key, double value, int flag) {
@@ -431,13 +522,14 @@ public final class DataMap {
     }
 
     public boolean getBoolean(String key) {
-        try {
-            DataEntryBoolean de = this.get(key);
-            return (de != null) ? de.get() : false;
-        } catch (Exception e) {
-            NGTLog.debug("%s is not Boolean", key);
-            return false;
+        DataEntry de = this.map.get(key);
+        if (de == null) return false;
+        if (de instanceof DataEntryBoolean e) {
+            Boolean v = e.get();
+            if (v != null) return v;
         }
+        NGTLog.debug("%s is not Boolean", key);
+        return false;
     }
 
     public void setBoolean(String key, boolean value, int flag) {
@@ -445,13 +537,11 @@ public final class DataMap {
     }
 
     public String getString(String key) {
-        try {
-            DataEntryString de = this.get(key);
-            return (de != null) ? de.get() : "";
-        } catch (Exception e) {
-            NGTLog.debug("%s is not String", key);
-            return "";
-        }
+        DataEntry de = this.map.get(key);
+        if (de == null) return "";
+        if (de instanceof DataEntryString e) return e.get();
+        NGTLog.debug("%s is not String", key);
+        return "";
     }
 
     public void setString(String key, String value, int flag) {
@@ -459,13 +549,11 @@ public final class DataMap {
     }
 
     public Vec3 getVec(String key) {
-        try {
-            DataEntryVec de = this.get(key);
-            return (de != null) ? de.get() : Vec3.ZERO;
-        } catch (Exception e) {
-            NGTLog.debug("%s is not Vec", key);
-            return Vec3.ZERO;
-        }
+        DataEntry de = this.map.get(key);
+        if (de == null) return Vec3.ZERO;
+        if (de instanceof DataEntryVec e) return e.get();
+        NGTLog.debug("%s is not Vec", key);
+        return Vec3.ZERO;
     }
 
     public void setVec(String key, Vec3 value, int flag) {
@@ -473,13 +561,14 @@ public final class DataMap {
     }
 
     public int getHex(String key) {
-        try {
-            DataEntryHex de = this.get(key);
-            return (de != null) ? de.get() : 0;
-        } catch (Exception e) {
-            NGTLog.debug("%s is not Hex", key);
-            return 0;
+        DataEntry de = this.map.get(key);
+        if (de == null) return 0;
+        if (de instanceof DataEntryHex e) {
+            Integer v = e.get();
+            if (v != null) return v;
         }
+        NGTLog.debug("%s is not Hex", key);
+        return 0;
     }
 
     public void setHex(String key, int value, int flag) {

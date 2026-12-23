@@ -33,7 +33,7 @@ public class RTMClassModels {
         MODELS.put("ModelTrain_Minecart.class", new ModelTrain_Minecart());
     }
 
-    // port: synchronized, the client constructs the model sets on fixRTM's thread pool (lazy init + HashMap race)
+    // synchronized, the client constructs the model sets on fixRTM's thread pool (lazy init + HashMap race)
     public static synchronized MCModel getModel(String key) {
         if (MODELS.isEmpty()) {
             init();

@@ -10,8 +10,7 @@ import jp.ngt.rtm.entity.vehicle.EntityVehicleBase
 import net.minecraft.CrashReportCategory
 
 /**
- * port (bug fix 2026-11-15, the same race is in 1.12 fixRTM): no NotifyUntracked any more, see
- * [com.anatawa12.fixRtm.network.NotifyUntracked].
+ * no NotifyUntracked (the same race is in 1.12 fixRTM), see [com.anatawa12.fixRtm.network.NotifyUntracked].
  */
 @Suppress("EXTENSION_SHADOWED_BY_MEMBER", "unused", "UnusedReceiverParameter")
 fun EntityVehicleBase<*>.onRemovedFromWorld() {

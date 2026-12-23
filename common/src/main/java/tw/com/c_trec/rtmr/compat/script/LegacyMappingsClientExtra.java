@@ -1,5 +1,6 @@
 package tw.com.c_trec.rtmr.compat.script;
 
+import jp.ngt.ngtlib.io.ScriptUtil;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.GraphicsStatus;
@@ -92,8 +93,10 @@ final class LegacyMappingsClientExtra {
                     if (task instanceof Runnable r) r.run();
                     else if (task instanceof java.util.concurrent.Callable<?> c) c.call();
                     else if (task instanceof jp.ngt.rtm.libs.nashorn.api.scripting.JSObject f) f.call(null);
-                } catch (Exception e) {
-                    jp.ngt.rtm.RTMCore.LOGGER.error("scheduled script task", e);
+                } catch (Throwable e) {
+                    // a pack script's task, which never crashes the game
+                    if (e instanceof VirtualMachineError vme && !(e instanceof StackOverflowError)) throw vme;
+                    ScriptUtil.reportError("scheduled task", "addScheduledTask", e);
                 }
             });
             return null;

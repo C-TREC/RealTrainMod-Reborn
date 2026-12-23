@@ -27,8 +27,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * UpToDateMod blocks / items in old worlds -> vanilla 1.20 content (user decision 2026-11-30: the only other mod
- * converted to vanilla content), applied by the world conversion before its fallback: every other mod's content
+ * UpToDateMod blocks / items in old worlds -> vanilla 1.20 content (the only other mod converted to vanilla
+ * content), applied by the world conversion before its fallback: every other mod's content
  * becomes a placeholder that keeps the original data ({@link LegacyPlaceholderStore}, {@link LegacyPlaceholders};
  * restorable later with {@link LegacyMappings}). Nothing is removed. Keys are the registry names as the world's Forge id table has them
  * ({@code "uptodate:stone"}) plus the block metadata / item damage; {@link #ANY} matches every value not listed
@@ -99,8 +99,8 @@ public final class LegacyModContent {
     // ================================================================== table
 
     private static void register() {
-        // user decision 2026-11-30: only UpToDate is converted to vanilla content; every other mod's block / item / tile
-        // entity / entity becomes a placeholder keeping the original data (chisel and asphaltmod were removed before)
+        // only UpToDate is converted to vanilla content; every other mod's block / item / tile entity / entity becomes
+        // a placeholder keeping the original data
         upToDate();
         ignoreOldFile(dev.architectury.platform.Platform.getConfigFolder().resolve(FILE_NAME));
     }
@@ -249,7 +249,7 @@ public final class LegacyModContent {
 
         // BlockGenericWall extends BlockWall (metadata unused): through the cobblestone wall (connections), then the
         // real block. 1.20.4 has no prismarine brick / dark prismarine wall: prismarine brick wall -> prismarine_wall
-        // (closest look, user decision 2026-11-11); dark prismarine wall (unused in the user's worlds) stays a placeholder.
+        // (closest look); dark prismarine wall stays a placeholder.
         String[][] walls = {{"bricks", "brick"}, {"stone_bricks", "stone_brick"}, {"mossy_stone_bricks", "mossy_stone_brick"},
                 {"cobbled_deepslate", "cobbled_deepslate"}, {"polished_deepslate", "polished_deepslate"},
                 {"deepslate_bricks", "deepslate_brick"}, {"deepslate_tiles", "deepslate_tile"}, {"sandstone", "sandstone"},
@@ -284,7 +284,7 @@ public final class LegacyModContent {
 
     /**
      * the optional extra-entries file of earlier versions (block / item mappings of other mods, remove / keep lines);
-     * since 2026-11-30 only UpToDate is mapped and nothing is removed, so an existing file is ignored (one log line)
+     * only UpToDate is mapped and nothing is removed, so an existing file is ignored (one log line)
      */
     public static final String FILE_NAME = "rtm_legacy_mod_content.txt";
 
@@ -324,16 +324,6 @@ public final class LegacyModContent {
     /** whether the table has any block entry for this name (fast path for the per-block loop) */
     static boolean hasBlock(String legacyName) {
         return legacyName != null && BLOCKS.containsKey(legacyName);
-    }
-
-    /** every block name / meta key of the table (dev checks) */
-    static Map<String, Map<Integer, String>> blockTable() {
-        return BLOCKS;
-    }
-
-    /** every item name / damage key of the table (dev checks) */
-    static Map<String, Map<Integer, String>> itemTable() {
-        return ITEMS;
     }
 
     /** the target of an other-mod block, or null when it is not mapped (or the target does not parse) */

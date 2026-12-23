@@ -392,7 +392,7 @@ public final class LegacyChiselsAndBits {
 
     /**
      * Is the installed C&amp;B the Retro build with fine bits (Chisels &amp; Bits Retro for 1.20.1, 20.1.20-retro)? Looked
-     * up at run time (no compile dependency); upstream C&amp;B gets the most common bit of every 1/16 cell as before.
+     * up at run time (no compile dependency); upstream C&amp;B gets the most common bit of every 1/16 cell.
      */
     static boolean retroFine() {
         Boolean b = retroFine;

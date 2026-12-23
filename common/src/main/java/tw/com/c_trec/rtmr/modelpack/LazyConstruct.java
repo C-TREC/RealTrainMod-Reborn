@@ -13,24 +13,20 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * port (memory, user decision 2026-11-22 "B", option, default off): lazy model construction. With rtm.cfg
- * ModelPack / lazyModelConstruct=true (or -Drtm.mem.lazyConstruct=true) the client's pack load registers every model
- * set as before (json, names, configs: lists, commands, the multiplayer model list and saving are unchanged) but does
- * not construct the {@link ModelSetBase} sets (models parsed, ModelObject / renderer scripts / GUI and sound scripts
- * built, collision faces); a set is constructed the first time something needs it ({@link #ensure}):
+ * Lazy model construction, to save memory; off by default. With rtm.cfg ModelPack / lazyModelConstruct=true (or
+ * -Drtm.mem.lazyConstruct=true) the client's pack load registers every model set (lists, commands, the multiplayer
+ * model list and saving are unchanged) but does not construct the {@link ModelSetBase} sets. A set is constructed the
+ * first time something needs it ({@link #ensure}):
  * <ul>
- *   <li>{@link ModelPackManager#getResourceSet} (every placed object, item, entity, script lookup; server thread of a
- *   single player world too) - a set that fails to construct then is logged and removed exactly like a set that failed
- *   at load, and the caller gets the dummy set as for a model that is not installed;</li>
- *   <li>{@link ModelPackManager#getModelList} (constructs the whole list); the model selection screen and the rail
+ *   <li>{@link ModelPackManager#getResourceSet}: a set that fails to construct is logged and removed like a set that
+ *   failed at load, and the caller gets the dummy set;</li>
+ *   <li>{@link ModelPackManager#getModelList} constructs the whole list. The model selection screen and the rail
  *   creative tab use {@link ModelPackManager#getModelListUnconstructed} and construct a button's set when it is drawn;</li>
- *   <li>a multiplayer client sends the collision faces of every set with collisionParts to the server when it receives
- *   the server's model list (as before); those sets are constructed for that.</li>
+ *   <li>a multiplayer client constructs the sets with collisionParts to send their collision faces to the server.</li>
  * </ul>
- * Dedicated servers (constructOnServer) and dummy sets are not affected. With the option off nothing here runs and the
- * load is the same as before. A set is constructed on the thread that first needs it (server thread, synchronous
- * callers), except on the client main thread, which hands it to one background thread and draws nothing meanwhile
- * (0.3.6, {@link #readyOrRequest}); texture preloading (preloadTextures) only covers the sets constructed at load.
+ * Dedicated servers (constructOnServer) and dummy sets are not affected. A set is constructed on the thread that first
+ * needs it, except on the client main thread, which hands it to a background thread and draws nothing meanwhile
+ * ({@link #readyOrRequest}). Texture preloading (preloadTextures) only covers the sets constructed at load.
  */
 public final class LazyConstruct {
     /** ResourceSet#lazyState */
@@ -96,9 +92,11 @@ public final class LazyConstruct {
                 }
                 return true;
             } catch (Throwable t) {
-                if (t instanceof VirtualMachineError) {
+                // constructing runs the set's pack scripts, which never crash the game: the set is dropped instead
+                // (a stack overflow included, a script calling itself without end); out of memory etc. still crash
+                if (t instanceof VirtualMachineError vme && !(t instanceof StackOverflowError)) {
                     set.lazyState = PENDING;
-                    throw (VirtualMachineError) t;
+                    throw vme;
                 }
                 set.lazyState = FAILED;
                 FAILED_COUNT.incrementAndGet();
@@ -135,8 +133,8 @@ public final class LazyConstruct {
         RTMCore.LOGGER.error("[ModelPack] model set {} failed to construct on first use and was skipped", name);
     }
 
-    // ------------------------------------------------------------------ background construction (0.3.6)
-    // port (user decision 2026-12-06): the client main thread (render + client ticks) never constructs a set itself
+    // ------------------------------------------------------------------ background construction
+    // the client main thread (render + client ticks) never constructs a set itself
     // through a ResourceState or a model selection button: it asks for it here and gets "not ready" (the object is
     // drawn as nothing) until one low-priority daemon thread has constructed it. The set is asked for as soon as a
     // ResourceState is read (chunk / entity load), so most sets are ready before they are first drawn. Every other
@@ -152,6 +150,14 @@ public final class LazyConstruct {
      */
     public static final String STAND_IN_NAME = "rtmr_lazy_building";
     private static final AtomicInteger BACKGROUND = new AtomicInteger();
+
+    /**
+     * the stand-in set: its texture types (sign board, flag, railroad sign) have no texture of that name, their renderers
+     * skip it (else each draw asks for the missing file)
+     */
+    public static boolean isStandIn(jp.ngt.rtm.modelpack.modelset.ResourceSet<?> set) {
+        return set != null && set.isDummy() && set.getConfig() != null && STAND_IN_NAME.equals(set.getConfig().getName());
+    }
     private static volatile Thread worker;
 
     /**
@@ -202,7 +208,7 @@ public final class LazyConstruct {
         for (ResourceType type : ModelPackManager.INSTANCE.registeredTypes) {
             try {
                 com.anatawa12.fixRtm.DummyModelPackManager.getSet(type, STAND_IN_NAME);
-            } catch (Throwable t) {
+            } catch (RuntimeException t) {
                 RTMCore.LOGGER.debug("[RTM memory] stand-in set for {} not made: {}", type.name, t.toString());
             }
         }

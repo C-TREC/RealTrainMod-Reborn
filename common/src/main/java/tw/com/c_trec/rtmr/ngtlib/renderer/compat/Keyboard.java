@@ -274,9 +274,6 @@ public final class Keyboard {
 
     public static boolean isKeyDown(int key) {
         LegacyDrawRecorder.inputRead();
-        if (key >= 0 && key < KEYBOARD_SIZE && SIMULATED[key]) {
-            return true;
-        }
         int glfw = toGlfw(key);
         if (glfw < 0) {
             return false;
@@ -284,20 +281,11 @@ public final class Keyboard {
         return GLFW.glfwGetKey(Minecraft.getInstance().getWindow().getWindow(), glfw) == GLFW.GLFW_PRESS;
     }
 
-    private static final boolean[] SIMULATED = new boolean[KEYBOARD_SIZE];
-
-    /** dev self tests (pack tools driven by keys): a key held down for code that polls isKeyDown, like {@link Mouse#setSimulatedButton} */
-    public static void setSimulatedKey(int key, boolean down) {
-        if (key >= 0 && key < KEYBOARD_SIZE) {
-            SIMULATED[key] = down;
-        }
-    }
-
     public static boolean isCreated() {
         return true;
     }
 
-    // KaizPatchX behavior (user decision 2026-11-11): LWJGL2 Keyboard#getKeyName / getKeyIndex (NGTOBuilder uses
+    // KaizPatchX behavior: LWJGL2 Keyboard#getKeyName / getKeyIndex (NGTOBuilder uses
     // getKeyName 39 times), built like LWJGL2: the KEY_* field names without the prefix
     private static final String[] KEY_NAME = new String[255];
     private static final java.util.Map<String, Integer> KEY_MAP = new java.util.HashMap<>(253);
@@ -314,6 +302,7 @@ public final class Keyboard {
                     KEY_NAME[key] = name;
                     KEY_MAP.put(name, key);
                 } catch (IllegalAccessException ignored) {
+                    // only public fields are read: not thrown
                 }
             }
         }

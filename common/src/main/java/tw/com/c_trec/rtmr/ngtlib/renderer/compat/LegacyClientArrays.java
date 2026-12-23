@@ -16,7 +16,7 @@ import java.nio.ShortBuffer;
 import java.util.ArrayList;
 
 /**
- * port: the client vertex arrays and buffer objects of fixed-function GL, on the legacy GL layer: {@code gl*Pointer},
+ * the client vertex arrays and buffer objects of fixed-function GL, on the legacy GL layer: {@code gl*Pointer},
  * {@code glEnable/DisableClientState}, {@code glPush/PopClientAttrib}, {@code glDrawArrays}, {@code glDrawElements}
  * ({@link GL11}), {@code glClientActiveTexture} ({@link GL13}) and the GL15 buffer objects ({@link GL15}). None of it
  * is usable in the 1.20.1 core profile (the client-array calls have no function there: LWJGL3 aborted the JVM, see

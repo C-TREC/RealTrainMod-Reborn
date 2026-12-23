@@ -7,7 +7,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Port: legacy (1.7.10 / 1.12.2 SRG and MCP) members the MCTE pack-script path needs. NGTO Builder (v1.x)
+ * legacy (1.7.10 / 1.12.2 SRG and MCP) members the MCTE pack-script path needs. NGTO Builder (v1.x)
  * render_Liner.js / server_Liner.js read the held miniature with
  * {@code var nbt = currentItem.func_77978_p(); if (nbt && nbt.func_74764_b("BlocksData")) ItemMiniature.getNGTObject(nbt)}.
  * Without these two the script stops with "func_77978_p is not a function" before reaching MCTE.

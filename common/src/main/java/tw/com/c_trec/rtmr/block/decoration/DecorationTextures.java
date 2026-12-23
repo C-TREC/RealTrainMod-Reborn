@@ -17,7 +17,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * port: the block atlas side of {@link DecorationStore} (1.12 TextureMap#registerSprite / mapUploadedSprites).
+ * the block atlas side of {@link DecorationStore} (1.12 TextureMap#registerSprite / mapUploadedSprites).
  */
 @Environment(EnvType.CLIENT)
 public final class DecorationTextures {

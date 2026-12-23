@@ -68,7 +68,7 @@ public class PacketGenerator implements IMessage, IMessageHandler<PacketGenerato
 
     @Override
     public IMessage onMessage(PacketGenerator message, MessageContext ctx) {
-        // port: on the server thread (1.12: network thread)
+        // on the server thread (1.12: network thread)
         ctx.getServerHandler().player.server.execute(() -> handle(message, ctx));
         return null;
     }
@@ -79,10 +79,10 @@ public class PacketGenerator implements IMessage, IMessageHandler<PacketGenerato
 
     /**
      * 1.12 set any block at any loaded position for any client.
-     * port (security, user decision 2026-11-14): only while the sender holds the MCTE generator (GuiGenerator is
-     * opened by using it and sends every block at once). Public for the server self-test.
+     * only while the sender holds the MCTE generator (GuiGenerator is opened by using it and sends every block at
+     * once).
      */
-    public static boolean accept(PacketGenerator message, Player player) {
+    private static boolean accept(PacketGenerator message, Player player) {
         if (!player.getMainHandItem().is(jp.ngt.mcte.MCTE.generator) && !player.getOffhandItem().is(jp.ngt.mcte.MCTE.generator)) {
             tw.com.c_trec.rtmr.network.PacketGuard.refuse("MCTE generator block (not holding the generator)", player, message.blockName);
             return false;
@@ -93,7 +93,7 @@ public class PacketGenerator implements IMessage, IMessageHandler<PacketGenerato
 
     private static void handleAccepted(PacketGenerator message, Player player) {
         Level world = player.level();
-        // port: 1.12 Block.getBlockFromName + getStateFromMeta through the BlockSet name resolution (LegacyBlocks)
+        // 1.12 Block.getBlockFromName + getStateFromMeta through the BlockSet name resolution (LegacyBlocks)
         net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
         tag.putString("Block", message.blockName);
         tag.putByte("Meta", message.metadata);

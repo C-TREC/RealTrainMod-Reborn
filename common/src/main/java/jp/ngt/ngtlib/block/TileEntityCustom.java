@@ -45,16 +45,16 @@ public class TileEntityCustom extends BlockEntity {
     }
 
     /**
-     * port (perf, client, tw.com.c_trec.rtmr.render.retained): raised whenever {@link #load} applied data (update tag /
-     * packet), part of the record signature; and the records of what the renderer drew (RetainedCache.Holder)
+     * raised whenever {@link #load} applied data (update tag / packet), part of the record signature; and the records
+     * of what the renderer drew (RetainedCache.Holder)
      */
     public int renderVersion;
     public Object retainedRender;
 
     /**
-     * port (perf, retained renderer P3 multi-state): on the client the hash of the whole state after the data was applied
-     * (what it would save), so data that brings it back to a state it had before (a signal back to an aspect) gives the
-     * same value and the record kept for that state is found again; a counter on the server or when it cannot be written
+     * on the client the hash of the whole state after the data was applied (what it would save), so data that brings it
+     * back to a state it had before (a signal back to an aspect) gives the same value and the record kept for that
+     * state is found again; a counter on the server or when it cannot be written
      */
     private int renderStateHash() {
         if (this.level != null && this.level.isClientSide) {
@@ -77,7 +77,7 @@ public class TileEntityCustom extends BlockEntity {
     public void setPos(int x, int y, int z, int prevX, int prevY, int prevZ) {
         BlockPos pos = this.getBlockPos();
         if (pos.getX() != x || pos.getY() != y || pos.getZ() != z) {
-            // port (limitation): moving to another position needs a new block entity there (only MCTE did that)
+            // moving to another position needs a new block entity there (only MCTE did that)
             throw new UnsupportedOperationException("TileEntityCustom#setPos to another position is not supported on 1.20");
         }
     }
@@ -148,7 +148,7 @@ public class TileEntityCustom extends BlockEntity {
     }
 
     /**
-     * Port helper for partially ported tile entities: keeps the 1.12 NBT that the ported code does not read
+     * Helper for partially ported tile entities: keeps the 1.12 NBT that the ported code does not read
      * (without id/x/y/z), see {@link #writeLegacyData}.
      */
     protected static CompoundTag copyLegacyData(CompoundTag nbt) {
@@ -173,8 +173,8 @@ public class TileEntityCustom extends BlockEntity {
     @Override
     public void load(CompoundTag nbt) {
         this.readFromNBT(nbt);
-        this.renderVersion = this.renderStateHash(); // port (perf): new data from the server, the drawing may differ (retained renderer)
-        this.legacyCullBox = null; // port: BlockEntityCulling recomputes the culling box from the new data
+        this.renderVersion = this.renderStateHash(); // new data from the server, the drawing may differ (retained renderer)
+        this.legacyCullBox = null; // BlockEntityCulling recomputes the culling box from the new data
     }
 
     /** BlockEntity#saveAdditional runs in the base writeToNBT (1.12: writeInternal wrote Forge's data) */
@@ -216,12 +216,12 @@ public class TileEntityCustom extends BlockEntity {
         return NGTUtil.getChunkLoadDistanceSq();
     }
 
-    /** port: state of tw.com.c_trec.rtmr.ngtlib.renderer.compat.BlockEntityCulling (client only, never saved) */
+    /** state of tw.com.c_trec.rtmr.ngtlib.renderer.compat.BlockEntityCulling (client only, never saved) */
     public AABB legacyCullBox;
     public long legacyCullBoxTime;
     public boolean legacyCullOffScreen;
     public int legacyCullFrame = -1;
-    /** the same for the Iris shadow pass (port; see BlockEntityCulling#isVisible) */
+    /** the same for the Iris shadow pass (see BlockEntityCulling#isVisible) */
     public int legacyCullShadowFrame = -1;
 
     /** 1.12 TileEntity.INFINITE_EXTENT_AABB */

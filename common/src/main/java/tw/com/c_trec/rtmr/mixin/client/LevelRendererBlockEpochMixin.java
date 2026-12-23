@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** port (perf, retained renderer P1): block changes of the client level for the block entity records (BlockEpochs) */
+/** block changes of the client level for the block entity records (BlockEpochs) */
 @Mixin(LevelRenderer.class)
 public abstract class LevelRendererBlockEpochMixin {
     @Inject(method = "blockChanged", at = @At("HEAD"))

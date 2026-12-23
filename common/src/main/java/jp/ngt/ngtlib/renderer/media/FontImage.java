@@ -38,7 +38,7 @@ public class FontImage {
 
     private int width;
     private int textureId = -1;
-    /** port: drawn by init, uploaded on the first bindTexture (render thread) */
+    /** drawn by init, uploaded on the first bindTexture (render thread) */
     private BufferedImage pendingImage;
 
     private FontImage(String pText, String pFont, int pStyle, int pColor, int pSize) {
@@ -106,7 +106,7 @@ public class FontImage {
     //https://www.cresco.co.jp/blog/entry/91/
     @Environment(EnvType.CLIENT)
     private void init() {
-        // 1.12 drew and uploaded the texture here. port: the AWT image is drawn here and uploaded on the first
+        // 1.12 drew and uploaded the texture here. Here: the AWT image is drawn here and uploaded on the first
         // bindTexture (render thread; block entity NBT may be read off it)
         BufferedImage bi = new BufferedImage(this.getWidth(), this.getHeight(), BufferedImage.TYPE_INT_ARGB_PRE);
         Graphics2D g2d = bi.createGraphics();

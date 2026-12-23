@@ -41,7 +41,7 @@ public class ScreenCapture extends ImageBase {
             ScreenCapture capture = new ScreenCapture();
             return capture;
         } catch (AWTException e) {
-            // port: also on macOS, where the 1.20 client stays headless (RTMCore.onInitialize): new Robot() throws
+            // also on macOS, where the 1.20 client stays headless (RTMCore.onInitialize): new Robot() throws
             // AWTException("headless environment") there, so the desktop monitor shows nothing (1.12 had a display)
             return null;
         }

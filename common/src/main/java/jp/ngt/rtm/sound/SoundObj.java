@@ -37,7 +37,7 @@ public class SoundObj {
         this.name = par1;
         String[] sa = par1.split(":");
         this.location = new ResourceLocationCustom(sa[0], sa[1]);
-        // port: 1.20 SoundEvent ids must be valid -> PackPaths.toMinecraft (1.12 new SoundEvent(location), variable range)
+        // 1.20 SoundEvent ids must be valid -> PackPaths.toMinecraft (1.12 new SoundEvent(location), variable range)
         this.sound = SoundEvent.createVariableRangeEvent(PackPaths.toMinecraft(this.location));
     }
 
@@ -45,7 +45,7 @@ public class SoundObj {
      * SoundEventの登録
      */
     public void init() {
-        // port: Forge registry -> vanilla registry (only valid during init, like 1.12 RegistryEvent)
+        // Forge registry -> vanilla registry (only valid during init, like 1.12 RegistryEvent)
         tw.com.c_trec.rtmr.platform.RtmRegistry.register(net.minecraft.core.registries.Registries.SOUND_EVENT, this.sound.getLocation(), this.sound);
     }
 

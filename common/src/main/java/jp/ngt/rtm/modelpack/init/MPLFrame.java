@@ -27,7 +27,7 @@ public final class MPLFrame extends JFrame {
         super("RealTrainMod");
         this.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         this.setSize(FRAME_WIDTH * scale, FRAME_HEIGHT * scale);
-        // port: Display.getX()/getY(); the Fabric client entrypoint can run before the game window exists
+        // Display.getX()/getY(); the Fabric client entrypoint can run before the game window exists
         int[] winPos = LoadThreadClientAccess.getWindowPos();
         if (winPos != null) {
             this.setLocation(winPos[0], winPos[1]);

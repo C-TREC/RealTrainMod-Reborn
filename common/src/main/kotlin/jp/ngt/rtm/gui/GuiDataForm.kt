@@ -14,7 +14,7 @@
 
 package jp.ngt.rtm.gui
 
-// KaizPatchX behavior (user decision 2026-11-11): K GuiDataForm.kt (DataForm GUI), on the port's 1.12 GUI compat layer.
+// KaizPatchX GuiDataForm.kt (DataForm GUI), on the port's 1.12 GUI compat layer.
 
 import net.fabricmc.api.EnvType
 import net.fabricmc.api.Environment

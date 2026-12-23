@@ -25,6 +25,24 @@ import java.util.Map;
  */
 public class ScanResult {
     private final Map<String, MatchResult> result = new HashMap<>();
+    /**
+     * the files in the order they were found, when the scan order is the registration order (the
+     * packs from the lowest to the highest priority, see FIXFileLoader#packScanRoots); null = by archive (1.12)
+     */
+    private final List<File> inOrder;
+
+    public ScanResult() {
+        this.inOrder = null;
+    }
+
+    private ScanResult(boolean ordered) {
+        this.inOrder = ordered ? new ArrayList<>() : null;
+    }
+
+    /** {@link #asList} gives the files in the order they were added (a later pack wins) */
+    public static ScanResult ordered() {
+        return new ScanResult(true);
+    }
 
     private MatchResult getMatchResult(String key) {
         if (!this.result.containsKey(key)) {
@@ -34,6 +52,7 @@ public class ScanResult {
     }
 
     public List<File> asList() {
+        if (this.inOrder != null) return new ArrayList<>(this.inOrder);
         List<File> list = new ArrayList<>();
         for (MatchResult mr : this.result.values()) {
             list.addAll(mr.asList());
@@ -42,6 +61,11 @@ public class ScanResult {
     }
 
     public void add(String key1, FileMatcher key2, File file) {
+        if (this.inOrder != null) {
+            this.inOrder.add(file);
+            NGTFileLoader.log("[NGTFL] Add file : %s", file.getName());
+            return;
+        }
         this.getMatchResult(key1).add(key2, file);
     }
 

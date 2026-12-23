@@ -21,14 +21,11 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 /**
- * port: the 1.12 colour chooser (GuiSelectModel#openColorChooser) and signboard font list (GuiSignboard#openFontGui /
+ * the 1.12 colour chooser (GuiSelectModel#openColorChooser) and signboard font list (GuiSignboard#openFontGui /
  * openListGui) as Minecraft-free code, used in the game process (Windows / Linux) and in the Swing helper process
  * (macOS, {@link SwingHelperMain}). The windows are built exactly as in 1.12.
  */
 public final class SwingWindows {
-    /** root pane client property: the JColorChooser / the font JComboBox / the OK JButton (self-test hooks) */
-    public static final String PROP_CHOOSER = "rtm.chooser", PROP_BOX = "rtm.box", PROP_OK = "rtm.ok";
-
     private SwingWindows() {
     }
 
@@ -45,7 +42,6 @@ public final class SwingWindows {
             onChange.accept(color);
         });
         frame.getContentPane().add(chooser, BorderLayout.CENTER);
-        frame.getRootPane().putClientProperty(PROP_CHOOSER, chooser);
 
         frame.setVisible(true);
         return frame;
@@ -105,8 +101,6 @@ public final class SwingWindows {
         panel.add(panelButton);
 
         frame.getContentPane().add(panel);
-        frame.getRootPane().putClientProperty(PROP_BOX, box);
-        frame.getRootPane().putClientProperty(PROP_OK, buttonOK);
 
         frame.setVisible(true);
         return frame;

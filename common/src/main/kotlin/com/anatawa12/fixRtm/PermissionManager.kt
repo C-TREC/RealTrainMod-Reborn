@@ -24,18 +24,18 @@ object PermissionManager : IPermissionManager() {
         }
     }
 
-    // port: ICommandSender -> CommandSource
+    // ICommandSender -> CommandSource
     override fun hasPermission(player: CommandSource, permission: String) {
         require(permission in permissions) { "permission not registerd: $player" }
         NGTPermissionManager.INSTANCE.hasPermission(player, permission)
     }
 
-    /** port: called from RTMCore#onInitialize (1.12 FixRtm#preInit) */
+    /** called from RTMCore#onInitialize (1.12 FixRtm#preInit) */
     @JvmStatic
     fun registerBuiltinPermissions() {
         registerFixRtmPermissions()
         registerRTMPermissions()
-        // port: Loader.instance().activeModList (modId "mcte") -> FabricLoader (MCTE is part of this mod, "provides": ["mcte"])
+        // Loader.instance().activeModList (modId "mcte") -> FabricLoader (MCTE is part of this mod, "provides": ["mcte"])
         if (Platform.isModLoaded("mcte"))
             registerMCTEPermissions()
     }

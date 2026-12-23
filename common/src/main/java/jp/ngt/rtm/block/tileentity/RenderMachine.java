@@ -52,7 +52,7 @@ public final class RenderMachine extends TileEntitySpecialRenderer<TileEntityMac
     /**
      * The placement transform from the block centre (x + 0.5, y, z + 0.5) to model space.
      * <p>
-     * KaizPatchX behavior (user decision 2026-11-11): placeable transform order = KaizPatchX (K RenderMachine
+     * KaizPatchX behavior: placeable transform order = KaizPatchX (RenderMachine
      * renderMachine): the rotateByMetadata facing rotation first, then the offset (in the rotated frame), then scale
      * and roll (Z) -> pitch (X) -> yaw (Y). AppleExtended translated the offset before the facing rotation and
      * rotated yaw -> X -> Z, then scaled.
@@ -81,7 +81,7 @@ public final class RenderMachine extends TileEntitySpecialRenderer<TileEntityMac
             }
         }
         GL11.glTranslatef(0.0F, -0.5F, 0.0F);
-        // KaizPatchX behavior (user decision 2026-11-11): offset after the facing rotation, scale, then Rz * Rx * Ry
+        // KaizPatchX behavior: offset after the facing rotation, scale, then Rz * Rx * Ry
         GL11.glTranslatef(par1.getOffsetX(), par1.getOffsetY(), par1.getOffsetZ());
 
         float scale = par1.getScale();
@@ -127,7 +127,7 @@ public final class RenderMachine extends TileEntitySpecialRenderer<TileEntityMac
     }
 
     /**
-     * port (deviation from 1.12, see BlockEntityCulling): 1.12 TileEntityMachineBase#getRenderBoundingBox was the block
+     * see BlockEntityCulling. 1.12 TileEntityMachineBase#getRenderBoundingBox was the block
      * moved by the offset, whatever the model's size, rotation or JSON renderAABB (KaizPatchX: renderAABB turned by
      * yaw / pitch / roll in XZ only). Here: the 1.12 box ∪ (JSON renderAABB ∪ the model's geometry moved by the JSON
      * offset) through the same placement transform the model is drawn with.

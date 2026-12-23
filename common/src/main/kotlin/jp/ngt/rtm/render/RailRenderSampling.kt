@@ -21,9 +21,9 @@ import jp.ngt.rtm.rail.util.RailMap
 import kotlin.math.ceil
 import kotlin.math.max
 
-// KaizPatchX behavior (user decision 2026-11-11): K jp/ngt/rtm/render/RailRenderSampling.kt. Sectioned rails
-// (AppleExtended RailMapSection = K jp.kaiz.kaizpatch.rtm.rail.util.RailMapSection, same fields) sample the whole
-// logical rail with max(length*2, minimumSplit) and keep GLOBAL indices, so `pos % n` patterns line up across seams.
+// KaizPatchX jp/ngt/rtm/render/RailRenderSampling.kt. Sectioned rails (AppleExtended RailMapSection = KaizPatchX
+// jp.kaiz.kaizpatch.rtm.rail.util.RailMapSection, same fields) sample the whole logical rail with max(length*2,
+// minimumSplit) and keep GLOBAL indices, so `pos % n` patterns line up across seams.
 
 data class RailRenderSamplePlan(
     val source: RailMap,

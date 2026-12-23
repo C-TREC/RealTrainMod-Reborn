@@ -35,7 +35,7 @@ import org.joml.Matrix4f;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12;
 
 /**
- * port: like {@link RenderVehicleBase#render}, the 1.12 renderer runs inside a LegacyGL section with the camera
+ * like {@link RenderVehicleBase#render}, the 1.12 renderer runs inside a LegacyGL section with the camera
  * relative x, y, z, for render pass 0, then pass 1 (translucent entity pass) through LegacyTranslucentPass.
  */
 @Environment(EnvType.CLIENT)

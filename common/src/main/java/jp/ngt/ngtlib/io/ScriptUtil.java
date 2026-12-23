@@ -26,7 +26,7 @@ public final class ScriptUtil {
     private static ScriptEngineManager SEM;
 
     private static void init() {
-        // port: 1.12.2 added "jdk.nashorn." to the LaunchClassLoader exclusions here; Fabric has no launchwrapper.
+        // 1.12.2 added "jdk.nashorn." to the LaunchClassLoader exclusions here; Fabric has no launchwrapper.
 
         SEM = new ScriptEngineManager(null);
     }
@@ -57,14 +57,14 @@ public final class ScriptUtil {
     }
 
     public static ScriptEngine doScript(String s, String fileName) {
-        // port addition (per-pack KaizPatchX persona, PackPersona): the pack the script file was loaded from (fixRTM's
-        // getScriptAndDoScript sets it while it sets a script up, else looked up by the file name)
+        // the pack the script file was loaded from (fixRTM's getScriptAndDoScript sets it while it sets a script up,
+        // else looked up by the file name)
         String pack = tw.com.c_trec.rtmr.compat.script.PackPersona.loadingPack();
         return doScript(s, fileName, pack != null ? pack : tw.com.c_trec.rtmr.compat.script.PackPersona.packOf(fileName));
     }
 
     /**
-     * port addition: {@link #doScript(String, String)} for a script of the pack {@code packName} (its file / folder
+     * {@link #doScript(String, String)} for a script of the pack {@code packName} (its file / folder
      * name; null = none): the engine's global is marked for the per-pack KaizPatchX persona before the script runs
      */
     public static ScriptEngine doScript(String s, String fileName, String packName) {
@@ -131,7 +131,7 @@ public final class ScriptUtil {
     }
 
     /**
-     * port (user decision 2026-11-22): a pack script called from the game (rendering, ticking, a GUI): whatever it throws
+     * a pack script called from the game (rendering, ticking, a GUI): whatever it throws
      * (a legacy member without a mapping, a script bug, a missing function) is reported once and fallback returned; it
      * never reaches the game loop (1.12 crashed the game on a render script error)
      */
@@ -167,15 +167,6 @@ public final class ScriptUtil {
         } else if (c % 1000 == 0) {
             SCRIPT_LOG.warn("Script error in {} ({}) happened {} times: {}", script, func, c, msg);
         }
-    }
-
-    /** how many times an error of this script / function was reported (self test) */
-    public static int reportedCount(String script, String func) {
-        int n = 0;
-        for (java.util.Map.Entry<String, int[]> e : REPORTED.entrySet()) {
-            if (e.getKey().startsWith(script + "#" + func + "#")) n += e.getValue()[0];
-        }
-        return n;
     }
 
     public static Object getScriptField(ScriptEngine se, String fieldName) {

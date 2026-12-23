@@ -8,7 +8,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
 /**
- * port: the three 1.12 {@code net.minecraft.client.renderer.texture.TextureUtil} calls the media classes use, with the
+ * the three 1.12 {@code net.minecraft.client.renderer.texture.TextureUtil} calls the media classes use, with the
  * same GL results (texture name, RGBA storage of mip level 0 only, GL_NEAREST / GL_REPEAT, pixels as ARGB ints).
  */
 @Environment(EnvType.CLIENT)
@@ -24,7 +24,7 @@ public final class LegacyTextureUtil {
     /**
      * 1.12 TextureUtil#allocateTexture(id, w, h) = allocateTextureImpl(id, 0, w, h): delete + bind, MAX_LEVEL / MIN_LOD /
      * MAX_LOD 0, LOD_BIAS 0, glTexImage2D(level 0, GL_RGBA, w, h, null). 1.20 TextureUtil#prepareImage(id, w, h) sets
-     * the same (port: without the glDeleteTextures, which would make the name unusable in a core profile; the
+     * the same (without the glDeleteTextures, which would make the name unusable in a core profile; the
      * glTexImage2D replaces the storage the same way).
      */
     public static void allocateTexture(int id, int width, int height) {

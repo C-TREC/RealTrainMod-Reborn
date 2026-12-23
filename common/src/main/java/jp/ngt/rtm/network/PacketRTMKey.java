@@ -65,10 +65,9 @@ public class PacketRTMKey implements IMessage, IMessageHandler<PacketRTMKey, IMe
     /**
      * 1.12 looked the player up by the name in the packet (world.getPlayerEntityByName), so a client could press keys
      * (horn, chime, ATS, up/down, control panel, fire) for any other player.
-     * port (security, user decision 2026-11-14): only for the sender itself (the client always sends its own name);
-     * public for the server self-test.
+     * only for the sender itself (the client always sends its own name).
      */
-    public static boolean doMessage(PacketRTMKey message, Player sender) {
+    private static boolean doMessage(PacketRTMKey message, Player sender) {
         if (sender == null || !sender.getName().getString().equals(message.playerName)) {
             if (sender != null) {
                 PacketGuard.refuse("RTM key for another player", sender, message.playerName);

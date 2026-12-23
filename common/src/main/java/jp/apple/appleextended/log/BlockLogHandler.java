@@ -33,10 +33,10 @@ import net.minecraft.world.level.block.state.BlockState;
  * <li>PlaceEvent: Forge captured every block change (BlockSnapshot) made while a player's ItemStack#onItemUse ran on
  *     the server (ForgeHooks#onPlaceItemIntoWorld, not for buckets) and, when the use returned SUCCESS, posted one
  *     PlaceEvent for a single change or one MultiPlaceEvent (a PlaceEvent of the first change) for several; the placed
- *     block is the state at that time. port: the same capture around {@code ItemStack#useOn} (mixin
+ *     block is the state at that time. Here: the same capture around {@code ItemStack#useOn} (mixin
  *     tw.com.c_trec.rtmr.appleextended.mixin.ItemStackPlaceCaptureMixin / LevelSetBlockCaptureMixin), "SUCCESS" =
  *     {@link InteractionResult#consumesAction()}.</li>
- * <li>BreakEvent: posted before a player breaks a block (not when the game mode forbids it). port: Fabric
+ * <li>BreakEvent: posted before a player breaks a block (not when the game mode forbids it). Here: Fabric
  *     PlayerBlockBreakEvents.BEFORE, which never cancels here.</li>
  * </ul>
  */
@@ -76,7 +76,7 @@ public class BlockLogHandler {
         }
     }
 
-    // ---------------------------------------------------------------- port: Forge block snapshot capture
+    // ---------------------------------------------------------------- Forge block snapshot capture
 
     /** ItemStack#useOn start (Forge: world.captureBlockSnapshots = true unless the item is a bucket) */
     public static void beginItemUse(ItemStack stack, UseOnContext ctx) {

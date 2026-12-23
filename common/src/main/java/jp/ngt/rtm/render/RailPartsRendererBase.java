@@ -60,17 +60,15 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
         super.init(par1, par2);
     }
 
-    // KaizPatchX behavior (user decision 2026-11-11): rail static rendering follows K render/RailPartsRenderer.java.
+    // KaizPatchX behavior: rail static rendering follows KaizPatchX render/RailPartsRenderer.java.
     // - renderRailStatic: the script's renderRailStatic is compiled into a display list (called with -origin as x/y/z)
     //   and the list is replayed at x+origin; it is recompiled only when the static key (geometry, brightness,
     //   caps, model) changes, or while brightness is not yet available.
     // - sampling: max(length*2, minimumSplit) over the whole logical rail, global indices for sectioned rails
     //   (RailRenderGeometryFactory / RailRenderSampling).
-    // - errors: script errors are not swallowed (K: "On init script : <name>").
+    // - errors: script errors are not swallowed (KaizPatchX: "On init script : <name>").
     private static final int BRIGHTNESS_PENDING_RENDER_KEY = Integer.MIN_VALUE;
     private boolean isCompilingStaticRail;
-    /** statistics (diagnostic log, dev tests): static rail display lists compiled, the time spent and the longest one */
-    public static long STATIC_COMPILES, STATIC_COMPILE_NANOS, STATIC_COMPILE_MAX_NANOS;
     private boolean renderedStaticGeometry;
 
     /**
@@ -79,16 +77,9 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
     public void renderRail(TileEntityLargeRailCore tileEntity, int index, double par2, double par4, double par6, float par8) {
         try {
             this.currentRailIndex = index;
-            long t0 = tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.ON ? System.nanoTime() : 0L;
             this.renderRailStatic(tileEntity, par2, par4, par6, par8);
-            long t1 = tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.ON ? System.nanoTime() : 0L;
 
             this.renderRailDynamic(tileEntity, par2, par4, par6, par8);
-            if (tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.ON) {
-                tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.SUB[1] += t1 - t0;
-                tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.SUB[2] += System.nanoTime() - t1;
-                if (this.isSwitchRail(tileEntity)) tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.SUB[4]++;
-            }
         } catch (Exception e) {
             throw new RuntimeException("On init script : " + this.modelSet.getConfig().getName(), e);
         }
@@ -106,7 +97,7 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
     }
 
     /**
-     * port (perf, tw.com.c_trec.rtmr.render.RailListPrewarm): the static display list of rail {@code index} of a core that
+     * for tw.com.c_trec.rtmr.render.RailListPrewarm: the static display list of rail {@code index} of a core that
      * is not on screen, compiled (or compiled again) exactly as {@link #renderRailStatic} does before it draws it; nothing
      * is drawn. True when the list is up to date afterwards (compiled with the final brightness).
      */
@@ -160,8 +151,8 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
      * 形状が変化する部分を描画
      */
     protected void renderRailDynamic(TileEntityLargeRailCore tileEntity, double x, double y, double z, float par8) {
-        // port (perf, user decision 2026-11-30): distant rail cores replay the recorded draws of this script on most
-        // frames (tw.com.c_trec.rtmr.render.RailScriptThrottle; rtm.cfg Render/distantRailScriptThrottle)
+        // distant rail cores replay the recorded draws of this script on most frames
+        // (tw.com.c_trec.rtmr.render.RailScriptThrottle; rtm.cfg Render/distantRailScriptThrottle)
         if (tw.com.c_trec.rtmr.render.RailScriptThrottle.enabled) {
             tw.com.c_trec.rtmr.render.RailScriptThrottle.renderDynamic(this, tileEntity, this.currentRailIndex, x, y, z, par8);
             return;
@@ -170,7 +161,7 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
     }
 
     /**
-     * port (perf): the script's renderRailDynamic as {@link #renderRailDynamic} calls it (errors reported once, the GL
+     * the script's renderRailDynamic as {@link #renderRailDynamic} calls it (errors reported once, the GL
      * state put back); false when it threw
      */
     public boolean runRailDynamicScript(TileEntityLargeRailCore tileEntity, double x, double y, double z, float par8) {
@@ -223,13 +214,11 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
         }
 
         if (!hasGLList || (refreshRequested && brightnessReady)) {
-            long t0 = System.nanoTime();
             GLHelper.startCompile(tileEntity.glLists[this.currentRailIndex]);//GL_COMPILE_AND_EXECUTEは画面がチラつく
             try {
                 hasGLList = this.renderStaticPartsGeometry(tileEntity);
             } finally {
                 GLHelper.endCompile();
-                countStaticCompile(t0);
             }
         }
         return hasGLList;
@@ -258,7 +247,6 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
     }
 
     private void compileStaticRailParts(TileEntityLargeRailCore tileEntity, double x, double y, double z, float par8) {
-        long t0 = System.nanoTime();
         GLHelper.startCompile(tileEntity.glLists[this.currentRailIndex]);//GL_COMPILE_AND_EXECUTEは画面がチラつく
         this.isCompilingStaticRail = true;
         this.renderedStaticGeometry = false;
@@ -275,15 +263,7 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
             this.renderedStaticGeometry = false;
             this.isCompilingStaticRail = false;
             GLHelper.endCompile();
-            countStaticCompile(t0);
         }
-    }
-
-    private static void countStaticCompile(long t0) {
-        long dt = System.nanoTime() - t0;
-        STATIC_COMPILES++;
-        STATIC_COMPILE_NANOS += dt;
-        if (dt > STATIC_COMPILE_MAX_NANOS) STATIC_COMPILE_MAX_NANOS = dt;
     }
 
     private boolean renderStaticPartsGeometry(TileEntityLargeRailCore tileEntity) {
@@ -411,7 +391,7 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
     }
 
     private RailRenderGeometry createRailGeometry(TileEntityLargeRailCore tileEntity) {
-        // port (perf): kept on the core while its inputs are unchanged (RailGeometryCache); only for the renderer
+        // kept on the core while its inputs are unchanged (RailGeometryCache); only for the renderer
         // classes whose createRailPos is this one
         Class<?> c = this.getClass();
         if (c == RailPartsRenderer.class || c == BasicRailPartsRenderer.class || c == RailPartsRendererBase.class) {
@@ -422,7 +402,6 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
     }
 
     private RailRenderGeometry buildRailGeometry(TileEntityLargeRailCore tileEntity) {
-        if (tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.ON) tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderProfiler.SUB[11]++;
         float[][] positions = this.createRailPos(tileEntity);
         if (positions == null) {
             return null;
@@ -558,7 +537,7 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
     }
 
     /**
-     * K: y in [0, 256) and the chunk is loaded, not empty and light-populated.
+     * KaizPatchX: y in [0, 256) and the chunk is loaded, not empty and light-populated.
      * 1.20: inside the build height, a real (non-empty) client chunk, and its light data has arrived
      * (LevelLightEngine#lightOnInSection, the 1.20 counterpart of the 1.7.10 isLightPopulated flag).
      */
@@ -594,7 +573,7 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
      * 指定座標の明るさ取得
      */
     private int getWorldBrightness(Level world, int x, int y, int z) {
-        // K: isRailBrightnessPositionLoaded ? getLightBrightnessForSkyBlocks(x, y, z, 0) : 0
+        // KaizPatchX: isRailBrightnessPositionLoaded ? getLightBrightnessForSkyBlocks(x, y, z, 0) : 0
         return isRailBrightnessPositionLoaded(world, x, y, z)
                 ? net.minecraft.client.renderer.LevelRenderer.getLightColor(world, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), new BlockPos(x, y, z))
                 : 0;
@@ -654,7 +633,7 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
     public void renderRailMapStatic(TileEntityLargeRailSwitchCore tileEntity, RailMap rm, int max, int startIndex, int endIndex, Parts... pArray) {
         double[] origPos = rm.getRailPos(max, 0);
         double origHeight = rm.getRailHeight(max, 0);
-        // KaizPatchX behavior (user decision 2026-11-11): relative to K's world render origin (switch core may sit
+        // KaizPatchX behavior: relative to KaizPatchX's world render origin (switch core may sit
         // at a different marker than railPositions[0])
         double[] origin = this.getRailWorldRenderOrigin(tileEntity);
         //レール全体の始点からの移動差分

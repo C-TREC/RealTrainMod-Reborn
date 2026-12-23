@@ -14,7 +14,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * port: 1.12 {@code IBlockState#getMaterial()} for the materials EntityBullet tests (1.20 blocks have no material).
+ * 1.12 {@code IBlockState#getMaterial()} for the materials EntityBullet tests (1.20 blocks have no material).
  * <ul>
  * <li>NGT / RTM blocks: their 1.12 {@link LegacyMaterial};</li>
  * <li>vanilla blocks that existed in 1.12: the material of the 1.12 block ({@link LegacyBlocks#blockOf}), table

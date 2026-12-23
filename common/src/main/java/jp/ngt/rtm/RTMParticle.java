@@ -24,7 +24,7 @@ public final class RTMParticle {
     public static final int PARTICLE_SPARK = 100;
 
     /**
-     * port: 1.12 registered the client factory under the int id PARTICLE_SPARK (ParticleManager#registerParticle);
+     * 1.12 registered the client factory under the int id PARTICLE_SPARK (ParticleManager#registerParticle);
      * 1.20 particles are registry types: {@code rtm:spark} (client factory: ParticleSpark.Provider).
      */
     public static final SimpleParticleType SPARK = new SimpleParticleType(false) {

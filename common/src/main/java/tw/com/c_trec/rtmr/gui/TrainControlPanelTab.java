@@ -13,7 +13,7 @@ import net.minecraft.world.entity.player.Player;
 import java.util.function.Supplier;
 
 /**
- * port addition (extension point for add-ons): the content of an add-on tab of the train control panel
+ * Extension point for add-ons: the content of an add-on tab of the train control panel
  * ({@link GuiVehicleControlPanel}). An add-on creates its tab on the client ({@link #register}); the panel shows it
  * after RTM's own tabs with the hotbar slots (as RTM's non-inventory tabs) and hands the buttons, drawing, ticks and
  * the mouse wheel to the content. Without registered tabs the panel is unchanged.

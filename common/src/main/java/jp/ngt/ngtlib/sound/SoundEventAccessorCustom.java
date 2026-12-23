@@ -23,7 +23,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 
 /**
- * port: 1.12 SoundEventAccessor -> 1.20 WeighedSoundEvents (cloneEntry -> getSound(RandomSource))
+ * 1.12 SoundEventAccessor -> 1.20 WeighedSoundEvents (cloneEntry -> getSound(RandomSource))
  */
 @Environment(EnvType.CLIENT)
 public class SoundEventAccessorCustom extends WeighedSoundEvents {

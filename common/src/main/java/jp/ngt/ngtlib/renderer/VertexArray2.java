@@ -60,7 +60,7 @@ public final class VertexArray2 extends GLObject implements IRenderer {
 
 
     private void setupVertexArray() {
-        // was: copy rawBuffer into a direct buffer used by client-array draws; now: upload once to a GPU buffer
+        // uploaded once to a GPU buffer (1.12 copied rawBuffer into a direct buffer used by client-array draws)
         this.initialized = true;
         this.releaseMesh();
         if (this.vertexCount > 0) {
@@ -89,7 +89,7 @@ public final class VertexArray2 extends GLObject implements IRenderer {
     public void setDelFlag(boolean par1) {
         super.setDelFlag(par1);
         if (par1) {
-            // the direct buffer used to be reclaimed by GC; GPU buffers have to be freed explicitly
+            // GPU buffers have to be freed explicitly (1.12's direct buffer was reclaimed by GC)
             this.releaseMesh();
         }
     }

@@ -60,7 +60,7 @@ public final class MSIMS {
     }
 
     /**
-     * port: 1.12 RTMCore#complete (FMLLoadCompleteEvent, once per game start, after every mod's init) called
+     * 1.12 RTMCore#complete (FMLLoadCompleteEvent, once per game start, after every mod's init) called
      * {@link #loadData()}. Fabric has no load-complete event: the client runs it when the client has started
      * (before the title screen, as FML did), the dedicated server before its first world loads.
      */

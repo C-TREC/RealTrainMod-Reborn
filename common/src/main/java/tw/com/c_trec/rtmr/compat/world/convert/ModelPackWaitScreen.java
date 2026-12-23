@@ -23,8 +23,7 @@ public final class ModelPackWaitScreen extends Screen {
     }
 
     public static boolean mustWait() {
-        // not while the client waits for the model packs of a server (useServerModelPack): that needs a world first
-        return !ModelPackManager.INSTANCE.modelConstructed && !jp.ngt.rtm.modelpack.init.ModelPackLoadThread.isWaitingForServer();
+        return !ModelPackManager.INSTANCE.modelConstructed;
     }
 
     @Override

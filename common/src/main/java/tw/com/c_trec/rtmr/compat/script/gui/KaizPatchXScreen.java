@@ -13,7 +13,7 @@ import tw.com.c_trec.rtmr.compat.script.PackPersona;
 import java.util.List;
 
 /**
- * "KaizPatchX compatibility" (user decision 2026-11-30): the installed packs whose scripts check for KaizPatchX (only
+ * "KaizPatchX compatibility": the installed packs whose scripts check for KaizPatchX (only
  * those, KaizPatchXPacks), one row each with a "1.12 / KaizPatchX" toggle (PackPersona) and a "recommended" marker for
  * packs verified to benefit. Done writes rtm.cfg; the change applies the next time the packs load. Opened from the RTM
  * config screen (Script category) and the pack manager has the same toggle per pack.
@@ -22,8 +22,8 @@ import java.util.List;
 public final class KaizPatchXScreen extends Screen {
     private static final int ROW = 22;
     private final Screen parent;
-    private List<KaizPatchXPacks.Entry> packs;
-    private String list;
+    List<KaizPatchXPacks.Entry> packs;
+    String list;
     private int scroll;
 
     public KaizPatchXScreen(Screen parent) {
@@ -64,21 +64,6 @@ public final class KaizPatchXScreen extends Screen {
         return PackPersona.isPersonaPack(this.list, e.fileName())
                 ? Component.translatable("rtm.kpx.mode.kpx").withStyle(net.minecraft.ChatFormatting.GREEN)
                 : Component.translatable("rtm.kpx.mode.112");
-    }
-
-    /** dev self-test: toggles a pack's row like a click and returns the working list */
-    public String toggleForTest(String fileName) {
-        this.list = PackPersona.withPack(this.list, fileName, !PackPersona.isPersonaPack(this.list, fileName));
-        return this.list;
-    }
-
-    public List<KaizPatchXPacks.Entry> packsForTest() {
-        if (this.packs == null) this.packs = KaizPatchXPacks.withChecks();
-        return this.packs;
-    }
-
-    public void doneForTest() {
-        KaizPatchXClient.save(this.list);
     }
 
     @Override

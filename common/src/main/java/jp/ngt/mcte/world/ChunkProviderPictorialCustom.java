@@ -31,7 +31,6 @@ import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.RegistryOps;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.ChunkPos;
@@ -70,8 +69,7 @@ import java.util.stream.Stream;
  * 1.12 {@code genBiomeTerrain} surface + bedrock (1.12 noise, 1.12 chunk random), and when map features are on the
  * 1.12 caves and ravines. layout "1.12.2" = AppleExtended's code (including its swapped
  * {@code ChunkPrimer.setBlockState(x, z, y)} call: terrain in y 0..15; kept for converted 1.12 worlds so their new chunks match), "1.7.10" =
- * KaizPatchX's (the Block[] version; caves always): converted 1.7.10 worlds and, by the user decision of 2026-11-13, every new
- * world (preset / GUI). A missing field means "1.12.2" (the codec default; new worlds always store "1.7.10").</li>
+ * KaizPatchX's (the Block[] version; caves always): converted 1.7.10 worlds and every new world (preset / GUI). A missing field means "1.12.2" (the codec default; new worlds always store "1.7.10").</li>
  * <li>Without one: 1.12 fell back to the vanilla overworld generator; here the 1.20 overworld noise generator
  * (a NoiseBasedChunkGenerator delegate with its own RandomState: 1.20 gives non-noise generators a dummy one), with this world's biome provider.</li>
  * </ul>
@@ -543,10 +541,5 @@ public class ChunkProviderPictorialCustom extends ChunkGenerator {
             return biome.temperature - (f + (float) y - 64.0F) * 0.05F / 30.0F;
         }
         return biome.temperature;
-    }
-
-    /** the 1.20 biome key a 1.12 biome became (debug / tests) */
-    public static ResourceKey<Biome> keyOf(LegacyBiome b) {
-        return b.key;
     }
 }

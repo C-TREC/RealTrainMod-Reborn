@@ -17,6 +17,7 @@ package jp.ngt.rtm.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import tw.com.c_trec.rtmr.ngtlib.command.LegacyCommand;
+import jp.ngt.ngtlib.command.CommandNGT;
 import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.rtm.entity.train.util.TrainState;
 import jp.ngt.rtm.entity.train.util.TrainState.TrainStateType;
@@ -34,20 +35,24 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * 1.12 CommandMCtrl ("/mctrl &lt;target&gt; &lt;order&gt; &lt;value&gt;", permission level 0, 1.12 AE no tab completion):
- * controls trains / vehicles / artillery ({@link ModelCtrl}). port: a Brigadier command via {@link LegacyCommand};
+ * 1.12 CommandMCtrl ("/mctrl &lt;target&gt; &lt;order&gt; &lt;value&gt;", permission level 0, 1.12 AppleExtended no
+ * tab completion):
+ * controls trains / vehicles / artillery ({@link ModelCtrl}). Here: a Brigadier command via {@link LegacyCommand};
  * tab completion as KaizPatchX and more (see {@link #getTabCompletions}).
+ * level 2 like /ngt ({@link CommandNGT#canUse}): at level 0 any player could drive every train and fire every artillery
+ * of the world; command blocks (level 2) and the owner of a single player world keep it.
  */
 public class CommandMCtrl {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(LegacyCommand.build("mctrl", 0, CommandMCtrl::execute, CommandMCtrl::getTabCompletions));
+        dispatcher.register(LegacyCommand.build("mctrl", 0, CommandMCtrl::execute, CommandMCtrl::getTabCompletions)
+                .requires(CommandNGT::canUse));
     }
 
     /** the orders of {@link ModelCtrl} (its matchers; "dm:" / "state:" take the name after the colon) */
     private static final List<String> ORDERS = Arrays.asList("notch", "dir", "dm:", "state:", "move", "addYaw", "addPitch", "fire");
 
     /**
-     * port: tab completion (KaizPatchX: "@a @n @r" and "notch dir dm: state:"): &lt;target&gt; help, @a, @n, @r:
+     * tab completion (KaizPatchX: "@a @n @r" and "notch dir dm: state:"): &lt;target&gt; help, @a, @n, @r:
      * and the names of the controllable entities of the world (without spaces); &lt;order&gt; every ModelCtrl order,
      * "dm:&lt;key&gt;" from the data maps of the targets, "state:&lt;type&gt;" for the state types that have named
      * states; &lt;value&gt; notch -8..5, dir 0 / 1, the TrainState names of a "state:" type, fire 1.
@@ -151,7 +156,7 @@ public class CommandMCtrl {
 
     private static List getTargets(CommandSourceStack player, String filter, ModelCtrl ctrl) {
         List list = new ArrayList<>();
-        // port: 1.12 ICommandSender#getEntityWorld().loadedEntityList -> the source level's entities (a copy: the
+        // 1.12 ICommandSender#getEntityWorld().loadedEntityList -> the source level's entities (a copy: the
         //  orders may add / remove entities); getPosition as 1.12 (see LegacyCommand#getPosition)
         List<Entity> allEntities = new ArrayList<>();
         player.getLevel().getAllEntities().forEach(allEntities::add);

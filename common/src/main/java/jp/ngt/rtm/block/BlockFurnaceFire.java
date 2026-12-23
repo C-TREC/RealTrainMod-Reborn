@@ -217,7 +217,7 @@ public class BlockFurnaceFire extends BlockLiquidBase {
     }
 
     /**
-     * port: 1.12 had this with the pre-1.8 signature (World, int, int, int, Random): it overrode nothing and was never
+     * 1.12 had this with the pre-1.8 signature (World, int, int, int, Random): it overrode nothing and was never
      * called, so 1.12 showed no smoke particles / lava sounds above furnace fire. Kept uncalled (body omitted).
      */
     public void randomDisplayTick(Level world, int x, int y, int z, RandomSource random) {

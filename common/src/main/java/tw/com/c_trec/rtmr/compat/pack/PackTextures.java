@@ -38,7 +38,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * port (user decision 2026-11-14): add-on pack textures without a frame hitch.
+ * add-on pack textures without a frame hitch.
  * <p>
  * 1.12 / before: the first {@code bindTexture} of a model texture created a SimpleTexture, which read the PNG from the
  * pack zip, decoded it and uploaded it, all on the render thread (an 8192x8192 texture froze the game for seconds).
@@ -54,13 +54,11 @@ import java.util.concurrent.atomic.AtomicLong;
  * <li>until the last row is uploaded the texture's id is the placeholder: a 1x1 transparent texture, and LegacyGL does
  *     not draw a mesh while it is bound with GL_TEXTURE_2D on (= the textured parts are left out for those frames).</li>
  * </ol>
- * -Drtm.texture.async=false restores the synchronous load (before / after measurements).
+ * -Drtm.texture.async=false restores the synchronous load.
  */
 @Environment(EnvType.CLIENT)
 public final class PackTextures {
     public static final boolean ASYNC = !"false".equals(System.getProperty("rtm.texture.async"));
-    /** dev: -Drtm.texture.trace=<location> logs the stack of the first bind of that texture */
-    private static final String TRACE = System.getProperty("rtm.texture.trace");
     private static final long BUDGET_NS = (long) (Double.parseDouble(System.getProperty("rtm.texture.uploadBudgetMs", "2")) * 1.0E6);
     /** while a blocking preload runs (model pack load window, nothing to draw but the title screen) */
     private static final long PRELOAD_BUDGET_NS = (long) (Double.parseDouble(System.getProperty("rtm.texture.preloadBudgetMs", "30")) * 1.0E6);
@@ -100,15 +98,6 @@ public final class PackTextures {
     private static volatile boolean clientReady;
     private static volatile int blockingPreloads;
 
-    // ---- statistics ----
-    private static final AtomicLong REQUESTED = new AtomicLong();
-    private static final AtomicLong COMPLETED = new AtomicLong();
-    private static final AtomicLong FAILED = new AtomicLong();
-    private static final AtomicLong DECODE_NS = new AtomicLong();
-    private static long uploadedBytes;
-    private static long maxPumpNs;
-    private static long liveBytes;
-
     /** names of model / sign / rollsign textures seen while building model sets (preload) */
     private static final Set<ResourceLocation> PRELOAD_NAMES = ConcurrentHashMap.newKeySet();
 
@@ -119,13 +108,13 @@ public final class PackTextures {
 
     /**
      * The GL id {@code NGTUtilClient.bindTexture} binds for an (already Minecraft-sanitized) location. Textures that are
-     * not pack textures, and every texture with -Drtm.texture.async=false, load as before (TextureManager#getTexture).
+     * not pack textures, and every texture with -Drtm.texture.async=false, load synchronously
+     * (TextureManager#getTexture).
      */
     public static int bindId(ResourceLocation rl) {
         TextureManager tm = Minecraft.getInstance().getTextureManager();
         AbstractTexture t = tm.getTexture(rl, null);
         if (t == null) {
-            if (TRACE != null && TRACE.equals(rl.toString())) RTMCore.LOGGER.info("[textures] first bind of {}", rl, new Throwable("trace"));
             // bbmodel support: an image embedded in a .bbmodel (rtm:bbmodel/...) is made from its kept PNG
             AbstractTexture embedded = tw.com.c_trec.rtmr.ngtlib.renderer.model.BBModelTextures.create(rl);
             if (embedded != null) {
@@ -194,7 +183,6 @@ public final class PackTextures {
         int serial = ++tex.serial;
         tex.failed = false;
         tex.requestedAt = System.nanoTime();
-        REQUESTED.incrementAndGet();
         ResourceLocation rl = tex.location;
         DECODE.execute(() -> decode(tex, serial, rm, rl));
     }
@@ -209,20 +197,19 @@ public final class PackTextures {
             return;
         }
         if (tex.serial != serial) return; // released / reloaded meanwhile
-        long t0 = System.nanoTime();
         // the code SimpleTexture#load used on the render thread: resource lookup, .mcmeta, NativeImage.read
         Decoded d;
         RTMPackResources.rtmRead(true); // a texture load, not a lookup of Minecraft's resource reload
         try {
             d = VanillaDecode.decode(tex, serial, rm, rl);
         } catch (Throwable e) {
+            // every texture is handed back, failed or not: the render thread and the preload wait for it
             if (e instanceof VirtualMachineError) throw (VirtualMachineError) e;
             READY.add(new Decoded(tex, serial, null, false, false, e));
             return;
         } finally {
             RTMPackResources.rtmRead(false);
         }
-        DECODE_NS.addAndGet(System.nanoTime() - t0);
         PENDING_BYTES.addAndGet(d.bytes());
         READY.add(d);
     }
@@ -261,14 +248,11 @@ public final class PackTextures {
                 // = NativeImage#upload(0, 0, 0, 0, 0, w, h, blur, clamp, false, true) of SimpleTexture#doLoad, n rows at a time
                 img.upload(0, 0, currentRow, 0, currentRow, w, n, current.blur, current.clamp, false, false);
                 currentRow += n;
-                uploadedBytes += (long) n * w * img.format().components();
                 if (currentRow >= h) finishCurrent();
             } while (System.nanoTime() - start < budget);
         } finally {
             if (activeTexture != GpuTextures.UNIT0) GpuTextures.activeUnit(activeTexture);
         }
-        long took = System.nanoTime() - start;
-        if (took > maxPumpNs) maxPumpNs = took;
     }
 
     private static boolean startNext() {
@@ -298,14 +282,12 @@ public final class PackTextures {
         current = null;
         int old = tex.realId;
         tex.realId = currentId;
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.IrisPbr.track(currentId, tex); // port (fix): Iris finds the PBR maps of this id
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.IrisPbr.track(currentId, tex); // Iris finds the PBR maps of this id
         currentId = -1;
         if (old != -1) {
             TextureUtil.releaseTextureId(old); // resource reload: the previous image stayed bound until now
-            liveBytes -= tex.bytes;
         }
         tex.bytes = bytes;
-        liveBytes += tex.bytes;
         if (tex.deferredFilter != null) {
             boolean[] f = tex.deferredFilter;
             tex.deferredFilter = null;
@@ -319,7 +301,6 @@ public final class PackTextures {
                 GpuTextures.parameter(p[i], p[i + 1]);
             }
         }
-        COMPLETED.incrementAndGet();
         if (tex.bytes >= (32L << 20)) {
             RTMCore.LOGGER.info("[textures] {} ({} MB) ready {} ms after the request", tex.location, tex.bytes >> 20,
                     (System.nanoTime() - tex.requestedAt) / 1000000L);
@@ -344,7 +325,6 @@ public final class PackTextures {
 
     /** as TextureManager#loadTexture for an IOException: warning, the missing texture registered under the name */
     private static void fail(Decoded d) {
-        FAILED.incrementAndGet();
         d.tex.failed = true;
         RTMCore.LOGGER.warn("Failed to load texture: {}", d.tex.location, d.error);
         TextureManager tm = Minecraft.getInstance().getTextureManager();
@@ -360,7 +340,6 @@ public final class PackTextures {
     }
 
     static void onReleased(AsyncPackTexture tex) {
-        liveBytes -= tex.bytes;
         tex.bytes = 0L;
     }
 
@@ -369,21 +348,11 @@ public final class PackTextures {
         return current != null || !QUEUE.isEmpty() || !READY.isEmpty() || DECODE.getActiveCount() > 0 || !DECODE.getQueue().isEmpty();
     }
 
-    public static String stats() {
-        return String.format("requested %d, completed %d, failed %d, decode %d ms total, uploaded %d MB, live %d MB, max pump %.2f ms, pending %d MB, placeholder draws skipped %d",
-                REQUESTED.get(), COMPLETED.get(), FAILED.get(), DECODE_NS.get() / 1000000L, uploadedBytes >> 20, liveBytes >> 20,
-                maxPumpNs / 1.0E6, PENDING_BYTES.get() >> 20, LegacyGL.placeholderSkipped());
-    }
-
-    public static void resetMaxPump() {
-        maxPumpNs = 0L;
-    }
-
     // ------------------------------------------------------------------ preload (rtm.cfg Model / preloadTextures)
 
     /** a model / sign / rollsign texture name (any thread, while model sets are built) */
     public static void notePreload(ResourceLocation rl) {
-        if (rl != null) PRELOAD_NAMES.add(PackPaths.toMinecraft(rl));
+        if (rl != null) PRELOAD_NAMES.add(PackPaths.toMinecraftTexture(rl));
     }
 
     public interface PreloadProgress {
@@ -422,9 +391,8 @@ public final class PackTextures {
                 preload0(blocking, progress);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-            } catch (Throwable t) {
-                if (t instanceof VirtualMachineError) throw (VirtualMachineError) t;
-                RTMCore.LOGGER.error("[texpreload] failed", t);
+            } catch (Exception e) {
+                RTMCore.LOGGER.error("[texpreload] failed", e);
             }
         }
     }
@@ -455,7 +423,7 @@ public final class PackTextures {
         for (ResourceLocation rl : names) {
             if (!isAsyncCandidate(rl)) continue;
             long bytes = pngBytes(rm, rl);
-            if (bytes < 0L) continue; // missing: loads (and fails) on first use as before
+            if (bytes < 0L) continue; // missing: loads (and fails) on first use
             ++candidates;
             total += bytes;
             if (chosenBytes + bytes <= budget) {
@@ -484,6 +452,7 @@ public final class PackTextures {
                 }
                 registered.complete(out);
             } catch (Throwable t) {
+                // handed to the preload thread waiting in registered.get(), which reports it
                 registered.completeExceptionally(t);
             }
         });
@@ -548,6 +517,7 @@ public final class PackTextures {
                     long kib = GpuState.videoMemoryKiB(); // NVIDIA: dedicated, AMD: free texture memory
                     if (kib >= 0L) b = kib * 1024L / 2L;
                 } catch (Throwable t) {
+                    // f must complete whatever the query throws: the preload thread waits for it
                     RTMCore.LOGGER.warn("[texpreload] video memory query failed", t);
                 }
                 f.complete(b);

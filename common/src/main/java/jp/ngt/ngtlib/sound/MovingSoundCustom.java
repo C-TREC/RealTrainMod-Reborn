@@ -29,7 +29,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
 
 /**
- * port: 1.12 MovingSound -> 1.20 AbstractSoundInstance + TickableSoundInstance (AbstractTickableSoundInstance has a
+ * 1.12 MovingSound -> 1.20 AbstractSoundInstance + TickableSoundInstance (AbstractTickableSoundInstance has a
  * protected final stop(), which would clash with the public 1.12 {@link #stop()}).
  * <ul>
  *   <li>repeat / repeatDelay / attenuationType / xPosF.. / donePlaying -> looping / delay / attenuation / x.. /
@@ -63,7 +63,7 @@ public class MovingSoundCustom extends AbstractSoundInstance implements Tickable
     }
 
     private boolean checkMCSound(String sound) {
-        // port: 1.12 new ResourceLocation(sound) never threw
+        // 1.12 new ResourceLocation(sound) never threw
         ResourceLocation rl = ResourceLocation.tryParse(sound);
         return rl != null && BuiltInRegistries.SOUND_EVENT.containsKey(rl);
     }
@@ -136,7 +136,7 @@ public class MovingSoundCustom extends AbstractSoundInstance implements Tickable
     }
 
     /**
-     * port: 1.12 createAccessor(SoundHandler)
+     * 1.12 createAccessor(SoundHandler)
      */
     @Override
     public WeighedSoundEvents resolve(SoundManager handler) {
@@ -153,7 +153,7 @@ public class MovingSoundCustom extends AbstractSoundInstance implements Tickable
     }
 
     /**
-     * port: 1.12 used SoundEvent.REGISTRY("minecraft:" + sound) when registered, else a dummy event named
+     * 1.12 used SoundEvent.REGISTRY("minecraft:" + sound) when registered, else a dummy event named
      * ResourceLocationCustom(sound); both end up as the (lower-cased) "domain:path" of the sound name.
      */
     private static ResourceLocation getMCLocation(String sound) {

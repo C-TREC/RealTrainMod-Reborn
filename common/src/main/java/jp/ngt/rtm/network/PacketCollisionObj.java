@@ -118,8 +118,8 @@ public class PacketCollisionObj implements IMessage, IMessageHandler<PacketColli
 		}*/
 
         int vtxCount = buffer.readInt();
-        // port (security, user decision 2026-11-12): 12 bytes per vertex must follow (plus the normal), so a forged
-        // count cannot make the network thread allocate a huge array (or throw NegativeArraySizeException)
+        // 12 bytes per vertex must follow (plus the normal), so a forged count cannot make the network thread allocate
+        // a huge array (or throw NegativeArraySizeException)
         if (vtxCount < 0 || vtxCount > (buffer.readableBytes() - 12) / 12) {
             throw new IllegalArgumentException("PacketCollisionObj: invalid vertex count " + vtxCount);
         }
@@ -150,10 +150,9 @@ public class PacketCollisionObj implements IMessage, IMessageHandler<PacketColli
      * 1.12: every client sends the collision faces of each model set it gets from the server (ModelPackManager#
      * addModelSetName → CollisionObj#syncCollisionObj, one face per packet) and the first complete set is kept
      * (ModelSetBase#syncFinished) — so any client could send made-up faces for any model set first.
-     * port (security, user decision 2026-11-12): faces are accepted only for a real (non-dummy)
+     * faces are accepted only for a real (non-dummy)
      * model set and a part listed in its collisionParts (or "-all") — exactly what an honest client sends. The first
-     * player's set is kept as in 1.12, but an operator's set replaces a non-operator's (user decision 2026-11-12;
-     * ModelSetBase#addColFaceFrom).
+     * player's set is kept as in 1.12, but an operator's set replaces a non-operator's (ModelSetBase#addColFaceFrom).
      */
     public static boolean accept(PacketCollisionObj message, net.minecraft.world.entity.player.Player sender) {
         ResourceSet set = message.type == null ? null : ModelPackManager.INSTANCE.getResourceSet(message.type, message.modelName);

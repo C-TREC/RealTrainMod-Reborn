@@ -38,7 +38,7 @@ import java.util.Map;
 
 @Environment(EnvType.CLIENT)
 public final class NGTOModel implements IModelNGT {
-    /** port (pack manager): ModelPackManager generation of the load that read this model (-1 = untracked) */
+    /** ModelPackManager generation of the load that read this model (-1 = untracked) */
     public int packGeneration = -1;
     public static final String GROUP_NAME = "default";
 
@@ -63,7 +63,7 @@ public final class NGTOModel implements IModelNGT {
 
     private NGTObject loadModel(ResourceLocation par1) {
         try {
-            // port: 1.12 IResourceManager#getResource; pack files go through the fixRTM file loader as the other models
+            // 1.12 IResourceManager#getResource; pack files go through the fixRTM file loader as the other models
             return NGTObject.load(jp.ngt.ngtlib.io.NGTFileLoader.getInputStream(par1));
         } catch (IOException e) {
             throw new ModelFormatException("IO Exception reading model", e);
@@ -140,7 +140,7 @@ public final class NGTOModel implements IModelNGT {
         }
         if (!GLHelper.isValid(this.glLists[pass])) {
             this.glLists[pass] = GLHelper.generateGLList(this.glLists[pass]);
-            tw.com.c_trec.rtmr.ngtlib.renderer.PackGLTracker.track(this.packGeneration, this.glLists[pass]); // port (pack manager)
+            tw.com.c_trec.rtmr.ngtlib.renderer.PackGLTracker.track(this.packGeneration, this.glLists[pass]);
             GLHelper.startCompile(this.glLists[pass]);
             NGTObjectRenderer.INSTANCE.renderNGTObject(this.world, this.ngto, true, 0, pass);
             GLHelper.endCompile();

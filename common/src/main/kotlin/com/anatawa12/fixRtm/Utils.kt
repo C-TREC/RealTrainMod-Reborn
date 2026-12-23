@@ -16,7 +16,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ThreadFactory
 import java.util.concurrent.atomic.AtomicInteger
 
-// port: the Minecraft-dependent helpers of the original Utils.kt are at the end of this file.
+// the Minecraft-dependent helpers of the original Utils.kt are at the end of this file.
 
 
 fun getThreadGroup() = System.getSecurityManager()?.threadGroup ?: Thread.currentThread().threadGroup!!
@@ -41,12 +41,12 @@ fun <E> Array<E?>.isAllNotNull(): Boolean = all { it != null }
 val minecraftDir = Platform.getGameFolder().toFile().absoluteFile!!
 val fixCacheDir = minecraftDir.resolve("fixrtm-cache")
 val MS932 = Charset.forName("MS932")
-// port: daemon threads. The 1.12 Forge server ended with System.exit; a Fabric dedicated server ends when the last
+// daemon threads. The 1.12 Forge server ended with System.exit; a Fabric dedicated server ends when the last
 //  non-daemon thread does, and these idle pool threads (model / script cache files) kept it running after "stop".
 private val fixRTMCommonThreadFactory = threadFactoryWithPrefix("fixrtm-common-executor")
 val fixRTMCommonExecutor = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors()) { r ->
-    // port (user decision 2026-11-13): below normal priority like the other pack-loading threads (model / script cache
-    // files are read and written here while the packs load; about 2 s of CPU for the whole 55-pack test set)
+    // below normal priority like the other pack-loading threads (model / script cache
+    // files are read and written here while the packs load)
     fixRTMCommonThreadFactory.newThread(r).also { it.isDaemon = true; it.priority = tw.com.c_trec.rtmr.fixrtm.rtm.modelpack.init.LoadThreads.PRIORITY }
 }
 
@@ -229,7 +229,7 @@ fun net.minecraft.world.entity.player.Player.openGui(fixGuiId: com.anatawa12.fix
 }
 
 /**
- * 1.12: the mod list of the client from the FML handshake (NetworkDispatcher). port: Fabric has no mod list
+ * 1.12: the mod list of the client from the FML handshake (NetworkDispatcher). Here: Fabric has no mod list
  * handshake; a client that registered fixRTM's network channel (it is this mod) reports fixRTM and RTM.
  */
 val net.minecraft.server.level.ServerPlayer.modList: Map<String, String>
@@ -238,7 +238,7 @@ val net.minecraft.server.level.ServerPlayer.hasFixRTM get() = server?.isSinglepl
 
 /**
  * 1.12 World#rayTraceBlocks(eye, end, stopOnLiquid = false, ignoreBlockWithoutBoundingBox = false,
- * returnLastUncollidableBlock = true). port: Level#clip with the outline (selection) shapes and no fluids; a miss is
+ * returnLastUncollidableBlock = true). Here: Level#clip with the outline (selection) shapes and no fluids; a miss is
  * the 1.20 miss result at the end point.
  */
 @Suppress("unused")

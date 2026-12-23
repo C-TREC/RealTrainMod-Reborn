@@ -16,7 +16,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
- * port: the client sound half of 1.12 ClientProxy (getSoundUpdater / playSound through MovingSoundMaker and
+ * the client sound half of 1.12 ClientProxy (getSoundUpdater / playSound through MovingSoundMaker and
  * NGTSound), kept apart from ClientProxy so that the proxy does not link the sound classes eagerly.
  */
 @Environment(EnvType.CLIENT)

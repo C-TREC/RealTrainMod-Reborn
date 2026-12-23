@@ -279,7 +279,7 @@ public class GuiGenerator extends GuiScreenCustom {
         @Override
         public void select(Object par1) {
             this.stack = (ItemStack) par1;
-            // port: 1.12 getItemDamage() = legacy metadata of the 1.20 block item
+            // 1.12 getItemDamage() = legacy metadata of the 1.20 block item
             Block b = Block.byItem(this.stack.getItem());
             BlockSet block = new BlockSet(b, jp.ngt.mcte.editor.EntityEditor.getLegacyItemMetadata(this.stack, b));
             GuiGenerator.this.terrainData.blockMap.put(this.color, block);

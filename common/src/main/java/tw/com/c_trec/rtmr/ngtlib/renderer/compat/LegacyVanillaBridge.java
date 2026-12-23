@@ -16,7 +16,7 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 /**
- * port: vanilla 1.20 renderers (PoseStack + MultiBufferSource) called from code on the legacy GL layer. The pose is the
+ * vanilla 1.20 renderers (PoseStack + MultiBufferSource) called from code on the legacy GL layer. The pose is the
  * current legacy modelview, the light the current legacy lightmap coordinates; the geometry is drawn immediately
  * (own buffer, flushed after each call) so it lands in the legacy draw order, then the vanilla render state that the
  * legacy layer expects is restored.
@@ -24,11 +24,6 @@ import org.joml.Matrix4f;
 @Environment(EnvType.CLIENT)
 public final class LegacyVanillaBridge {
     private static final MultiBufferSource.BufferSource BUFFERS = MultiBufferSource.immediate(new com.mojang.blaze3d.vertex.BufferBuilder(0x10000));
-
-    /** dev test counters (-PrtmRendergapstest) */
-    public static int ITEM_DRAWS, BLOCK_ENTITY_DRAWS;
-    public static boolean testDisableItems, testDisableBlockEntities;
-    public static final java.util.Set<String> TEST_BLOCK_ENTITY_TYPES = new java.util.HashSet<>();
 
     private LegacyVanillaBridge() {
     }
@@ -48,12 +43,9 @@ public final class LegacyVanillaBridge {
      */
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static void renderBlockEntity(BlockEntityRenderer renderer, BlockEntity tile, float partialTicks) {
-        if (testDisableBlockEntities) return;
         try {
             renderer.render(tile, partialTicks, poseStack(), BUFFERS, LegacyGL.packedLight(), OverlayTexture.NO_OVERLAY);
             BUFFERS.endBatch();
-            ++BLOCK_ENTITY_DRAWS;
-            TEST_BLOCK_ENTITY_TYPES.add(tile.getClass().getSimpleName());
         } finally {
             LegacyGL.restoreVanillaState();
         }
@@ -64,7 +56,7 @@ public final class LegacyVanillaBridge {
      * atlas is bound afterwards and blend / rescale normal are off, alpha test GL_GREATER 0.1.
      */
     public static void renderItem(ItemStack stack, Level level) {
-        if (stack == null || stack.isEmpty() || testDisableItems) {
+        if (stack == null || stack.isEmpty()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -72,7 +64,6 @@ public final class LegacyVanillaBridge {
             mc.getItemRenderer().renderStatic(stack, ItemDisplayContext.NONE, LegacyGL.packedLight(), OverlayTexture.NO_OVERLAY,
                     poseStack(), BUFFERS, level, 0);
             BUFFERS.endBatch();
-            ++ITEM_DRAWS;
         } finally {
             LegacyGL.restoreVanillaState();
             jp.ngt.ngtlib.util.NGTUtilClient.bindTexture(TextureAtlas.LOCATION_BLOCKS);

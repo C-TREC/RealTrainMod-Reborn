@@ -18,7 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * port: JEI category of the RTM workbench 5x5 grid (and the rail workbench: the same grid + ballast note).
+ * JEI category of the RTM workbench 5x5 grid (and the rail workbench: the same grid + ballast note).
  * Layout: grid 90x90 at (0, 0), the workbench arrow (workbench_0.png) at (96, 37), the output at (126, 37).
  */
 final class WorkbenchCategory implements IRecipeCategory<View> {

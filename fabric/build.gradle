@@ -1,4 +1,4 @@
-// Fabric loader part: entrypoints / Fabric API glue (jp.ngt.rtm.fabric), fabric.mod.json, the dev runs and the jar
+// Fabric loader part: entrypoints / Fabric API glue (jp.ngt.rtm.fabric), fabric.mod.json and the jar
 // fabric/build/libs/rtm-fabric-1201-<version>.jar (common classes shadowed in, remapped to intermediary).
 plugins {
 	id 'com.github.johnrengelman.shadow'
@@ -21,17 +21,14 @@ configurations {
 	developmentFabric.extendsFrom common
 }
 
-// dev runs (run directory, -Prtm... self tests, chain; plain runs in run/ without the optional dev code) and the dev
-// class exclusion: gradle/rtm-devclasses.gradle, shared with forge/
-apply from: rootProject.file('gradle/rtm-devclasses.gradle')
-
+// runClient / runServer use run/ of the repository root
 loom {
 	runs {
 		client {
-			rtmClientRun(delegate)
+			runDir '../run'
 		}
 		server {
-			rtmServerRun(delegate)
+			runDir '../run'
 		}
 	}
 }
@@ -45,6 +42,11 @@ dependencies {
 	common(project(path: ':common', configuration: 'namedElements')) { transitive false }
 	shadowCommon(project(path: ':common', configuration: 'transformProductionFabric')) { transitive false }
 
+	// runClient / runServer only: the Distant Horizons API classes (not DH), which Architectury's dev-time class
+	// transformer needs to compute the frames of RTMR's DH classes (the production jar is transformed with them on the
+	// compile classpath)
+	localRuntime("maven.modrinth:distanthorizonsapi:${rootProject.dh_api_version}") { transitive = false }
+
 	// jar-in-jar script runtimes (see common/build.gradle)
 	implementation project(path: ":rtm-nashorn", configuration: "shadowRuntimeElements")
 	include project(path: ":rtm-nashorn", configuration: "shadowRuntimeElements")
@@ -56,28 +58,20 @@ dependencies {
 	// KaizPatchX config screen in Mod Menu (compile-only, the "modmenu" entrypoint is only loaded with Mod Menu).
 	// transitive = false: Mod Menu's own fabric-api module deps made Loom drop Fabric API's transitive access wideners
 	modCompileOnly("com.terraformersmc:modmenu:${rootProject.modmenu_version}") { transitive = false }
-	// JEI / REI / Patchouli: compile-only APIs in common; fabric.mod.json only names the common plugin classes (the
-	// -PrtmJeitest / -PrtmReitest / -PrtmGuidetest runs use the real jars put into run/mods by hand)
+	// JEI / REI / Patchouli: compile-only APIs in common; fabric.mod.json only names the common plugin classes (put the
+	// real jars into run/mods to use them in runClient)
 }
 
 processResources {
 	def version = project.version
-	// the dev-chain mixin config (tw.com.c_trec.rtmr.fabric.devtest, optional dev code) is named in fabric.mod.json only
-	// when it is checked out
-	def devMixins = file('src/main/resources/rtm.devtest.mixins.json').isFile()
 	inputs.property 'version', version
-	inputs.property 'devMixins', devMixins
 
 	filesMatching('fabric.mod.json') {
 		expand 'version': version
-		if (devMixins) {
-			filter { it.replace('"rtm.fabric.mixins.json"]', '"rtm.devtest.mixins.json", "rtm.fabric.mixins.json"]') }
-		}
 	}
 }
 
 shadowJar {
-	rtmExcludeDevClasses(delegate) // common/src/dev stays out of the release jar
 	exclude 'architectury.common.json'
 	configurations = [project.configurations.shadowCommon]
 	archiveClassifier = 'dev-shadow'
@@ -107,4 +101,10 @@ components.java {
 	withVariantsFromConfiguration(project.configurations.shadowRuntimeElements) {
 		skip()
 	}
+}
+
+// optional additions to this build that are not part of the repository
+def extraBuild = rootProject.file("gradle/extra/${project.name}.gradle")
+if (extraBuild.isFile()) {
+	apply from: extraBuild
 }

@@ -167,7 +167,7 @@ public class ItemInstalledObject extends ItemWithModel {
                         if (tile instanceof TileEntitySignal) {
                             TileEntitySignal teSignal = ((TileEntitySignal) tile);
                             int dir = sideIndex == 2 ? 2 : (sideIndex == 4 ? 3 : (sideIndex == 3 ? 0 : 1));
-                            teSignal.setOrigBlockState(state); // port: exact state (skull rotation, banner colour)
+                            teSignal.setOrigBlockState(state); // exact state (skull rotation, banner colour)
                             teSignal.setSignalProperty(this.getModelState(itemstack).getResourceName(), target, dir, entityplayer, origTile);
                             block = RTMBlock.signal;
                         }

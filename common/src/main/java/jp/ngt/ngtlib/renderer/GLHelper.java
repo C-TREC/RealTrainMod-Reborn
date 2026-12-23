@@ -101,7 +101,7 @@ public final class GLHelper {
         LOCKER.unlock();
     }
 
-    /** port (pack manager): drops deleted lists from the active list (PackGLTracker) */
+    /** drops deleted lists from the active list (PackGLTracker) */
     public static void forget(java.util.Collection<GLObject> lists) {
         if (lists.isEmpty()) return;
         java.util.Set<GLObject> set = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
@@ -122,8 +122,32 @@ public final class GLHelper {
     }
 
     /**
-     * 1.7.10 / KaizPatchX script API (K ngtlib GLHelper#generateGLList()): always a new list.
-     * KaizPatchX behavior (user decision 2026-11-11): script-callable alias
+     * deletes the lists queued by deleteGLList. KaizPatchX deleted the queue on a texture reload only, so every rail
+     * and machine that was unloaded kept its geometry in the mesh arena. Called on the render thread at the start of a
+     * level pass, outside any compile. An id that generateGLList handed out again in the meantime is kept.
+     */
+    public static void freeDeletedLists() {
+        LOCKER.lock();
+        try {
+            if (INSTANCE.deleteGLLists.isEmpty()) return;
+            java.util.Set<Integer> live = new java.util.HashSet<>();
+            for (GLObject o : INSTANCE.activeGLLists) {
+                if (o instanceof DisplayList) live.add(o.value);
+            }
+            for (GLObject o : INSTANCE.deleteGLLists) {
+                if (o instanceof DisplayList && o.value > 0 && !live.contains(o.value) && GL11.glIsList(o.value)) {
+                    GL11.glDeleteLists(o.value, 1);
+                }
+            }
+            INSTANCE.deleteGLLists.clear();
+        } finally {
+            LOCKER.unlock();
+        }
+    }
+
+    /**
+     * 1.7.10 / KaizPatchX script API (KaizPatchX ngtlib GLHelper#generateGLList()): always a new list.
+     * KaizPatchX behavior: script-callable alias
      */
     public static DisplayList generateGLList() {
         return generateGLList(null);
@@ -181,7 +205,7 @@ public final class GLHelper {
         return false;
     }
 
-    // KaizPatchX behavior (user decision 2026-11-11): compile depth tracking (K ngtlib GLHelper) so that
+    // KaizPatchX behavior: compile depth tracking (KaizPatchX ngtlib GLHelper) so that
     // Parts#render can draw directly into an enclosing display list (rail static lists compile the whole script call)
     private static final ThreadLocal<Integer> COMPILE_DEPTH = ThreadLocal.withInitial(() -> 0);
 
@@ -206,7 +230,7 @@ public final class GLHelper {
         }
     }
 
-    /** KaizPatchX (K GLHelper#isCompiling): true while a display list is being compiled on this thread */
+    /** KaizPatchX GLHelper#isCompiling: true while a display list is being compiled on this thread */
     public static boolean isCompiling() {
         return COMPILE_DEPTH.get() > 0;
     }
@@ -247,14 +271,14 @@ public final class GLHelper {
     }
 
     /**
-     * port (perf, tw.com.c_trec.rtmr.render.VehicleRenderCache): 1 = a vehicle light gradient is on, 2 = a body script
+     * for tw.com.c_trec.rtmr.render.VehicleRenderCache: 1 = a vehicle light gradient is on, 2 = a body script
      * suspended it (setLightmapMaxBrightness until enableLighting) - an input of the body call and part of what it leaves
      */
     public static int lightGradientState() {
         return (lightGradientActive ? 1 : 0) | (lightGradientSuspended ? 2 : 0);
     }
 
-    /** port (perf): what a body call replayed instead of run would have left, see {@link #lightGradientState} */
+    /** what a body call replayed instead of run would have left, see {@link #lightGradientState} */
     public static void setLightGradientSuspended(boolean suspended) {
         lightGradientSuspended = suspended;
     }
@@ -326,7 +350,7 @@ public final class GLHelper {
     }
 
     /**
-     * port (limitation): ARB shader objects do not exist in the core profile. The only remaining caller is
+     * ARB shader objects do not exist in the core profile. The only remaining caller is
      *  ModelObject (model pack vsh/fsh shaders, legacy GLSL); Camera DOF and the AppleExtended front light were
      *  rewritten on GLSL 150 separately. Returns -1, the original "failed" value, so ModelObject takes its no-shader path.
      */
@@ -339,7 +363,7 @@ public final class GLHelper {
 
     /**
      * 1.12: glSelectBuffer, glRenderMode(GL_SELECT), glInitNames, glPushName(0), gluPickMatrix at the window centre.
-     * port: GL_SELECT does not exist in the core profile; LegacyGL emulates it on the CPU (same hits, records and
+     * GL_SELECT does not exist in the core profile; LegacyGL emulates it on the CPU (same hits, records and
      * depths for immediate geometry).
      */
     public static void startMousePicking(float range) {

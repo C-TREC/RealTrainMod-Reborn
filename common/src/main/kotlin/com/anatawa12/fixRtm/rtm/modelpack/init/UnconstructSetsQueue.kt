@@ -26,8 +26,7 @@ class UnconstructSetsQueue {
     fun clear() {
     }
 
-    // port: AppleExtended PackReloader reached count / backed by reflection (resetModelPackSystem, isSystemBusy)
-    /** AppleExtended PackReloader#resetModelPackSystem: count.set(0); backed.clear() */
+    /** drops the queued sets when a staged pack load starts or is aborted: count.set(0); backed.clear() */
     fun resetForReload() {
         count.set(0)
         backed.clear()

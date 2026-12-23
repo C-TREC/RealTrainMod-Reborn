@@ -86,14 +86,14 @@ public class PacketEditor implements IMessage, IMessageHandler<PacketEditor, IMe
 
     @Override
     public IMessage onMessage(PacketEditor message, MessageContext ctx) {
-        // port: on the server thread (1.12 ran this on the network thread; 1.20 worlds reject off-thread access)
+        // on the server thread (1.12 ran this on the network thread; 1.20 worlds reject off-thread access)
         ctx.getServerHandler().player.server.execute(() -> handle(message, ctx));
         return null;
     }
 
     private static void handle(PacketEditor message, MessageContext ctx) {
-        // port (security, user decision 2026-11-14): only the sender's own editor (1.12 took the editor of the name in
-        // the packet, so a client could replace / clone / transform / export with another player's selection)
+        // only the sender's own editor (1.12 took the editor of the name in the packet, so a client could replace /
+        // clone / transform / export with another player's selection)
         if (!EditorManager.getName(ctx.getServerHandler().player).equals(message.playerName)) {
             tw.com.c_trec.rtmr.network.PacketGuard.refuse("MCTE edit with another player's editor", ctx.getServerHandler().player, message.playerName);
             return;

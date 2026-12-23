@@ -28,7 +28,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * 1.12 CommandTRec ("/trec", permission level 0): toggles the client's train macro recording (MacroRecorder).
- * port: a Brigadier command; the 1.12 command ignored its arguments, so any arguments are accepted.
+ * a Brigadier command; the 1.12 command ignored its arguments, so any arguments are accepted.
  */
 public class CommandTRec {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {

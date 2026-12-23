@@ -62,18 +62,18 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase im
 
     @Environment(EnvType.CLIENT)
     public GLObject[] glLists;
-    /** KaizPatchX behavior (user decision 2026-11-11): K's per-list key of the compiled static rail geometry */
+    /** KaizPatchX's per-list key of the compiled static rail geometry */
     @Environment(EnvType.CLIENT)
     private int[] staticRenderKeys;
-    /** port (perf): the static rail geometry and its key (client, tw.com.c_trec.rtmr.render.RailGeometryCache) */
+    /** the static rail geometry and its key (client, tw.com.c_trec.rtmr.render.RailGeometryCache) */
     public Object railGeometryCache;
-    /** port (perf): recorded renderRailDynamic draws and their schedule (client, tw.com.c_trec.rtmr.render.RailScriptThrottle) */
+    /** recorded renderRailDynamic draws and their schedule (client, tw.com.c_trec.rtmr.render.RailScriptThrottle) */
     public Object railScriptThrottle;
-    /** port (perf): tries of tw.com.c_trec.rtmr.render.RailListPrewarm (client) */
+    /** tries of tw.com.c_trec.rtmr.render.RailListPrewarm (client) */
     public int prewarmTries;
     @Environment(EnvType.CLIENT)
     public GLObject railBlocks;
-    /** port (pack manager): ModelPackManager#generation the cached render lists were built with */
+    /** ModelPackManager#generation the cached render lists were built with */
     private int renderPackGeneration = jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.resolveEpoch;
     @Environment(EnvType.CLIENT)
     public boolean shouldRerenderRail;
@@ -206,19 +206,23 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase im
         return PacketLargeRailCore.TYPE_NORMAL;
     }
 
-    // port (perf): a core added to a client level has its static rail lists compiled before it is first on screen
+    // a core added to a client level has its static rail lists compiled before it is first on screen
     @Override
     public void clearRemoved() {
         super.clearRemoved();
+        tw.com.c_trec.rtmr.api.rail.LoadedRailBlocks.joined(this); // add-on API (server levels)
+        tw.com.c_trec.rtmr.compat.dh.DistantHorizonsCompat.railJoined(this); // Distant Horizons far view
         if (this.level != null && this.level.isClientSide) {
             tw.com.c_trec.rtmr.render.RailListPrewarm.loaded(this);
         }
     }
 
-    // port: 1.12 called onChunkUnload / invalidate; 1.20 calls setRemoved for both (block removed or chunk unloaded)
+    // 1.12 called onChunkUnload / invalidate; 1.20 calls setRemoved for both (block removed or chunk unloaded)
     @Override
     public void setRemoved() {
         super.setRemoved();
+        tw.com.c_trec.rtmr.api.rail.LoadedRailBlocks.left(this); // add-on API (server levels)
+        tw.com.c_trec.rtmr.compat.dh.DistantHorizonsCompat.railLeft(this);
         this.invalidate();
     }
 
@@ -248,7 +252,7 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase im
     }
 
     /**
-     * port (pack manager): after a pack reload the display lists of this rail were compiled from replaced model sets
+     * after a pack reload the display lists of this rail were compiled from replaced model sets
      * (whose part lists are deleted): free them and compile again. Never true without a reload.
      */
     @Environment(EnvType.CLIENT)
@@ -271,7 +275,7 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase im
         this.shouldRerenderRail = this.shouldRerenderBlock = true;
     }
 
-    // KaizPatchX behavior (user decision 2026-11-11): render cache bookkeeping of K TileEntityLargeRailCore
+    // KaizPatchX behavior: render cache bookkeeping of KaizPatchX TileEntityLargeRailCore
     @Environment(EnvType.CLIENT)
     public void ensureRenderCacheCapacity() {
         int size = this.subRails.size() + 1;
@@ -298,6 +302,8 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase im
     public void replaceRail(ResourceStateRail state) {
         this.getResourceState().readFromNBT(state.writeToNBT());
         this.subRails.clear();
+        // KaizPatchX: marked for saving (AppleExtended only sent it, so the change was lost on reload)
+        this.markDirty();
         this.sendPacket();
     }
 
@@ -320,6 +326,8 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase im
             this.subRails.remove(oldState);
         }
 
+        // KaizPatchX: marked for saving (AppleExtended only sent it, so the stacked models were lost on reload)
+        this.markDirty();
         this.sendPacket();
     }
 
@@ -556,7 +564,7 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase im
     }
 
     private void clearBallast(RailMap rm, ResourceStateRail prop) {
-        for (int[] pos : rm.getExistingRailBlockList(prop, true)) { // port: K + AE lists (rails placed before 2026-11-12)
+        for (int[] pos : rm.getExistingRailBlockList(prop, true)) { // KaizPatchX + AppleExtended lists (older rails)
             int x = pos[0], y = pos[1], z = pos[2];
             if (BlockUtil.getBlock(this.level, x, y, z) instanceof BlockLargeRailBase) {
                 TileEntityLargeRailBase rail = (TileEntityLargeRailBase) BlockUtil.getTileEntity(this.level, x, y, z);

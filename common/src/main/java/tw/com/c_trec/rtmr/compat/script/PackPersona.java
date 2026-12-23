@@ -12,7 +12,7 @@ import java.util.WeakHashMap;
 import java.util.regex.Pattern;
 
 /**
- * Per-pack KaizPatchX persona (user decision 2026-11-30): the scripts of the packs listed in rtm.cfg
+ * Per-pack KaizPatchX persona: the scripts of the packs listed in rtm.cfg
  * {@code Script/kaizPatchXPersonaPacks} read {@code RTMCore.VERSION} as {@link #KPX_VERSION} ("2.4.24 KaizPatchX/1.10.4":
  * contains "2.4" / "2.4.24" and "KaizPatch", not "1.7.10"), so their KaizPatchX branches run (E259: brake notches
  * from the train config, 9 instead of 8); all other scripts, and every Java caller (the constant), see "2.4.24".
@@ -117,9 +117,19 @@ public final class PackPersona {
         return false;
     }
 
-    /** whether scripts of this pack (its file / folder name) get the persona (a server's list wins on its clients) */
+    /**
+     * whether scripts of this pack (its file / folder name) get the persona (a server's list wins on its clients, the
+     * player's choice for a pack of that server wins over the server's list: pack manager)
+     */
     public static boolean isPersonaPack(String packName) {
         if (OVERRIDE != null) return OVERRIDE;
+        Boolean own = tw.com.c_trec.rtmr.serverpack.ServerPacks.personaOverride(packName);
+        if (own != null) return own;
+        return isServerPersonaPack(packName);
+    }
+
+    /** what the lists alone say (the server's list on a server): the server's choice for its packs */
+    public static boolean isServerPersonaPack(String packName) {
         List<Pattern> server = serverPatterns;
         return matches(server != null ? server : patterns, packName);
     }
@@ -224,9 +234,11 @@ public final class PackPersona {
             try {
                 r.getInputStream().close();
             } catch (java.io.IOException ignored) {
+                // the stream was opened only to find the file's pack, which is known now
             }
             return r.getPack().getFile().getName();
         } catch (Exception e) {
+            // getResource throws an undeclared FileNotFoundException for a file in no pack: the pack is unknown
             return null;
         }
     }

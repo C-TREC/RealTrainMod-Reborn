@@ -71,7 +71,7 @@ public class TexturedQuad {
     }
 
     /**
-     * port: the same vertices as {@link #draw} appended to one mesh that collects all quads of a ModelRenderer display
+     * the same vertices as {@link #draw} appended to one mesh that collects all quads of a ModelRenderer display
      * list (one GPU buffer per list instead of one per quad; same geometry and attributes).
      */
     void addTo(LegacyGL.Mesh mesh, float scale) {

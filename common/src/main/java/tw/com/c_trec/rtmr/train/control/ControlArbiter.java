@@ -6,8 +6,8 @@ import tw.com.c_trec.rtmr.api.train.TrainControl.Kind;
 import java.util.List;
 
 /**
- * The arbitration of lever and channel requests (TrainControl rules, user decisions 2026-12-10). Pure: no world access,
- * so the self test checks it on made-up cars.
+ * The arbitration of lever and channel requests (TrainControl rules). Pure: no world access, so it can be checked on
+ * made-up cars.
  */
 public final class ControlArbiter {
     private ControlArbiter() {

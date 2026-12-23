@@ -29,6 +29,7 @@ import net.minecraft.util.FormattedCharSequence;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -40,17 +41,22 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * port addition (pack manager, phase 2): "RTM ModelPackManager", the same controls as vanilla's resource pack screen
+ * "RTM ModelPackManager", the same controls as vanilla's resource pack screen
  * (PackSelectionScreen / TransferableSelectionList): available packs on the left, enabled packs on the right (top =
  * highest priority, see PackSelection); a 32x32 icon per pack whose hover overlay has vanilla's arrows (select on the
  * left list; unselect, move up, move down on the right), Enter / Shift+Up / Shift+Down like vanilla; two description
  * lines (model count, failed models in red: hover lists them, click opens the details). Bottom: Open folder, Rescan,
  * Done (apply), Cancel. In mods mode the packs of the mods folder are shown read-only with a button to switch to
  * resourcepacks mode. Opened from the pause menu, the title screen and a key ({@link PackManagerEntryPoints}).
+ * <p>
+ * RTMR server packs: on a server that handed out packs they are listed too (id {@code server:<name>}): turned off they
+ * stay downloaded but do not load; in resourcepacks mode they can be put anywhere among the local packs (in mods mode
+ * they stay on top); packs the server requires cannot be turned off; the 1.12 / KaizPatchX toggle is the player's choice
+ * for this server (marked when it differs from the server's). Kept per server ({@code ServerPackSettings}).
  */
 @Environment(EnvType.CLIENT)
 public class PackManagerScreen extends Screen {
-    private static final int ITEM_HEIGHT = 36;
+    static final int ITEM_HEIGHT = 36;
     private static final int LIST_WIDTH = 200;
     // vanilla TransferableSelectionList sprites
     /** 1.20.1 TransferableSelectionList.PackEntry ICON_OVERLAY_LOCATION */
@@ -61,15 +67,18 @@ public class PackManagerScreen extends Screen {
     private final boolean modsMode;
     private final Map<String, RtmPackManager.PackInfo> infos = new HashMap<>();
     /** pack icons (pack.png of the pack) loaded for this screen, released when it closes */
-    private final Map<String, ResourceLocation> icons = new HashMap<>();
+    final Map<String, ResourceLocation> icons = new HashMap<>();
     /** working copy, top first */
-    private final List<String> enabled = new ArrayList<>();
+    final List<String> enabled = new ArrayList<>();
     private final List<String> savedEnabled = new ArrayList<>();
-    /** port addition (KaizPatchX compatibility): working copy of rtm.cfg Script/kaizPatchXPersonaPacks (PackPersona) */
-    private String personaList = tw.com.c_trec.rtmr.compat.script.PackPersona.packs();
-    private PackList availableList;
-    private PackList enabledList;
-    /** port addition: filters both lists by pack name / file name (kept across re-inits such as a window resize) */
+    /** KaizPatchX compatibility: working copy of rtm.cfg Script/kaizPatchXPersonaPacks (PackPersona) */
+    String personaList = tw.com.c_trec.rtmr.compat.script.PackPersona.packs();
+    /** RTMR server packs: working copy of the player's settings for this server's packs (null: not on such a server) */
+    private final tw.com.c_trec.rtmr.serverpack.ServerPackSettings.Server serverSettings;
+    private final List<String> savedServerOrder = new ArrayList<>();
+    PackList availableList;
+    PackList enabledList;
+    /** filters both lists by pack name / file name (kept across re-inits such as a window resize) */
     private EditBox search;
     private String query = "";
 
@@ -77,10 +86,19 @@ public class PackManagerScreen extends Screen {
         super(Component.translatable("rtm.packmgr.title"));
         this.parent = parent;
         this.modsMode = PackLoadMode.current() == PackLoadMode.MODS;
+        boolean onServer = !tw.com.c_trec.rtmr.serverpack.ServerPacks.received().isEmpty();
+        this.serverSettings = onServer ? tw.com.c_trec.rtmr.serverpack.ServerPacks.settings() : null;
+        List<String> active = new ArrayList<>();
+        for (tw.com.c_trec.rtmr.serverpack.VirtualServerPack p : tw.com.c_trec.rtmr.serverpack.ServerPacks.active()) active.add(p.name());
         if (!this.modsMode) {
-            this.enabled.addAll(PackSelection.enabled());
-            this.savedEnabled.addAll(this.enabled);
+            // the server packs (the ones that load) where they load among the local packs
+            this.enabled.addAll(onServer ? tw.com.c_trec.rtmr.serverpack.ServerPackSettings.mix(PackSelection.enabled(), active, this.serverSettings)
+                    : PackSelection.enabled());
+        } else {
+            for (String n : active) this.enabled.add(tw.com.c_trec.rtmr.serverpack.ServerPackSettings.SERVER + n); // mods mode: only the server packs are in the list
         }
+        this.savedEnabled.addAll(this.enabled);
+        if (onServer) this.savedServerOrder.addAll(this.serverSettings.order);
         this.refreshInfos();
     }
 
@@ -93,6 +111,11 @@ public class PackManagerScreen extends Screen {
 
     private List<String> availableIds() {
         List<String> list = new ArrayList<>();
+        // RTMR server packs turned off: first
+        for (tw.com.c_trec.rtmr.serverpack.VirtualServerPack p : tw.com.c_trec.rtmr.serverpack.ServerPacks.received()) {
+            String id = tw.com.c_trec.rtmr.serverpack.ServerPackSettings.SERVER + p.name();
+            if (this.serverSettings != null && !this.enabled.contains(id)) list.add(id);
+        }
         if (this.modsMode) return list;
         for (String id : PackSelection.folderPacks()) {
             if (!this.enabled.contains(id)) list.add(id);
@@ -103,7 +126,10 @@ public class PackManagerScreen extends Screen {
     private List<String> enabledIds() {
         List<String> list = new ArrayList<>();
         if (this.modsMode) {
-            for (RtmPackManager.PackInfo p : RtmPackManager.listPacks()) list.add(p.id());
+            list.addAll(this.enabled); // the server packs that load, on top
+            for (RtmPackManager.PackInfo p : RtmPackManager.listPacks()) {
+                if (!p.serverPack()) list.add(p.id());
+            }
             return list;
         }
         list.addAll(this.enabled);
@@ -151,7 +177,7 @@ public class PackManagerScreen extends Screen {
                     .tooltip(Tooltip.create(Component.literal(PackSelection.packDir().getPath()))).build());
             this.addRenderableWidget(Button.builder(Component.translatable("rtm.packmgr.rescan"), b -> this.rescan()).bounds(x + w + 4, y, w, 20).build());
         }
-        // port (resource reload skip, user decision 2026-12-07): saves the selection and reloads with Minecraft's full resource reload
+        // saves the selection and reloads with Minecraft's full resource reload
         this.addRenderableWidget(Button.builder(Component.translatable("rtm.packmgr.full_reload"), b -> this.fullReload())
                 .bounds(x + 2 * (w + 4), y, w, 20)
                 .tooltip(Tooltip.create(Component.translatable("rtm.packmgr.full_reload.tooltip"))).build());
@@ -191,9 +217,15 @@ public class PackManagerScreen extends Screen {
         return -1;
     }
 
+    static boolean isServerId(String id) {
+        return id.startsWith(tw.com.c_trec.rtmr.serverpack.ServerPackSettings.SERVER);
+    }
+
     /** enable (to the top, like vanilla's select) or disable a pack */
     void move(String id, boolean enable) {
-        if (this.modsMode) return;
+        if (this.modsMode && !isServerId(id)) return;
+        RtmPackManager.PackInfo info = this.infos.get(id);
+        if (!enable && info != null && info.required()) return; // the server requires it
         if (enable && !this.enabled.contains(id)) {
             this.enabled.add(0, id);
         } else if (!enable) {
@@ -239,16 +271,44 @@ public class PackManagerScreen extends Screen {
         }, Component.translatable("rtm.packmgr.switch_mode"), Component.translatable("rtm.packmgr.switch_mode.confirm")));
     }
 
-    private void done() {
+    void done() {
         tw.com.c_trec.rtmr.compat.script.gui.KaizPatchXClient.save(this.personaList); // applies at the next pack load
-        if (this.modsMode || this.enabled.equals(this.savedEnabled)) {
+        boolean serverChanged = this.serverSettingsChanged();
+        if ((this.modsMode || this.enabled.equals(this.savedEnabled)) && !serverChanged) {
+            this.onClose();
+            return;
+        }
+        if (serverChanged && this.enabled.equals(this.savedEnabled)) {
+            // only the persona of a server pack: kept for the next pack load, like the local packs' toggle
+            tw.com.c_trec.rtmr.serverpack.ServerPacks.saveSettings(this.workingServerSettings());
             this.onClose();
             return;
         }
         this.checkMemoryThen(this::apply);
     }
 
-    /** port (resource reload skip): the selection saved, packs reloaded with the full resource reload (also in mods mode) */
+    /** RTMR server packs: the settings for this server as the lists now are */
+    private tw.com.c_trec.rtmr.serverpack.ServerPackSettings.Server workingServerSettings() {
+        tw.com.c_trec.rtmr.serverpack.ServerPackSettings.Server s = this.serverSettings;
+        s.disabled.clear();
+        for (tw.com.c_trec.rtmr.serverpack.VirtualServerPack p : tw.com.c_trec.rtmr.serverpack.ServerPacks.received()) {
+            if (!this.enabled.contains(tw.com.c_trec.rtmr.serverpack.ServerPackSettings.SERVER + p.name())) s.disabled.add(p.name());
+        }
+        if (!this.modsMode) {
+            s.order.clear();
+            s.order.addAll(this.enabled);
+        }
+        return s;
+    }
+
+    private boolean serverSettingsChanged() {
+        if (this.serverSettings == null) return false;
+        tw.com.c_trec.rtmr.serverpack.ServerPackSettings.Server now = tw.com.c_trec.rtmr.serverpack.ServerPacks.settings();
+        tw.com.c_trec.rtmr.serverpack.ServerPackSettings.Server w = this.workingServerSettings();
+        return !now.disabled.equals(w.disabled) || !now.persona.equals(w.persona) || !this.enabled.equals(this.savedEnabled);
+    }
+
+    /** the selection saved, packs reloaded with the full resource reload (also in mods mode) */
     private void fullReload() {
         tw.com.c_trec.rtmr.compat.script.gui.KaizPatchXClient.save(this.personaList); // applies at the next pack load
         this.checkMemoryThen(() -> this.apply(true));
@@ -278,12 +338,19 @@ public class PackManagerScreen extends Screen {
     }
 
     private void apply(boolean full) {
+        if (this.serverSettings != null) {
+            tw.com.c_trec.rtmr.serverpack.ServerPacks.saveSettings(this.workingServerSettings()); // RTMR server packs: per server
+        }
         if (this.modsMode) {
             // nothing to save: the packs come from the mods folder
             this.minecraft.setScreen(new PackReloadProgressScreen(this.parent, RtmPackManager.reload(null, full)));
             return;
         }
-        RtmPackManager.setEnabledPacks(this.enabled);
+        List<String> local = new ArrayList<>();
+        for (String id : this.enabled) {
+            if (!isServerId(id)) local.add(id);
+        }
+        RtmPackManager.setEnabledPacks(local);
         this.minecraft.setScreen(new PackReloadProgressScreen(this.parent, RtmPackManager.apply(null, full)));
     }
 
@@ -325,14 +392,7 @@ public class PackManagerScreen extends Screen {
         if (this.iconsLoading.add(id)) {
             File f = info.file();
             Util.backgroundExecutor().execute(() -> {
-                NativeImage img;
-                try {
-                    img = readIcon(id, f);
-                } catch (Throwable t) {
-                    RTMCore.LOGGER.warn("[packmgr] failed to load the icon of pack {}: {}", id, t.toString());
-                    img = null;
-                }
-                NativeImage loaded = img;
+                NativeImage loaded = readIcon(id, f);
                 this.minecraft.execute(() -> {
                     this.iconsLoading.remove(id);
                     if (this.closed || loaded == null) {
@@ -373,21 +433,16 @@ public class PackManagerScreen extends Screen {
                 return null;
             }
             return img;
-        } catch (Exception e) {
+        } catch (IOException | RuntimeException e) {
+            // a pack file from anywhere: zip and image readers also throw runtime exceptions for broken data
             RTMCore.LOGGER.warn("[packmgr] failed to load the icon of pack {}: {}", id, e.toString());
             return null;
         }
     }
 
-    /** dev self-test: icon texture of a pack ("rtm:icon.png" = default) */
-    public String iconForTest(String id) {
-        ResourceLocation rl = this.icons.get(id);
-        return rl == null ? null : rl.toString();
-    }
-
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(g); // port (1.20.1): Screen#render does not draw the background
+        this.renderBackground(g); // Screen#render does not draw the background
         super.render(g, mouseX, mouseY, partialTick);
         g.drawCenteredString(this.font, fit(this.font, this.title.getString(), this.width - 8), this.width / 2, 8, 0xFFFFFF);
         Component note = this.modsMode ? Component.translatable("rtm.packmgr.mods_mode_note")
@@ -413,7 +468,7 @@ public class PackManagerScreen extends Screen {
             this.enabledSide = enabledSide;
             // both lists alike: no own background, the panel and header are drawn in render
             this.setRenderBackground(false);
-            // port (1.20.1): no dirt bands above / below the list (1.20.4 lists have none)
+            // no dirt bands above / below the list (1.20.4 lists have none)
             this.setRenderTopAndBottom(false);
         }
 
@@ -432,7 +487,7 @@ public class PackManagerScreen extends Screen {
             if (sel != null) this.ensureVisible(sel);
         }
 
-        // port (1.20.1): the list is not a widget yet (render, x0 / y0 / y1 instead of renderWidget, getX / getY)
+        // the list is not a widget yet (render, x0 / y0 / y1 instead of renderWidget, getX / getY)
         @Override
         public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             // the same translucent panel for both lists; the header sits above the list area
@@ -485,8 +540,16 @@ public class PackManagerScreen extends Screen {
             this.builtin = info != null && info.builtin();
         }
 
+        boolean server() {
+            return this.info != null && this.info.serverPack();
+        }
+
+        boolean required() {
+            return this.info != null && this.info.required();
+        }
+
         boolean editable() {
-            return !PackManagerScreen.this.modsMode && !this.builtin;
+            return (!PackManagerScreen.this.modsMode || this.server()) && !this.builtin;
         }
 
         boolean canSelect() {
@@ -494,15 +557,20 @@ public class PackManagerScreen extends Screen {
         }
 
         boolean canUnselect() {
-            return this.editable() && this.list.enabledSide;
+            return this.editable() && this.list.enabledSide && !this.required();
+        }
+
+        /** on the enabled side and may move (a required server pack too; in mods mode nothing moves) */
+        boolean canMove() {
+            return this.editable() && this.list.enabledSide && !PackManagerScreen.this.modsMode;
         }
 
         boolean canMoveUp() {
-            return this.canUnselect() && PackManagerScreen.this.shownNeighbor(this.id, -1) >= 0;
+            return this.canMove() && PackManagerScreen.this.shownNeighbor(this.id, -1) >= 0;
         }
 
         boolean canMoveDown() {
-            return this.canUnselect() && PackManagerScreen.this.shownNeighbor(this.id, 1) >= 0;
+            return this.canMove() && PackManagerScreen.this.shownNeighbor(this.id, 1) >= 0;
         }
 
         @Override
@@ -510,24 +578,60 @@ public class PackManagerScreen extends Screen {
             return Component.translatable("narrator.select", this.id);
         }
 
-        /** port addition: the pack's file name when its scripts check for KaizPatchX, else null */
+        /** RTMR server packs: the received pack of this row, null for other rows */
+        tw.com.c_trec.rtmr.serverpack.VirtualServerPack serverPack() {
+            if (!this.server()) return null;
+            String name = this.id.substring(tw.com.c_trec.rtmr.serverpack.ServerPackSettings.SERVER.length());
+            for (tw.com.c_trec.rtmr.serverpack.VirtualServerPack p : tw.com.c_trec.rtmr.serverpack.ServerPacks.received()) {
+                if (p.name().equals(name)) return p;
+            }
+            return null;
+        }
+
+        /** the pack's file name when its scripts check for KaizPatchX, else null */
         String personaFile() {
+            if (this.server()) {
+                tw.com.c_trec.rtmr.serverpack.VirtualServerPack p = this.serverPack();
+                return p != null && p.checksKaizPatchX() ? p.name() : null;
+            }
             if (this.builtin || this.info == null || this.info.file() == null || !this.info.present()) return null;
             return tw.com.c_trec.rtmr.compat.script.KaizPatchXPacks.hasCheck(this.info.file()) ? this.info.file().getName() : null;
+        }
+
+        /** whether the pack gets the KaizPatchX persona as the screen now stands */
+        boolean persona(String f) {
+            if (this.server()) {
+                Boolean own = PackManagerScreen.this.serverSettings == null ? null : PackManagerScreen.this.serverSettings.persona.get(f);
+                return own != null ? own : tw.com.c_trec.rtmr.compat.script.PackPersona.isServerPersonaPack(f);
+            }
+            return tw.com.c_trec.rtmr.compat.script.PackPersona.isPersonaPack(PackManagerScreen.this.personaList, f);
+        }
+
+        /** RTMR server packs: the player chose another persona than the server's for this pack */
+        boolean personaDiffers(String f) {
+            return this.server() && this.persona(f) != tw.com.c_trec.rtmr.compat.script.PackPersona.isServerPersonaPack(f);
         }
 
         Component personaLabel() {
             String f = this.personaFile();
             if (f == null) return null;
-            return tw.com.c_trec.rtmr.compat.script.PackPersona.isPersonaPack(PackManagerScreen.this.personaList, f)
-                    ? Component.literal("[").append(Component.translatable("rtm.kpx.mode.kpx")).append("]").withStyle(ChatFormatting.GREEN)
-                    : Component.literal("[").append(Component.translatable("rtm.kpx.mode.112")).append("]").withStyle(ChatFormatting.GRAY);
+            boolean kpx = this.persona(f);
+            Component l = Component.literal(this.personaDiffers(f) ? "[!" : "[")
+                    .append(Component.translatable(kpx ? "rtm.kpx.mode.kpx" : "rtm.kpx.mode.112")).append("]");
+            return l.copy().withStyle(this.personaDiffers(f) ? ChatFormatting.YELLOW : kpx ? ChatFormatting.GREEN : ChatFormatting.GRAY);
         }
 
-        /** port addition: toggles this pack between the 1.12 and the KaizPatchX persona (working copy) */
+        /** toggles this pack between the 1.12 and the KaizPatchX persona (working copy) */
         void togglePersona() {
             String f = this.personaFile();
             if (f == null) return;
+            if (this.server()) {
+                // the player's choice for this server; back to the server's choice: no own setting
+                boolean next = !this.persona(f);
+                if (next == tw.com.c_trec.rtmr.compat.script.PackPersona.isServerPersonaPack(f)) PackManagerScreen.this.serverSettings.persona.remove(f);
+                else PackManagerScreen.this.serverSettings.persona.put(f, next);
+                return;
+            }
             String l = PackManagerScreen.this.personaList;
             PackManagerScreen.this.personaList = tw.com.c_trec.rtmr.compat.script.PackPersona.withPack(l, f,
                     !tw.com.c_trec.rtmr.compat.script.PackPersona.isPersonaPack(l, f));
@@ -543,11 +647,11 @@ public class PackManagerScreen extends Screen {
                 g.fill(left, top, left + 32, top + 32, 0xA0909090);
                 int i = mouseX - left;
                 int j = mouseY - top;
-                // port (1.20.1): TransferableSelectionList draws these from textures/gui/resource_packs.png (1.20.2+: sprites)
+                // TransferableSelectionList draws these from textures/gui/resource_packs.png (1.20.2+: sprites)
                 if (this.canSelect()) {
                     g.blit(ICON_OVERLAY, left, top, 0.0F, i < 32 ? 32.0F : 0.0F, 32, 32, 256, 256);
                 } else {
-                    g.blit(ICON_OVERLAY, left, top, 32.0F, i < 16 ? 32.0F : 0.0F, 32, 32, 256, 256);
+                    if (this.canUnselect()) g.blit(ICON_OVERLAY, left, top, 32.0F, i < 16 ? 32.0F : 0.0F, 32, 32, 256, 256);
                     if (this.canMoveUp()) g.blit(ICON_OVERLAY, left, top, 96.0F, i < 32 && i > 16 && j < 16 ? 32.0F : 0.0F, 32, 32, 256, 256);
                     if (this.canMoveDown()) g.blit(ICON_OVERLAY, left, top, 64.0F, i < 32 && i > 16 && j > 16 ? 32.0F : 0.0F, 32, 32, 256, 256);
                 }
@@ -557,7 +661,7 @@ public class PackManagerScreen extends Screen {
             int textX = left + 32 + 2;
             int right = this.list.textRight();
             int textW = right - textX;
-            // port addition (KaizPatchX compatibility): a "1.12 / KaizPatchX" toggle on packs whose scripts check for it
+            // KaizPatchX compatibility: a "1.12 / KaizPatchX" toggle on packs whose scripts check for it
             Component kpx = this.personaLabel();
             if (kpx != null) {
                 int kw = font.width(kpx);
@@ -567,6 +671,13 @@ public class PackManagerScreen extends Screen {
                 if (mouseX >= kx && mouseX < kx + kw && mouseY >= top && mouseY < top + 10) {
                     List<FormattedCharSequence> tip = new ArrayList<>();
                     for (String l : Component.translatable("rtm.packmgr.kpx_tip").getString().split("\n")) tip.add(Component.literal(l).getVisualOrderText());
+                    String f = this.personaFile();
+                    if (this.personaDiffers(f)) {
+                        Component theirs = Component.translatable(tw.com.c_trec.rtmr.compat.script.PackPersona.isServerPersonaPack(f) ? "rtm.kpx.mode.kpx" : "rtm.kpx.mode.112");
+                        for (String l : Component.translatable("rtm.packmgr.kpx_differs", theirs).getString().split("\n")) {
+                            tip.add(Component.literal(l).withStyle(ChatFormatting.YELLOW).getVisualOrderText());
+                        }
+                    }
                     PackManagerScreen.this.setTooltipForNextRenderPass(tip);
                 }
             }
@@ -575,9 +686,36 @@ public class PackManagerScreen extends Screen {
             String line2;
             if (!present) line2 = Component.translatable("rtm.packmgr.missing_file").getString();
             else if (this.info == null) line2 = "";
+            else if (this.server()) line2 = !this.list.enabledSide ? Component.translatable("rtm.packmgr.server_pack_off").getString()
+                    : Component.translatable("rtm.packmgr.server_pack", this.info.modelCount()).getString();
             else if (!this.list.enabledSide) line2 = Component.translatable("rtm.packmgr.not_loaded").getString();
             else line2 = Component.translatable("rtm.packmgr.count", this.info.modelCount()).getString();
-            g.drawString(font, fit(font, line2, textW), textX, top + 12, present ? 0x808080 : 0xFF5555);
+            g.drawString(font, fit(font, line2, textW), textX, top + 12, !present ? 0xFF5555 : this.server() ? 0x6FA8DC : 0x808080);
+            // RTMR server packs: required by the server / models a pack above replaces (when there is no error line)
+            List<String> covered = this.server() && this.list.enabledSide && (this.info == null || this.info.errorCount() == 0)
+                    ? tw.com.c_trec.rtmr.serverpack.ServerPacks.coveredModels(this.id.substring(tw.com.c_trec.rtmr.serverpack.ServerPackSettings.SERVER.length())) : List.of();
+            if (!covered.isEmpty()) {
+                g.drawString(font, fit(font, Component.translatable("rtm.packmgr.covered_line", covered.size()).getString(), textW), textX, top + 22, 0xFFFF55);
+                if (mouseX >= textX && mouseX < left + width && mouseY >= top + 21 && mouseY < top + 32) {
+                    List<FormattedCharSequence> tip = new ArrayList<>();
+                    tip.add(Component.translatable("rtm.packmgr.covered_tip").withStyle(ChatFormatting.YELLOW).getVisualOrderText());
+                    for (int n = 0; n < covered.size(); n++) {
+                        if (n == 10) {
+                            tip.add(Component.literal("…").getVisualOrderText());
+                            break;
+                        }
+                        tip.add(Component.literal(covered.get(n)).getVisualOrderText());
+                    }
+                    PackManagerScreen.this.setTooltipForNextRenderPass(tip);
+                }
+            } else if (this.required() && (this.info.errorCount() == 0)) {
+                g.drawString(font, fit(font, Component.translatable("rtm.packmgr.server_required").getString(), textW), textX, top + 22, 0x6FA8DC);
+                if (mouseX >= textX && mouseX < left + width && mouseY >= top + 21 && mouseY < top + 32) {
+                    List<FormattedCharSequence> tip = new ArrayList<>();
+                    for (String l : Component.translatable("rtm.packmgr.server_required_tip").getString().split("\n")) tip.add(Component.literal(l).getVisualOrderText());
+                    PackManagerScreen.this.setTooltipForNextRenderPass(tip);
+                }
+            }
             if (this.info != null && this.info.errorCount() > 0) {
                 String line3 = Component.translatable("rtm.packmgr.errors_line", this.info.errorCount()).getString();
                 g.drawString(font, fit(font, line3, textW), textX, top + 22, 0xFF5555);
@@ -658,51 +796,5 @@ public class PackManagerScreen extends Screen {
             }
             return false;
         }
-    }
-
-    // ------------------------------------------------------------------ test access
-
-    public List<String> workingEnabled() {
-        return this.enabled;
-    }
-
-    /**
-     * dev self-test: a mouse click on the icon quarter of a pack row like a player ("select" / "unselect" = left half,
-     * "up" / "down" = right quarters), at the row's current screen position
-     */
-    public boolean clickForTest(String id, String what) {
-        for (PackList l : List.of(this.availableList, this.enabledList)) {
-            for (PackEntry e : l.children()) {
-                if (!e.id.equals(id)) continue;
-                int left = l.getRowLeft();
-                int top = l.rowTop(e);
-                double x = left + (what.equals("up") || what.equals("down") ? 24 : 8);
-                double y = top + (what.equals("down") ? 24 : 8);
-                return l.mouseClicked(x, y, 0);
-            }
-        }
-        return false;
-    }
-
-    /** dev self-test: a click on the KaizPatchX toggle of a pack row (true = the row has one), then the working list */
-    public boolean clickPersonaForTest(String fileName) {
-        for (PackList l : List.of(this.availableList, this.enabledList)) {
-            for (PackEntry e : l.children()) {
-                if (!fileName.equals(e.personaFile())) continue;
-                l.setScrollAmount(l.children().indexOf(e) * (double) ITEM_HEIGHT); // the row in view, as a player scrolls to it
-                Component kpx = e.personaLabel();
-                double x = l.textRight() - this.font.width(kpx) / 2.0D;
-                return l.mouseClicked(x, l.rowTop(e) + 4, 0);
-            }
-        }
-        return false;
-    }
-
-    public String personaListForTest() {
-        return this.personaList;
-    }
-
-    public void doneForTest() {
-        this.done();
     }
 }

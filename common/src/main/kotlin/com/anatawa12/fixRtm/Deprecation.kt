@@ -10,7 +10,7 @@ import dev.architectury.platform.Platform
 
 object Deprecation {
     private val LOGGER = getLogger("Deprecation")
-    // port: FMLLaunchHandler.isDeobfuscatedEnvironment()
+    // FMLLaunchHandler.isDeobfuscatedEnvironment()
     @JvmStatic
     private val isDebugEnv = Platform.isDevelopmentEnvironment()
 

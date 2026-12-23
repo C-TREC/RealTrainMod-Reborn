@@ -23,7 +23,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
 /**
- * AppleExtended 1.12 behavior (user decision 2026-11-14): "Ticket" / "Ticket book" send a {@code vendor:ticket} /
+ * AppleExtended 1.12 behavior: "Ticket" / "Ticket book" send a {@code vendor:ticket} /
  * {@code vendor:ticketbook} notice to the server, whose PacketNoticeHandlerServer drops a free single ticket
  * (ticket meta 1) / ticket book (ticketBook meta 11) at the player. KaizPatchX instead opened the price selection
  * screen (VendorScreenSelectPrice), whose price buttons do nothing. The notice is sent while this container screen

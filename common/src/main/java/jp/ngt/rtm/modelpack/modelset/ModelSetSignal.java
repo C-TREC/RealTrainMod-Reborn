@@ -51,12 +51,12 @@ public class ModelSetSignal extends ModelSetBase<SignalConfig> {
 
         if (this.isDummy()) {
             this.modelObj = ModelObject.getDummy();
-            this.buttonTexture = PackPaths.toMinecraft(ModelPackManager.INSTANCE.getResource("textures/signal/button_4cB.png"));
+            this.buttonTexture = PackPaths.toMinecraftTexture(ModelPackManager.INSTANCE.getResource("textures/signal/button_4cB.png"));
         } else {
             SignalConfig cfg = this.getConfig();
             PartsRenderer renderer = (!PartsRenderer.validPath(cfg.model.rendererPath)) ? new BasicSignalPartsRenderer(cfg) : null;
             this.modelObj = new ModelObject(cfg.model, this, renderer);
-            this.buttonTexture = PackPaths.toMinecraft(ModelPackManager.INSTANCE.getResource(cfg.buttonTexture));
+            this.buttonTexture = PackPaths.toMinecraftTexture(ModelPackManager.INSTANCE.getResource(cfg.buttonTexture));
         }
     }
 

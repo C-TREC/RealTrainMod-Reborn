@@ -24,7 +24,7 @@ import net.minecraft.world.level.dimension.LevelStem;
 
 /**
  * 1.12 {@code DimensionType.register("MEGA_CITY", "_mega", 100, WorldProviderMegaCity.class, false)}.
- * port: the dimension is data ({@code data/mcte/dimension/mega_city.json}, dimension type
+ * the dimension is data ({@code data/mcte/dimension/mega_city.json}, dimension type
  * {@code mcte:mega_city}: sky light, no ceiling, y 0..255 like 1.12, beds work, overworld sky); the provider's
  * behaviour lives where 1.20 asks for it:
  * <ul>

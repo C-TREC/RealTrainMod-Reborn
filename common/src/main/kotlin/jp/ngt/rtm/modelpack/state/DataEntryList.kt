@@ -21,10 +21,10 @@ import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.ListTag
 
 /**
- * KaizPatchX behavior (user decision 2026-11-11): K `DataEntryList` (DataMap LIST type).
+ * KaizPatchX `DataEntryList` (DataMap LIST type).
  *
- * NBT (same keys as K): `Type`="List", `ElementType`=element type key, `Data`=list of compounds, each written by the
- * element's own DataEntry (`Data` + `Type`). String form: a JSON array of the elements.
+ * NBT (same keys as KaizPatchX): `Type`="List", `ElementType`=element type key, `Data`=list of compounds, each written
+ * by the element's own DataEntry (`Data` + `Type`). String form: a JSON array of the elements.
  */
 class DataEntryList private constructor(
     elementType: DataType,
@@ -80,7 +80,7 @@ class DataEntryList private constructor(
                 return DataEntryList(type, emptyList(), flag)
             }
 
-            // K: JsonParser().parse(value) (lenient), same as JsonParser.parseString
+            // KaizPatchX: JsonParser().parse(value) (lenient), same as JsonParser.parseString
             val root = JsonParser.parseString(value)
             require(root.isJsonArray) { "List value must be a JSON array" }
             val values = root.asJsonArray.map { element ->
@@ -106,7 +106,7 @@ class DataEntryList private constructor(
             return supportedElementType(match.groupValues[1])
         }
 
-        /** port: whether a DataMap type string names a list ("List" or "List<X>"), see DataMap#receivePacket */
+        /** whether a DataMap type string names a list ("List" or "List<X>"), see DataMap#receivePacket */
         @JvmStatic
         fun isListTypeName(typeName: String?): Boolean =
             typeName == DataType.LIST.key || (typeName != null && LIST_TYPE_REGEX.matches(typeName))

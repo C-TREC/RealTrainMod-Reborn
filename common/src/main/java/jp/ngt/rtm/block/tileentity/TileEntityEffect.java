@@ -47,7 +47,7 @@ import java.util.List;
 /**
  * 1.12 TileEntityEffect: meta {@link RTMCore#ATOMIC_BOM_META} = the atomic bomb effect.
  * <p>
- * port: 1.12 limited the block / entity area to y 0..256; here the world build height (y &lt; 0 exists in 1.20).
+ * 1.12 limited the block / entity area to y 0..256; here the world build height (y &lt; 0 exists in 1.20).
  * The "nuclear" DamageSource (setFireDamage) is the damage type {@code rtm:nuclear} (tag minecraft:is_fire).
  */
 public class TileEntityEffect extends TileEntityCustom implements ITickableTileEntity {
@@ -268,7 +268,9 @@ public class TileEntityEffect extends TileEntityCustom implements ITickableTileE
 
     private boolean isChunksExist(int x, int y, int z) {
         if (y >= this.level.getMinBuildHeight() && y < this.level.getMaxBuildHeight()) {
-            return this.level.hasChunkAt(new BlockPos(x, y, z));
+            // 1.12 isBlockLoaded = the chunk is loaded. Not hasChunkAt: on a server it is already true while the
+            // chunk is still loading, and the block read then made the server thread wait for it
+            return this.level.getChunkSource().getChunkNow(x >> 4, z >> 4) != null;
         } else {
             return false;
         }

@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** port (user decision 2026-11-12: K): RTM ballast is rebuilt with its chunk section, as in KaizPatchX (RailBallastInvalidator) */
+/** RTM ballast is rebuilt with its chunk section, as in KaizPatchX (RailBallastInvalidator) */
 @Mixin(LevelRenderer.class)
 public abstract class LevelRendererBallastMixin {
     @Inject(method = "setSectionDirty(IIIZ)V", at = @At("HEAD"))

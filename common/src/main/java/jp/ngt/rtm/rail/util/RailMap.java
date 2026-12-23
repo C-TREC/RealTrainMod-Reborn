@@ -137,10 +137,10 @@ public abstract class RailMap {
      * レールの生成時と破壊時に呼ばれる
      */
     protected void createRailList(ResourceStateRail prop) {
-        // port (user decision 2026-11-12: K): KaizPatchX RailMap#createRailList - every sample 0..split-1 (AE skips
-        // the first and last), side blocks at whole-block distances 1..ballastWidth/2 (AE: i + 0.25 for i = 0..half),
-        // yaw converted in double precision
-        ModelSetRail modelSet = prop.getConfigSet(); // port (lazy construct, 0.3.6): config only, the list is kept
+        // KaizPatchX RailMap#createRailList - every sample 0..split-1 (AppleExtended skips the first and last), side
+        // blocks at whole-block distances 1..ballastWidth/2 (AppleExtended: i + 0.25 for i = 0..half), yaw converted in
+        // double precision
+        ModelSetRail modelSet = prop.getConfigSet(); // config only, the list is kept
         int width = modelSet.getConfig().ballastWidth >> 1;
 
         this.rails.clear();
@@ -152,7 +152,7 @@ public abstract class RailMap {
             double z = point[0];
             double slope = Math.toRadians(this.getRailYaw(split, j));
             double height = this.getRailHeight(split, j);
-            // port: K "(int) height" (y was never negative in 1.7.10, so it was floor); 1.20 worlds go below 0
+            // KaizPatchX "(int) height" (y was never negative in 1.7.10, so it was floor); 1.20 worlds go below 0
             int y = NGTMath.floor(height);
             int x0 = NGTMath.floor(x);
             int z0 = NGTMath.floor(z);
@@ -175,11 +175,11 @@ public abstract class RailMap {
     }
 
     /**
-     * port: the AppleExtended 1.12 list (what 1.12.2 and this port up to 0.0.5-alpha placed). Only used to find the
+     * the AppleExtended 1.12 list (what 1.12.2 and early alpha versions of this mod placed). Only used to find the
      * base blocks of rails that already exist ({@link #getExistingRailBlockList}); new rails use {@link #createRailList}.
      */
     protected void createLegacyRailList(ResourceStateRail prop) {
-        ModelSetRail modelSet = prop.getConfigSet(); // port (lazy construct, 0.3.6): config only, the list is kept
+        ModelSetRail modelSet = prop.getConfigSet(); // config only, the list is kept
         int halfWidth = modelSet.getConfig().ballastWidth >> 1;
 
         this.rails.clear();
@@ -192,7 +192,7 @@ public abstract class RailMap {
             double z = point[0];
             double slope = NGTMath.toRadians(this.getRailYaw(split, j));
             double height = this.getRailHeight(split, j);
-            // port: 1.12 "(int) height" (y was never negative there, so it was floor); 1.20 worlds go below 0
+            // 1.12 "(int) height" (y was never negative there, so it was floor); 1.20 worlds go below 0
             int y = NGTMath.floor(height);
 
             for (int i = 0; i <= halfWidth; ++i) {
@@ -240,8 +240,8 @@ public abstract class RailMap {
     }
     
     public void prepareBaseBlocks(Level world, int x0, int y0, int z0) {
-        // port (user decision 2026-11-12: K): the terrain cross-section of the start is copied along the rail only when
-        // the start marker has "Line2" (construction limit) switched on; AE copied it for every rail
+        // the terrain cross-section of the start is copied along the rail only when
+        // the start marker has "Line2" (construction limit) switched on; AppleExtended copied it for every rail
         if (BlockUtil.getTileEntity(world, x0, y0, z0) instanceof jp.ngt.rtm.rail.TileEntityMarker marker
                 && marker.getState(MarkerState.LINE2)) {
             this.setBaseBlock(world, x0, y0, z0);
@@ -259,7 +259,7 @@ public abstract class RailMap {
             {
                 BlockUtil.setBlock(world, x, y, z, block, 0, 2);
                 TileEntityLargeRailBase tile = (TileEntityLargeRailBase) BlockUtil.getTileEntity(world, x, y, z);
-                if (tile != null) tile.setStartPoint(x0, y0, z0); // K: null check
+                if (tile != null) tile.setStartPoint(x0, y0, z0); // KaizPatchX: null check
             }
         }
         this.rails.clear();
@@ -316,8 +316,8 @@ public abstract class RailMap {
      * レールの破壊
      */
     public void breakRail(Level world, ResourceStateRail prop, TileEntityLargeRailCore core) {
-        // port: K list plus the AE list, so rails placed by 1.12 / earlier port versions leave no orphan base blocks
-        // (only blocks of this core or without a core are removed, as before)
+        // KaizPatchX list plus the AppleExtended list, so rails placed by 1.12 / early versions of this mod leave no
+        // orphan base blocks (only blocks of this core or without a core are removed, as before)
         List<int[]> list = this.getExistingRailBlockList(prop, true);
         for (int i = 0; i < list.size(); ++i) {
             int x = list.get(i)[0];
@@ -364,10 +364,11 @@ public abstract class RailMap {
     private List<int[]> existingRails;
 
     /**
-     * port: positions that can hold this rail's base blocks - the K list ({@link #createRailList}, what is placed now
-     * and what KaizPatchX 1.7.10 placed) plus the AE list ({@link #createLegacyRailList}, what 1.12.2 and this port up
-     * to 0.0.5-alpha placed). For drawing and breaking existing rails; callers check which rail a block belongs to.
-     * Leaves the K list in {@link #rails} (the {@link #getRailBlockList} cache).
+     * positions that can hold this rail's base blocks - the KaizPatchX list ({@link #createRailList}, what is placed
+     * now and what KaizPatchX 1.7.10 placed) plus the AppleExtended list ({@link #createLegacyRailList}, what 1.12.2
+     * and early alpha versions of this mod placed). For drawing and breaking existing rails; callers check which rail a
+     * block belongs to.
+     * Leaves the KaizPatchX list in {@link #rails} (the {@link #getRailBlockList} cache).
      */
     public List<int[]> getExistingRailBlockList(ResourceStateRail prop, boolean regenerate) {
         if (this.existingRails == null || regenerate) {

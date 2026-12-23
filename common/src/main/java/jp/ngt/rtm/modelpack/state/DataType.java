@@ -22,7 +22,7 @@ public enum DataType {
     STRING("String"),
     VEC("Vec"),
     HEX("Hex"),
-    // KaizPatchX behavior (user decision 2026-11-11): K DataType.LIST (DataEntryList, element type kept in the entry)
+    // KaizPatchX DataType.LIST (DataEntryList, element type kept in the entry)
     LIST("List"),
     ;
 

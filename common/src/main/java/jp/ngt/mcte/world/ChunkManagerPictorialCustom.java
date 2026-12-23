@@ -42,7 +42,7 @@ import java.util.stream.Stream;
  * the color map when the world has one; otherwise 1.12 used the default BiomeProvider whose layers came from
  * {@code WorldTypePictorial#getBiomeLayer} = {@link GenLayerPictorialCustom}, i.e. PLAINS everywhere.
  * <p>
- * port: 1.20 stores biomes per 4x4x4 cell (1.12: per block column); each cell takes the image biome at its center
+ * 1.20 stores biomes per 4x4x4 cell (1.12: per block column); each cell takes the image biome at its center
  * column. The settings are read on first use (they live in the world folder, unknown when this is decoded).
  */
 public class ChunkManagerPictorialCustom extends BiomeSource {

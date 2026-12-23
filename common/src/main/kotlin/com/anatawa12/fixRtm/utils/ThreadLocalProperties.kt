@@ -134,7 +134,7 @@ class ThreadLocalProperties : Properties() {
     override fun clear() = backed.clear()
 
     @Synchronized
-    override fun putAll(from: Map<*, *>) { // port: Java 9+ Properties.putAll(Map<?, ?>)
+    override fun putAll(from: Map<*, *>) { // Java 9+ Properties.putAll(Map<?, ?>)
         for ((k, v) in from) put(k!!, v!!)
     }
 

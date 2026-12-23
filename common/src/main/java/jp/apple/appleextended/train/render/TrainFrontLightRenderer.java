@@ -66,7 +66,6 @@ import java.util.List;
  * Head lights of the front cars: a screen-space pass after the world (spot lights with screen-space shadow rays
  * against a copy of the depth buffer), additive. L toggles the light, H high / low beam, of the train the player
  * rides (front car only); the state is the train's FrontLight / HighBeam TrainState (DataMap, synced).
- * port:
  * <ul>
  * <li>RenderWorldLastEvent -> Fabric WorldRenderEvents.LAST; KeyInputEvent -> client tick (consumeClick).</li>
  * <li>ARB shader objects with GLSL 1.20 / fixed-function quad -> GLSL 1.50 core program (same math,
@@ -127,8 +126,6 @@ public final class TrainFrontLightRenderer {
     private int depthTex = 0;
     private int texW = -1, texH = -1;
     private int vao = 0, vbo = 0;
-    /** dev self test: lights drawn in the last frame */
-    public int lastLightCount;
 
     public static TrainFrontLightRenderer getInstance() {
         return instance;
@@ -170,9 +167,8 @@ public final class TrainFrontLightRenderer {
     }
 
     public void onRenderLast(WorldRenderContext context) {
-        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl(); // port: raw GL after the pending batched legacy draws
+        tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL.onExternalGl(); // raw GL after the pending batched legacy draws
         Minecraft mc = Minecraft.getInstance();
-        this.lastLightCount = 0;
         if (!ENABLED || mc.level == null || mc.getCameraEntity() == null || NGTUtilClient.usingShader()) {
             return;
         }
@@ -194,7 +190,6 @@ public final class TrainFrontLightRenderer {
         if (lights.length == 0) {
             return;
         }
-        this.lastLightCount = lights.length;
 
         int prevProgram = GpuState.currentProgram();
         int prevVao = GpuState.boundVertexArray();
@@ -422,8 +417,8 @@ public final class TrainFrontLightRenderer {
         this.onKeys(player, lightPress, beamPress);
     }
 
-    /** the 1.12 key handler body after counting the presses (public for the dev self test) */
-    public void onKeys(Player player, int lightPress, int beamPress) {
+    /** the 1.12 key handler body after counting the presses */
+    private void onKeys(Player player, int lightPress, int beamPress) {
         Entity riding = player.getVehicle();
         EntityTrainBase train = null;
         if (riding instanceof EntityTrainBase) {

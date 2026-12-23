@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * port addition (crosshair on moving trains, {@link tw.com.c_trec.rtmr.client.VehiclePick}): only while
+ * Crosshair on moving trains ({@link tw.com.c_trec.rtmr.client.VehiclePick}): only while
  * GameRenderer#pick runs this method (GameRendererVehiclePickMixin), RTM vehicles / bogies / seats are tested with the
  * box where this frame draws them, and the ones whose drawn box may reach the search area are added to the candidates.
  * Other entities and every other caller (projectiles) are unchanged.

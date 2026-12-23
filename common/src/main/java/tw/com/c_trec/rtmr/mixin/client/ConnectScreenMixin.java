@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * port: joining a server (server list, direct connect, LAN world list, quick play) waits until this client has loaded and
+ * joining a server (server list, direct connect, LAN world list, quick play) waits until this client has loaded and
  * constructed its RTM model packs, as opening a single player world does (WorldOpenFlowsMixin).
  * <p>
  * Why: on join the server sends the names of its model sets once (RTMEventHandler#onServerConnectionFromClient ->

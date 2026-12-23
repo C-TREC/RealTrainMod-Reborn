@@ -13,10 +13,10 @@ import java.nio.ShortBuffer;
 /**
  * LWJGL2 {@code org.lwjgl.opengl.GL15} buffer objects for pack scripts (class alias) and the Groovy classes they compile
  * ({@code tw.com.c_trec.rtmr.compat.script.LegacyGroovyClassLoader}), on the legacy GL layer: CPU-side stores that the
- * client-array pointers of {@link GL11} read ({@link LegacyClientArrays}), never GL buffers. port: pack code used them
+ * client-array pointers of {@link GL11} read ({@link LegacyClientArrays}), never GL buffers. Pack code uses them
  * as vertex / element buffers for {@code glVertexPointer(..., offset)} / {@code glDrawElements(..., offset)}, which the
- * core profile cannot draw; a real buffer bound to GL_ELEMENT_ARRAY_BUFFER would also have changed the vertex array
- * object Minecraft had bound. Queries are not provided. LWJGL2 and LWJGL3 signatures.
+ * core profile cannot draw; a real buffer bound to GL_ELEMENT_ARRAY_BUFFER would also change the vertex array
+ * object Minecraft has bound. Queries are not provided. LWJGL2 and LWJGL3 signatures.
  */
 @Environment(EnvType.CLIENT)
 public final class GL15 {

@@ -35,12 +35,12 @@ public abstract class TextureConfig extends ResourceConfig {
         return 4;
     }
 
-    /** KaizPatchX behavior (user decision 2026-11-11): K TextureProperty#getUWidthInGui (texture select layout) */
+    /** KaizPatchX TextureProperty#getUWidthInGui (texture select layout) */
     public int getUWidthInGui() {
         return 100;
     }
 
-    /** KaizPatchX behavior (user decision 2026-11-11): K TextureProperty#getVHeightInGui (texture select layout) */
+    /** KaizPatchX TextureProperty#getVHeightInGui (texture select layout) */
     public int getVHeightInGui() {
         return 100;
     }

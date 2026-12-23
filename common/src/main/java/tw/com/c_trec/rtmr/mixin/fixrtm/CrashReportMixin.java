@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * port: Forge 1.12 FMLCommonHandler#registerCrashCallable (fixRTM FixRtm.construct registers "RTM Model Status").
+ * Forge 1.12 FMLCommonHandler#registerCrashCallable (fixRTM FixRtm.construct registers "RTM Model Status").
  * Forge called every crash callable when the report text was built and listed it under "System Details"; this does
  * the same when {@link CrashReport#getDetails(StringBuilder)} writes the details (System Details at its end).
  */

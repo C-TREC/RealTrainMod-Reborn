@@ -51,13 +51,13 @@ import java.util.WeakHashMap;
 @SuppressWarnings("rawtypes")
 public abstract class TileEntityElectricalWiring extends TileEntityPlaceable implements ITickableTileEntity {
     /**
-     * port: 1.12 searched World#loadedTileEntityList; 1.20 levels have no such list, so the loaded wiring tile
+     * 1.12 searched World#loadedTileEntityList; 1.20 levels have no such list, so the loaded wiring tile
      * entities of each level are tracked here (same members, in load order).
      */
     private static final Map<Level, Set<TileEntityElectricalWiring>> LOADED = Collections.synchronizedMap(new WeakHashMap<>());
 
     protected List<Connection> connections = new ArrayList<>();
-    /** port (perf): records of what the connector and its wires drew (client, tw.com.c_trec.rtmr.render.WiringRenderCache) */
+    /** records of what the connector and its wires drew (client, tw.com.c_trec.rtmr.render.WiringRenderCache) */
     public Object wiringRenderCache;
 
     public boolean isActivated;
@@ -92,7 +92,7 @@ public abstract class TileEntityElectricalWiring extends TileEntityPlaceable imp
         }
     }
 
-    /** port: snapshot of the wiring block entities loaded in a level (client: RenderElectricalWiring#renderUncompiled) */
+    /** snapshot of the wiring block entities loaded in a level (client: RenderElectricalWiring#renderUncompiled) */
     public static TileEntityElectricalWiring[] loadedSnapshot(Level level) {
         Set<TileEntityElectricalWiring> set = loadedSet(level);
         synchronized (set) {
@@ -246,7 +246,32 @@ public abstract class TileEntityElectricalWiring extends TileEntityPlaceable imp
         TileEntityElectricalWiring tile = connection.getElectricalWiring(this.level);
         if (tile != null)//counter < 128
         {
+            connection.pendingSignal = Connection.NO_SIGNAL;
             tile.onGetElectricity(this.getX(), this.getY(), this.getZ(), level, ++counter);
+        } else if (!this.level.isClientSide && (connection.type == ConnectionType.WIRE || connection.type == ConnectionType.TO_ENTITY)
+                && !connection.isTargetLoaded(this.level)) {
+            // the other end's chunk is not loaded: delivered once it has loaded (deliverPendingSignals)
+            connection.pendingSignal = level;
+        }
+    }
+
+    /** signals sent while the other end's chunk was not loaded, delivered now that it has loaded (server) */
+    private void deliverPendingSignals() {
+        for (Connection connection : this.connections) {
+            if (connection.pendingSignal == Connection.NO_SIGNAL) {
+                continue;
+            }
+            if (!connection.isTargetLoaded(this.level)) {
+                // loaded off the server thread (1.12 loaded it when the signal was sent)
+                tw.com.c_trec.rtmr.chunk.LoadedChunks.request(this.level, connection.x, connection.z);
+                continue;
+            }
+            int level = connection.pendingSignal;
+            connection.pendingSignal = Connection.NO_SIGNAL;
+            TileEntityElectricalWiring tile = connection.getElectricalWiring(this.level);
+            if (tile != null) {
+                tile.onGetElectricity(this.getX(), this.getY(), this.getZ(), level, 1);
+            }
         }
     }
 
@@ -275,6 +300,7 @@ public abstract class TileEntityElectricalWiring extends TileEntityPlaceable imp
                 }
             }
         } else {
+            this.deliverPendingSignals();
             //接続が有効かを確認
             List<Connection> list = new ArrayList<>(this.connections);
             for (Connection connection : list) {

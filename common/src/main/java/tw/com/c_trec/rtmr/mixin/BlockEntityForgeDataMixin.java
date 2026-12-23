@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import tw.com.c_trec.rtmr.compat.legacy.ForgeTileData;
 
 /**
- * port: Forge 1.12 {@code TileEntity#getTileData()} (customTileData), see {@link ForgeTileData}. Forge wrote it as
+ * Forge 1.12 {@code TileEntity#getTileData()} (customTileData), see {@link ForgeTileData}. Forge wrote it as
  * "ForgeData" when it existed and read it back when the tag had it, at the same places Forge 1.20 does
  * ({@code BlockEntity#saveAdditional} / {@code #load}, which subclasses call through super).
  * <p>

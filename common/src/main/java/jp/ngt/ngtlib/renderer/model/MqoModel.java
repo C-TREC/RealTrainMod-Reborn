@@ -150,7 +150,7 @@ public class MqoModel extends PolygonModel {
     private void parseMaterial(String line, int lineCount) throws ModelFormatException {
         String[] tokens = this.split(line, ' ');
         if (tokens.length > 1) {
-            String matName = tokens[0].replace("\"", ""); // port: literal, = replaceAll("\"", "")
+            String matName = tokens[0].replace("\"", ""); // literal, = replaceAll("\"", "")
             Material material = new Material((byte) this.materials.size(), null);
             this.materials.put(matName, material);
         } else {
@@ -255,7 +255,7 @@ public class MqoModel extends PolygonModel {
         }
     }
 
-    // port (load-time optimization): ParseText.lazyGroup returns what getMatchedString(PATTERN.matcher(line)) returned
+    // ParseText.lazyGroup returns what getMatchedString(PATTERN.matcher(line)) returned
 
     private String getVertexIndex(String line) {
         return ParseText.lazyGroup(line, "V(", ')'); // VERTEX_INDEX_PATTERN

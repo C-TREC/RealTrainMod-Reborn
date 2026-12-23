@@ -36,8 +36,8 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * SuperRailBuilderX roadbed ownership of worlds from 1.7.10 KaizPatchX (user decision 2026-11-30: SRBX stays on its
- * AppleExtended route in RTMR).
+ * SuperRailBuilderX roadbed ownership of worlds from 1.7.10 KaizPatchX (in RTMR, SRBX stays on its AppleExtended
+ * route).
  * <p>
  * SRBX's KaizPatchX route ({@code SRBXKaizRoadbedData.js}, the same in v0.4.0 and v1.1.0) kept the per-tile data in
  * world data {@code data/SRBXRoadbedOwnership_<dimension>.dat} (a MapGenStructureData: {@code data.Features} =
@@ -118,8 +118,6 @@ public final class LegacySrbxRoadbed {
         done = null;
         root = worldRoot;
         world = LegacyWorld.forRoot(worldRoot);
-        // dev: -Drtm.srbxroadbed.off=true behaves like an RTMR without this migration (test of worlds converted before it)
-        if (Boolean.getBoolean("rtm.srbxroadbed.off")) return;
         Path data = worldRoot.resolve("data");
         if (!Files.isDirectory(data)) return;
         List<Path> files = new ArrayList<>();
@@ -345,7 +343,7 @@ public final class LegacySrbxRoadbed {
         }
     }
 
-    /** counts of this server run (dev check / log) */
+    /** counts of this server run (the session summary in the log) */
     public static Map<String, Integer> stats() {
         Map<String, Integer> m = new TreeMap<>();
         synchronized (STATS) {

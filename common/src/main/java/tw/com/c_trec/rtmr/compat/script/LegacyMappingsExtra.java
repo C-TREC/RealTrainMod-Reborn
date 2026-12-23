@@ -142,7 +142,7 @@ final class LegacyMappingsExtra {
      * {@code BlockMarker#createRail(World, ...)} with {@code Class.forName("net.minecraft.world.World", false, loader)}
      * for every rail it lays (a ClassNotFoundException here made every SRBX build fail with "create_failed"). Names
      * in {@link LegacyClassAliases} resolve to their 1.20 class, as for Java.type / Packages / importPackage; every
-     * other name goes to Class.forName unchanged (same ClassNotFoundException as before).
+     * other name goes to Class.forName unchanged (the same ClassNotFoundException).
      */
     private static void classForName() {
         staticMethod(Class.class, LegacyMappingsExtra::forName, "forName");
@@ -421,7 +421,7 @@ final class LegacyMappingsExtra {
             return null;
         }, "func_70296_d", "markDirty");
 
-        // 1.12 / 1.7.10 getItem (port, item flattening, user decision Q11): a flattened kind is its family representative
+        // 1.12 / 1.7.10 getItem (item flattening): a flattened kind is its family representative
         // (the RTMItem / RTMBlock item object, meta 0 kind), so 1.12 checks such as getItem() == RTMItem.installedObject
         // or ignore lists of RTMItem fields hold for every kind; getItemDamage below gives the kind's 1.12 meta
         method(ItemStack.class, (s, a) -> tw.com.c_trec.rtmr.item.flattening.ItemFlattening.scriptItem(s.getItem()), "func_77973_b", "getItem");
@@ -497,8 +497,10 @@ final class LegacyMappingsExtra {
         }, "func_184138_a", "notifyBlockUpdate");
         field(Level.class, w -> w.isClientSide, null, "field_72995_K", "isRemote");
         field(Level.class, Level::players, null, "field_73010_i", "playerEntities");
-        method(Level.class, (w, a) -> w.isLoaded((BlockPos) a[0]), "func_175667_e", "isBlockLoaded");
-        method(Level.class, (w, a) -> w.isLoaded(new BlockPos(i(a[0]), i(a[1]), i(a[2]))), "func_72899_e", "blockExists");
+        // 1.12 isBlockLoaded / 1.7.10 blockExists: the chunk is loaded. Not Level#isLoaded: on a server it is already
+        // true while the chunk is still loading, and a script reading the block then made the server thread wait for it
+        method(Level.class, (w, a) -> blockLoaded(w, (BlockPos) a[0]), "func_175667_e", "isBlockLoaded");
+        method(Level.class, (w, a) -> blockLoaded(w, new BlockPos(i(a[0]), i(a[1]), i(a[2]))), "func_72899_e", "blockExists");
         method(Level.class, (w, a) -> w.isEmptyBlock((BlockPos) a[0]), "func_175623_d");
         // EnumSkyBlock (1.7.10 Sky / Block, 1.12 SKY / BLOCK) = LightLayer: getLightFor(type, pos) / getSavedLightValue(type, x, y, z)
         LegacyClassAliases.register("net.minecraft.world.EnumSkyBlock", () -> LightLayer.class);
@@ -564,5 +566,9 @@ final class LegacyMappingsExtra {
         // 1.12 sideHit (EnumFacing) / getBlockPos(); null for entity hits
         field(HitResult.class, r -> r instanceof BlockHitResult b ? b.getDirection() : null, null, "field_178784_b", "sideHit");
         method(HitResult.class, (r, a) -> r instanceof BlockHitResult b ? b.getBlockPos() : null, "func_178782_a");
+    }
+
+    private static boolean blockLoaded(Level w, BlockPos pos) {
+        return w.isInWorldBounds(pos) && w.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null;
     }
 }

@@ -14,7 +14,7 @@
 
 package jp.ngt.rtm.gui.dataform
 
-// KaizPatchX behavior (user decision 2026-11-11): K DataFormComponent.kt (DataForm GUI), on the port's 1.12 GUI compat layer.
+// KaizPatchX DataFormComponent.kt (DataForm GUI), on the port's 1.12 GUI compat layer.
 
 import net.fabricmc.api.EnvType
 import net.fabricmc.api.Environment
@@ -125,7 +125,7 @@ internal class DataFormBuildContext(
 
     fun createTextField(x: Int, y: Int, width: Int, value: String): GuiTextField {
         val field = GuiTextField(
-            0, // port: 1.12 GuiTextField takes a component id (1.7.10 had none)
+            0, // 1.12 GuiTextField takes a component id (1.7.10 had none)
             fontRenderer,
             x,
             y,

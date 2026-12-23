@@ -40,9 +40,16 @@ public final class DecorationStore {
     public static final String PACKET_PREFIX = "decoration:";
     public static final String FILE_SUFFIX = ".json";
     public static final String SAVE_DIR = "ngt/rtm/decoration";
+    /**
+     * every model is a file in the save and goes to every player at each login, so players may add at most this many
+     * (changing an existing one is always allowed), and one player at most one model per {@link #PLAYER_INTERVAL_MS}.
+     */
+    public static final int MAX_MODELS = 1024;
+    public static final long PLAYER_INTERVAL_MS = 1000L;
+    private final Map<UUID, Long> lastFromPlayer = new HashMap<>();
 
     /**
-     * port: textures that are in the RTM jar (1.12 found them by scanning the mods folder, which contained the jar)
+     * textures that are in the RTM jar (1.12 found them by scanning the mods folder, which contained the jar)
      */
     private static final String[] BUILTIN_ICONS = {
             "hoge:blocks/deco_test", "hoge:blocks/deco_test2",
@@ -85,10 +92,14 @@ public final class DecorationStore {
     public void registerModel(String json, Level world) {
         try {
             DecorationModel model = DecorationModel.fromJson(json);
-            // port (security, user decision 2026-11-14): the name becomes <save>/ngt/rtm/decoration/<name>.json; a forged
-            // "../../x" wrote a .json file anywhere the server can write. Names the GUI makes are unaffected.
+            // the name becomes <save>/ngt/rtm/decoration/<name>.json; a forged "../../x" wrote a .json file anywhere
+            // the server can write. Names the GUI makes are unaffected.
             if (!isSafeName(model == null ? null : model.name)) {
                 jp.ngt.ngtlib.io.NGTLog.debug("[RTM] Ignored a decoration model with an unsafe name: %s", model == null ? null : model.name);
+                return;
+            }
+            if (!this.serverModelMap.containsKey(model.name) && this.serverModelMap.size() >= MAX_MODELS) {
+                jp.ngt.ngtlib.io.NGTLog.debug("[RTM] Ignored a new decoration model: there are already %d", MAX_MODELS);
                 return;
             }
             this.registerModel(model, world);
@@ -97,7 +108,17 @@ public final class DecorationStore {
         }
     }
 
-    /** port (security, user decision 2026-11-14): a model name usable as a file name in the save folder */
+    /** server thread: whether a model from this player is taken now ({@link #PLAYER_INTERVAL_MS}); counts it if so */
+    public boolean takeFrom(UUID player, long nowMs) {
+        Long last = this.lastFromPlayer.get(player);
+        if (last != null && nowMs - last < PLAYER_INTERVAL_MS) {
+            return false;
+        }
+        this.lastFromPlayer.put(player, nowMs);
+        return true;
+    }
+
+    /** a model name usable as a file name in the save folder */
     public static boolean isSafeName(String name) {
         if (name == null || name.isEmpty() || name.length() > 128 || name.contains("..")) {
             return false;
@@ -172,7 +193,7 @@ public final class DecorationStore {
 
     /**
      * 1.12 TextureStitchEvent.Pre (ModelLoader.setupModelRegistry()参考): the "deco*.png" textures go into the block
-     * atlas. port: called while the block atlas source list is loaded ({@code SpriteSourceListMixin}); returns the
+     * atlas. Here: called while the block atlas source list is loaded ({@code SpriteSourceListMixin}); returns the
      * 1.12 icon names (namespace:path without "textures/" and ".png").
      */
     public synchronized List<ResourceLocation> onTextureStitch() {
@@ -195,7 +216,7 @@ public final class DecorationStore {
         for (File file : fileList) {
             String s = file.getAbsolutePath().replace('\\', '/');
             if (!s.contains("assets/")) {
-                continue;// port: 1.12 ArrayIndexOutOfBoundsException (texture stitching crashed)
+                continue;// 1.12 ArrayIndexOutOfBoundsException (texture stitching crashed)
             }
             s = s.split("assets/")[1];//assets以上削除
             s = s.replaceAll("/textures/", ":");
@@ -210,7 +231,7 @@ public final class DecorationStore {
 
     /**
      * loadTextureでは読み込めないので別処理: every sprite of the block atlas.
-     * port: 1.20 sprite names "block/x" are listed in the 1.12 form "blocks/x" (the form the models store,
+     * 1.20 sprite names "block/x" are listed in the 1.12 form "blocks/x" (the form the models store,
      * {@link jp.ngt.ngtlib.util.NGTUtilClient#getIcon} maps it back).
      */
     @Environment(EnvType.CLIENT)
