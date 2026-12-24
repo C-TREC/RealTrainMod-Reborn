@@ -38,10 +38,19 @@ object FixRtm {
     val VERSION: String
         get() = Platform.getOptionalMod("rtm").map { it.version }.orElse("")
 
-    /** the crash callable registered in [construct] (here: read by tw.com.c_trec.rtmr.mixin.fixrtm.CrashReportMixin) */
+    private var crashCallableRegistered = false
+
+    /**
+     * the crash callable registered in [construct] (here: read by tw.com.c_trec.rtmr.mixin.fixrtm.CrashReportMixin).
+     * Which of the two it is follows the option, so the config screen can change it for the next report.
+     */
     @JvmStatic
-    var crashCallable: ICrashCallable? = null
-        private set
+    val crashCallable: ICrashCallable?
+        get() = when {
+            !crashCallableRegistered -> null
+            MainConfig.addModelPackInformationInAllCrashReports -> RTMAllModelPackInfoCrashCallable
+            else -> RTMSmallModelPackInfoCrashCallable
+        }
 
     private var constructed = false
 
@@ -51,10 +60,7 @@ object FixRtm {
         constructed = true
         FIXFileLoader.load() // init
         // ImageIO.scanForPlugins() loaded the bundled webp-imageio; not bundled (no pack uses .webp), see PORTING.md
-        crashCallable = if (MainConfig.addModelPackInformationInAllCrashReports)
-            RTMAllModelPackInfoCrashCallable
-        else
-            RTMSmallModelPackInfoCrashCallable
+        crashCallableRegistered = true
         if (MainConfig.useThreadLocalProperties)
             System.setProperties(ThreadLocalProperties().apply { putAll(System.getProperties()) })
         // Launch.classLoader.addClassLoaderExclusion("jdk.nashorn.") - no launchwrapper on Fabric

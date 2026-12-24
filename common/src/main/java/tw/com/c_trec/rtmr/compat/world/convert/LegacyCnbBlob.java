@@ -17,8 +17,8 @@ import java.util.zip.InflaterInputStream;
 
 /**
  * Decoder of the Chisels &amp; Bits voxel blob of 1.12.2 C&amp;B (upstream 14.x and the 14.33.1-retro backport)
- * and of the 1.7.10 port (Chisels &amp; Bits: Retro). Pure Java (no Minecraft classes), so tools/CnbBlobCheck.java can
- * run it on old region files without the game.
+ * and of the 1.7.10 port (Chisels &amp; Bits: Retro). Pure Java (no Minecraft classes), so it can
+ * run on old region files without the game.
  * <p>
  * Tile entity NBT ({@code TileEntityBlockChiseled}, item {@code BlockEntityTag}): {@code X} = versioned blob (below),
  * {@code v} = pre-versioned blob (gzip of 4096 big-endian shorts = numeric state ids; written by early C&amp;B and

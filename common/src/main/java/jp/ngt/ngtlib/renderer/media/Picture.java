@@ -26,6 +26,7 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URL;
+import tw.com.c_trec.rtmr.util.RepeatLog;
 
 @Environment(EnvType.CLIENT)
 public class Picture extends ImageBase {
@@ -64,10 +65,10 @@ public class Picture extends ImageBase {
         try {
             data = MediaLimits.readLimited(new URL(this.url));
         } catch (MalformedURLException e) {
-            e.printStackTrace();
+            RepeatLog.error("picture " + this.url + " " + e, "[media] not a URL: " + this.url, e);
             return;
         } catch (IOException e) {
-            e.printStackTrace();
+            RepeatLog.error("picture " + this.url + " " + e, "[media] cannot load " + this.url, e);
             return;
         } catch (MediaLimits.RejectedException e) {
             this.reject(e);

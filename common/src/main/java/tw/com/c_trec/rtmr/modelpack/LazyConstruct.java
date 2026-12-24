@@ -7,16 +7,20 @@ import jp.ngt.rtm.modelpack.ResourceType;
 import jp.ngt.rtm.modelpack.modelset.ModelSetBase;
 import jp.ngt.rtm.modelpack.modelset.ResourceSet;
 import net.fabricmc.api.EnvType;
+import net.minecraft.world.phys.Vec3;
 
 import java.io.File;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Lazy model construction, to save memory; off by default. With rtm.cfg ModelPack / lazyModelConstruct=true (or
- * -Drtm.mem.lazyConstruct=true) the client's pack load registers every model set (lists, commands, the multiplayer
- * model list and saving are unchanged) but does not construct the {@link ModelSetBase} sets. A set is constructed the
- * first time something needs it ({@link #ensure}):
+ * Lazy model construction, to save memory and loading time. Unless rtm.cfg ModelPack / lazyModelConstruct is false
+ * (-Drtm.mem.lazyConstruct=true turns it on whatever the file says) the client's pack load registers every model set
+ * (lists, commands, the multiplayer model list and saving are unchanged) but does not construct the
+ * {@link ModelSetBase} sets. A set is constructed the first time something needs it ({@link #ensure}):
  * <ul>
  *   <li>{@link ModelPackManager#getResourceSet}: a set that fails to construct is logged and removed like a set that
  *   failed at load, and the caller gets the dummy set;</li>
@@ -26,7 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * </ul>
  * Dedicated servers (constructOnServer) and dummy sets are not affected. A set is constructed on the thread that first
  * needs it, except on the client main thread, which hands it to a background thread and draws nothing meanwhile
- * ({@link #readyOrRequest}). Texture preloading (preloadTextures) only covers the sets constructed at load.
+ * ({@link #readyOrRequest}); that thread constructs first what reaches the player first. Texture preloading (preloadTextures) only covers the sets constructed at load.
  */
 public final class LazyConstruct {
     /** ResourceSet#lazyState */
@@ -36,6 +40,10 @@ public final class LazyConstruct {
     private static final AtomicInteger DEFERRED = new AtomicInteger(), CONSTRUCTED = new AtomicInteger(), FAILED_COUNT = new AtomicInteger();
     /** generation of the set being constructed lazily on this thread (ModelPackManager#loadModel), else null */
     private static final ThreadLocal<Integer> GENERATION = new ThreadLocal<>();
+    private static final AtomicLong CONSTRUCT_NANOS = new AtomicLong();
+    /** the set that took longest to construct; guarded by CONSTRUCT_NANOS */
+    private static String slowestName = "-";
+    private static long slowestNanos;
 
     private LazyConstruct() {
     }
@@ -79,12 +87,14 @@ public final class LazyConstruct {
             set.lazyState = CONSTRUCTING;
             Integer prev = GENERATION.get();
             GENERATION.set(set.packGeneration);
+            long start = System.nanoTime();
             try {
                 set.constructOnClient();
                 set.finishConstruct();
                 set.state = ModelState.CONSTRUCTED;
                 set.lazyState = READY;
                 int n = CONSTRUCTED.incrementAndGet();
+                noteTime(set.getConfig().getName(), System.nanoTime() - start);
                 if (Thread.currentThread() == worker) BACKGROUND.incrementAndGet();
                 if (n <= 5 || n % 100 == 0) {
                     RTMCore.LOGGER.info("[RTM memory] constructed on first use: {} ({} so far, thread {})",
@@ -137,13 +147,22 @@ public final class LazyConstruct {
     // the client main thread (render + client ticks) never constructs a set itself
     // through a ResourceState or a model selection button: it asks for it here and gets "not ready" (the object is
     // drawn as nothing) until one low-priority daemon thread has constructed it. The set is asked for as soon as a
-    // ResourceState is read (chunk / entity load), so most sets are ready before they are first drawn. Every other
-    // thread (integrated server, pack load) and every other caller (getModelList, the work bench, commands, the
-    // collision upload) still constructs synchronously through ensure, so gameplay is unchanged.
+    // ResourceState is read (chunk / entity load), which is before the object is on screen, and the thread takes the
+    // set whose object reaches the player first (ModelApproach), so a set is usually ready before it is first drawn.
+    // Every other thread (integrated server, pack load) and every other caller (getModelList, the work bench,
+    // commands, the collision upload) still constructs synchronously through ensure, so gameplay is unchanged.
 
-    private static final java.util.concurrent.LinkedBlockingQueue<ResourceSet<?>> QUEUE = new java.util.concurrent.LinkedBlockingQueue<>();
-    /** sets queued or being constructed by the background thread */
-    private static final java.util.Set<ResourceSet<?>> REQUESTED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /**
+     * the sets asked for and not constructed yet (the one the background thread is working on included), each with
+     * the objects that wait for it; guarded by itself
+     */
+    private static final Map<ResourceSet<?>, Waiting> WAITING = new HashMap<>();
+
+    private static final class Waiting {
+        final ModelApproach approach = new ModelApproach();
+        /** asked for without an object of the client world: a screen or an item, which is in front of the player now */
+        boolean byScreen;
+    }
     /**
      * name of the stand-in set handed out for a set still being built: one fixRTM dummy per type that draws nothing
      * (DummyModelObject), made by the background thread while the packs load
@@ -165,6 +184,11 @@ public final class LazyConstruct {
      * the background thread unless it failed). Other threads: {@link #ensure}.
      */
     public static boolean readyOrRequest(ResourceSet<?> set) {
+        return readyOrRequest(set, null);
+    }
+
+    /** {@link #readyOrRequest(ResourceSet)} for the entity / block entity {@code owner} (null: a screen or an item) */
+    public static boolean readyOrRequest(ResourceSet<?> set, Object owner) {
         if (set == null) return true;
         byte s = set.lazyState;
         if (s == READY) return true;
@@ -172,7 +196,7 @@ public final class LazyConstruct {
         if (!onClientMainThread()) return ensure(set);
         // this thread is constructing the set itself (ensure from a synchronous caller re-entered): as ensure
         if (s == CONSTRUCTING && Thread.holdsLock(set)) return true;
-        request(set);
+        request(set, owner);
         return set.lazyState == READY;
     }
 
@@ -181,14 +205,58 @@ public final class LazyConstruct {
         return com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread();
     }
 
-    private static void request(ResourceSet<?> set) {
-        if (!REQUESTED.add(set)) return;
-        startWorker();
-        QUEUE.add(set);
+    private static void request(ResourceSet<?> set, Object owner) {
+        synchronized (WAITING) {
+            Waiting w = WAITING.get(set);
+            boolean added = w == null;
+            if (added) {
+                w = new Waiting();
+                WAITING.put(set, w);
+            }
+            if (owner == null || ModelApproach.isGone(owner)) w.byScreen = true;
+            else w.approach.add(owner);
+            if (added) {
+                startWorker();
+                WAITING.notifyAll();
+            }
+        }
+    }
+
+    /**
+     * Background thread: the waiting set that is needed first, once there is one. A set asked for by objects that
+     * have all left since is not constructed; it is asked for again when one of them comes back.
+     */
+    private static ResourceSet<?> next() throws InterruptedException {
+        synchronized (WAITING) {
+            while (true) {
+                ResourceSet<?> first = null;
+                double firstSeconds = 0.0D;
+                Vec3 eye = ModelApproach.playerPosition();
+                long now = System.currentTimeMillis();
+                for (Iterator<Map.Entry<ResourceSet<?>, Waiting>> it = WAITING.entrySet().iterator(); it.hasNext(); ) {
+                    Map.Entry<ResourceSet<?>, Waiting> entry = it.next();
+                    Waiting w = entry.getValue();
+                    ModelApproach.Sighting seen = w.approach.look(eye, now);
+                    if (!w.byScreen && !seen.present() && !seen.waiting()) {
+                        it.remove();
+                        continue;
+                    }
+                    double seconds = w.byScreen ? 0.0D : seen.secondsAway();
+                    if (first == null || seconds < firstSeconds) {
+                        first = entry.getKey();
+                        firstSeconds = seconds;
+                    }
+                }
+                if (first != null) return first;
+                WAITING.wait();
+            }
+        }
     }
 
     private static void done(ResourceSet<?> set) {
-        REQUESTED.remove(set);
+        synchronized (WAITING) {
+            WAITING.remove(set);
+        }
         // objects that looked the set up meanwhile hold the stand-in: a ResourceState looks it up again on every call
         // (ResourceState#lazyStandIn), and the retained renderer keys its replays by the set, so they switch to the
         // real set by themselves
@@ -215,7 +283,7 @@ public final class LazyConstruct {
         while (true) {
             ResourceSet<?> set;
             try {
-                set = QUEUE.take();
+                set = next();
             } catch (InterruptedException e) {
                 return;
             }
@@ -252,8 +320,22 @@ public final class LazyConstruct {
         }
     }
 
+    private static void noteTime(String name, long nanos) {
+        CONSTRUCT_NANOS.addAndGet(nanos);
+        synchronized (CONSTRUCT_NANOS) {
+            if (nanos > slowestNanos) {
+                slowestNanos = nanos;
+                slowestName = name;
+            }
+        }
+    }
+
     public static String summary() {
-        return String.format("[RTM memory] lazy model construct %s: %d sets deferred, %d constructed on first use (%d in the background), %d failed",
-                enabled() ? "on" : "off", DEFERRED.get(), CONSTRUCTED.get(), BACKGROUND.get(), FAILED_COUNT.get());
+        String slowest;
+        synchronized (CONSTRUCT_NANOS) {
+            slowest = slowestName + " " + slowestNanos / 1_000_000L + " ms";
+        }
+        return String.format("[RTM memory] lazy model construct %s: %d sets deferred, %d constructed on first use (%d in the background) in %d ms (slowest: %s), %d failed",
+                enabled() ? "on" : "off", DEFERRED.get(), CONSTRUCTED.get(), BACKGROUND.get(), CONSTRUCT_NANOS.get() / 1_000_000L, slowest, FAILED_COUNT.get());
     }
 }

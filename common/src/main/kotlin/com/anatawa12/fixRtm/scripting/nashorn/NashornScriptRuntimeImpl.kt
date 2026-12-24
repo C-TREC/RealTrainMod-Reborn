@@ -13,6 +13,7 @@ import com.anatawa12.fixRtm.scripting.IScriptRuntime
 import com.anatawa12.fixRtm.scripting.ScriptImporter
 import jp.ngt.ngtlib.io.ResourceLocationCustom
 import net.minecraft.resources.ResourceLocation
+import tw.com.c_trec.rtmr.compat.script.ScriptStreams
 import javax.script.CompiledScript
 import javax.script.ScriptContext
 import javax.script.SimpleScriptContext
@@ -38,6 +39,7 @@ object NashornScriptRuntimeImpl : IScriptRuntime<CompiledScript, FIXNashornScrip
         val engine = CompiledImportedScriptCache.engine
 
         val context = SimpleScriptContext()
+        ScriptStreams.share(context)
         val bindings = engine.createBindings()
         context.setBindings(bindings, ScriptContext.ENGINE_SCOPE)
         // this script's own global, before its top-level code runs

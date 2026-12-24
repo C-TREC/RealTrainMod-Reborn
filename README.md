@@ -62,6 +62,8 @@ Forge 版同樣放入 `mods` 資料夾。
 | [Architectury API](https://modrinth.com/mod/architectury-api)（Forge） | 9.2.14 以上 |
 | [Kotlin for Forge](https://modrinth.com/mod/kotlin-for-forge) | 4.10 以上（4.x） |
 
+`rtmr-universal-1201-<版本>.jar` 同時包含 Fabric 版與 Forge 版，上述的載入器（包括 NeoForge 1.20.1）都可以使用，檔案比單一載入器的 jar 稍大。所需的其他模組依使用的載入器而定，與上表相同。三種 jar 請只放入其中一個，更換或更新時請先移除原本的 jar。使用這個 jar 時，Forge 的模組清單會多出「RealTrainMod: Junction」，缺少必要模組時的錯誤訊息也可能顯示這個名稱；它只負責載入本模組。
+
 追加包請放在 `resourcepacks/rtm/`。若想沿用 1.12 的方式放在 `mods` 資料夾，請將 `config/rtm.cfg` 的 `packLoadMode` 改為 `mods`。
 
 下列模組並非必要，安裝後可以使用對應的功能。版本欄是開發時實際搭配測試的版本。
@@ -77,14 +79,14 @@ Forge 版同樣放入 `mods` 資料夾。
 
 - 伺服器與用戶端請使用相同版本。0.1.x 無法與 0.2.x 以後的版本連線。
 - 世界轉換無法復原，轉換後的世界不能再以 1.7.10 或 1.12.2 開啟。請務必先複製世界。
-- RTM 的設定畫面可從 Mod Menu 或 Forge 模組清單的「設定」開啟，每個選項都附有說明。繪製相關的優化、腳本模式 `scriptingMode`（預設 `use-rtm-normal`）與 KaizPatchX 相容名單都在這裡設定。繪製優化也可以用 JVM 參數關閉，例如 `-Drtm.perf.batch=false`。
+- RTM 的設定畫面可從 Mod Menu 或 Forge 模組清單的「設定」開啟，每個選項都附有說明。繪製相關的優化、腳本模式 `scriptingMode`（預設 `better-with-nashorn`）與 KaizPatchX 相容名單都在這裡設定。fixRTM（`config/fix-rtm.cfg`）的設定也在同一個畫面，大部分變更後不必重新啟動，需要重新啟動的項目會以 * 標示。繪製優化也可以用 JVM 參數關閉，例如 `-Drtm.perf.batch=false`。
 - 本模組直接使用 OpenGL 繪製，因此不支援將 OpenGL 替換為其他繪圖 API 的模組（例如 VulkanMod）。
 - macOS 可以執行，但測試仍不充分。OpenGL 4.1 沒有 multi draw indirect，因此改用另一種合併方式，把多個網格合在一次呼叫裡繪製（設定 `instancedBatchFallback`，預設開啟）。在 Apple M5 上的大型機廠，幀率約為不合併時的 1.5 倍，畫面相同。之前版本的設定檔若存有 `false`，需要在設定畫面中手動打開。
 - 各版本的變更請見 [Releases](https://github.com/C-TREC/RealTrainMod-Reborn/releases) 頁面。
 
 ### 效能相關設定
 
-下列設定中，`config/rtm.cfg` 的項目與 `scriptingMode` 可以在 RTM 設定畫面中調整，`modelPackLoadSpeed` 與 `cachedPolygonModelEnabled` 請直接編輯 `config/fix-rtm.cfg`。預設值已是畫面不變、效能最好的組合，一般不需要更改。記憶體不足時可以開啟 `lazyModelConstruct`；處理器核心較多、不介意載入時電腦變慢的話，可以把 `modelPackLoadSpeed` 設為 3；分岐器很多的場景可以調整 `distantRailScriptNear`。
+下列設定都可以在 RTM 設定畫面中調整，`config/fix-rtm.cfg` 的項目列在畫面的「fixRTM」標題下。這三項之中，`cachedPolygonModelEnabled` 按下「完成」後立即套用，`modelPackLoadSpeed` 從下一次載入追加包開始使用，`scriptingMode` 要重新啟動才會生效。預設值已是畫面不變、效能最好的組合，一般不需要更改。希望所有模型在載入時就建立好的話可以關閉 `lazyModelConstruct`，載入會比較久，記憶體用量也會增加；處理器核心較多、不介意載入時電腦變慢的話，可以把 `modelPackLoadSpeed` 設為 3；分岐器很多的場景可以調整 `distantRailScriptNear`。
 
 `config/rtm.cfg` 的 Render 分類是用戶端設定，變更後立即生效。
 
@@ -110,9 +112,10 @@ Forge 版同樣放入 `mods` 資料夾。
 | 設定 | 檔案 | 預設 | 說明 |
 |---|---|---|---|
 | `modelPackLoadSpeed` | `config/fix-rtm.cfg` | `2` | 0 為原版方式，1 為單一執行緒，2 使用三分之一的處理器，3 使用全部處理器。3 最快，但載入期間電腦會變慢。 |
-| `scriptingMode` | `config/fix-rtm.cfg` | `use-default` | 腳本的執行方式，重新啟動後生效。`use-default` 與 `use-rtm-normal` 和 RTM 相同。`better-with-nashorn` 記憶體較少、載入較快。`cache-with-sai` 記憶體最少、載入最快，但繪製用的腳本會慢 2～3 倍，部分追加包的腳本也可能無法執行。 |
+| `scriptingMode` | `config/fix-rtm.cfg` | `use-default` | 腳本的執行方式，重新啟動後生效。`use-default` 目前等於 `better-with-nashorn`，和 RTM 一樣用 Nashorn 執行，但各執行緒共用一個引擎，記憶體較少、載入較快。`use-rtm-normal` 和 RTM 相同，每個腳本一個引擎。`cache-with-sai` 記憶體最少、載入最快，但繪製用的腳本會慢 2～3 倍，部分追加包的腳本也可能無法執行。 |
 | `cachedPolygonModelEnabled` | `config/fix-rtm.cfg` | `true` | 快取讀取過的 OBJ 與 MQO 模型，第二次啟動起載入較快。 |
-| `lazyModelConstruct` | `config/rtm.cfg` | `false` | 模型在第一次使用時才於背景建立。載入較快、記憶體較少，畫面不會停頓，但模型第一次出現時會晚一點才顯示。 |
+| `lazyModelConstruct` | `config/rtm.cfg` | `true` | 模型在附近第一次用到時才於背景建立，離玩家最近的先建立。載入較快、記憶體較少，畫面不會停頓，但模型第一次出現時可能晚一點才顯示。設為 `false` 時所有模型在載入時建立。從這項還是預設關閉的版本更新時，會自動改成 `true` 一次，之後再改回 `false` 會保留。 |
+| `releaseIdleModelGeometry` | `config/rtm.cfg` | `true` | 一段時間沒有用到的模型，形狀資料改放在暫存檔而不佔記憶體，附近有東西要用到時會先在背景讀回。畫面不變，會多用一些磁碟空間。重新啟動後生效。 |
 | `preloadTextures` | `config/rtm.cfg` | `false` | 載入時先上傳所有模型貼圖，模型第一次出現時不會短暫缺少貼圖。載入時間與顯示記憶體用量會增加。 |
 
 Render 分類的各項優化也可以用 JVM 參數個別關閉，參數會優先於設定檔，例如 `-Drtm.perf.trainreplay=false` 只停用列車的沿用。這主要用於排查畫面問題。
@@ -161,7 +164,7 @@ set JAVA_HOME=C:\Program Files\Java\jdk-17
 gradlew.bat build -x test
 ```
 
-建置結果位於 `fabric/build/libs/rtmr-fabric-1201-<版本>.jar` 與 `forge/build/libs/rtmr-forge-1201-<版本>.jar`，`*-sources.jar` 為原始碼。第一次建置需要下載 Minecraft 與相依套件，約需數分鐘。
+建置結果位於 `fabric/build/libs/rtmr-fabric-1201-<版本>.jar`、`forge/build/libs/rtmr-forge-1201-<版本>.jar` 與 `build/libs/rtmr-universal-1201-<版本>.jar`（兩種載入器共用），`*-sources.jar` 為原始碼。第一次建置需要下載 Minecraft 與相依套件，約需數分鐘。
 
 ### 開發
 
@@ -180,7 +183,7 @@ gradlew.bat build -x test
 
 開發用的自動測試與效能量測程式放在另一個非公開的儲存庫，並非必要。沒有它也能正常建置，`runClient`／`runServer` 會以一般方式啟動，但結束遊戲後需要手動停止 Gradle 執行中的程序。
 
-編譯附屬模組時，可以指定本模組的 jar：`./gradlew build -PrtmJar=<路徑>/rtmr-fabric-1201-<版本>.jar`。
+編譯附屬模組時，可以指定本模組的 jar：`./gradlew build -PrtmJar=<路徑>/rtmr-fabric-1201-<版本>.jar`。`-PrtmJar` 指定 Fabric 版的 jar，Forge 版以 `-PrtmForgeJar` 指定；`rtmr-universal` 的類別放在內層的 jar，無法用於編譯。
 
 | 路徑 | 內容 |
 |---|---|
@@ -190,7 +193,6 @@ gradlew.bat build -x test
 | `common/src/main/java/tw/com/c_trec/rtmr` | RTMR 新增的類別（相容層、繪製模擬層、世界轉換、mixin 等） |
 | `fabric/`、`forge/` | 各載入器的進入點與實作 |
 | `rtm-nashorn`、`rtm-sai` | 內附的腳本引擎（更改套件名稱後的 Nashorn 15.4，以及 Sai） |
-| `tools/` | 建置、打包與資源產生用的腳本 |
 
 ---
 
@@ -232,6 +234,8 @@ Fabric 版は、`rtmr-fabric-1201-<バージョン>.jar`、Fabric API 0.92.3+1.2
 
 Forge 版は、`rtmr-forge-1201-<バージョン>.jar`、Architectury API（Forge）9.2.14 以降、Kotlin for Forge 4.10 以降（4.x）を `mods` フォルダーに入れてください。Forge 47（1.20.1）以降、または NeoForge 1.20.1 で動作します。
 
+`rtmr-universal-1201-<バージョン>.jar` は Fabric 版と Forge 版の両方を含み、上記のどのローダー（NeoForge 1.20.1 を含む）でも使えます。ファイルはローダー別の jar より少し大きくなります。必要なほかの MOD は、使用するローダーに応じて上記と同じです。三種類の jar のうち一つだけを入れ、切り替えや更新の際は以前の jar を先に取り除いてください。この jar を使うと、Forge の MOD 一覧に「RealTrainMod: Junction」が増え、必要な MOD が足りないときのエラーにもこの名前が表示されることがあります。これは本 MOD を読み込むためだけのものです。
+
 アドオンパックは `resourcepacks/rtm/` に置いてください。1.12 と同じく `mods` フォルダーに置く場合は、`config/rtm.cfg` の `packLoadMode` を `mods` に変更してください。
 
 次の MOD は必須ではありませんが、入れると対応する機能が使えます。バージョン欄は開発時に組み合わせて確認したものです。
@@ -247,14 +251,14 @@ Forge 版は、`rtmr-forge-1201-<バージョン>.jar`、Architectury API（Forg
 
 - サーバーとクライアントは同じバージョンを使用してください。0.1.x と 0.2.x 以降は接続できません。
 - ワールドの変換は元に戻せず、変換後のワールドは 1.7.10 や 1.12.2 では開けません。必ずコピーを取ってから変換してください。
-- RTM の設定画面は、Mod Menu または Forge の MOD 一覧の「設定」から開けます。各項目には説明が付いています。描画の最適化、スクリプトモード `scriptingMode`（既定は `use-rtm-normal`）、KaizPatchX 互換リストはここで設定します。描画の最適化は `-Drtm.perf.batch=false` のような JVM 引数でも無効にできます。
+- RTM の設定画面は、Mod Menu または Forge の MOD 一覧の「設定」から開けます。各項目には説明が付いています。描画の最適化、スクリプトモード `scriptingMode`（既定は `better-with-nashorn`）、KaizPatchX 互換リストはここで設定します。fixRTM（`config/fix-rtm.cfg`）の設定も同じ画面にあり、ほとんどは再起動なしで反映されます。再起動が必要な項目には * が付きます。描画の最適化は `-Drtm.perf.batch=false` のような JVM 引数でも無効にできます。
 - OpenGL を直接使って描画しているため、OpenGL を別の描画 API に置き換える MOD（VulkanMod など）には対応していません。
 - macOS でも動作しますが、まだ十分に検証されていません。OpenGL 4.1 には multi draw indirect が無いため、複数のメッシュを 1 回の呼び出しにまとめる別の方式で結合します（設定 `instancedBatchFallback`、既定でオン）。Apple M5 の大きな車両基地では、結合しない場合の約 1.5 倍のフレームレートになり、見た目は変わりません。以前のバージョンの設定ファイルに `false` が保存されている場合は、設定画面からオンにしてください。
 - 各バージョンの変更点は [Releases](https://github.com/C-TREC/RealTrainMod-Reborn/releases) ページにあります。
 
 ### 性能に関する設定
 
-次の設定のうち、`config/rtm.cfg` の項目と `scriptingMode` は RTM の設定画面から変更できます。`modelPackLoadSpeed` と `cachedPolygonModelEnabled` は `config/fix-rtm.cfg` を直接編集してください。初期値は見た目を変えずに性能が最も良くなる組み合わせなので、通常は変更する必要はありません。メモリーが足りない場合は `lazyModelConstruct` を有効にし、プロセッサーのコア数が多く読み込み中に PC が重くなってもかまわない場合は `modelPackLoadSpeed` を 3 にしてください。分岐器が多い場面では `distantRailScriptNear` を調整できます。
+次の設定はすべて RTM の設定画面から変更できます。`config/fix-rtm.cfg` の項目は画面の「fixRTM」見出しの下に並んでいます。この 3 項目のうち、`cachedPolygonModelEnabled` は「完了」を押すとすぐに反映され、`modelPackLoadSpeed` は次回のパック読み込みから使われ、`scriptingMode` は再起動後に反映されます。初期値は見た目を変えずに性能が最も良くなる組み合わせなので、通常は変更する必要はありません。すべてのモデルを読み込み時に作っておきたい場合は `lazyModelConstruct` を無効にしてください。読み込みは長くなり、メモリーの使用量も増えます。プロセッサーのコア数が多く読み込み中に PC が重くなってもかまわない場合は `modelPackLoadSpeed` を 3 にしてください。分岐器が多い場面では `distantRailScriptNear` を調整できます。
 
 `config/rtm.cfg` の Render カテゴリはクライアントの設定で、変更はすぐに反映されます。
 
@@ -280,9 +284,10 @@ Forge 版は、`rtmr-forge-1201-<バージョン>.jar`、Architectury API（Forg
 | 設定 | ファイル | 初期値 | 説明 |
 |---|---|---|---|
 | `modelPackLoadSpeed` | `config/fix-rtm.cfg` | `2` | 0 は元の方式、1 は単一スレッド、2 はプロセッサーの 3 分の 1、3 はすべてのプロセッサーを使います。3 が最も速いですが、読み込み中は PC が重くなります。 |
-| `scriptingMode` | `config/fix-rtm.cfg` | `use-default` | スクリプトの実行方式で、再起動後に反映されます。`use-default` と `use-rtm-normal` は RTM と同じです。`better-with-nashorn` はメモリーが少なく、読み込みが速くなります。`cache-with-sai` はメモリーが最も少なく読み込みも最も速いですが、描画用のスクリプトが 2～3 倍遅くなり、一部のアドオンパックのスクリプトは動かないことがあります。 |
+| `scriptingMode` | `config/fix-rtm.cfg` | `use-default` | スクリプトの実行方式で、再起動後に反映されます。`use-default` は現在 `better-with-nashorn` と同じです。RTM と同じ Nashorn で実行しますが、スレッドごとにエンジンを共有するため、メモリーが少なく、読み込みが速くなります。`use-rtm-normal` は RTM と同じで、スクリプトごとにエンジンを作ります。`cache-with-sai` はメモリーが最も少なく読み込みも最も速いですが、描画用のスクリプトが 2～3 倍遅くなり、一部のアドオンパックのスクリプトは動かないことがあります。 |
 | `cachedPolygonModelEnabled` | `config/fix-rtm.cfg` | `true` | 読み込んだ OBJ と MQO のモデルをキャッシュし、2 回目以降の起動を速くします。 |
-| `lazyModelConstruct` | `config/rtm.cfg` | `false` | モデルを初めて使うときにバックグラウンドで作ります。読み込みが速くなりメモリーも減ります。画面は止まりませんが、モデルが初めて現れるときは少し遅れて表示されます。 |
+| `lazyModelConstruct` | `config/rtm.cfg` | `true` | モデルを近くで初めて使うときにバックグラウンドで作り、プレイヤーに近いものから先に作ります。読み込みが速くなりメモリーも減ります。画面は止まりませんが、モデルが初めて現れるときは少し遅れて表示されることがあります。`false` にすると、すべてのモデルを読み込み時に作ります。この項目の初期値が無効だったバージョンから更新すると、一度だけ自動的に `true` になります。そのあとで `false` に戻した場合はそのまま保持されます。 |
+| `releaseIdleModelGeometry` | `config/rtm.cfg` | `true` | しばらく使われていないモデルの形状データをメモリーではなく一時ファイルに置き、近くで必要になる前にバックグラウンドで読み戻します。見た目は変わりませんが、ディスクを少し使います。再起動後に反映されます。 |
 | `preloadTextures` | `config/rtm.cfg` | `false` | 読み込み時にすべてのモデルのテクスチャを転送し、モデルが初めて表示されたときにテクスチャが一瞬欠けないようにします。読み込み時間とビデオメモリーの使用量が増えます。 |
 
 Render カテゴリの各最適化は JVM 引数で個別に無効にすることもでき、設定ファイルより優先されます。たとえば `-Drtm.perf.trainreplay=false` は列車の前回描画の利用だけを止めます。主に表示の問題を調べるときに使います。
@@ -323,7 +328,7 @@ cd RealTrainMod-Reborn
 JAVA_HOME=/path/to/jdk-17 ./gradlew build -x test
 ```
 
-成果物は `fabric/build/libs/rtmr-fabric-1201-<バージョン>.jar` と `forge/build/libs/rtmr-forge-1201-<バージョン>.jar` に出力されます。開発用クライアントは `./gradlew :fabric:runClient` で起動でき、ゲームフォルダーは `run/`、アドオンパックは `run/resourcepacks/rtm/` に置きます。
+成果物は `fabric/build/libs/rtmr-fabric-1201-<バージョン>.jar`、`forge/build/libs/rtmr-forge-1201-<バージョン>.jar`、`build/libs/rtmr-universal-1201-<バージョン>.jar`（両ローダー共用）に出力されます。開発用クライアントは `./gradlew :fabric:runClient` で起動でき、ゲームフォルダーは `run/`、アドオンパックは `run/resourcepacks/rtm/` に置きます。
 
 開発用の自動テストと性能計測のコードは別の非公開リポジトリにあり、必須ではありません。なくてもビルドでき、`runClient`／`runServer` は通常どおり起動しますが、ゲーム終了後に Gradle のプロセスを手動で止める必要があります。各バージョンとフォルダー構成の一覧は中国語の節の表を参照してください。
 
@@ -367,6 +372,8 @@ For Fabric, put `rtmr-fabric-1201-<version>.jar`, Fabric API 0.92.3+1.20.1 or la
 
 For Forge, put `rtmr-forge-1201-<version>.jar`, Architectury API (Forge) 9.2.14 or later and Kotlin for Forge 4.10 or later (4.x) into the `mods` folder. Forge 47 (1.20.1) or later, or NeoForge 1.20.1, is required.
 
+`rtmr-universal-1201-<version>.jar` contains both the Fabric and the Forge build and works on either loader, including NeoForge 1.20.1. It is slightly larger than the jar for a single loader. The other mods it needs are the ones listed above for your loader. Install only one of the three jars, and remove the old one when switching or updating. With this jar, the Forge mod list shows an additional entry, RealTrainMod: Junction, and messages about missing mods may use that name; its only purpose is to load RTMR.
+
 Add-on packs go into `resourcepacks/rtm/`. To keep them in the `mods` folder as in 1.12, set `packLoadMode` to `mods` in `config/rtm.cfg`.
 
 The following mods are optional and enable the features listed. The versions are the ones RTMR was tested with during development.
@@ -382,14 +389,14 @@ The following mods are optional and enable the features listed. The versions are
 
 - Use the same version on the server and the clients. 0.1.x cannot connect to 0.2.x or later.
 - World conversion cannot be undone, and a converted world can no longer be opened with 1.7.10 or 1.12.2. Always make a copy first.
-- The RTM config screen opens from Mod Menu or the "Config" button in the Forge mod list, and every option has a description. The rendering optimisations, the script mode `scriptingMode` (default `use-rtm-normal`) and the KaizPatchX compatibility list are set there. The rendering optimisations can also be turned off with JVM options such as `-Drtm.perf.batch=false`.
+- The RTM config screen opens from Mod Menu or the "Config" button in the Forge mod list, and every option has a description. The rendering optimisations, the script mode `scriptingMode` (default `better-with-nashorn`) and the KaizPatchX compatibility list are set there. The fixRTM settings (`config/fix-rtm.cfg`) are on the same screen; most apply without a restart, and those that need one are marked with *. The rendering optimisations can also be turned off with JVM options such as `-Drtm.perf.batch=false`.
 - RTMR draws with OpenGL directly, so mods that replace OpenGL with another graphics API (such as VulkanMod) are not supported.
 - RTMR runs on macOS, but it has not been tested much there. OpenGL 4.1 has no multi draw indirect, so RTMR batches draws another way there, drawing several meshes in one call (option `instancedBatchFallback`, on by default). At a large rail yard on an Apple M5 this gives about 1.5 times the frame rate of unbatched drawing, with the same picture. If a config file from an earlier version has it set to `false`, turn it on in the config screen.
 - The changes in each version are listed on the [Releases](https://github.com/C-TREC/RealTrainMod-Reborn/releases) page.
 
 ### Performance settings
 
-The settings in `config/rtm.cfg` and `scriptingMode` can be changed on the RTM config screen; `modelPackLoadSpeed` and `cachedPolygonModelEnabled` are changed by editing `config/fix-rtm.cfg`. The defaults give the best performance without changing the picture, so they normally need no changes. If memory is short, turn on `lazyModelConstruct`. On a processor with many cores, if the computer may be slow while packs load, set `modelPackLoadSpeed` to 3. In scenes with many turnouts, `distantRailScriptNear` can be adjusted.
+All of the settings below can be changed on the RTM config screen; those of `config/fix-rtm.cfg` are listed under the "fixRTM" heading. Of these three, `cachedPolygonModelEnabled` applies as soon as Done is pressed, `modelPackLoadSpeed` is used from the next pack load on, and `scriptingMode` takes effect after a restart. The defaults give the best performance without changing the picture, so they normally need no changes. To have every model built while the packs load, turn off `lazyModelConstruct`; loading takes longer and uses more memory. On a processor with many cores, if the computer may be slow while packs load, set `modelPackLoadSpeed` to 3. In scenes with many turnouts, `distantRailScriptNear` can be adjusted.
 
 The Render category of `config/rtm.cfg` holds client settings, which take effect at once.
 
@@ -415,9 +422,10 @@ Loading add-on packs affects start-up time and memory use.
 | Setting | File | Default | Description |
 |---|---|---|---|
 | `modelPackLoadSpeed` | `config/fix-rtm.cfg` | `2` | 0 is the original method, 1 a single thread, 2 uses a third of the processors and 3 all of them. 3 is the fastest, but the computer is slow while packs load. |
-| `scriptingMode` | `config/fix-rtm.cfg` | `use-default` | How scripts are run; takes effect after a restart. `use-default` and `use-rtm-normal` are the same as RTM. `better-with-nashorn` uses less memory and loads faster. `cache-with-sai` uses the least memory and loads fastest, but drawing scripts run 2 to 3 times slower and the scripts of some packs may not work. |
+| `scriptingMode` | `config/fix-rtm.cfg` | `use-default` | How scripts are run; takes effect after a restart. `use-default` is currently `better-with-nashorn`: the same Nashorn as RTM, but with one engine shared per thread, so it uses less memory and loads faster. `use-rtm-normal` is the same as RTM, with one engine per script. `cache-with-sai` uses the least memory and loads fastest, but drawing scripts run 2 to 3 times slower and the scripts of some packs may not work. |
 | `cachedPolygonModelEnabled` | `config/fix-rtm.cfg` | `true` | Caches the OBJ and MQO models that were read, so later start-ups load faster. |
-| `lazyModelConstruct` | `config/rtm.cfg` | `false` | Builds each model in the background when it is first used. Loading is faster and uses less memory; the game does not pause, but a model appears a moment late the first time it is shown. |
+| `lazyModelConstruct` | `config/rtm.cfg` | `true` | Builds each model in the background when something near the player first uses it, nearest first. Loading is faster and uses less memory; the game does not pause, but a model may appear a moment late the first time it is shown. With `false` every model is built while the packs load. When updating from a version in which this was off by default it is set to `true` once; a `false` set after that is kept. |
+| `releaseIdleModelGeometry` | `config/rtm.cfg` | `true` | Keeps the shape data of models that have not been used for a while in a temporary file instead of in memory, and reads it back in the background before something nearby needs it. The picture does not change; some disk space is used. Takes effect after a restart. |
 | `preloadTextures` | `config/rtm.cfg` | `false` | Uploads every model texture while loading, so models do not briefly lack textures when they first appear. Loading takes longer and uses more video memory. |
 
 Each optimisation of the Render category can also be turned off on its own with a JVM option, which takes precedence over the config file. For example, `-Drtm.perf.trainreplay=false` stops only trains from reusing their last result. This is mainly for tracking down display problems.
@@ -458,6 +466,6 @@ cd RealTrainMod-Reborn
 JAVA_HOME=/path/to/jdk-17 ./gradlew build -x test
 ```
 
-The jars are written to `fabric/build/libs/rtmr-fabric-1201-<version>.jar` and `forge/build/libs/rtmr-forge-1201-<version>.jar`. `./gradlew :fabric:runClient` starts a development client; the game folder is `run/` and add-on packs go into `run/resourcepacks/rtm/`.
+The jars are written to `fabric/build/libs/rtmr-fabric-1201-<version>.jar`, `forge/build/libs/rtmr-forge-1201-<version>.jar` and `build/libs/rtmr-universal-1201-<version>.jar` (for both loaders). `./gradlew :fabric:runClient` starts a development client; the game folder is `run/` and add-on packs go into `run/resourcepacks/rtm/`.
 
 The automated tests and performance tools used during development are kept in a separate private repository and are not needed. Without them the build works and `runClient` / `runServer` start normally, but the Gradle process has to be stopped by hand after the game closes. The version table and folder layout are in the Chinese section.

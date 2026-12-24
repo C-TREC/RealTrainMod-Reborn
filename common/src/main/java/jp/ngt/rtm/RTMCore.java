@@ -208,9 +208,6 @@ public class RTMCore {
 				ModelPackManager.INSTANCE.sendModelSetsToClient(handler.player);
 			}
 		});
-		// RTMEventHandler#onPlayerLoggedIn: DecorationStore.loadModels (decoration block models saved in the world)
-		tw.com.c_trec.rtmr.platform.event.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
-				jp.ngt.rtm.block.decoration.DecorationStore.INSTANCE.loadModels(handler.player.level()));
 		// the server settings the client must follow (PacketServerSettings)
 		tw.com.c_trec.rtmr.platform.event.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
 				NETWORK_WRAPPER.sendTo(tw.com.c_trec.rtmr.network.PacketServerSettings.fromConfig(), handler.player));

@@ -1,0 +1,354 @@
+// build/libs/rtmr-universal-1201-<version>.jar: one jar for Fabric and Forge 47, packed from the two finished loader
+// jars, which are only read.
+//
+// The outer jar is a mod without code (id rtm_junction). It holds the built-in packs, the name tables and the script
+// runtimes once, and one thin jar per loader with the mod itself: Fabric Loader loads the one named in fabric.mod.json,
+// Forge the one named in META-INF/jarjar/metadata.json. The two class sets stay apart because they are remapped to
+// different names, and neither can be relocated because pack scripts look the jp.ngt classes up by name.
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+import java.time.LocalDateTime
+import java.util.jar.Attributes
+import java.util.jar.Manifest
+import java.util.zip.Deflater
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+/** the script runtimes: merged = one jar for both loaders by path, outerForge / innerForge = their Forge metadata entries */
+class NestedLibraries {
+	Map<String, byte[]> merged = new TreeMap<>()
+	List<Map> outerForge = []
+	List<Map> innerForge = []
+}
+
+abstract class UniversalJar extends DefaultTask {
+	static final String ID = 'rtm_junction'
+	static final String NAME = 'RealTrainMod: Junction'
+	static final String DESCRIPTION = 'Contains RealTrainMod:Reborn for Fabric and for Forge.'
+	static final String ICON = 'assets/rtm/icon.png'
+	static final String BUILTIN_MARKER = 'rtm_builtin/rtm_builtin.marker'
+	static final String MANIFEST = 'META-INF/MANIFEST.MF'
+	static final String FABRIC_MOD = 'fabric.mod.json'
+	static final String FORGE_MOD = 'META-INF/mods.toml'
+	static final String FORGE_LIBS = 'META-INF/jarjar/metadata.json'
+	static final String PACK_META = 'pack.mcmeta'
+
+	/** goes into the outer jar: the same file in both loader jars. On Forge the built-in packs are only found in a jar that is a file */
+	static final String SHARED = /(rtm_builtin|rtm)\/.+|assets\/rtm\/icon\.png|(LICENSE[^\/]*|NOTICE|README)\.txt/
+	/** code and what belongs to it; the refmaps have the same name but other contents in each loader jar */
+	static final String CODE = /.+\.class|META-INF\/services\/.+|META-INF\/[^\/]+\.kotlin_module|[^\/]+\.mixins\.json|[^\/]+refmap\.json/
+	/**
+	 * goes into the thin jars: code, and the resources. Forge puts the data pack of a mod that is new to an existing world
+	 * above all others, so data/ in the outer jar would undo what add-ons and data packs change in RTMR's recipes and tags
+	 */
+	static final String INNER = CODE + /|(assets|data)\/.+/
+	/** loader metadata and nested libraries, handled one by one */
+	static final String SPECIAL = /META-INF\/MANIFEST\.MF|META-INF\/mods\.toml|META-INF\/jarjar\/metadata\.json|META-INF\/jars\/[^\/]+\.jar|fabric\.mod\.json|pack\.mcmeta/
+
+	@InputFile
+	@PathSensitive(PathSensitivity.NONE)
+	abstract RegularFileProperty getFabricJar()
+
+	@InputFile
+	@PathSensitive(PathSensitivity.NONE)
+	abstract RegularFileProperty getForgeJar()
+
+	@Input
+	abstract Property<String> getModVersion()
+
+	@OutputFile
+	abstract RegularFileProperty getArchiveFile()
+
+	@TaskAction
+	void pack() {
+		File out = archiveFile.get().asFile
+		out.delete()
+		Map<String, byte[]> fabric = unzip(fabricJar.get().asFile.bytes)
+		Map<String, byte[]> forge = unzip(forgeJar.get().asFile.bytes)
+		byte[] jar = zip(outerJar(fabric, forge))
+		List<String> problems = check(unzip(jar), fabric, forge)
+		if (!problems.isEmpty()) {
+			String more = problems.size() > 40 ? "\n  ... and ${problems.size() - 40} more" : ''
+			throw new GradleException("${out.name} would be incomplete or wrong:\n  " + problems.take(40).join('\n  ') + more)
+		}
+		out.bytes = jar
+		logger.lifecycle("${out.name}: ${jar.length} bytes, complete")
+	}
+
+	// ---- packing
+
+	Map<String, byte[]> outerJar(Map<String, byte[]> fabric, Map<String, byte[]> forge) {
+		String version = modVersion.get()
+		String fabricPath = "META-INF/jars/rtmr-fabric-inner-${version}.jar"
+		String forgePath = "META-INF/jars/rtmr-forge-inner-${version}.jar"
+		Map fabricMod = json(fabric[FABRIC_MOD])
+		NestedLibraries libs = nestedLibraries(fabric, forge)
+
+		Map<String, byte[]> outer = new LinkedHashMap<>()
+		outer[MANIFEST] = utf8("Manifest-Version: 1.0\r\nImplementation-Title: ${NAME}\r\nImplementation-Version: ${version}\r\n\r\n")
+		outer[FABRIC_MOD] = toJson([
+				schemaVersion: 1,
+				id           : ID,
+				version      : version,
+				name         : NAME,
+				description  : DESCRIPTION,
+				authors      : ['C-TREC'],
+				contact      : fabricMod.contact,
+				license      : fabricMod.license,
+				icon         : ICON,
+				environment  : '*',
+				// Fabric Loader drops a nested mod whose dependencies are missing without a message and starts the game
+				// without it; the outer mod's own missing dependencies are reported
+				depends      : fabricMod.depends + [rtm: '=' + version],
+				jars         : ([fabricPath] + libs.merged.keySet()).collect { [file: it] },
+				// Mod Menu: not listed by default, and below RealTrainMod:Reborn when libraries are shown
+				custom       : [modmenu: [badges: ['library'], parent: 'rtm']]
+		])
+		outer[FORGE_MOD] = utf8("""\
+modLoader = "lowcodefml"
+${tomlLine(forge[FORGE_MOD], 'loaderVersion')}
+${tomlLine(forge[FORGE_MOD], 'license')}
+${tomlLine(forge[FORGE_MOD], 'issueTrackerURL')}
+
+[[mods]]
+modId = "${ID}"
+version = "${version}"
+displayName = "${NAME}"
+${tomlLine(forge[FORGE_MOD], 'displayURL')}
+authors = "C-TREC"
+description = "${DESCRIPTION}"
+logoFile = "${ICON}"
+
+${forgeDependency(ID, 'rtm', 'NONE')}""")
+		outer[FORGE_LIBS] = toJson([jars: [[
+				identifier: [group: 'tw.com.c_trec.rtmr', artifact: 'rtmr-forge-inner'],
+				version   : [range: '[' + version + ',)', artifactVersion: version],
+				path      : forgePath
+		]] + libs.outerForge])
+		outer[PACK_META] = forge[PACK_META]
+		outer[fabricPath] = zip(thinFabricJar(fabric, libs))
+		outer[forgePath] = zip(thinForgeJar(forge, libs))
+		outer.putAll(libs.merged)
+		outer.putAll(new TreeMap<>((fabric + forge).findAll { it.key ==~ SHARED }))
+		return outer
+	}
+
+	/**
+	 * The script runtimes are the same in both loader jars, except that Fabric's copies have a fabric.mod.json and Forge's
+	 * have FMLModType: GAMELIBRARY in the manifest. One jar with both serves both loaders. A library only Forge has
+	 * (MixinExtras, which Fabric Loader brings along) stays in the thin Forge jar.
+	 */
+	NestedLibraries nestedLibraries(Map<String, byte[]> fabric, Map<String, byte[]> forge) {
+		NestedLibraries libs = new NestedLibraries()
+		json(forge[FORGE_LIBS]).jars.each { Map lib ->
+			String path = "META-INF/jars/${lib.identifier.artifact - '-gamelib'}-${lib.version.artifactVersion}.jar"
+			if (fabric.containsKey(path)) {
+				Map<String, byte[]> files = unzip(fabric[path])
+				files[MANIFEST] = unzip(forge[lib.path])[MANIFEST]
+				libs.merged[path] = zip(files)
+				libs.outerForge << (lib + [path: path])
+			} else {
+				libs.innerForge << lib
+			}
+		}
+		return libs
+	}
+
+	Map<String, byte[]> thinFabricJar(Map<String, byte[]> fabric, NestedLibraries libs) {
+		Map<String, byte[]> thin = new TreeMap<>(fabric.findAll { it.key ==~ INNER || it.key == MANIFEST })
+		Map mod = new LinkedHashMap(json(fabric[FABRIC_MOD]))
+		// The outer mod has all dependencies. These three stay as well: Fabric Loader takes the mixin compatibility level of
+		// a mod from its fabricloader dependency.
+		mod.depends = mod.depends.findAll { it.key in ['fabricloader', 'minecraft', 'java'] } + [(ID): '=' + modVersion.get()]
+		mod.jars = mod.jars.findAll { !libs.merged.containsKey(it.file) }
+		mod.jars.each { thin[it.file] = fabric[it.file] }
+		if (mod.jars.isEmpty()) mod.remove('jars')
+		thin[FABRIC_MOD] = toJson(mod)
+		return thin
+	}
+
+	Map<String, byte[]> thinForgeJar(Map<String, byte[]> forge, NestedLibraries libs) {
+		Map<String, byte[]> thin = new TreeMap<>(forge.findAll { it.key ==~ INNER || it.key in [MANIFEST, PACK_META] })
+		// Forge always loads the nested mod and reports what it lacks, so the dependencies stay here. The added one keeps the
+		// thin jar from being used without the outer one.
+		thin[FORGE_MOD] = utf8(text(forge[FORGE_MOD]).trim() + '\n\n' + forgeDependency('rtm', ID, 'AFTER'))
+		if (!libs.innerForge.isEmpty()) thin[FORGE_LIBS] = toJson([jars: libs.innerForge])
+		libs.innerForge.each { thin[it.path] = forge[it.path] }
+		return thin
+	}
+
+	String forgeDependency(String of, String on, String ordering) {
+		return """\
+[[dependencies.${of}]]
+modId = "${on}"
+mandatory = true
+versionRange = "[${modVersion.get()}]"
+ordering = "${ordering}"
+side = "BOTH"
+"""
+	}
+
+	/** the first "key = value" line of a mods.toml */
+	static String tomlLine(byte[] toml, String key) {
+		String line = text(toml).readLines().find { it.startsWith(key + ' = ') }
+		if (line == null) throw new GradleException("no ${key} in the Forge jar's mods.toml")
+		return line
+	}
+
+	// ---- checks: the finished jar against the two loader jars; each returns what is wrong
+
+	List<String> check(Map<String, byte[]> outer, Map<String, byte[]> fabric, Map<String, byte[]> forge) {
+		Map fabricMod = json(outer[FABRIC_MOD])
+		List<Map> forgeLibs = json(outer[FORGE_LIBS]).jars
+		Map<String, byte[]> thinFabric = unzip(outer[fabricMod.jars[0].file])
+		Map<String, byte[]> thinForge = unzip(outer[forgeLibs[0].path])
+		List<String> nested = (fabricMod.jars*.file + forgeLibs*.path).unique()
+		return checkFiles('Fabric', fabric, outer, thinFabric) + checkFiles('Forge', forge, outer, thinForge) +
+				checkShared(fabric.keySet(), forge.keySet()) +
+				checkOuterFiles(outer, fabric.keySet() + forge.keySet() + nested, nested) +
+				checkLibraries(outer, fabric, forge, thinFabric, thinForge) +
+				checkMixins('Fabric', thinFabric, json(thinFabric[FABRIC_MOD]).mixins) +
+				checkMixins('Forge', thinForge, (manifest(thinForge).getValue('MixinConfigs') ?: '').split(',').toList()) +
+				checkVersions(fabric, forge)
+	}
+
+	/** every file of a loader jar reaches that loader unchanged, and is where SHARED and INNER put it and nowhere else */
+	List<String> checkFiles(String loader, Map<String, byte[]> source, Map<String, byte[]> outer, Map<String, byte[]> thin) {
+		List<String> problems = []
+		source.each { name, data ->
+			if (name ==~ SPECIAL) return
+			if (!(name ==~ SHARED) && !(name ==~ INNER)) problems << "${loader}: no rule in gradle/universal.gradle says where ${name} goes".toString()
+			if (outer.containsKey(name) != (name ==~ SHARED)) problems << "${loader}: ${name} is ${outer.containsKey(name) ? '' : 'not '}in the outer jar".toString()
+			if (thin.containsKey(name) != (name ==~ INNER)) problems << "${loader}: ${name} is ${thin.containsKey(name) ? '' : 'not '}in the thin jar".toString()
+			if ([outer[name], thin[name]].any { it != null && !Arrays.equals(it, data) }) problems << "${loader}: ${name} is not the one of the ${loader} jar".toString()
+		}
+		(thin.keySet() - source.keySet()).each { problems << "${loader}: unknown file ${it} in the thin jar".toString() }
+		[MANIFEST, PACK_META].findAll { source.containsKey(it) && !Arrays.equals(source[it], thin[it]) }
+				.each { problems << "${loader}: ${it} is not the one of the ${loader} jar".toString() }
+		return problems
+	}
+
+	/** a resource of one loader only would reach the other loader through the outer jar */
+	List<String> checkShared(Set<String> fabric, Set<String> forge) {
+		return (fabric - forge).findAll { it ==~ SHARED }.collect { "${it} is only in the Fabric jar".toString() } +
+				(forge - fabric).findAll { it ==~ SHARED }.collect { "${it} is only in the Forge jar".toString() }
+	}
+
+	List<String> checkOuterFiles(Map<String, byte[]> outer, Set<String> known, List<String> nested) {
+		List<String> problems = []
+		(outer.keySet() - known).each { problems << "unknown file ${it} in the outer jar".toString() }
+		// Forge refuses two modules with the same package; a service file claims the package of its provider
+		outer.keySet().findAll { it ==~ CODE }.each { problems << "${it} must not be in the outer jar".toString() }
+		[BUILTIN_MARKER, ICON, PACK_META].findAll { !outer.containsKey(it) }.each { problems << "${it} is missing in the outer jar".toString() }
+		nested.findAll { !outer.containsKey(it) }.each { problems << "nested jar ${it} is missing".toString() }
+		outer.keySet().findAll { it.endsWith('.jar') && !nested.contains(it) }.each { problems << "nested jar ${it} is not in the metadata".toString() }
+		['MixinConfigs', 'FMLModType'].findAll { manifest(outer).getValue(it) != null }.each { problems << "${it} in the outer manifest".toString() }
+		return problems
+	}
+
+	List<String> checkLibraries(Map<String, byte[]> outer, Map<String, byte[]> fabric, Map<String, byte[]> forge,
+			Map<String, byte[]> thinFabric, Map<String, byte[]> thinForge) {
+		List<String> problems = []
+		List<String> fabricLibs = json(outer[FABRIC_MOD]).jars.drop(1)*.file + (json(thinFabric[FABRIC_MOD]).jars ?: [])*.file
+		if (fabricLibs.toSet() != json(fabric[FABRIC_MOD]).jars*.file.toSet()) problems << "Fabric: wrong libraries ${fabricLibs}".toString()
+		List<Map> forgeSource = json(forge[FORGE_LIBS]).jars
+		List<Map> forgeOuter = json(outer[FORGE_LIBS]).jars.drop(1)
+		List<Map> forgeThin = thinForge.containsKey(FORGE_LIBS) ? json(thinForge[FORGE_LIBS]).jars : []
+		if ((forgeOuter + forgeThin)*.identifier.toSet() != forgeSource*.identifier.toSet()) problems << "Forge: wrong libraries ${(forgeOuter + forgeThin)*.path}".toString()
+		forgeThin.findAll { !Arrays.equals(thinForge[it.path], forge[it.path]) }.each { problems << "Forge: ${it.path} is not the one of the Forge jar".toString() }
+		forgeOuter.each { Map lib ->
+			Map<String, byte[]> merged = unzip(outer[lib.path])
+			Map<String, byte[]> one = unzip(fabric[lib.path])
+			Map<String, byte[]> two = unzip(forge[forgeSource.find { it.identifier == lib.identifier }.path])
+			(merged.keySet() + one.keySet() + two.keySet() - [MANIFEST, FABRIC_MOD])
+					.findAll { !Objects.deepEquals(merged[it], one[it]) || !Objects.deepEquals(merged[it], two[it]) }
+					.each { problems << "${lib.path}: ${it} differs between the loader jars".toString() }
+			if (!merged.containsKey(FABRIC_MOD)) problems << "${lib.path}: no ${FABRIC_MOD}".toString()
+			if (manifest(merged).getValue('FMLModType') != 'GAMELIBRARY') problems << "${lib.path}: no FMLModType: GAMELIBRARY".toString()
+		}
+		return problems
+	}
+
+	/** configs: the ones the loader is told to apply */
+	List<String> checkMixins(String loader, Map<String, byte[]> thin, List<String> configs) {
+		List<String> problems = []
+		if (configs.toSet() != thin.keySet().findAll { it.endsWith('.mixins.json') }.toSet()) problems << "${loader}: named mixin configs ${configs} are not the ones in the jar".toString()
+		configs.findAll { thin.containsKey(it) && !thin.containsKey(json(thin[it]).refmap) }.each { problems << "${loader}: refmap of ${it} is missing".toString() }
+		return problems
+	}
+
+	List<String> checkVersions(Map<String, byte[]> fabric, Map<String, byte[]> forge) {
+		List<String> problems = []
+		if (json(fabric[FABRIC_MOD]).version != modVersion.get()) problems << "the Fabric jar is not version ${modVersion.get()}".toString()
+		if (!text(forge[FORGE_MOD]).contains('version = "' + modVersion.get() + '"')) problems << "the Forge jar is not version ${modVersion.get()}".toString()
+		return problems
+	}
+
+	// ---- files
+
+	static Map<String, byte[]> unzip(byte[] jar) {
+		Map<String, byte[]> files = new LinkedHashMap<>()
+		new ZipInputStream(new ByteArrayInputStream(jar)).withCloseable { zip ->
+			for (ZipEntry e = zip.nextEntry; e != null; e = zip.nextEntry) {
+				if (e.directory) continue
+				if (files.put(e.name, zip.readAllBytes()) != null) throw new GradleException("${e.name} is twice in one jar")
+			}
+		}
+		return files
+	}
+
+	static byte[] zip(Map<String, byte[]> files) {
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream()
+		new ZipOutputStream(bytes).withCloseable { zip ->
+			zip.level = Deflater.BEST_COMPRESSION
+			// JarInputStream only finds a manifest at the start
+			([MANIFEST] + (files.keySet() - MANIFEST)).each { name ->
+				if (files[name] == null) throw new GradleException("${name} is missing in a loader jar")
+				ZipEntry e = new ZipEntry(name)
+				e.timeLocal = LocalDateTime.of(1980, 2, 1, 0, 0) // same input, same jar
+				zip.putNextEntry(e)
+				zip.write(files[name])
+				zip.closeEntry()
+			}
+		}
+		return bytes.toByteArray()
+	}
+
+	static Attributes manifest(Map<String, byte[]> files) {
+		return new Manifest(new ByteArrayInputStream(files[MANIFEST])).mainAttributes
+	}
+
+	static Map json(byte[] data) {
+		if (data == null) throw new GradleException('fabric.mod.json, META-INF/jarjar/metadata.json or a mixin config is missing in a loader jar')
+		return (Map) new JsonSlurper().parse(data, 'UTF-8')
+	}
+
+	static byte[] toJson(Map data) {
+		return utf8(JsonOutput.prettyPrint(JsonOutput.toJson(data)) + '\n')
+	}
+
+	static byte[] utf8(CharSequence s) {
+		return s.toString().getBytes('UTF-8')
+	}
+
+	static String text(byte[] data) {
+		return new String(data, 'UTF-8')
+	}
+}
+
+def universalJar = tasks.register('universalJar', UniversalJar) {
+	group = 'build'
+	description = 'Packs the Fabric and the Forge jar into one jar for both loaders.'
+	dependsOn ':fabric:remapJar', ':forge:remapJar'
+	// looked up when the task runs: the loader projects are evaluated after the root project
+	fabricJar.fileProvider(provider { rootProject.project(':fabric').tasks.getByName('remapJar').archiveFile.get().asFile })
+	forgeJar.fileProvider(provider { rootProject.project(':forge').tasks.getByName('remapJar').archiveFile.get().asFile })
+	modVersion = project.version.toString()
+	archiveFile = layout.buildDirectory.file("libs/${rootProject.archives_base_name}-universal-1201-${project.version}.jar")
+}
+
+tasks.named('assemble') {
+	dependsOn universalJar
+}

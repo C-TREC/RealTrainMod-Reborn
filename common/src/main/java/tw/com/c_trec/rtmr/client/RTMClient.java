@@ -17,6 +17,8 @@ public class RTMClient {
 		tw.com.c_trec.rtmr.ngtlib.renderer.compat.BlockEntityCulling.init();
 		jp.ngt.rtm.electric.RenderElectricalWiring.init(); // wires drawn whenever within the render distance
 		tw.com.c_trec.rtmr.rail.RailBallastInvalidator.init();
+		// the models of the objects the client knows are read back from the geometry file before they are drawn
+		jp.ngt.rtm.modelpack.state.ResourceState.onResolved = tw.com.c_trec.rtmr.modelpack.ModelWarmup::known;
 		// static rail lists of loaded rails compiled before they are first on screen (tw.com.c_trec.rtmr.render.RailListPrewarm)
 		tw.com.c_trec.rtmr.platform.client.WorldRenderEvents.END.register(ctx -> tw.com.c_trec.rtmr.render.RailListPrewarm.frame(ctx.tickDelta()));
 		// the colours of rails from above for the Distant Horizons far view (tw.com.c_trec.rtmr.compat.dh)

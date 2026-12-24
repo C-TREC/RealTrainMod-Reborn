@@ -2,7 +2,7 @@
  * the GPU backend seam. Every call into the graphics API made by RTMR's own code
  * (buffer / vertex array objects, draws, queries, textures, programs, state queries) goes through the classes of this
  * package; outside it no class refers to {@code org.lwjgl.opengl} or to the raw {@code _gl*} functions of Mojang's
- * {@code com.mojang.blaze3d.platform.GlStateManager} ({@code tools/check-gpu-seam.sh}). The two exceptions are the
+ * {@code com.mojang.blaze3d.platform.GlStateManager}. The two exceptions are the
  * mixins into Mojang's GL layer and the pack script stand-in {@code compat.GL11}, which extends LWJGL's GL11 so that
  * every LWJGL2 constant and call a script names still resolves.
  * <p>

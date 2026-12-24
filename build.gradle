@@ -70,3 +70,6 @@ allprojects {
 		kotlinOptions.jvmTarget = '17'
 	}
 }
+
+// build/libs/rtmr-universal-1201-<version>.jar: one jar for both loaders, packed from the two loader jars
+apply from: 'gradle/universal.gradle'

@@ -11,6 +11,7 @@ import jp.ngt.rtm.libs.nashorn.api.scripting.NashornScriptEngine
 import jp.ngt.rtm.libs.nashorn.api.scripting.ScriptObjectMirror
 import jp.ngt.ngtlib.io.ResourceLocationCustom
 import net.minecraft.resources.ResourceLocation
+import tw.com.c_trec.rtmr.compat.script.ScriptStreams
 import javax.script.CompiledScript
 import javax.script.ScriptContext
 import javax.script.SimpleScriptContext
@@ -19,7 +20,7 @@ import javax.script.SimpleScriptContext
 object ImportScriptNashornFunctionImpl : AbstractJSObject() {
     override fun isStrictFunction(): Boolean = false
 
-    private val ctx = SimpleScriptContext()
+    private val ctx = SimpleScriptContext().also { ScriptStreams.share(it) }
 
     private fun getCompiled(engine: NashornScriptEngine?, name: String): CompiledScript {
         val resourceLocation = ResourceLocationCustom(name)
@@ -43,6 +44,7 @@ object ImportScriptNashornFunctionImpl : AbstractJSObject() {
         val compiled = getCompiled(engine, str.toString())
 
         val context = SimpleScriptContext()
+        ScriptStreams.share(context)
         context.setBindings(thiz, ScriptContext.ENGINE_SCOPE)
 
         return compiled.eval(context)

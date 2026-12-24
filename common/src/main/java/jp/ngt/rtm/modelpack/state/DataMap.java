@@ -15,7 +15,6 @@
 
 package jp.ngt.rtm.modelpack.state;
 
-import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.ngtlib.math.Vec3;
 import jp.ngt.ngtlib.util.NGTUtil;
 import jp.ngt.rtm.RTMConfig;
@@ -34,6 +33,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import tw.com.c_trec.rtmr.util.RepeatLog;
 
 public final class DataMap {
     public static final byte SYNC_FLAG = 1;
@@ -75,6 +75,11 @@ public final class DataMap {
     public void setEntity(Object par1) {
         this.entity = par1;
         this.lastBroadcast = null;
+    }
+
+    /** the entity / block entity the data belongs to, null for an item or a screen */
+    public Object getEntity() {
+        return this.entity;
     }
 
     public void setFormatter(DataFormatter formatter) {
@@ -293,7 +298,7 @@ public final class DataMap {
 
     private void set(String key, DataEntry value, int flag) {
         if (!this.dataFormatter.check(key, value)) {
-            NGTLog.debug("Invalid data : %s=%s", key, value.toString());
+            RepeatLog.info("[DataMap] Invalid data : " + key + "=" + value);
             return;
         }
 
@@ -381,7 +386,7 @@ public final class DataMap {
             this.set(key, entry, flag);
             return true;
         } else {
-            NGTLog.debug("[DataMap] Invalid Data (Key:%s, Value:%s)", key, value);
+            RepeatLog.info("[DataMap] Invalid Data (Key:" + key + ", Value:" + value + ")");
             return false;
         }
     }
@@ -431,7 +436,7 @@ public final class DataMap {
                 String value = s.substring(idxBr + 1);
                 array[i] = new String[]{key, type, value};
             } else {
-                NGTLog.debug("Invalid data : %s", s);
+                RepeatLog.info("[DataMap] Invalid data : " + s);
                 return new String[0][0];
             }
         }
@@ -498,7 +503,7 @@ public final class DataMap {
             Integer v = e.get();
             if (v != null) return v;
         }
-        NGTLog.debug("%s is not Integer", key);
+        RepeatLog.info("[DataMap] " + key + " is not Integer");
         return 0;
     }
 
@@ -513,7 +518,7 @@ public final class DataMap {
             Double v = e.get();
             if (v != null) return v;
         }
-        NGTLog.debug("%s is not Double", key);
+        RepeatLog.info("[DataMap] " + key + " is not Double");
         return 0.0D;
     }
 
@@ -528,7 +533,7 @@ public final class DataMap {
             Boolean v = e.get();
             if (v != null) return v;
         }
-        NGTLog.debug("%s is not Boolean", key);
+        RepeatLog.info("[DataMap] " + key + " is not Boolean");
         return false;
     }
 
@@ -540,7 +545,7 @@ public final class DataMap {
         DataEntry de = this.map.get(key);
         if (de == null) return "";
         if (de instanceof DataEntryString e) return e.get();
-        NGTLog.debug("%s is not String", key);
+        RepeatLog.info("[DataMap] " + key + " is not String");
         return "";
     }
 
@@ -552,7 +557,7 @@ public final class DataMap {
         DataEntry de = this.map.get(key);
         if (de == null) return Vec3.ZERO;
         if (de instanceof DataEntryVec e) return e.get();
-        NGTLog.debug("%s is not Vec", key);
+        RepeatLog.info("[DataMap] " + key + " is not Vec");
         return Vec3.ZERO;
     }
 
@@ -567,7 +572,7 @@ public final class DataMap {
             Integer v = e.get();
             if (v != null) return v;
         }
-        NGTLog.debug("%s is not Hex", key);
+        RepeatLog.info("[DataMap] " + key + " is not Hex");
         return 0;
     }
 

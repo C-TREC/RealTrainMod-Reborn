@@ -518,7 +518,9 @@ public class NGTObjectRenderer {
             BUFFERS.endBatch();
             LegacyGL.restoreVanillaState();
         } catch (Exception e) {
-            e.printStackTrace();
+            if (LOGGED.add(entity.getClass())) {
+                e.printStackTrace();
+            }
         }
     }
 

@@ -29,7 +29,8 @@ public final class GeometryInterner {
     private static final Logger LOGGER = LoggerFactory.getLogger("RTM memory");
     public static final boolean ENABLED = !"false".equalsIgnoreCase(System.getProperty("rtm.mem.dedupe"));
 
-    static final AtomicLong SHARED = new AtomicLong(), SHARED_BYTES = new AtomicLong(), UNIQUE = new AtomicLong();
+    static final AtomicLong SHARED = new AtomicLong(), SHARED_BYTES = new AtomicLong(), UNIQUE = new AtomicLong(),
+            UNIQUE_BYTES = new AtomicLong();
 
     private GeometryInterner() {
     }
@@ -103,13 +104,14 @@ public final class GeometryInterner {
             }
             MAP.put(probe, probe);
             UNIQUE.incrementAndGet();
+            UNIQUE_BYTES.addAndGet(bytes(value));
             return value;
         }
     }
 
     public static void logSummary(String when) {
         if (!ENABLED) return;
-        LOGGER.info("[RTM memory] geometry dedupe ({}): {} arrays shared ({} MB not stored twice), {} unique",
-                when, SHARED.get(), SHARED_BYTES.get() >> 20, UNIQUE.get());
+        LOGGER.info("[RTM memory] geometry dedupe ({}): {} arrays shared ({} MB not stored twice), {} unique ({} MB)",
+                when, SHARED.get(), SHARED_BYTES.get() >> 20, UNIQUE.get(), UNIQUE_BYTES.get() >> 20);
     }
 }

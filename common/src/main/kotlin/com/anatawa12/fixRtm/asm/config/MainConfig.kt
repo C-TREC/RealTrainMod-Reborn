@@ -8,6 +8,7 @@ package com.anatawa12.fixRtm.asm.config
 import com.anatawa12.fixRtm.Loggers
 import tw.com.c_trec.rtmr.compat.config.LegacyConfiguration
 import dev.architectury.platform.Platform
+import java.util.Collections
 
 object MainConfig {
     // Loader.instance().configDir -> the Fabric config dir (same "config/fix-rtm.cfg");
@@ -20,11 +21,34 @@ object MainConfig {
     private const val categoryBetterRtm = "better_rtm"
     private const val categoryBetterNgtLib = "better_ngtlib"
 
+    /** the rows of the RTM config screen, in the order of this file */
+    private val screenProperties = ArrayList<LegacyConfiguration.Property>()
+
+    /** each takes the value of an option that can change while the game runs from its property */
+    private val rereads = ArrayList<() -> Unit>()
+
+    /** an option the config screen changes while the game runs: [set] gets the new value in [applyScreenChanges] */
+    private fun liveBoolean(name: String, category: String, defaultValue: Boolean, comment: String, set: (Boolean) -> Unit): Boolean {
+        val prop = config.booleanProperty(name, category, defaultValue, comment)
+        screenProperties += prop
+        rereads += { set(prop.boolean) }
+        return prop.boolean
+    }
+
+    /** an option that is only used while the game starts: the config screen marks it as needing a restart */
+    private fun startupBoolean(name: String, category: String, defaultValue: Boolean, comment: String): Boolean {
+        val prop = config.booleanProperty(name, category, defaultValue, comment).setRequiresMcRestart(true)
+        screenProperties += prop
+        return prop.boolean
+    }
+
+    /** used by the next load of the model packs (ExModelPackConstructThread keeps the value it starts with) */
     @JvmField
-    val modelPackLoadSpeed: ModelPackLoadSpeed
+    @Volatile
+    var modelPackLoadSpeed: ModelPackLoadSpeed
 
     init {
-        val modelPackLoadSpeedInt = config.getInt(
+        val modelPackLoadSpeedProp = config.intProperty(
             "modelPackLoadSpeed", categoryModelLoading,
             // default MultiThreaded (1.12 fixRTM: WorkStealing = every logical processor,
             // which made the PC sluggish while loading). Only a new or missing key gets it; a saved value is kept.
@@ -32,6 +56,12 @@ object MainConfig {
             ModelPackLoadSpeed.minValue(),
             ModelPackLoadSpeed.maxValue(),
             ModelPackLoadSpeed.computeComment())
+            .setValidValues(ModelPackLoadSpeed.configValues())
+        val read = {
+            ModelPackLoadSpeed.byValue(config.intValue(modelPackLoadSpeedProp,
+                ModelPackLoadSpeed.minValue(), ModelPackLoadSpeed.maxValue()))
+        }
+        val modelPackLoadSpeedAtStart = read()
 
         val multiThreadConstructEnabledProp = config.getCategory(categoryModelLoading).remove("multiThreadConstructEnabled")
         if (multiThreadConstructEnabledProp != null) {
@@ -43,7 +73,9 @@ object MainConfig {
             }
         }
 
-        modelPackLoadSpeed = ModelPackLoadSpeed.byValue(modelPackLoadSpeedInt)
+        modelPackLoadSpeed = modelPackLoadSpeedAtStart
+        screenProperties += modelPackLoadSpeedProp
+        rereads += { modelPackLoadSpeed = read() }
     }
 
     @JvmField
@@ -53,10 +85,11 @@ object MainConfig {
         "constructs models using a thread with a number of logical cores")
 
     @JvmField
-    val cachedPolygonModel = config.getBoolean(
+    @Volatile
+    var cachedPolygonModel: Boolean = liveBoolean(
         "cachedPolygonModelEnabled", categoryModelLoading,
         true,
-        "caches obj, mqo model.")
+        "caches obj, mqo model.") { cachedPolygonModel = it }
 
     private val scriptingModeStr = config.getString(
         "scriptingMode", categoryModelLoading,
@@ -65,25 +98,19 @@ object MainConfig {
                 "cache-with-sai      : the fastest mode but not stable. some script may make error.\n" +
                 "better-with-nashorn : same runtime as RTM but a little faster than RTM.\n" +
                 "use-rtm-normal      : same as RTM. this is the slowest mode.\n" +
-                "use-default         : use default mode. currently use-rtm-normal.\n" +
+                "use-default         : use default mode. currently ${ScriptingMode.default.configValues[0]}.\n" +
                 // RTMR notes (restart; how the modes compare, PORTING.md "腳本模式 sai")
                 "cache-with-rhino is another name of cache-with-sai. Takes effect after restarting the game.\n" +
                 "In RTMR: better-with-nashorn and cache-with-sai use less memory and load packs faster than use-rtm-normal;\n" +
                 "cache-with-sai (scripts compiled to Java classes, cached in fixrtm-cache/script-compiled-class) runs\n" +
                 "drawing scripts 2 to 3 times slower than Nashorn. Failing scripts are reported in the log and skipped.\n")
 
-    /**
-     * the scriptingMode property for the RTM config screen (a cycle button of these values, restart required);
-     * see [save]
-     */
-    @JvmStatic
-    val scriptingModeProperty: LegacyConfiguration.Property = config.getCategory(categoryModelLoading).get("scriptingMode")!!
-        .setValidValues(arrayOf(ScriptingMode.defaultConfigValue, "use-rtm-normal", "better-with-nashorn", "cache-with-sai"))
-        .setRequiresMcRestart(true)
-
-    /** writes config/fix-rtm.cfg (the config screen changed [scriptingModeProperty]) */
-    @JvmStatic
-    fun save() = config.save()
+    init {
+        // on the config screen: a cycle button of these values; the script caches of a mode are loaded at start-up
+        screenProperties += config.getCategory(categoryModelLoading).get("scriptingMode")!!
+            .setValidValues(arrayOf(ScriptingMode.defaultConfigValue, "use-rtm-normal", "better-with-nashorn", "cache-with-sai"))
+            .setRequiresMcRestart(true)
+    }
 
     val scriptingMode: ScriptingMode
 
@@ -107,31 +134,36 @@ object MainConfig {
     val useOurScripting = scriptingMode != ScriptingMode.UseRtmNormal
 
     @JvmField
-    val reduceConstructModelLog = config.getBoolean(
+    @Volatile
+    var reduceConstructModelLog: Boolean = liveBoolean(
         "reduceConstructModelLog", categoryModelLoading,
         true,
-        "reduce 'Construct Model' and 'Registr resource' logs.")
+        "reduce 'Construct Model' and 'Registr resource' logs.") { reduceConstructModelLog = it }
 
     @JvmField
-    val dummyModelPackEnabled = config.getBoolean(
+    @Volatile
+    var dummyModelPackEnabled: Boolean = liveBoolean(
         "dummyModelPackEnabled", categoryBetterRtm,
         true,
-        "use dummy ModelPack generated by fixRTM for not loaded models")
+        "use dummy ModelPack generated by fixRTM for not loaded models") { dummyModelPackEnabled = it }
 
     @JvmField
-    val markerDistanceMoreRealPosition = config.getBoolean(
+    @Volatile
+    var markerDistanceMoreRealPosition: Boolean = liveBoolean(
         "markerDistancesMoreRealPosition", categoryBetterRtm,
         true,
-        "shows distance signs of marker at more real position")
+        "shows distance signs of marker at more real position") { markerDistanceMoreRealPosition = it }
 
     @JvmField
-    val changeTestTrainTextureEnabled = config.getBoolean(
+    @Volatile
+    var changeTestTrainTextureEnabled: Boolean = liveBoolean(
         "changeTestTrainTexture", categoryBetterRtm,
         true,
-        "change texture for test train to make easy to identify test train and electric train")
+        "change texture for test train to make easy to identify test train and electric train") { changeTestTrainTextureEnabled = it }
 
     @JvmField
-    val addModelPackInformationInAllCrashReports: Boolean
+    @Volatile
+    var addModelPackInformationInAllCrashReports: Boolean
     init {
         val comment = "adds model pack information about all models in compressed format in all crash reports. " +
                 "This may make your crash report very fat."
@@ -145,65 +177,88 @@ object MainConfig {
             prop.set(defaultValue.toString())
         prop.comment = "$comment [default: $defaultValue]"
         addModelPackInformationInAllCrashReports = prop.getBoolean()
+        screenProperties += prop
+        rereads += { addModelPackInformationInAllCrashReports = prop.getBoolean() }
     }
 
     @JvmField
-    val useThreadLocalProperties = config.getBoolean(
+    val useThreadLocalProperties = startupBoolean(
         "useThreadLocalProperties", categoryBetterRtm,
         true,
         "fix compatibility problem with CustomNPCs using ThreadLocalProperties. " +
                 "ThreadLocalProperties is not stable enough so this fix is optional.")
 
     @JvmField
-    val allowPlacingVehiclesOnProtectedRail = config.getBoolean(
+    @Volatile
+    var allowPlacingVehiclesOnProtectedRail: Boolean = liveBoolean(
         "allowPlacingVehiclesOnProtectedRail", categoryBetterRtm,
         true,
-        "allow placing vehicles on protected rail")
+        "allow placing vehicles on protected rail") { allowPlacingVehiclesOnProtectedRail = it }
 
     @JvmField
-    val showRailLength = config.getBoolean(
+    @Volatile
+    var showRailLength: Boolean = liveBoolean(
         "showRailLength", categoryBetterRtm,
         true,
-        "Show current length of rail at the center of path")
+        "Show current length of rail at the center of path") { showRailLength = it }
 
     @JvmField
-    val mergeMarker = config.getBoolean(
+    @Volatile
+    var mergeMarker: Boolean = liveBoolean(
         "mergeMarker", categoryBetterRtm,
         true,
         "Merge diagonal and axis aligned marker to one marker.\n" +
                 "Actually, this just changes registered item in creative tab to merged marker.\n" +
                 "Regardless this flag, both unmerged & merged marker item is exist.\n" +
-                "You can change this flag regardless server setting.")
+                "You can change this flag regardless server setting.") { mergeMarker = it }
 
     @JvmField
-    val actionPartsImprovements = config.getBoolean(
+    @Volatile
+    var actionPartsImprovements: Boolean = liveBoolean(
             "actionPartsImprovements", categoryBetterRtm,
             true,
             "Improvements for Action Parts. This includes:\n" +
-                    "  - Deny clicking far action parts.")
+                    "  - Deny clicking far action parts.") { actionPartsImprovements = it }
 
     @JvmField
-    val addAllowAllPermissionEnabled = config.getBoolean(
+    @Volatile
+    var addAllowAllPermissionEnabled: Boolean = liveBoolean(
         "addAllowAllPermission", categoryBetterNgtLib,
         true,
-        "adds a permission meaning all permissions are approved")
+        "adds a permission meaning all permissions are approved") { addAllowAllPermissionEnabled = it }
 
     @JvmField
-    val addNegativePermissionEnabled = config.getBoolean(
+    @Volatile
+    var addNegativePermissionEnabled: Boolean = liveBoolean(
         "addNegativePermission", categoryBetterNgtLib,
         true,
-        "adds permissions to disallow some permission. this overrides op and 'fixrtm.all_permit'.")
+        "adds permissions to disallow some permission. this overrides op and 'fixrtm.all_permit'.") { addNegativePermissionEnabled = it }
 
     @JvmField
-    val expandPlayableSoundCount = config.getBoolean(
+    @Volatile
+    var expandPlayableSoundCount: Boolean = liveBoolean(
         "expandPlayableSoundCount", categoryFixRTM,
         true,
-        "expands the count of playable sound count at the same time. this may cause compatibility issue with Immersive Vehicles.")
+        "expands the count of playable sound count at the same time. this may cause compatibility issue with Immersive Vehicles.") { expandPlayableSoundCount = it }
 
     init {
         if (config.hasChanged()) {
             config.save()
         }
+    }
+
+    /** the options of config/fix-rtm.cfg as rows of the RTM config screen */
+    @JvmStatic
+    fun configScreenRows(): List<LegacyConfiguration.Property> = Collections.unmodifiableList(screenProperties)
+
+    /**
+     * Done on the config screen: writes config/fix-rtm.cfg, and the options that are not only used while the game
+     * starts take their new values
+     */
+    @JvmStatic
+    fun applyScreenChanges() {
+        rereads.forEach { it() }
+        config.save()
     }
 
     enum class ScriptingMode(vararg val configValues: String) {
@@ -219,7 +274,9 @@ object MainConfig {
 
             fun getByConfigValue(value: String) = byConfigValue[value]
 
-            val default = UseRtmNormal
+            // the same Nashorn as RTM's own mode, with one engine per thread in place of one per script: every
+            //  script still gets its own global, and a script that many models share is compiled once
+            val default = BetterWithNashorn
 
             const val defaultConfigValue = "use-default"
         }
@@ -236,6 +293,7 @@ object MainConfig {
             fun byValue(value: Int) = byValue[value] ?: error("invalid or unsupported loading speed")
             fun minValue() = values().minByOrNull { it.configValue }!!.configValue
             fun maxValue() = values().maxByOrNull { it.configValue }!!.configValue
+            fun configValues() = values().map { it.configValue }.sorted().map { it.toString() }.toTypedArray()
             fun computeComment() = values()
                 .sortedBy { it.configValue }
                 .joinToString("") { "${it.configValue}: ${it.description}\n" }
@@ -257,21 +315,30 @@ internal class ForgeConfiguration(private val cfg: LegacyConfiguration) {
     fun get(category: String, key: String, defaultValue: Boolean): LegacyConfiguration.Property =
         cfg.get(category, key, defaultValue)
 
-    fun getInt(name: String, category: String, defaultValue: Int, minValue: Int, maxValue: Int, comment: String): Int {
+    /** the property of Forge's getInt; its value is read with [intValue] */
+    fun intProperty(name: String, category: String, defaultValue: Int, minValue: Int, maxValue: Int, comment: String): LegacyConfiguration.Property {
         val prop = cfg.get(category, name, defaultValue)
         prop.comment = "$comment [range: $minValue ~ $maxValue, default: $defaultValue]"
+        return prop
+    }
+
+    fun intValue(prop: LegacyConfiguration.Property, minValue: Int, maxValue: Int): Int {
         // -Dfixrtm.<name>=N overrides the value for this run (not saved), e.g. modelPackLoadSpeed=1 constructs
         // model sets in a fixed order so that two builds can be compared exactly
-        Integer.getInteger("fixrtm.$name")?.let { return it }
+        Integer.getInteger("fixrtm.${prop.name}")?.let { return it }
         val value = prop.int
         return if (value < minValue) minValue else if (value > maxValue) maxValue else value
     }
 
-    fun getBoolean(name: String, category: String, defaultValue: Boolean, comment: String): Boolean {
+    /** the property of Forge's getBoolean */
+    fun booleanProperty(name: String, category: String, defaultValue: Boolean, comment: String): LegacyConfiguration.Property {
         val prop = cfg.get(category, name, defaultValue)
         prop.comment = "$comment [default: $defaultValue]"
-        return prop.boolean
+        return prop
     }
+
+    fun getBoolean(name: String, category: String, defaultValue: Boolean, comment: String): Boolean =
+        booleanProperty(name, category, defaultValue, comment).boolean
 
     fun getString(name: String, category: String, defaultValue: String, comment: String): String {
         val prop = cfg.get(category, name, defaultValue)

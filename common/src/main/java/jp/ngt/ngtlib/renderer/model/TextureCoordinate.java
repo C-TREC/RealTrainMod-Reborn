@@ -50,6 +50,16 @@ public abstract class TextureCoordinate {
         throw new UnsupportedOperationException();
     }
 
+    /** {@link #packKind} of the texture coordinates {@link #create} makes with this accuracy */
+    public static int packKindOf(VecAccuracy accuracy) {
+        return accuracy == VecAccuracy.LOW ? 1 : 0;
+    }
+
+    /** {@link #packRaw} of the texture coordinate {@link #create} makes of this value, without creating it */
+    public static int createdRaw(float value, VecAccuracy accuracy) {
+        return accuracy == VecAccuracy.LOW ? TexCoordinateShort.encode(value) : Float.floatToRawIntBits(value);
+    }
+
     public static TextureCoordinate unpack(int kind, int u, int v) {
         return kind == 0 ? new TexCoordinateFloat(Float.intBitsToFloat(u), Float.intBitsToFloat(v))
                 : new TexCoordinateShort((short) u, (short) v);
@@ -97,8 +107,8 @@ public abstract class TextureCoordinate {
         private final short u, v;
 
         public TexCoordinateShort(float u, float v) {
-            this.u = this.encode(u);
-            this.v = this.encode(v);
+            this.u = encode(u);
+            this.v = encode(v);
         }
 
         /** the stored shorts as they are (PackedGeometry) */
@@ -131,7 +141,7 @@ public abstract class TextureCoordinate {
             return this.decode(this.v);
         }
 
-        private short encode(float par1) {
+        static short encode(float par1) {
             return (short) (par1 * 2000.0F);
         }
 

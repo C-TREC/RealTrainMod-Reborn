@@ -55,6 +55,11 @@ public final class RTMConfig {
     public static boolean newModelScreen = false;
     /** the config key of {@link #newModelScreen} (also the first row of the config screen) */
     public static final String NEW_MODEL_SCREEN_KEY = "newModelScreen";
+    private static final String LAZY_MODEL_CONSTRUCT_KEY = "lazyModelConstruct";
+    /** rtm.cfg Mod / settingsVersion: which changes of default values the file has had (not on the config screen) */
+    public static final String SETTINGS_VERSION_KEY = "settingsVersion";
+    /** 1: lazyModelConstruct is on by default */
+    private static final int SETTINGS_VERSION = 1;
     /** HUD shows lever / effective command / channel (client) */
     public static boolean showControlSource = true;
     /** how the HUD shows a command between two notches (client) */
@@ -89,7 +94,9 @@ public final class RTMConfig {
     /** decode + upload every model texture while the model packs load (client, live) */
     public static boolean preloadTextures = false;
     /** construct model sets on first use instead of at load (client; next pack load) */
-    public static boolean lazyModelConstruct = false;
+    public static boolean lazyModelConstruct = true;
+    /** the geometry of models nothing has used for a while is kept in a file instead of in memory (client; next pack load) */
+    public static boolean releaseIdleModelGeometry = true;
     /**
      * render options of the client (category Render; take effect at once, tw.com.c_trec.rtmr.render.RenderConfig): A =
      * batched draws carried across block entities (RenderPerf.crossbatch), the batch fallback for GPUs without multi
@@ -170,9 +177,24 @@ public final class RTMConfig {
         }
     }
 
+    /**
+     * Sets the settings whose default changed after the file was written to their new default, once. The file stores
+     * every value, so without this a new default only reaches new installations.
+     */
+    private static void applyChangedDefaults() {
+        boolean stored = cfg.getCategory("Mod").get(SETTINGS_VERSION_KEY) != null;
+        LegacyConfiguration.Property version = cfg.get("Mod", SETTINGS_VERSION_KEY, SETTINGS_VERSION);
+        version.setComment("Written by the mod: the changes of default values this file has had. Do not edit.");
+        if (!stored || version.getInt() < 1) {
+            cfg.get("ModelPack", LAZY_MODEL_CONSTRUCT_KEY, true).set(Boolean.toString(true));
+        }
+        version.set(Integer.toString(SETTINGS_VERSION));
+    }
+
     /** AppleExtended RTMCore#preInit property definitions; saves the file */
     public static void syncConfig() {
         try {
+            applyChangedDefaults();
             LegacyConfiguration.Property soundPro1 = cfg.get("Sound", "sound train", 100);
             soundPro1.setComment("Train sound volume. (0 ~ 100)");
             LegacyConfiguration.Property soundPro3 = cfg.get("Sound", "sound gun", 100);
@@ -242,8 +264,10 @@ public final class RTMConfig {
             packPro1.setComment("Where RTM add-on packs are loaded from: mods = every pack in mods/ (1.12 behaviour), resourcepacks = the packs enabled in resourcepacks/rtm/ (config/rtm_modelpacks.json; packs in mods/ are ignored). Changing it reloads the packs at once. An existing rtm.cfg keeps its value. (default:resourcepacks)");
             packPro1.setValidValues(tw.com.c_trec.rtmr.compat.pack.PackLoadMode.CONFIG_VALUES);
             // lazy model construction; read when the packs load (restart or pack reload)
-            LegacyConfiguration.Property packPro2 = cfg.get("ModelPack", "lazyModelConstruct", false);
-            packPro2.setComment("Save memory: the models of the add-on packs are built the first time they are needed (placed, shown, selected) instead of all while the packs load. Loading is faster and uses less memory; using a model for the first time makes the game pause for a moment. Takes effect the next time the packs load (restart or pack reload). Client side. (default:false)");
+            LegacyConfiguration.Property packPro2 = cfg.get("ModelPack", LAZY_MODEL_CONSTRUCT_KEY, true);
+            packPro2.setComment("Save memory: the models of the add-on packs are built the first time they are needed (placed, shown, selected) instead of all while the packs load. Loading is faster and uses less memory; a model is built in the background when something near the player first uses it, nearest first, and is not drawn until it is ready (the game does not pause). false = every model is built while the packs load. Takes effect the next time the packs load (restart or pack reload). Client side. (default:true)");
+            LegacyConfiguration.Property packPro3 = cfg.get("ModelPack", "releaseIdleModelGeometry", true);
+            packPro3.setComment("Save memory: the shapes of add-on pack models that nothing has used for a minute are kept in a temporary file (rtm-cache) instead of in memory, and read back when something near the player uses the model. false = only models that have been drawn leave memory. Takes effect the next time the packs load (restart or pack reload). Client side. (default:true)");
             LegacyConfiguration.Property modPro1 = cfg.get("Mod", "version check", true);
             modPro1.setComment("");
             // Forge only, server side, takes effect at once
@@ -361,6 +385,7 @@ public final class RTMConfig {
             }
             preloadTextures = preload;
             lazyModelConstruct = packPro2.getBoolean();
+            releaseIdleModelGeometry = packPro3.getBoolean();
             crossBlockEntityBatching = renderPro1.getBoolean();
             instancedBatchFallback = renderPro6.getBoolean();
             distantRailScriptThrottle = renderPro2.getBoolean();

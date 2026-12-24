@@ -13,15 +13,27 @@ import java.util.*
 import jp.ngt.ngtlib.util.PermissionManager as NGTPermissionManager
 
 object PermissionManager : IPermissionManager() {
-    private val permissionsBacked = mutableSetOf<String>()
+    private val registered = mutableSetOf<String>()
 
-    val permissions get() = Collections.unmodifiableSet(permissionsBacked)
+    /**
+     * the registered names with the ones the two options add: fixRTM's own "allow all" first, and the negative of
+     * each. Built from the options each time, so the config screen can change them while the game runs.
+     */
+    val permissions: Set<String>
+        get() {
+            val names = LinkedHashSet<String>()
+            if (MainConfig.addAllowAllPermissionEnabled) addWithNegative(names, "fixrtm.all_permit")
+            registered.forEach { addWithNegative(names, it) }
+            return Collections.unmodifiableSet(names)
+        }
+
+    private fun addWithNegative(names: MutableSet<String>, permission: String) {
+        names.add(permission)
+        if (MainConfig.addNegativePermissionEnabled) names.add("negative.$permission")
+    }
 
     override fun registerPermission(permission: String) {
-        permissionsBacked.add(permission)
-        if (com.anatawa12.fixRtm.asm.config.MainConfig.addNegativePermissionEnabled) {
-            permissionsBacked.add("negative.$permission")
-        }
+        registered.add(permission)
     }
 
     // ICommandSender -> CommandSource
@@ -33,16 +45,10 @@ object PermissionManager : IPermissionManager() {
     /** called from RTMCore#onInitialize (1.12 FixRtm#preInit) */
     @JvmStatic
     fun registerBuiltinPermissions() {
-        registerFixRtmPermissions()
         registerRTMPermissions()
         // Loader.instance().activeModList (modId "mcte") -> FabricLoader (MCTE is part of this mod, "provides": ["mcte"])
         if (Platform.isModLoaded("mcte"))
             registerMCTEPermissions()
-    }
-
-    private fun registerFixRtmPermissions() {
-        if (MainConfig.addAllowAllPermissionEnabled)
-            registerPermission("fixrtm.all_permit")
     }
 
     private fun registerRTMPermissions() {

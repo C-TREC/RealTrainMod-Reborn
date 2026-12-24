@@ -479,16 +479,18 @@ public final class ModelPackManager {
     }
 
     public <T extends ResourceSet> T getResourceSet(ResourceType type, String name) {
-        return this.getResourceSet(type, name, false);
+        return this.getResourceSet(type, name, false, null);
     }
 
     /**
      * {@link #getResourceSet} for a {@link jp.ngt.rtm.modelpack.state.ResourceState}:
      * on the client main thread a set that is not constructed yet is queued for the background thread and the dummy
-     * type's stand-in set is returned meanwhile (drawn as nothing, LazyConstruct#STAND_IN_NAME) instead of constructing it now
+     * type's stand-in set is returned meanwhile (drawn as nothing, LazyConstruct#STAND_IN_NAME) instead of constructing it now.
+     * {@code owner} is the entity / block entity the state belongs to (null: an item or a screen); the sets of the
+     * objects nearest to the player are constructed first.
      */
-    public <T extends ResourceSet> T getResourceSetNoWait(ResourceType type, String name) {
-        return this.getResourceSet(type, name, true);
+    public <T extends ResourceSet> T getResourceSetNoWait(ResourceType type, String name, @org.jetbrains.annotations.Nullable Object owner) {
+        return this.getResourceSet(type, name, true, owner);
     }
 
     /**
@@ -503,7 +505,7 @@ public final class ModelPackManager {
         return t == null || t.lazyState == tw.com.c_trec.rtmr.modelpack.LazyConstruct.FAILED ? null : t;
     }
 
-    private <T extends ResourceSet> T getResourceSet(ResourceType type, String name, boolean noWait) {
+    private <T extends ResourceSet> T getResourceSet(ResourceType type, String name, boolean noWait, Object owner) {
         ResourceType resourcetype = type;
         if (type.parent != null) {
             resourcetype = type.parent;
@@ -521,7 +523,7 @@ public final class ModelPackManager {
             return (T) DummyModelPackManager.getSet(type, name);
         }
         // constructed on first use; one that fails is dropped like at load
-        if (t.lazyState != 0 && !(noWait ? tw.com.c_trec.rtmr.modelpack.LazyConstruct.readyOrRequest(t)
+        if (t.lazyState != 0 && !(noWait ? tw.com.c_trec.rtmr.modelpack.LazyConstruct.readyOrRequest(t, owner)
                 : tw.com.c_trec.rtmr.modelpack.LazyConstruct.ensure(t))) {
             if (t.lazyState != tw.com.c_trec.rtmr.modelpack.LazyConstruct.FAILED) {
                 // still being built in the background: the type's stand-in (a fixRTM dummy that draws nothing, made

@@ -21,8 +21,8 @@ import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
- * Every SRG member name of 1.7.10 / 1.12.2 ({@code func_xxx} / {@code field_xxx}) for pack scripts, from the table
- * tools/GenLegacyLinks.java generates (rtm/legacy-srg-links.tsv), and the 1.12.2 class names of
+ * Every SRG member name of 1.7.10 / 1.12.2 ({@code func_xxx} / {@code field_xxx}) for pack scripts, from the
+ * generated table rtm/legacy-srg-links.tsv, and the 1.12.2 class names of
  * rtm/legacy-class-links.tsv. Consulted after the hand-written adapters ({@link LegacyMembers},
  * {@link LegacyClassAliases}), which win for every name they have.
  * <p>

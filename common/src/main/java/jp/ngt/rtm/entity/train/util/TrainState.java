@@ -18,6 +18,7 @@ package jp.ngt.rtm.entity.train.util;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import jp.ngt.rtm.modelpack.cfg.TrainConfig;
 import jp.ngt.rtm.modelpack.cfg.VehicleBaseConfig;
+import tw.com.c_trec.rtmr.util.RepeatLog;
 
 public enum TrainState {
     Door_Close(TrainStateType.Door, 0, "close"),
@@ -168,7 +169,7 @@ public enum TrainState {
             try {
                 return getMax0(train);
             } catch (Throwable t) {
-                t.printStackTrace();
+                RepeatLog.error("TrainState max " + this + " " + t, "[RTM] cannot read the largest value of train state " + this, t);
                 return max;
             }
         }
@@ -181,7 +182,7 @@ public enum TrainState {
             try {
                 return getMin0(train);
             } catch (Throwable t) {
-                t.printStackTrace();
+                RepeatLog.error("TrainState min " + this + " " + t, "[RTM] cannot read the smallest value of train state " + this, t);
                 return min;
             }
         }

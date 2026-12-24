@@ -133,8 +133,13 @@ public final class DecorationStore {
     }
 
     public void registerModel(DecorationModel model, Level world) {
-        this.serverModelMap.put(model.name, model);
         this.saveModel(model, world);
+        this.announceModel(model);
+    }
+
+    /** the model to the server's list and to every client */
+    private void announceModel(DecorationModel model) {
+        this.serverModelMap.put(model.name, model);
         RTMCore.NETWORK_WRAPPER.sendToAll(new PacketNotice(PacketNotice.Side_CLIENT, PACKET_PREFIX + NGTJson.getJsonFromObject(model)));
     }
 
@@ -152,7 +157,7 @@ public final class DecorationStore {
             if (file.getName().endsWith(FILE_SUFFIX)) {
                 try {
                     DecorationModel model = NGTJson.getObjectFromJson(NGTText.readText(file, false, ""), DecorationModel.class);
-                    this.registerModel(model, world);
+                    this.announceModel(model);
                 } catch (IOException e) {
                     e.printStackTrace();
                 }

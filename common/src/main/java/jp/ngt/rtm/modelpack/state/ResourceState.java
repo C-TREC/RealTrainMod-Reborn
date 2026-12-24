@@ -29,6 +29,7 @@ import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
 
 public class ResourceState<T extends ResourceSet> {
     public final ResourceType type;
@@ -47,6 +48,11 @@ public class ResourceState<T extends ResourceSet> {
      */
     private boolean lazyStandIn;
     public int color = 0xFFFFFF;
+    /**
+     * client: told the model set an object uses and the object when the set is looked up
+     * ({@code ModelWarmup}); null on a dedicated server
+     */
+    public static BiConsumer<ResourceSet<?>, Object> onResolved;
 
     public ResourceState(ResourceType type, @Nullable Object entity) {
         this.type = type;
@@ -146,12 +152,13 @@ public class ResourceState<T extends ResourceSet> {
             // the client main thread does not wait for a set still to be constructed
             // (dummy meanwhile, looked up again on the next call); the server thread constructs it as before
             ResourceSet set = wait ? ModelPackManager.INSTANCE.getResourceSet(this.type, this.modelName)
-                    : ModelPackManager.INSTANCE.getResourceSetNoWait(this.type, this.modelName);
+                    : ModelPackManager.INSTANCE.getResourceSetNoWait(this.type, this.modelName, this.dataMap.getEntity());
             this.modelSet = (T) HooksKt.eraseNullForModelSet(set, this.type);
             ResourceSet waiting = ModelPackManager.INSTANCE.getResourceSetUnconstructed(this.type, this.modelName);
             this.lazyStandIn = waiting != null && waiting != this.modelSet;
             if (!this.modelSet.isDummy() && !this.lazyStandIn) {
                 this.modelSet.dataFormatter.initDataMap(this.dataMap);
+                if (onResolved != null) onResolved.accept(this.modelSet, this.dataMap.getEntity());
             }
         }
         return this.modelSet;

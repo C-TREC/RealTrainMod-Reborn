@@ -40,6 +40,17 @@ public abstract class Vertex implements Comparable<Vertex> {
         }
     }
 
+    /**
+     * the vertex whose getX/Y/Z return exactly these values, which were read from a vertex of this accuracy (the
+     * model cache). {@link #create} rounds down and a stored value can lie just below its step, so it would move
+     * some of them one step.
+     */
+    public static Vertex restore(float x, float y, float z, VecAccuracy accuracy) {
+        return accuracy == VecAccuracy.LOW
+                ? new VertexShort(VertexShort.nearest(x), VertexShort.nearest(y), VertexShort.nearest(z))
+                : create(x, y, z, accuracy);
+    }
+
     public Vec3 toVec() {
         return PooledVec3.create(this.getX(), this.getY(), this.getZ());
     }
@@ -126,6 +137,16 @@ public abstract class Vertex implements Comparable<Vertex> {
         throw new UnsupportedOperationException();
     }
 
+    /** {@link #packKind} of the vertices {@link #create} and {@link #restore} make with this accuracy */
+    public static int packKindOf(VecAccuracy accuracy) {
+        return accuracy == VecAccuracy.LOW ? 1 : 0;
+    }
+
+    /** {@link #packRaw} of the vertex {@link #restore} makes of this stored value, without creating it */
+    public static int restoredRaw(float value, VecAccuracy accuracy) {
+        return accuracy == VecAccuracy.LOW ? VertexShort.nearest(value) : Float.floatToRawIntBits(value);
+    }
+
     public static Vertex unpack(int kind, int x, int y, int z) {
         return kind == 0 ? new VertexFloat(Float.intBitsToFloat(x), Float.intBitsToFloat(y), Float.intBitsToFloat(z))
                 : new VertexShort((short) x, (short) y, (short) z);
@@ -205,6 +226,11 @@ public abstract class Vertex implements Comparable<Vertex> {
 
         static float decodeShort(short par1) {
             return (float) par1 * 0.0005F;
+        }
+
+        /** the short {@link #decodeShort} made {@code decoded} from */
+        static short nearest(float decoded) {
+            return (short) Math.round(decoded * 2000.0F);
         }
 
         @Override

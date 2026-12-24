@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * the Swing helper process. On macOS AWT and GLFW both need the AppKit main thread, so the game client stays
  * headless and cannot open the 1.12 Swing windows itself; {@link tw.com.c_trec.rtmr.gui.SwingHelperClient} starts this class
- * in a second JVM (the same java binary, the RTM jar as class path) and talks to it over stdin / stdout. Only
+ * in a second JVM (the same java binary, the class path of SwingHelperClient#classPath) and talks to it over stdin / stdout. Only
  * Minecraft-free classes are loaded here ({@link SwingWindows}, {@link DataMapEditor}).
  * <p>
  * Protocol (UTF-8 lines, strings as Base64 tokens, see {@link #enc}):

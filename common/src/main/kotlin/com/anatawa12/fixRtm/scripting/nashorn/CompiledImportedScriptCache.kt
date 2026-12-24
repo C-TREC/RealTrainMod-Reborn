@@ -7,7 +7,6 @@ package com.anatawa12.fixRtm.scripting.nashorn
 
 import com.anatawa12.fixRtm.utils.DigestUtils
 import jp.ngt.rtm.libs.nashorn.api.scripting.NashornScriptEngine
-import jp.ngt.rtm.libs.nashorn.api.scripting.NashornScriptEngineFactory
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
 import javax.script.CompiledScript
@@ -24,7 +23,6 @@ object CompiledImportedScriptCache {
         else return threadedByEngine[engine] ?: throw IllegalArgumentException("the engine is not threaded")
     }
 
-    val engineFactory = NashornScriptEngineFactory()
     val engines = CopyOnWriteArraySet<NashornScriptEngine>()
 
     val engine get() = threaded.engine
@@ -39,9 +37,9 @@ object CompiledImportedScriptCache {
     }
 
     private class Threaded {
-        // the class loader of the mod (Knot), as jp.ngt.ngtlib.io.ScriptUtil#doScript: Nashorn looks up script
-        //  classes and the legacy name linker (META-INF/services) through it. Default options (no -doe / es6) as in 1.12.
-        val engine = engineFactory.getScriptEngine(jp.ngt.ngtlib.io.ScriptUtil::class.java.classLoader) as NashornScriptEngine
+        // the same engine as jp.ngt.ngtlib.io.ScriptUtil#doScript makes, so a script reads the same in every
+        //  scripting mode
+        val engine = jp.ngt.ngtlib.io.ScriptUtil.newEngine() as NashornScriptEngine
 
         init {
             engines.add(engine)

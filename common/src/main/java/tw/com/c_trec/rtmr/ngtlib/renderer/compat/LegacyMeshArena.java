@@ -142,6 +142,16 @@ final class LegacyMeshArena {
      */
     private static final int MAX_GROWN_VERTICES = (512 << 20) / STRIDE;
 
+    /** the GPU storage of display-list geometry, for the log: chunks, megabytes allocated, megabytes holding meshes */
+    static String usage() {
+        long allocated = 0L, used = 0L;
+        for (Chunk c : CHUNKS) {
+            allocated += (long) c.capacity * STRIDE;
+            used += (long) c.used * STRIDE;
+        }
+        return CHUNKS.size() + " chunks, " + (allocated >> 20) + " MB allocated, " + (used >> 20) + " MB in use";
+    }
+
     private static final class Chunk {
         final int vao;
         int vbo;

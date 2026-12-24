@@ -15,6 +15,7 @@
 
 package jp.ngt.ngtlib.io;
 
+import tw.com.c_trec.rtmr.compat.script.ScriptStreams;
 import tw.com.c_trec.rtmr.fixrtm.scripting.FIXScriptUtil;
 import jp.ngt.rtm.libs.nashorn.api.scripting.NashornScriptEngineFactory;
 import net.minecraft.resources.ResourceLocation;
@@ -52,6 +53,16 @@ public final class ScriptUtil {
         }
     }
 
+    /**
+     * a Nashorn engine as every pack script gets it: KaizPatchX's options (ES6 syntax, stack trace of a script error)
+     * and the mod's class loader, through which Nashorn finds the legacy class names
+     */
+    public static ScriptEngine newEngine() {
+        ScriptEngine engine = new NashornScriptEngineFactory().getScriptEngine(new String[]{"-doe", "--language=es6"}, ScriptUtil.class.getClassLoader());
+        ScriptStreams.share(engine.getContext());
+        return engine;
+    }
+
     public static ScriptEngine doScript(String s) {
         return doScript(s, null);
     }
@@ -73,7 +84,7 @@ public final class ScriptUtil {
         }
 
         com.anatawa12.fixRtm.ngtlib.io.ScriptUtil.INSTANCE.prepareSystemProperty();
-        ScriptEngine se = new NashornScriptEngineFactory().getScriptEngine(new String[]{"-doe", "--language=es6"}, ScriptUtil.class.getClassLoader());
+        ScriptEngine se = newEngine();
         tw.com.c_trec.rtmr.compat.script.PackPersona.bindNashorn(se.getBindings(ScriptContext.ENGINE_SCOPE), packName);
 
         try {

@@ -36,7 +36,10 @@ public final class RtmPlatform {
         throw new AssertionError();
     }
 
-    /** the files the mod was loaded from (the jar; dev: the class / resource directories) */
+    /**
+     * the files the mod was loaded from (the jar; dev: the class / resource directories). A mod inside another jar has none:
+     * Fabric throws an UnsupportedOperationException, Forge returns a path that is not on the default file system.
+     */
     @ExpectPlatform
     public static java.util.List<java.nio.file.Path> modOriginPaths() {
         throw new AssertionError();

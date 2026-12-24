@@ -1666,9 +1666,19 @@ public final class LegacyGL {
         return arena != null ? arena : uploadVb(rendered);
     }
 
+    /** display-list geometry that is not in the shared arena: vertex buffers made, their bytes */
+    private static long ownBuffers, ownBufferBytes;
+
+    /** render thread: where the display-list geometry is on the GPU and how much, for the log */
+    public static String gpuGeometryUsage() {
+        return "arena " + LegacyMeshArena.usage() + "; " + ownBuffers + " own vertex buffers, " + (ownBufferBytes >> 20) + " MB";
+    }
+
     private static GpuMesh uploadVb(BufferBuilder.RenderedBuffer rendered) {
         float[] bounds = GpuMesh.boundsOf(rendered);
         BufferBuilder.DrawState ds = rendered.drawState();
+        ++ownBuffers;
+        ownBufferBytes += rendered.vertexBuffer().remaining();
         VertexBuffer vb = new VertexBuffer(VertexBuffer.Usage.STATIC);
         vb.bind();
         vb.upload(rendered);

@@ -35,6 +35,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12;
+import tw.com.c_trec.rtmr.util.RepeatLog;
 
 @Environment(EnvType.CLIENT)
 public class RenderSignal extends TileEntitySpecialRenderer<TileEntitySignal> {
@@ -104,7 +105,7 @@ public class RenderSignal extends TileEntitySpecialRenderer<TileEntitySignal> {
                     tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyVanillaBridge.renderBlockEntity(renderer, tile, partialTicks);
                 }
             } catch (Exception e) {
-                e.printStackTrace();
+                RepeatLog.error("signal base " + renderer.getClass().getName() + " " + e, "[RTM] cannot draw the block under a signal with " + renderer.getClass().getName(), e);
             } catch (Throwable throwable) {
                 CrashReport report = CrashReport.forThrowable(throwable, "Rendering TileEntity in Miniature");
                 CrashReportCategory category = report.addCategory("TileEntity Details");

@@ -1,7 +1,9 @@
 package tw.com.c_trec.rtmr.gui;
 
 import jp.ngt.rtm.RTMCore;
+import jp.ngt.rtm.gui.DataMapEditor;
 import tw.com.c_trec.rtmr.gui.swing.SwingHelperMain;
+import tw.com.c_trec.rtmr.gui.swing.SwingWindows;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import dev.architectury.platform.Platform;
@@ -11,6 +13,7 @@ import net.minecraft.network.chat.Component;
 import java.io.*;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -18,6 +21,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 /**
  * opens the 1.12 Swing windows (colour chooser, DataMap editor, signboard font list) in a separate helper JVM
@@ -43,6 +48,8 @@ public final class SwingHelperClient {
 
     private static final Map<String, Process> RUNNING = new ConcurrentHashMap<>();
     private static boolean hookAdded;
+    /** see {@link #helperJar()} */
+    private static Path helperJar;
 
     private SwingHelperClient() {
     }
@@ -207,12 +214,12 @@ public final class SwingHelperClient {
                 .orElse(Path.of(System.getProperty("java.home"), "bin", isMac() || File.separatorChar == '/' ? "java" : "java.exe").toString());
     }
 
-    /** the RTM mod jar (dev: class / resource dirs); the helper only loads Minecraft-free classes from it */
-    private static String classPath() {
+    /** the RTM mod jar (dev: class / resource dirs) or {@link #helperJar()}; the helper only loads Minecraft-free classes from it */
+    private static String classPath() throws IOException {
         List<String> paths = new ArrayList<>();
         try {
             for (Path p : tw.com.c_trec.rtmr.platform.RtmPlatform.modOriginPaths()) {
-                if (Files.exists(p)) paths.add(p.toAbsolutePath().toString());
+                if (isOnDisk(p)) paths.add(p.toAbsolutePath().toString());
             }
         } catch (RuntimeException e) {
             // nested / non-path origin: use the code source below
@@ -220,11 +227,42 @@ public final class SwingHelperClient {
         }
         if (paths.isEmpty()) {
             try {
-                paths.add(Path.of(SwingHelperMain.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString());
+                Path p = Path.of(SwingHelperMain.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+                if (isOnDisk(p)) paths.add(p.toString());
             } catch (URISyntaxException | RuntimeException e) {
                 throw new IllegalStateException("RTM jar location unknown", e);
             }
         }
+        if (paths.isEmpty()) paths.add(helperJar().toString());
         return String.join(File.pathSeparator, paths);
+    }
+
+    private static boolean isOnDisk(Path p) {
+        return p.getFileSystem() == FileSystems.getDefault() && Files.exists(p);
+    }
+
+    /**
+     * a jar with only the helper's classes, for a mod that is no file of its own: Forge reads a jar inside another jar in
+     * place, so there is nothing a second JVM could take as class path (Fabric Loader unpacks it)
+     */
+    private static Path helperJar() throws IOException {
+        if (helperJar == null) {
+            Path jar = Files.createTempFile("rtm-swing-helper", ".jar");
+            jar.toFile().deleteOnExit();
+            try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(jar))) {
+                for (Class<?> top : new Class<?>[]{SwingHelperMain.class, SwingWindows.class, DataMapEditor.class}) {
+                    for (Class<?> c : top.getNestMembers()) {
+                        String name = c.getName().replace('.', '/') + ".class";
+                        out.putNextEntry(new ZipEntry(name));
+                        try (InputStream in = c.getClassLoader().getResourceAsStream(name)) {
+                            in.transferTo(out);
+                        }
+                        out.closeEntry();
+                    }
+                }
+            }
+            helperJar = jar;
+        }
+        return helperJar;
     }
 }

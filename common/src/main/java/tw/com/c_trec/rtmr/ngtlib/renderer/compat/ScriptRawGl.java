@@ -4,6 +4,9 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.resources.ResourceLocation;
 
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.regex.Pattern;
 
 /**
@@ -26,10 +29,16 @@ public final class ScriptRawGl {
                     + "|Java\\s*\\.\\s*type\\s*\\(\\s*[\"']org\\.lwjgl"
                     + "|\\bGLContext\\b|\\bGL\\s*\\.\\s*getCapabilities");
 
+    /**
+     * the answer for a script text: every model set of a script asks, and the pattern takes milliseconds on a long
+     * script. Weak keys: a text is dropped with the pack load that read it.
+     */
+    private static final Map<String, Boolean> BY_TEXT = Collections.synchronizedMap(new WeakHashMap<>());
+
     public static boolean uses(ResourceLocation script) {
         try {
             String src = jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.getScript(script.toString());
-            return src == null || RAW.matcher(src).find();
+            return src == null || BY_TEXT.computeIfAbsent(src, text -> RAW.matcher(text).find());
         } catch (Throwable e) {
             // pack data: an unreadable script or one including itself (StackOverflowError) counts as raw GL
             return true;

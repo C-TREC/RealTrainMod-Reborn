@@ -16,6 +16,10 @@
 
 package jp.ngt.rtm.gui;
 
+import com.anatawa12.fixRtm.asm.config.MainConfig;
+import jp.apple.appleextended.config.AppleConfig;
+import jp.apple.appleextended.config.AppleConfigHandler;
+import tw.com.c_trec.rtmr.client.FixRtmConfigClient;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Keyboard;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.Mouse;
 import jp.ngt.rtm.RTMConfig;
@@ -32,6 +36,8 @@ import net.minecraft.client.resources.language.I18n;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -57,6 +63,10 @@ public final class RTMConfigGuiFactory {
         private static final String UNDO_CHAR = "↶";
         private static final String RESET_CHAR = "☄";
         private static final int SLOT_HEIGHT = 20;
+        private static final String RESTART_MARK = " §c*";
+        private static final String ELLIPSIS = "…";
+        /** free space kept at the left and right edge of the screen */
+        private static final int MARGIN = 4;
 
         private final Screen parentScreen;
         private final String title;
@@ -67,42 +77,42 @@ public final class RTMConfigGuiFactory {
         /** hover text of a row label, null for none */
         private final java.util.function.Function<LegacyConfiguration.Property, List<String>> tooltip;
         private final List<Entry> entries = new ArrayList<>();
-        /** a heading row drawn before entries[headerIndex] (the AppleExtended options), -1 for none */
-        private int headerIndex = -1;
-        private String headerText;
+        /** the heading rows: fixRTM's and AppleExtended's options follow the RTM ones, each under its own */
+        private final List<Header> headers = new ArrayList<>();
         private int scroll;
         private int top, bottom;
-        private int labelX, controlX, controlWidth, resetX;
+        private int labelX, labelWidth, controlX, controlWidth, resetX;
         private GuiCheckBox chkApplyGlobally;
 
         public RTMConfigGui(Screen parentScreen) {
-            this(parentScreen, "RealTrainMod", null, modelScreenFirst(withFixRtm(allProperties(RTMConfig.cfg))), () -> {
+            this(parentScreen, "RealTrainMod", null, modelScreenFirst(allProperties(RTMConfig.cfg)), () -> {
                 RTMConfig.syncConfig();
-                com.anatawa12.fixRtm.asm.config.MainConfig.save();
-                jp.apple.appleextended.config.AppleConfigHandler.onConfigChanged();
+                FixRtmConfigClient.apply();
+                AppleConfigHandler.onConfigChanged();
             }, RTMConfigGui::rtmTooltip);
-            // the AppleExtended options (config/appleextended.cfg) on this screen under
-            // a heading, after the RTM rows, instead of their own screen from a pause menu button; the "security"
-            // category (block change log) stays file only, as the 1.12 AppleExtended screen left it out
-            this.headerIndex = this.entries.size();
-            this.headerText = "AppleExtended (config/appleextended.cfg)";
-            LegacyConfiguration ae = jp.apple.appleextended.config.AppleConfig.getConfig();
+            this.addSection("fixRTM (config/fix-rtm.cfg)", MainConfig.configScreenRows());
+            // the AppleExtended options on this screen instead of their own screen from a pause menu button; the
+            // "security" category (block change log) stays file only, as the 1.12 AppleExtended screen left it out
+            LegacyConfiguration ae = AppleConfig.getConfig();
             if (ae != null) {
+                List<LegacyConfiguration.Property> rows = new ArrayList<>();
                 ae.getCategories().stream()
-                        .filter(c -> !jp.apple.appleextended.config.AppleConfig.CATEGORY_SECURITY.equals(c.name))
-                        .sorted(java.util.Comparator.comparing(c -> c.name))
-                        .forEach(c -> c.getProperties().forEach(p -> this.entries.add(new Entry(p))));
+                        .filter(c -> !AppleConfig.CATEGORY_SECURITY.equals(c.name))
+                        .sorted(Comparator.comparing(c -> c.name))
+                        .forEach(c -> rows.addAll(c.getProperties()));
+                this.addSection("AppleExtended (config/appleextended.cfg)", rows);
             }
-            if (this.entries.size() == this.headerIndex) this.headerIndex = -1;
         }
 
-        /**
-         * fixRTM's script runtime (config/fix-rtm.cfg model_loading.scriptingMode) as the last row;
-         * Done writes both files
-         */
-        private static List<LegacyConfiguration.Property> withFixRtm(List<LegacyConfiguration.Property> list) {
-            list.add(com.anatawa12.fixRtm.asm.config.MainConfig.getScriptingModeProperty());
-            return list;
+        /** the options of another config file after the rows so far, under a heading; nothing without options */
+        private void addSection(String heading, Collection<LegacyConfiguration.Property> properties) {
+            if (properties.isEmpty()) {
+                return;
+            }
+            this.headers.add(new Header(this.entries.size(), heading));
+            for (LegacyConfiguration.Property p : properties) {
+                this.entries.add(new Entry(p));
+            }
         }
 
         /**
@@ -136,7 +146,10 @@ public final class RTMConfigGuiFactory {
             List<LegacyConfiguration.Property> list = new ArrayList<>();
             if (cfg != null) {
                 for (LegacyConfiguration.Category c : cfg.getCategories()) {
-                    list.addAll(c.getProperties());
+                    for (LegacyConfiguration.Property p : c.getProperties()) {
+                        // written by the mod, not a setting
+                        if (!RTMConfig.SETTINGS_VERSION_KEY.equals(p.name)) list.add(p);
+                    }
                 }
             }
             return list;
@@ -178,9 +191,13 @@ public final class RTMConfigGuiFactory {
             for (Entry e : this.entries) {
                 maxLabel = Math.max(maxLabel, fr.getStringWidth(label(e.prop)));
             }
-            int viewWidth = maxLabel + 8 + (this.width / 2);
+            // the rows stay on the screen whatever the longest name is: the names take at most three fifths of it,
+            // longer ones are cut (fittedLabel), and the controls get what is left
+            int room = this.width - 2 * MARGIN;
+            this.labelWidth = Math.min(maxLabel, room * 3 / 5);
+            int viewWidth = Math.min(this.labelWidth + 8 + (this.width / 2), room);
             this.labelX = (this.width / 2) - (viewWidth / 2);
-            this.controlX = this.labelX + maxLabel + 8;
+            this.controlX = this.labelX + this.labelWidth + 8;
             this.resetX = (this.width / 2) + (viewWidth / 2) - 45;
             this.controlWidth = this.resetX - this.controlX - 5;
             for (Entry e : this.entries) {
@@ -203,7 +220,7 @@ public final class RTMConfigGuiFactory {
         }
 
         private void clampScroll() {
-            int rows = this.entries.size() + (this.headerIndex >= 0 ? 1 : 0);
+            int rows = this.entries.size() + this.headers.size();
             int max = Math.max(0, rows * SLOT_HEIGHT - (this.bottom - this.top - 4));
             this.scroll = Math.max(0, Math.min(this.scroll, max));
         }
@@ -214,7 +231,12 @@ public final class RTMConfigGuiFactory {
         }
 
         private int rowY(int index) {
-            int row = this.headerIndex >= 0 && index >= this.headerIndex ? index + 1 : index;
+            int row = index;
+            for (Header h : this.headers) {
+                if (index >= h.index()) {
+                    ++row;
+                }
+            }
             return this.top + 4 + row * SLOT_HEIGHT - this.scroll;
         }
 
@@ -234,10 +256,10 @@ public final class RTMConfigGuiFactory {
                     e.draw(mouseX, mouseY);
                 }
             }
-            if (this.headerIndex >= 0) {
-                int y = this.rowY(this.headerIndex) - SLOT_HEIGHT;
+            for (Header h : this.headers) {
+                int y = this.rowY(h.index()) - SLOT_HEIGHT;
                 if (this.rowVisible(y)) {
-                    this.drawString(this.fontRenderer, "§e§l" + this.headerText, this.labelX,
+                    this.drawString(this.fontRenderer, "§e§l" + h.text(), this.labelX,
                             y + SLOT_HEIGHT / 2 - this.fontRenderer.FONT_HEIGHT / 2 - 1, 0xFFFFFF);
                 }
             }
@@ -251,8 +273,8 @@ public final class RTMConfigGuiFactory {
             }
             super.drawScreen(mouseX, mouseY, partialTicks);
             for (Entry e : this.entries) {
-                if (this.tooltip != null && this.rowVisible(e.y) && mouseX >= this.labelX && mouseX < this.controlX && mouseY >= e.y && mouseY < e.y + SLOT_HEIGHT) {
-                    List<String> lines = this.tooltip.apply(e.prop);
+                if (this.rowVisible(e.y) && mouseX >= this.labelX && mouseX < this.controlX && mouseY >= e.y && mouseY < e.y + SLOT_HEIGHT) {
+                    List<String> lines = this.hoverLines(e.prop);
                     if (lines != null) {
                         this.drawHoveringText(this.wrapTooltip(lines, mouseX), mouseX, mouseY);
                     }
@@ -329,7 +351,34 @@ public final class RTMConfigGuiFactory {
         }
 
         static String label(tw.com.c_trec.rtmr.compat.config.LegacyConfiguration.Property p) {
-            return p.requiresMcRestart() ? p.name + " §c*" : p.name;
+            return p.requiresMcRestart() ? p.name + RESTART_MARK : p.name;
+        }
+
+        private boolean labelFits(LegacyConfiguration.Property p) {
+            return this.fontRenderer.getStringWidth(label(p)) <= this.labelWidth;
+        }
+
+        /** the label as drawn: a name wider than the label column ends in an ellipsis, before its restart mark */
+        private String fittedLabel(LegacyConfiguration.Property p) {
+            if (this.labelFits(p)) {
+                return label(p);
+            }
+            String end = p.requiresMcRestart() ? ELLIPSIS + RESTART_MARK : ELLIPSIS;
+            return this.fontRenderer.trimStringToWidth(p.name, this.labelWidth - this.fontRenderer.getStringWidth(end)) + end;
+        }
+
+        /** hover text of a row label: its description, under the whole name when the label is cut; null for none */
+        private List<String> hoverLines(LegacyConfiguration.Property p) {
+            List<String> description = this.tooltip == null ? null : this.tooltip.apply(p);
+            if (this.labelFits(p)) {
+                return description;
+            }
+            List<String> lines = new ArrayList<>();
+            lines.add(p.name);
+            if (description != null) {
+                lines.addAll(description);
+            }
+            return lines;
         }
 
         /** Done: changed values into the config, save, sync (KaizPatchX: GuiConfig + OnConfigChangedEvent) */
@@ -358,6 +407,10 @@ public final class RTMConfigGuiFactory {
         @Override
         public boolean doesGuiPauseGame() {
             return true;
+        }
+
+        /** a heading row, drawn above the row of entries[index] */
+        private record Header(int index, String text) {
         }
 
         /** one property row (Forge GuiConfigEntries.BooleanEntry / NumberSliderEntry-less IntegerEntry / StringEntry) */
@@ -448,7 +501,7 @@ public final class RTMConfigGuiFactory {
             void draw(int mouseX, int mouseY) {
                 this.refresh();
                 boolean changed = !this.value.equals(this.initial);
-                RTMConfigGui.this.fontRenderer.drawString((changed ? "§f§o" : "") + label(this.prop), RTMConfigGui.this.labelX,
+                RTMConfigGui.this.fontRenderer.drawString((changed ? "§f§o" : "") + RTMConfigGui.this.fittedLabel(this.prop), RTMConfigGui.this.labelX,
                         this.y + SLOT_HEIGHT / 2 - RTMConfigGui.this.fontRenderer.FONT_HEIGHT / 2 - 1, isValid() ? 16777215 : 0xFF5555);
                 if (this.valueButton != null) {
                     this.valueButton.drawButton(RTMConfigGui.this.mc, mouseX, mouseY, 0.0F);

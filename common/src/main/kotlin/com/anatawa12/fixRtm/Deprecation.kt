@@ -5,11 +5,10 @@
 
 package com.anatawa12.fixRtm
 
-import com.anatawa12.fixRtm.Loggers.getLogger
 import dev.architectury.platform.Platform
+import tw.com.c_trec.rtmr.util.RepeatLog
 
 object Deprecation {
-    private val LOGGER = getLogger("Deprecation")
     // FMLLaunchHandler.isDeobfuscatedEnvironment()
     @JvmStatic
     private val isDebugEnv = Platform.isDevelopmentEnvironment()
@@ -19,7 +18,7 @@ object Deprecation {
         if (isDebugEnv) {
             throw DeprecationException(name)
         } else {
-            LOGGER.warn("Deprecated function called", DeprecationException(name))
+            RepeatLog.warn("deprecated $name", "Deprecated function called", DeprecationException(name))
         }
     }
 

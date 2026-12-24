@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
+import tw.com.c_trec.rtmr.util.RepeatLog;
 
 @Environment(EnvType.CLIENT)
 public final class MovingSoundMaker {
@@ -79,7 +80,7 @@ public final class MovingSoundMaker {
         } else if (sound.split(":")[0].equals("minecraft")) {
             return true;
         }
-        NGTLog.debug("[MovingSound] Invalid sound : %s", sound);
+        RepeatLog.info("[MovingSound] Invalid sound : " + sound);
         return false;
     }
 

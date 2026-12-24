@@ -56,7 +56,7 @@ object GeneratedResourcePack {
 
     /**
      * the generated file at [path] of the fix-rtm domain, or null. Called by
-     * tw.com.c_trec.rtmr.compat.pack.RTMPackResources; computed once per session (1.12: once per resource reload).
+     * tw.com.c_trec.rtmr.compat.pack.RTMPackResources; computed once and kept (1.12: once per resource reload).
      */
     @JvmStatic
     fun getGeneratedFile(namespace: String, path: String, reader: Reader): ByteArray? {
@@ -73,10 +73,17 @@ object GeneratedResourcePack {
         return bytes
     }
 
-    /** 1.12 FixRtm.registerGenerators: the test train item texture, with "TEST" written over item_ec if enabled */
+    private const val TEST_TRAIN_TEXTURE = "textures/generated/items/item_test_train.png"
+
+    /**
+     * 1.12 FixRtm.registerGenerators: the test train item texture, with "TEST" written over item_ec if enabled.
+     * Called again when the option changes: the picture generated for the old value is dropped, and the next
+     * resource reload gets the new one.
+     */
     fun registerTestTrainTexture() {
+        generated.remove(TEST_TRAIN_TEXTURE)
         if (com.anatawa12.fixRtm.asm.config.MainConfig.changeTestTrainTextureEnabled) {
-            addImageGenerator("textures/generated/items/item_test_train.png") { reader ->
+            addImageGenerator(TEST_TRAIN_TEXTURE) { reader ->
                 val baseBackImage = reader.read(ResourceLocation("rtm", "textures/items/item_ec.png"))!!.use { ImageIO.read(it) }
                 val testTrainText = reader.read(ResourceLocation(DOMEIN, "textures/template/test_train_text.png"))!!.use { ImageIO.read(it) }
                 val img = BufferedImage(
@@ -92,7 +99,7 @@ object GeneratedResourcePack {
                 img
             }
         } else {
-            addFileGenerator("textures/generated/items/item_test_train.png") { reader ->
+            addFileGenerator(TEST_TRAIN_TEXTURE) { reader ->
                 reader.read(ResourceLocation("rtm", "textures/items/item_ec.png"))!!.use { it.readBytes() }
             }
         }

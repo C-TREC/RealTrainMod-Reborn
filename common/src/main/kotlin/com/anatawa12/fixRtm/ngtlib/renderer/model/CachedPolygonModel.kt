@@ -12,6 +12,9 @@ import com.anatawa12.fixRtm.io.FIXModelPack
 import com.anatawa12.fixRtm.readUTFNullable
 import com.anatawa12.fixRtm.utils.DigestUtils
 import com.anatawa12.fixRtm.writeUTFNullable
+import io.netty.buffer.ByteBuf
+import io.netty.buffer.ByteBufInputStream
+import io.netty.buffer.Unpooled
 import jp.ngt.ngtlib.io.FileType
 import jp.ngt.ngtlib.renderer.model.*
 import tw.com.c_trec.rtmr.ngtlib.renderer.model.*
@@ -77,18 +80,21 @@ object CachedPolygonModel {
      * [indexed] = format 0x0001: the Vertex / TextureCoordinate objects the original model shared
      * (an MQO vertex used by several faces, a face normal used by every corner of a flat face) are shared again, as
      * in the parsed model. The 1.12 format created one object per face corner, which costs much more heap than the
-     * parsed model. Same values (floats, accuracy re-applied as 1.12).
+     * parsed model. Same values: a vertex is restored to the stored value it had when the file was written. The
+     * geometry is in arrays already where PackedGeometry would put it there (IndexedGeometry).
      */
     class CachedModel(file: InputStream, indexed: Boolean) : PolygonModel() {
         private val materials = mutableMapOf<String, Material>()
 
         init {
-            val reader = DataInputStream(file) as DataInput
+            // the whole file at once: a model is millions of values, and a stream reads each of them byte by byte
+            val buffer = Unpooled.wrappedBuffer(file.readAllBytes())
+            val reader = ByteBufInputStream(buffer) as DataInput
             drawMode = reader.readInt()
             accuracy = readVecAccuracy(reader)
             readSizeBox(reader)
             if (indexed) {
-                readIndexed(reader)
+                readIndexed(reader, buffer)
             } else {
                 repeat(reader.readInt()) {
                     groupObjects.add(readGroupObject(reader))
@@ -99,33 +105,45 @@ object CachedPolygonModel {
             }
         }
 
-        private fun readIndexed(reader: DataInput) {
-            val vertices = arrayOfNulls<Vertex>(reader.readInt())
-            for (i in vertices.indices) vertices[i] = readVertex(reader)
-            val texCoords = arrayOfNulls<TextureCoordinate>(reader.readInt())
-            for (i in texCoords.indices) texCoords[i] = readTextureCoordinate(reader)
+        // the tables and the faces go to IndexedGeometry as they are stored, which gives the groups their geometry
+        //  without a Vertex / TextureCoordinate / Face object per stored value
+        private fun readIndexed(reader: DataInput, buffer: ByteBuf) {
+            val vertices = readTable(buffer, reader.readInt() * 3) { Vertex.restoredRaw(it, accuracy) }
+            val texCoords = readTable(buffer, reader.readInt() * 2) { TextureCoordinate.createdRaw(it, accuracy) }
+            val geometry = IndexedGeometry(accuracy, vertices, texCoords)
             repeat(reader.readInt()) {
                 val obj = GroupObject(reader.readUTF(), reader.readByte().toInt())
                 obj.smoothingAngle = reader.readFloat()
-                repeat(reader.readInt()) {
-                    val material = reader.readByte().toInt()
+                val faces = reader.readInt()
+                geometry.beginGroup(obj, faces)
+                repeat(faces) {
+                    val material = reader.readByte()
                     val size = reader.readInt()
-                    val face = Face(size, material)
                     val hasNormals = reader.readBoolean()
-                    if (hasNormals) face.vertexNormals = arrayOfNulls(size)
-                    for (i in 0 until size) {
-                        face.vertices[i] = vertices.at(reader.readInt())
-                        face.textureCoordinates[i] = texCoords.at(reader.readInt())
-                        if (hasNormals) face.vertexNormals[i] = vertices.at(reader.readInt())
+                    geometry.beginFace(material, hasNormals)
+                    repeat(size) {
+                        val vertex = reader.readInt()
+                        val texCoord = reader.readInt()
+                        geometry.corner(vertex, texCoord, if (hasNormals) reader.readInt() else -1)
                     }
-                    face.faceNormal = vertices.at(reader.readInt())
-                    obj.faces.add(face)
+                    geometry.endFace(reader.readInt())
                 }
                 groupObjects.add(obj)
             }
+            geometry.finish()
         }
 
-        private fun <T> Array<T?>.at(index: Int): T? = if (index < 0) null else this[index]
+        /**
+         * the next [count] floats of [buffer], which [reader] reads from, each as the field [raw] makes of it. In
+         * one piece: the tables are most of the file.
+         */
+        private inline fun readTable(buffer: ByteBuf, count: Int, raw: (Float) -> Int): IntArray {
+            if (buffer.readableBytes() / 4 < count) throw EOFException()
+            val floats = FloatArray(count)
+            buffer.nioBuffer(buffer.readerIndex(), count * 4).asFloatBuffer().get(floats)
+            buffer.skipBytes(count * 4)
+            return IntArray(count) { raw(floats[it]) }
+        }
 
         private fun readVecAccuracy(reader: DataInput) = when (val value = reader.readUnsignedByte()) {
             0 -> VecAccuracy.LOW
@@ -167,7 +185,7 @@ object CachedPolygonModel {
         }
 
         private fun readVertex(reader: DataInput): Vertex {
-            return Vertex.create(
+            return Vertex.restore(
                 reader.readFloat(),
                 reader.readFloat(),
                 reader.readFloat(),

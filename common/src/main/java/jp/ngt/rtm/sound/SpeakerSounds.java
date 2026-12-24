@@ -4,6 +4,7 @@
  *  *
  *  * Original code (c) 2020 anatawa12 and other contributors.
  *  * Modifications (c) 2026 Applepie.
+ *  * Modifications (c) 2026 C-TREC (RealTrainMod:Reborn): ported to Minecraft 1.20.1 (Fabric / Forge).
  *  *
  *  * This file is part of AppleExtended, which is a derivative work of fixRTM.
  *  * Both are licensed under the GNU Lesser General Public License version 3.
@@ -64,7 +65,7 @@ public class SpeakerSounds {
      */
     public void syncSoundList() {
         for (int i = 0; i < this.sounds.length; ++i) {
-            this.setSound(i + 1, this.sounds[i], true);
+            this.sendSound(i + 1);
         }
     }
 
@@ -86,13 +87,21 @@ public class SpeakerSounds {
     public void setSound(int id, String sound, boolean sync) {
         this.sounds[id - 1] = sound;
 
-        String msg = String.format("speaker,%d,%s", id, sound);
         if (this.sideServer) {
             this.saveSoundList();
-            RTMCore.NETWORK_WRAPPER.sendToAll(new PacketNotice(PacketNotice.Side_CLIENT, msg));
+            this.sendSound(id);
         } else if (sync) {
-            RTMCore.NETWORK_WRAPPER.sendToServer(new PacketNotice(PacketNotice.Side_SERVER, msg));
+            RTMCore.NETWORK_WRAPPER.sendToServer(new PacketNotice(PacketNotice.Side_SERVER, message(id, sound)));
         }
+    }
+
+    private static String message(int id, String sound) {
+        return String.format("speaker,%d,%s", id, sound);
+    }
+
+    /** Server Only: the sound of this id to every client; the list itself is unchanged, so nothing is saved */
+    private void sendSound(int id) {
+        RTMCore.NETWORK_WRAPPER.sendToAll(new PacketNotice(PacketNotice.Side_CLIENT, message(id, this.sounds[id - 1])));
     }
 
     public void onGetPacket(String msg, boolean sync) {

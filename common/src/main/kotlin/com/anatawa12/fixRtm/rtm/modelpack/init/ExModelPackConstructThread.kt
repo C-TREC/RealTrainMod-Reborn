@@ -34,6 +34,9 @@ class ExModelPackConstructThread(val threadSide: EnvType, val parent: ModelPackL
     private var loading = true
     private var index = AtomicInteger(0)
 
+    // one value for the whole load: the config screen can change the option while the packs are loading
+    private val loadSpeed = modelPackLoadSpeed
+
     // sets whose construct threw. 1.12.2 counted only successes, so setFinish never became true after a failure;
     // that was harmless there (the server crashed on its next tick through FixRtm.reportCrash), but the port waits for
     // modelConstructed before loading the worlds, where it hung forever without a message.
@@ -73,7 +76,7 @@ class ExModelPackConstructThread(val threadSide: EnvType, val parent: ModelPackL
     }
 
     override fun run() {
-        if (modelPackLoadSpeed != UseOriginal) {
+        if (loadSpeed != UseOriginal) {
             runWithCrashReport {
                 runThread()
             }
@@ -105,13 +108,13 @@ class ExModelPackConstructThread(val threadSide: EnvType, val parent: ModelPackL
         // the pool threads run below normal priority (LoadThreads.PRIORITY; the WorkStealing pool was
         // Executors.newWorkStealingPool = all logical processors at normal priority), and a gate lets fewer construct
         // tasks run at once while the heap is nearly full (MemoryThrottle). Same tasks, same code.
-        val poolSize = when (modelPackLoadSpeed) {
+        val poolSize = when (loadSpeed) {
             UseOriginal -> error("must be erased")
             SingleThreaded -> 1
             MultiThreaded -> (Runtime.getRuntime().availableProcessors() / 3).coerceAtLeast(1)
             WorkStealing -> Runtime.getRuntime().availableProcessors()
         }
-        val exec = when (modelPackLoadSpeed) {
+        val exec = when (loadSpeed) {
             UseOriginal -> error("must be erased")
             SingleThreaded -> Executors.newSingleThreadExecutor(
                 LoadThreads.factory("fixrtm-ModelPackConstruct-pool"))
@@ -186,7 +189,7 @@ class ExModelPackConstructThread(val threadSide: EnvType, val parent: ModelPackL
     }
 
     override fun setFinish(): Boolean {
-        if (modelPackLoadSpeed == UseOriginal) return super.setFinish()
+        if (loadSpeed == UseOriginal) return super.setFinish()
         // failed sets are counted in index (skipped, see construct), so the loading finishes with the rest
         // (1.12.2 never finished: the crash report stopped the game, modelConstructed stayed false)
         return if (ModelPackManager.INSTANCE.unconstructSets.size == this.index.get()) {

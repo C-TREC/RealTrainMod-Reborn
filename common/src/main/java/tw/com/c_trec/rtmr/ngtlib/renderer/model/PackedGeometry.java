@@ -280,11 +280,15 @@ public final class PackedGeometry {
             p.start[fc] = c;
             packed[gi] = p;
         }
-        Data data = new Data(vF, vS, tF, tS, packed);
-        PackedGeometry geo = new PackedGeometry(vKind, tk, vCount, tCount, data);
+        install(groups, vKind, tk, vCount, tCount, new Data(vF, vS, tF, tS, packed));
+    }
+
+    /** makes the arrays the geometry of the groups: the faces list of each becomes a {@link FaceList} on them */
+    static void install(List<GroupObject> groups, int vKind, int tKind, int vCount, int tCount, Data data) {
+        PackedGeometry geo = new PackedGeometry(vKind, tKind, vCount, tCount, data);
         List<FaceList> lists = new ArrayList<>(groups.size());
         for (int gi = 0; gi < groups.size(); ++gi) {
-            lists.add(new FaceList(geo, gi, packed[gi].count));
+            lists.add(new FaceList(geo, gi, data.groups[gi].count));
         }
         if (GeometryInterner.ENABLED) {
             geo.data = data.interned();
@@ -292,6 +296,7 @@ public final class PackedGeometry {
         for (int i = 0; i < groups.size(); ++i) {
             groups.get(i).faces = lists.get(i);
         }
+        GeometryRelease.notePacked(geo);
     }
 
     // ---- the arrays: resident, released, read back ----
@@ -321,6 +326,7 @@ public final class PackedGeometry {
     private synchronized Data restore() {
         Data d = this.data;
         if (d != null) return d;
+        long start = System.nanoTime();
         try {
             d = GeometryRelease.read(this.spilled, this.vKind, this.tKind);
         } catch (IOException e) {
@@ -330,7 +336,7 @@ public final class PackedGeometry {
         if (GeometryInterner.ENABLED) d = d.interned();
         this.lastUse = System.currentTimeMillis();
         this.data = d;
-        GeometryRelease.noteRestored(d);
+        GeometryRelease.noteRestored(d, System.nanoTime() - start);
         return d;
     }
 
@@ -346,6 +352,7 @@ public final class PackedGeometry {
         if (s == null) {
             s = GeometryRelease.spill(d, this.vKind, this.tKind); // outside the lock: readers are not held up
             if (s == null) return;
+            GeometryRelease.freeWhenGone(this, s);
         }
         synchronized (this) {
             this.spilled = s;

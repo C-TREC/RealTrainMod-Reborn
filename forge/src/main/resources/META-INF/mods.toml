@@ -10,7 +10,7 @@ displayName = "RealTrainMod:Reborn"
 displayURL = "https://github.com/C-TREC/RealTrainMod-Reborn"
 authors = "ngt5683 (RTM), Kai-Z-JP (KaizPatchX)"
 description = '''
-Private port of KaizPatchX (RTM 1.7.10) to Minecraft 1.20.1 (Architectury; this is the Forge build), aiming at unchanged 1.7.10 / 1.12.2 add-on pack compatibility.
+Unofficial port of RealTrainMod (RTM) to newer versions of Minecraft. Made to run add-on packs for 1.7.10 and 1.12.2 without changes.
 '''
 logoFile = "assets/rtm/icon.png"
 

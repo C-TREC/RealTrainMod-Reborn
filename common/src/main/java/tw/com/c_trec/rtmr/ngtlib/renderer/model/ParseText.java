@@ -5,8 +5,7 @@ import jp.ngt.ngtlib.renderer.model.MqoModel;
 /**
  * regex-free equivalents of the per-line regular expressions of the polygon model
  * parsers (MQO parsing was ~half of the model construction CPU, mostly java.util.regex). Each method returns exactly
- * what the regular expression it replaces returns, for every input (tools/ParseTextCheck.java compares them on all
- * lines of the pack models and on random strings).
+ * what the regular expression it replaces returns, for every input.
  */
 public final class ParseText {
     private ParseText() {
