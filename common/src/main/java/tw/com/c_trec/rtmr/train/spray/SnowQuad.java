@@ -8,6 +8,10 @@ final class SnowQuad {
     /** each cut adds one corner at most */
     private static final int MOST = 8;
 
+    /** where a picture is on its texture */
+    record Picture(float u0, float v0, float u1, float v1) {
+    }
+
     private record Corner(double x, double y, double z, float u, float v, float shade) {
         Corner towards(Corner o, double part) {
             float p = (float) part;

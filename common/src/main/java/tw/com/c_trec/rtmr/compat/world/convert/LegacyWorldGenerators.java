@@ -88,7 +88,7 @@ public final class LegacyWorldGenerators {
         }
         LegacyWorld w = LegacyWorld.forRoot(root);
         if (!w.isLegacy() || w.is1710()) return null; // 1.7.10 MCTE had no MEGA_CITY: DIM100 is another mod's
-        for (int i = 0; i < 4096; i++) {
+        for (int i = 0; i < w.blockIds(); i++) {
             String n = w.blockName(i);
             if (n != null && n.toLowerCase(Locale.ROOT).startsWith("mcte:")) return legacy;
         }

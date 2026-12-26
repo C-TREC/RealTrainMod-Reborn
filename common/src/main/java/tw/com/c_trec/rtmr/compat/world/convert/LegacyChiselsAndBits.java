@@ -548,12 +548,22 @@ public final class LegacyChiselsAndBits {
 
     // ================================================================== bit states
 
+    /** the block id and metadata of a numeric palette key */
+    private record BitBlock(int id, int meta) {
+        /** 1.12 numbers from 0x10000 up are those JustEnoughIDs gives to blocks with an id above 4095 */
+        static BitBlock of(int stateId, boolean is1710) {
+            if (is1710) return new BitBlock(stateId & 0xFFFF, stateId >>> 16 & 15);
+            if ((stateId & 0xFFFF0000) != 0) return new BitBlock(stateId >>> 4, stateId & 15);
+            return new BitBlock(stateId & 0xFFF, stateId >>> 12);
+        }
+    }
+
     /** 1.20.4 state of an old palette key, null when there is none (air is AIR) */
     static BlockState state(Object key, LegacyWorld w, boolean is1710, String source) {
         if (LegacyCnbBlob.isAir(key)) return Blocks.AIR.defaultBlockState();
         if (key instanceof Integer sid) {
-            int id = is1710 ? sid & 0xFFFF : sid & 0xFFF;
-            int meta = is1710 ? sid >>> 16 & 15 : sid >>> 12 & 15;
+            BitBlock b = BitBlock.of(sid, is1710);
+            int id = b.id(), meta = b.meta();
             if (id == 0) return Blocks.AIR.defaultBlockState();
             if (w == null) return null; // numeric ids need the world's id table
             String name = w.blockName(id);
@@ -577,9 +587,9 @@ public final class LegacyChiselsAndBits {
         String name;
         int meta;
         if (key instanceof Integer sid) {
-            int id = is1710 ? sid & 0xFFFF : sid & 0xFFF;
-            meta = is1710 ? sid >>> 16 & 15 : sid >>> 12 & 15;
-            name = w != null ? w.blockName(id) : null;
+            BitBlock b = BitBlock.of(sid, is1710);
+            meta = b.meta();
+            name = w != null ? w.blockName(b.id()) : null;
         } else if (key instanceof LegacyCnbBlob.Named n) {
             name = n.name();
             meta = Math.max(n.meta(), 0);
@@ -844,8 +854,8 @@ public final class LegacyChiselsAndBits {
     /** an old palette key for logs: {@code rojiuramod:tatami_double_old:4 (#17064)} (numeric keys with their id table name) */
     static String describe(Object key, LegacyWorld w, boolean is1710) {
         if (key instanceof Integer sid) {
-            int id = is1710 ? sid & 0xFFFF : sid & 0xFFF;
-            int meta = is1710 ? sid >>> 16 & 15 : sid >>> 12 & 15;
+            BitBlock b = BitBlock.of(sid, is1710);
+            int id = b.id(), meta = b.meta();
             String name = w != null ? w.blockName(id) : null;
             return (name != null ? name : "id " + id) + ":" + meta + " (#" + sid + ")";
         }

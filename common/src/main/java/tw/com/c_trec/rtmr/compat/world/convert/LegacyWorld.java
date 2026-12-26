@@ -81,6 +81,11 @@ public final class LegacyWorld {
         return id >= 0 && id < this.blockNames.length ? this.blockNames[id] : null;
     }
 
+    /** every id with a name is below this number */
+    int blockIds() {
+        return this.blockNames.length;
+    }
+
     static final int VANILLA = 0, RTM = 1, OTHER = 2;
     private byte[] kinds;
 
@@ -91,8 +96,8 @@ public final class LegacyWorld {
     int blockKind(int id) {
         byte[] k = this.kinds;
         if (k == null) {
-            k = new byte[4096];
-            for (int i = 0; i < 4096; i++) {
+            k = new byte[this.blockNames.length];
+            for (int i = 0; i < k.length; i++) {
                 String n = this.blockName(i);
                 // no name: an id Forge no longer maps (mod removed; 1.7.10 level.dat BlockedItemIds) -> air in the old
                 // game. Vanilla blocks are always in the table, so this is not vanilla even below 256 (vanilla's fixer
@@ -103,7 +108,7 @@ public final class LegacyWorld {
             }
             this.kinds = k;
         }
-        return id >= 0 && id < 4096 ? k[id] : OTHER;
+        return id >= 0 && id < k.length ? k[id] : OTHER;
     }
 
     /** whether vanilla's upgrade can have the number of this minecraft: block: its own one, or an unknown name in vanilla's range */
@@ -123,8 +128,8 @@ public final class LegacyWorld {
         if (m == null) {
             synchronized (this) {
                 if (this.mapped == null) {
-                    LegacyModContent.Target[][] t = new LegacyModContent.Target[4096][];
-                    for (int i = 0; i < 4096; i++) {
+                    LegacyModContent.Target[][] t = new LegacyModContent.Target[this.blockNames.length][];
+                    for (int i = 0; i < t.length; i++) {
                         String n = this.blockName(i);
                         if (this.blockKind(i) != OTHER) continue;
                         int own = LegacyVanillaIds.block(n);
@@ -142,7 +147,7 @@ public final class LegacyWorld {
                 m = this.mapped;
             }
         }
-        return id >= 0 && id < 4096 && m[id] != null ? m[id][meta & 15] : null;
+        return id >= 0 && id < m.length && m[id] != null ? m[id][meta & 15] : null;
     }
 
     private volatile LegacyNumericIds numeric;
@@ -247,8 +252,8 @@ public final class LegacyWorld {
         } else if (fml.contains("Registries", Tag.TAG_COMPOUND)) {
             src = Source.V1122;
             CompoundTag regs = fml.getCompound("Registries");
-            readRegistry(regs.getCompound("minecraft:blocks"), blocks);
-            readRegistry(regs.getCompound("minecraft:items"), items);
+            blocks = readRegistry(regs.getCompound("minecraft:blocks"), blocks);
+            items = readRegistry(regs.getCompound("minecraft:items"), items);
         } else {
             return NONE;
         }
@@ -277,13 +282,17 @@ public final class LegacyWorld {
         return sb.length() == 0 ? "no RTM" : sb.toString();
     }
 
-    private static void readRegistry(CompoundTag reg, String[] out) {
+    /** the names of a registry by number, in {@code out} or, with JustEnoughIDs' numbers above vanilla's limit, in a longer copy */
+    private static String[] readRegistry(CompoundTag reg, String[] out) {
         ListTag ids = reg.getList("ids", Tag.TAG_COMPOUND);
         for (int i = 0; i < ids.size(); i++) {
             CompoundTag e = ids.getCompound(i);
             int v = e.getInt("V");
-            if (v >= 0 && v < out.length) out[v] = e.getString("K");
+            if (v < 0) continue;
+            if (v >= out.length) out = Arrays.copyOf(out, Math.max(v + 1, out.length * 2));
+            out[v] = e.getString("K");
         }
+        return out;
     }
 
     private static CompoundTag writeIds(String[] names) {

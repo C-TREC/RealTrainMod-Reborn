@@ -16,8 +16,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -37,33 +39,25 @@ import java.util.Set;
  */
 final class LegacyNumericIds {
     static final String FILE = "rtm_legacy_numeric_ids.json";
-    static final LegacyNumericIds NONE = new LegacyNumericIds(List.of());
+    static final LegacyNumericIds NONE = new LegacyNumericIds(Map.of());
 
     private record Rule(int meta, Set<ResourceKey<Level>> dimensions, LegacyModContent.Target target) {
     }
 
-    /** rules per id (null: none) */
-    private final List<Rule>[] rules;
+    /** rules per id */
+    private final Map<Integer, List<Rule>> rules;
 
-    @SuppressWarnings("unchecked")
-    private LegacyNumericIds(List<Object[]> parsed) {
-        this.rules = new List[4096];
-        for (Object[] p : parsed) {
-            int id = (Integer) p[0];
-            if (this.rules[id] == null) this.rules[id] = new ArrayList<>();
-            this.rules[id].add((Rule) p[1]);
-        }
+    private LegacyNumericIds(Map<Integer, List<Rule>> rules) {
+        this.rules = rules;
     }
 
     boolean isEmpty() {
-        for (List<Rule> r : this.rules) if (r != null) return false;
-        return true;
+        return this.rules.isEmpty();
     }
 
     /** the target of an unnamed block id, or null (placeholder) */
     LegacyModContent.Target target(int id, int meta, ResourceKey<Level> dimension) {
-        if (id < 0 || id >= 4096 || this.rules[id] == null) return null;
-        for (Rule r : this.rules[id]) {
+        for (Rule r : this.rules.getOrDefault(id, List.of())) {
             if (r.meta >= 0 && r.meta != (meta & 15)) continue;
             if (r.dimensions != null && (dimension == null || !r.dimensions.contains(dimension))) continue;
             return r.target;
@@ -85,14 +79,14 @@ final class LegacyNumericIds {
     }
 
     static LegacyNumericIds parse(JsonElement json, String source) {
-        List<Object[]> parsed = new ArrayList<>();
+        Map<Integer, List<Rule>> parsed = new HashMap<>();
         JsonArray blocks = json.getAsJsonObject().getAsJsonArray("blocks");
         if (blocks == null) return NONE;
         for (JsonElement e : blocks) {
             try {
                 JsonObject o = e.getAsJsonObject();
                 int id = o.get("id").getAsInt();
-                if (id <= 0 || id >= 4096) throw new IllegalArgumentException("id out of range");
+                if (id <= 0) throw new IllegalArgumentException("id out of range");
                 int meta = o.has("meta") ? o.get("meta").getAsInt() : -1;
                 if (meta > 15) throw new IllegalArgumentException("meta out of range");
                 Set<ResourceKey<Level>> dims = null;
@@ -104,7 +98,7 @@ final class LegacyNumericIds {
                 }
                 LegacyModContent.Target t = LegacyModContent.parseTarget(o.get("to").getAsString());
                 if (t == null) throw new IllegalArgumentException("invalid target");
-                parsed.add(new Object[]{id, new Rule(meta, dims, t)});
+                parsed.computeIfAbsent(id, x -> new ArrayList<>()).add(new Rule(meta, dims, t));
             } catch (RuntimeException ex) {
                 RTMCore.LOGGER.error("[RTM world conversion] {}: rule {} skipped: {}", source, e, ex.getMessage());
             }

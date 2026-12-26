@@ -1,6 +1,11 @@
 package tw.com.c_trec.rtmr.train.spray;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import jp.ngt.rtm.RTMCore;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -16,11 +21,11 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.IrisCompat;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.stream.IntStream;
 
 /**
  * All the snow in the air behind trains ({@link SnowSpray}) as one particle of the game: soft puffs over each other have to
@@ -29,14 +34,23 @@ import java.util.stream.IntStream;
 @Environment(EnvType.CLIENT)
 final class SnowCloud extends Particle {
     private static final int POWDERS = 4, FLAKES = 2;
+    /** the powders, then the flakes */
+    static final List<String> PICTURES = List.of("snow_powder_0", "snow_powder_1", "snow_powder_2", "snow_powder_3", "snow_flake_0", "snow_flake_1");
     private static final Comparator<SnowPuff> FROM_THE_BACK = Comparator.comparingDouble(puff -> -puff.depth);
     /** puffs this close to the eye are not seen yet, and fully seen this much farther */
     private static final double NEAREST = 0.3D, NEAR = 1.2D;
     /** light from above: how bright the lower and the upper side of a puff are */
     private static final float SHADE_BELOW = 0.80F, SHADE_ABOVE = 1.0F;
 
+    /** made when it is first needed: its memory is never given back */
+    private static final class Own {
+        static final BufferBuilder BUFFER = new BufferBuilder(0x10000);
+    }
+
     private final List<SnowPuff> puffs = new ArrayList<>();
     private final SnowQuad quad = new SnowQuad();
+    /** of the frame that is drawn: null when the pictures of the game are used */
+    private SnowSheet sheet;
     /** the ticks of {@link SnowSpray} since the game ticked this last */
     int unticked;
 
@@ -100,23 +114,42 @@ final class SnowCloud extends Particle {
         }
         // stays nearly in order from frame to frame
         this.puffs.sort(FROM_THE_BACK);
+        this.sheet = IrisCompat.isShaderPackInUse() ? SnowSheet.get() : null;
+        if (this.sheet == null) this.draw(buffer, camera, partialTick);
+        else this.drawForShaders(camera, partialTick);
+    }
+
+    /** in a buffer of its own: the one of the game is drawn with the texture of all particles */
+    private void drawForShaders(Camera camera, float partialTick) {
+        BufferBuilder own = Own.BUFFER;
+        own.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
+        this.draw(own, camera, partialTick);
+        int texture = RenderSystem.getShaderTexture(0);
+        RenderSystem.setShaderTexture(0, this.sheet.getId());
+        BufferUploader.drawWithShader(own.end());
+        RenderSystem.setShaderTexture(0, texture);
+    }
+
+    private void draw(VertexConsumer buffer, Camera camera, float partialTick) {
+        Vec3 eye = camera.getPosition();
         TextureAtlas atlas = (TextureAtlas) Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_PARTICLES);
-        List<TextureAtlasSprite> powders = sprites(atlas, "snow_powder_", POWDERS), flakes = sprites(atlas, "snow_flake_", FLAKES);
+        List<SnowQuad.Picture> pictures = PICTURES.stream().map(name -> picture(atlas.getSprite(new ResourceLocation(RTMCore.MODID, name)))).toList();
         List<CarBody> around = SnowSpray.carsAround(eye, partialTick);
         for (SnowPuff puff : this.puffs) {
             if (puff.depth < NEAREST) break;
-            List<TextureAtlasSprite> sprites = puff.look.isFlake() ? flakes : powders;
-            this.draw(buffer, camera, puff, partialTick, sprites.get((puff.variant & 7) % sprites.size()), around);
+            float alpha = puff.alpha(partialTick) * (float) Math.min(1.0D, (puff.depth - NEAREST) / NEAR);
+            if (alpha <= 0.1F) continue;
+            int index = puff.look.isFlake() ? POWDERS + (puff.variant & 7) % FLAKES : (puff.variant & 7) % POWDERS;
+            if (this.sheet == null) this.draw(buffer, camera, puff, partialTick, pictures.get(index), alpha, around);
+            else this.draw(buffer, camera, puff, partialTick, this.sheet.picture(index, alpha), 1.0F, around);
         }
     }
 
-    private static List<TextureAtlasSprite> sprites(TextureAtlas atlas, String name, int count) {
-        return IntStream.range(0, count).mapToObj(i -> atlas.getSprite(new ResourceLocation(RTMCore.MODID, name + i))).toList();
+    private static SnowQuad.Picture picture(TextureAtlasSprite sprite) {
+        return new SnowQuad.Picture(sprite.getU0(), sprite.getV0(), sprite.getU1(), sprite.getV1());
     }
 
-    private void draw(VertexConsumer buffer, Camera camera, SnowPuff puff, float partialTick, TextureAtlasSprite sprite, List<CarBody> around) {
-        float alpha = puff.alpha(partialTick) * (float) Math.min(1.0D, (puff.depth - NEAREST) / NEAR);
-        if (alpha <= 0.1F) return;
+    private void draw(VertexConsumer buffer, Camera camera, SnowPuff puff, float partialTick, SnowQuad.Picture picture, float alpha, List<CarBody> around) {
         double half = puff.half(partialTick), roll = puff.roll(partialTick), cos = Math.cos(roll) * half, sin = Math.sin(roll) * half;
         Vec3 eye = camera.getPosition();
         double x = Mth.lerp(partialTick, puff.xo, puff.x) - eye.x, y = Mth.lerp(partialTick, puff.yo, puff.y) + half * 0.6D - eye.y, z = Mth.lerp(partialTick, puff.zo, puff.z) - eye.z;
@@ -129,8 +162,9 @@ final class SnowCloud extends Particle {
             double a = i < 2 ? -1.0D : 1.0D, b = i == 0 || i == 3 ? -1.0D : 1.0D;
             double across = a * cos - b * sin, over = a * sin + b * cos;
             double cx = x + left.x * across + up.x * over, cy = y + left.y * across + up.y * over, cz = z + left.z * across + up.z * over;
-            float u = a > 0.0D == isMirrored ? sprite.getU0() : sprite.getU1(), v = b > 0.0D ? sprite.getV0() : sprite.getV1();
-            float shade = puff.look.isFlake() ? 1.0F : Mth.clamp(Mth.lerp((float) (over / half + 1.0D) / 2.0F, SHADE_BELOW, SHADE_ABOVE), SHADE_BELOW, SHADE_ABOVE);
+            float u = a > 0.0D == isMirrored ? picture.u0() : picture.u1(), v = b > 0.0D ? picture.v0() : picture.v1();
+            // shader packs may give each triangle one colour only, and the shades would be seen as its edges
+            float shade = puff.look.isFlake() || this.sheet != null ? 1.0F : Mth.clamp(Mth.lerp((float) (over / half + 1.0D) / 2.0F, SHADE_BELOW, SHADE_ABOVE), SHADE_BELOW, SHADE_ABOVE);
             if (isCut) this.quad.corner(cx, cy, cz, u, v, shade);
             else SnowQuad.vertex(buffer, cx, cy, cz, u, v, shade, alpha, puff.light);
         }

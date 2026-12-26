@@ -33,9 +33,9 @@ import java.util.zip.InflaterInputStream;
  * Formats 3/4 (Retro fine bits, 1/32..1/128) append: varint subdivision s, varint palette size, palette (varint id or
  * one string), varint cell count, per cell varint index delta + s^3 palette bytes ({@code lx + s * (ly + s * lz)}).
  * <p>
- * State ids: 1.12 {@code Block.getStateId} = {@code id | meta << 12} (world id table); 1.7.10 Retro
- * {@code id | meta << 16}. Cross-world names: 1.12 the block state ({@code minecraft%3Astone?variant=granite}),
- * 1.7.10 {@code name?meta=N}.
+ * State ids: 1.12 {@code Block.getStateId} = {@code id | meta << 12} (world id table), with JustEnoughIDs
+ * {@code id << 4 | meta} for ids above 4095; 1.7.10 Retro {@code id | meta << 16}. Cross-world names: 1.12 the block
+ * state ({@code minecraft%3Astone?variant=granite}), 1.7.10 {@code name?meta=N}.
  */
 public final class LegacyCnbBlob {
     public static final int FORMAT_LEGACY_SHORTS = -1;

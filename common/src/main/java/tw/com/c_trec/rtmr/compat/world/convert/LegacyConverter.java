@@ -43,6 +43,9 @@ public final class LegacyConverter {
     /** set by {@link LegacyNbt#preFixStack} when a stack waits for {@link #postStacks} (per converting thread) */
     static final ThreadLocal<boolean[]> POST_STACKS = ThreadLocal.withInitial(() -> new boolean[1]);
 
+    /** minecraft:plains before 1.13 */
+    private static final int LEGACY_PLAINS = 1;
+
     private static final Codec<PalettedContainer<BlockState>> BLOCK_STATE_CODEC = PalettedContainer.codecRW(
             Block.BLOCK_STATE_REGISTRY, BlockState.CODEC, PalettedContainer.Strategy.SECTION_STATES, Blocks.AIR.defaultBlockState());
 
@@ -114,25 +117,16 @@ public final class LegacyConverter {
         LegacyPlaceholderStore.ChunkBuilder store = null;
         ListTag sections = level.getList("Sections", Tag.TAG_COMPOUND);
         for (int si = 0; si < sections.size(); si++) {
-            CompoundTag s = sections.getCompound(si);
-            byte[] blocks = s.getByteArray("Blocks");
-            if (blocks.length != 4096) continue;
-            byte[] add = s.contains("Add", Tag.TAG_BYTE_ARRAY) ? s.getByteArray("Add") : null;
-            if (add != null && add.length != 2048) add = null;
-            byte[] data = s.getByteArray("Data");
-            if (data.length != 2048) data = null;
-            int sy = s.getByte("Y");
-            boolean changed = false;
+            LegacySection s = LegacySection.read(sections.getCompound(si));
+            if (s == null) continue;
+            int sy = s.y;
             for (int i = 0; i < 4096; i++) {
-                int id = (blocks[i] & 255) | (add != null ? nibble(add, i) << 8 : 0);
+                int id = s.id(i);
                 if (id == 0) continue;
                 int kind = w.blockKind(id);
                 if (kind == LegacyWorld.VANILLA) continue;
-                int meta = data != null ? nibble(data, i) : 0;
-                blocks[i] = 0;
-                if (add != null) setNibble(add, i, 0);
-                if (data != null) setNibble(data, i, 0);
-                changed = true;
+                int meta = s.meta(i);
+                s.set(i, 0, 0);
                 if (kind == LegacyWorld.RTM) {
                     int x = cx * 16 + (i & 15), y = sy * 16 + (i >> 8), z = cz * 16 + ((i >> 4) & 15);
                     rtmBlocks.put(BlockPos.asLong(x, y, z), new int[]{sy, i, id, meta});
@@ -146,12 +140,7 @@ public final class LegacyConverter {
                 if (t != null) {
                     if (t.legacyId > 0) {
                         // a vanilla block with the same metadata layout: vanilla's own upgrade (door halves, shapes)
-                        blocks[i] = (byte) t.legacyId;
-                        if (data == null) {
-                            data = new byte[2048];
-                            s.putByteArray("Data", data);
-                        }
-                        setNibble(data, i, t.legacyMeta >= 0 ? t.legacyMeta : meta);
+                        s.set(i, t.legacyId, t.legacyMeta >= 0 ? t.legacyMeta : meta);
                         if (t.swap != null) p.blocks.computeIfAbsent(sy, x -> new ArrayList<>()).add(new Object[]{i, t.swap});
                     } else {
                         p.blocks.computeIfAbsent(sy, x -> new ArrayList<>()).add(new Object[]{i, t.state});
@@ -170,12 +159,9 @@ public final class LegacyConverter {
                     placeholders.computeIfAbsent(key + ":" + meta, x -> new long[1])[0]++;
                 }
             }
-            if (changed) {
-                s.putByteArray("Blocks", blocks);
-                if (add != null) s.putByteArray("Add", add);
-                if (data != null) s.putByteArray("Data", data);
-            }
+            s.write();
         }
+        plainBiomes(level);
 
         mapped.forEach((n, c) -> w.stats.add("mapped block " + n, c[0]));
         placeholders.forEach((n, c) -> w.stats.add("placeholder block " + n, c[0]));
@@ -276,6 +262,25 @@ public final class LegacyConverter {
         walkStacks(ents, w, version);
         p.postStacks = POST_STACKS.get()[0];
         return p;
+    }
+
+    /**
+     * JustEnoughIDs stores the biomes as an int array for ids above 255. Vanilla's upgrade keeps the low 8 bits of each
+     * and reads them with the ids of 1.13 and later, so a mod's biome would become another one (an ocean, the End); the
+     * plains it gives to every id it does not know are put there instead.
+     */
+    private static void plainBiomes(CompoundTag level) {
+        if (!level.contains("Biomes", Tag.TAG_INT_ARRAY)) return;
+        int[] biomes = level.getIntArray("Biomes");
+        for (int i = 0; i < biomes.length; i++) {
+            if (!isVanillaBiome(biomes[i])) biomes[i] = LEGACY_PLAINS;
+        }
+    }
+
+    /** the biome ids of 1.12 itself */
+    static boolean isVanillaBiome(int id) {
+        return id >= 0 && id <= 39 || id == 127 || id >= 129 && id <= 134 || id == 140 || id == 149 || id == 151
+                || id >= 155 && id <= 158 || id >= 160 && id <= 167;
     }
 
     private static void placeholderBlock(Pending p, int[] b, long pos, String raw, CompoundTag te, LegacyWorld w) {
@@ -550,15 +555,12 @@ public final class LegacyConverter {
     /** {id, meta} of the old block at (x, y, z) in a pre-1.13 chunk's sections, null when its section is missing */
     private static int[] rawBlock(ListTag sections, int x, int y, int z) {
         for (int si = 0; si < sections.size(); si++) {
-            CompoundTag s = sections.getCompound(si);
-            if (s.getByte("Y") != y >> 4) continue;
-            byte[] blocks = s.getByteArray("Blocks");
-            if (blocks.length != 4096) return null;
+            CompoundTag tag = sections.getCompound(si);
+            if (tag.getByte("Y") != y >> 4) continue;
+            LegacySection s = LegacySection.read(tag);
+            if (s == null) return null;
             int i = (y & 15) << 8 | (z & 15) << 4 | (x & 15);
-            byte[] add = s.getByteArray("Add");
-            byte[] data = s.getByteArray("Data");
-            int id = (blocks[i] & 255) | (add.length == 2048 ? nibble(add, i) << 8 : 0);
-            return new int[]{id, data.length == 2048 ? nibble(data, i) : 0};
+            return new int[]{s.id(i), s.meta(i)};
         }
         return null;
     }
@@ -601,16 +603,5 @@ public final class LegacyConverter {
                 return LegacyPlaceholders.OTHER_BLOCK.defaultBlockState();
             }
         }
-    }
-
-    // ================================================================== nibbles
-
-    private static int nibble(byte[] a, int i) {
-        return (a[i >> 1] >> ((i & 1) << 2)) & 15;
-    }
-
-    private static void setNibble(byte[] a, int i, int v) {
-        int shift = (i & 1) << 2;
-        a[i >> 1] = (byte) ((a[i >> 1] & ~(15 << shift)) | ((v & 15) << shift));
     }
 }
