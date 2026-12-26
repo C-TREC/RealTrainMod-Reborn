@@ -139,6 +139,27 @@ public final class GroupObject {
         return b;
     }
 
+    /** takes the corners of one triangle, in drawing order */
+    @FunctionalInterface
+    public interface TriangleConsumer {
+        void triangle(float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz);
+    }
+
+    /** every triangle of the group, from the arrays of a packed model without creating its Face objects; any thread */
+    public void forEachTriangle(TriangleConsumer consumer) {
+        if (this.faces instanceof PackedGeometry.FaceList packed && packed.forEachTriangle(consumer)) {
+            return;
+        }
+        for (Face face : this.faces) {
+            Vertex[] v = face.vertices;
+            for (int i = 0; i + 2 < v.length; i += 3) {
+                consumer.triangle(v[i].getX(), v[i].getY(), v[i].getZ(),
+                        v[i + 1].getX(), v[i + 1].getY(), v[i + 1].getZ(),
+                        v[i + 2].getX(), v[i + 2].getY(), v[i + 2].getZ());
+            }
+        }
+    }
+
     /**
      * DeepCopy, アウトラインモデル用
      *

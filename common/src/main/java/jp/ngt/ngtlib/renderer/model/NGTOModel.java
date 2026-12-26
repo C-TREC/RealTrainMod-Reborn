@@ -140,7 +140,7 @@ public final class NGTOModel implements IModelNGT {
         }
         if (!GLHelper.isValid(this.glLists[pass])) {
             this.glLists[pass] = GLHelper.generateGLList(this.glLists[pass]);
-            tw.com.c_trec.rtmr.ngtlib.renderer.PackGLTracker.track(this.packGeneration, this.glLists[pass]);
+            tw.com.c_trec.rtmr.ngtlib.renderer.PackGLTracker.track(this.packGeneration, this, this.glLists[pass]);
             GLHelper.startCompile(this.glLists[pass]);
             NGTObjectRenderer.INSTANCE.renderNGTObject(this.world, this.ngto, true, 0, pass);
             GLHelper.endCompile();

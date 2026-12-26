@@ -40,6 +40,8 @@ public class ResourceState<T extends ResourceSet> {
     private String name;
     private String modelName;
     private T modelSet;
+    /** kept while this has the set, so that the set is not taken for unused (SetUse); null with an owner */
+    private Object setHold;
     /** ModelPackManager#resolveEpoch when modelSet was looked up */
     private int resolvedEpoch;
     /**
@@ -107,6 +109,7 @@ public class ResourceState<T extends ResourceSet> {
         if (!par1.isEmpty()) {
             this.modelName = par1;
             this.modelSet = null;
+            this.setHold = null;
         }
     }
 
@@ -154,9 +157,11 @@ public class ResourceState<T extends ResourceSet> {
             ResourceSet set = wait ? ModelPackManager.INSTANCE.getResourceSet(this.type, this.modelName)
                     : ModelPackManager.INSTANCE.getResourceSetNoWait(this.type, this.modelName, this.dataMap.getEntity());
             this.modelSet = (T) HooksKt.eraseNullForModelSet(set, this.type);
+            this.setHold = null;
             ResourceSet waiting = ModelPackManager.INSTANCE.getResourceSetUnconstructed(this.type, this.modelName);
             this.lazyStandIn = waiting != null && waiting != this.modelSet;
             if (!this.modelSet.isDummy() && !this.lazyStandIn) {
+                if (this.modelSet instanceof ModelSetBase<?> model) this.setHold = model.use.hold(this.dataMap.getEntity());
                 this.modelSet.dataFormatter.initDataMap(this.dataMap);
                 if (onResolved != null) onResolved.accept(this.modelSet, this.dataMap.getEntity());
             }

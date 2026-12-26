@@ -60,6 +60,8 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import tw.com.c_trec.rtmr.render.AnimSmoothing;
+import tw.com.c_trec.rtmr.train.DriverHeight;
+import tw.com.c_trec.rtmr.train.DriverHeights;
 
 public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends EntityCustom implements IResourceSelector {
 
@@ -477,6 +479,12 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
      * passenger change (ServerEntity#sendChanges / ServerEntityMixin), so client and server end at the same spot.
      */
     public void fixRiderPosOnDismount(Entity passenger, Entity ridingEntity) {
+        // unloaded with the vehicle: already saved and out of the level, and looking for a free spot would load the
+        // chunk that is being unloaded again
+        if (passenger.getRemovalReason() == RemovalReason.UNLOADED_TO_CHUNK) {
+            return;
+        }
+
         if (passenger instanceof Player && this instanceof jp.ngt.rtm.entity.train.EntityTrainBase) {
             if (this.level().isClientSide || (jp.ngt.rtm.RTMConfig.dismountInPlace && canDismountInPlace(passenger))) {
                 return;
@@ -575,7 +583,12 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
 
     public Vec3 getRiderPos(Entity passenger) {
         float[] pos = this.getResourceState().getResourceSet().getConfig().getPlayerPos()[this.getRiderPosIndex()];
-        return PooledVec3.create((double) pos[0], (double) pos[1] + getLegacyYOffset(passenger), (double) pos[2]);
+        return PooledVec3.create((double) pos[0], (double) pos[1] + this.getDriverYOffset(passenger), (double) pos[2]);
+    }
+
+    /** {@link #getLegacyYOffset} of a rider in the driver position; each client places a player at the height that player chose */
+    protected double getDriverYOffset(Entity passenger) {
+        return passenger instanceof Player player ? DriverHeights.of(player).playerOffset : getLegacyYOffset(passenger);
     }
 
     /**
@@ -584,7 +597,7 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
      */
     public static double getLegacyYOffset(Entity passenger) {
         if (passenger instanceof Player) {
-            return -0.35D;
+            return DriverHeight.V1_12_2.playerOffset;
         } else if (passenger instanceof Zombie) {
             return ((Zombie) passenger).isBaby() ? 0.0D : -0.45D;
         } else if (passenger instanceof AbstractSkeleton) {

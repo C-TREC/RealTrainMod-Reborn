@@ -38,7 +38,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 
 public class TileEntityLargeRailBase extends TileEntityCustom implements ILargeRail, Lockable, ITickableTileEntity {
-    private static final int SPLIT = 128;
+    /** samples of a rail its surface is computed from */
+    public static final int SPLIT = 128;
 
     protected int[] startPoint = new int[3];
     private boolean finishSetupBlockBounds;
@@ -145,7 +146,14 @@ public class TileEntityLargeRailBase extends TileEntityCustom implements ILargeR
         return null;
     }
 
+    /**
+     * null as well while this block entity is in no level: terrain generation asks the rails beside it for their shape
+     * before their chunk is part of the level, and the core may be in a chunk generation cannot read
+     */
     public TileEntityLargeRailCore getRailCore() {
+        if (this.getWorld() == null) {
+            return null;
+        }
         BlockEntity tile = BlockUtil.getTileEntity(this.getWorld(), this.startPoint[0], this.startPoint[1], this.startPoint[2]);
         if (tile != null && tile instanceof TileEntityLargeRailCore) {
             return (TileEntityLargeRailCore) tile;
@@ -225,6 +233,10 @@ public class TileEntityLargeRailBase extends TileEntityCustom implements ILargeR
     }
 
     private float[] getBlockHeights(int x, int y, int z, float defaultHeight) {
+        // in no level (see getRailCore): the flat bounds of a rail without a core
+        if (this.level == null) {
+            return null;
+        }
         TileEntityLargeRailCore core = BlockLargeRailBase.getCore(this.level, new BlockPos(x, y, z));
         if (core == null) {
             return null;

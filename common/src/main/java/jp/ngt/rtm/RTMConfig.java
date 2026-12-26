@@ -18,6 +18,7 @@ package jp.ngt.rtm;
 
 import tw.com.c_trec.rtmr.compat.config.LegacyConfiguration;
 import tw.com.c_trec.rtmr.compat.dh.FarTrainSync;
+import tw.com.c_trec.rtmr.train.DriverHeight;
 import dev.architectury.platform.Platform;
 
 /**
@@ -47,6 +48,8 @@ public final class RTMConfig {
      * always get the 1.12 placement.
      */
     public static boolean dismountInPlace = true;
+    /** the height of this client's own player in the driver position; client side, live */
+    public static volatile DriverHeight driverHeight = DriverHeight.DEFAULT;
     /** most cars one formation tool places (server checks it; the client's own value caps its screen) */
     public static int formationToolMaxCars = 32;
     /** "Disable Auto Split" checked on rail items whose player never chose it */
@@ -97,6 +100,10 @@ public final class RTMConfig {
     public static boolean lazyModelConstruct = true;
     /** the geometry of models nothing has used for a while is kept in a file instead of in memory (client; next pack load) */
     public static boolean releaseIdleModelGeometry = true;
+    public static final String IDLE_MODEL_UNLOAD_KEY = "idleModelUnloadMinutes";
+    private static final int IDLE_MODEL_UNLOAD_DEFAULT = 10, IDLE_MODEL_UNLOAD_MAX = 1440;
+    /** a model nothing has used for so many minutes is unloaded, 0 = never; client side, live */
+    public static volatile int idleModelUnloadMinutes = IDLE_MODEL_UNLOAD_DEFAULT;
     /**
      * render options of the client (category Render; take effect at once, tw.com.c_trec.rtmr.render.RenderConfig): A =
      * batched draws carried across block entities (RenderPerf.crossbatch), the batch fallback for GPUs without multi
@@ -144,6 +151,11 @@ public final class RTMConfig {
      */
     public static boolean replayUnchangedModels = true;
     public static boolean replayRegionMerge = true;
+    /** Render/snowOnRoadbed, applied by RenderConfig: a thin snow layer on the roadbed where the ground around has snow (tw.com.c_trec.rtmr.rail.RoadbedSnow) */
+    public static boolean snowOnRoadbed = false;
+    private static final int SNOW_FADE_DISTANCE_DEFAULT = 3, SNOW_FADE_DISTANCE_MIN = 0, SNOW_FADE_DISTANCE_MAX = 16;
+    /** Render/snowFadeDistance, applied by RenderConfig: over how many blocks that snow thins out where the roadbed beside it is bare, 0 = a hard edge */
+    public static int snowFadeDistance = SNOW_FADE_DISTANCE_DEFAULT;
     /** obsolete rtm.cfg Render keys covered by replayUnchangedModels / replayRegionMerge; removed when the file is read */
     private static final String[] OLD_RENDER_KEYS = {"vehicleRenderReplay", "nearRailScriptReplay", "wireRenderReplay", "wireRegionMerge", "blockEntityReplay", "blockEntityRegionMerge"};
     /**
@@ -234,6 +246,9 @@ public final class RTMConfig {
             entityPro2.setComment("A player getting off a train (driver seat or seat) stays where they sat; the train floor holds them. When that spot is inside blocks the 1.12 placement beside the car is used. false = 1.12: beside the car. Mobs / NPCs always get off beside the car. Server side. (default:true)");
             LegacyConfiguration.Property entityPro3 = cfg.get("Entity", "formationToolMaxCars", 32);
             entityPro3.setComment("Formation tool: the most cars one formation may have (1 to 128). The server refuses to place a longer one; the client's own value limits its formation screen. (default:32)");
+            LegacyConfiguration.Property entityPro4 = cfg.get("Entity", DriverHeight.CONFIG_KEY, DriverHeight.DEFAULT.configValue);
+            entityPro4.setComment("How high you sit in the driver position of trains and other RTM vehicles. 1.12.2 = as in 1.12.2, 1.7.10 = as in 1.7.10, 0.15 blocks lower. Only for you: the height of other players does not change, and they see you at the height you chose. Passenger seats do not change. Also set by /rtm driverheight. Client side, takes effect at once. (default:1.12.2)");
+            entityPro4.setValidValues(DriverHeight.CONFIG_VALUES);
             // RTMR server packs (replace 1.12 "use ServerModelPack", whose entry is no longer read): server side
             LegacyConfiguration.Property spPro1 = cfg.get("ServerPacks", "maxKBpsPerPlayer", 0);
             spPro1.setComment("Server packs (the packs in rtm_server_packs/ of a dedicated server, sent to every joining player): highest download rate of one player in KB/s, 0 = no limit. Server side. (default:0)");
@@ -268,6 +283,8 @@ public final class RTMConfig {
             packPro2.setComment("Save memory: the models of the add-on packs are built the first time they are needed (placed, shown, selected) instead of all while the packs load. Loading is faster and uses less memory; a model is built in the background when something near the player first uses it, nearest first, and is not drawn until it is ready (the game does not pause). false = every model is built while the packs load. Takes effect the next time the packs load (restart or pack reload). Client side. (default:true)");
             LegacyConfiguration.Property packPro3 = cfg.get("ModelPack", "releaseIdleModelGeometry", true);
             packPro3.setComment("Save memory: the shapes of add-on pack models that nothing has used for a minute are kept in a temporary file (rtm-cache) instead of in memory, and read back when something near the player uses the model. false = only models that have been drawn leave memory. Takes effect the next time the packs load (restart or pack reload). Client side. (default:true)");
+            LegacyConfiguration.Property packPro4 = cfg.get("ModelPack", IDLE_MODEL_UNLOAD_KEY, IDLE_MODEL_UNLOAD_DEFAULT);
+            packPro4.setComment("Save memory: a model that nothing in the world, no item and no screen has used for this many minutes is dropped from memory and built again in the background when it is needed, so it can appear a moment late then. 0 = never dropped, at most " + IDLE_MODEL_UNLOAD_MAX + ". Only with lazyModelConstruct. Client side, takes effect at once. (default:" + IDLE_MODEL_UNLOAD_DEFAULT + ")");
             LegacyConfiguration.Property modPro1 = cfg.get("Mod", "version check", true);
             modPro1.setComment("");
             // Forge only, server side, takes effect at once
@@ -329,6 +346,10 @@ public final class RTMConfig {
             renderPro16.setComment("Models that keep drawing exactly the same are drawn again from what they drew instead of running their model scripts every frame: standing trains, turnouts within distantRailScriptNear blocks, insulators and the wires they hold, ornaments, railroad signs, machines, signals and rails. A model is drawn anew at once when something about it changes (model, placement, data from the server, doors, lights, signal, redstone, neighbouring blocks, brightness), and at least every few seconds. Models whose scripts read the time, the camera or a tick counter, or animate by themselves, keep drawing every frame. The scripts' own counters update less often. Much faster with many objects, most of all with a shader pack. Client side, takes effect at once. (default:true)");
             LegacyConfiguration.Property renderPro17 = cfg.get("Render", "replayRegionMerge", true);
             renderPro17.setComment("Insulators, ornaments, railroad signs, machines, signals and rails drawn again from what they drew (replayUnchangedModels) are drawn together, one draw per 16 x 16 block area instead of one per object. The picture is the same; with a shader pack it is much faster, since every separate draw is expensive there. An object that changes is drawn on its own at once. Client side, takes effect at once. (default:true)");
+            LegacyConfiguration.Property renderPro20 = cfg.get("Render", "snowOnRoadbed", false);
+            renderPro20.setComment("The roadbed of rails under open sky is covered with a thin layer of snow while snow lies on the ground around it, and is bare again once that snow is gone. In a thunderstorm the snow gets deep and buries the rails until a train lays them bare. Trains whirl up the snow, the faster the more. Rails in tunnels and under roofs, bridges with an open deck and paved track get none. Only what this player sees changes, no blocks are placed. Client side, takes effect at once. (default:false)");
+            LegacyConfiguration.Property renderPro21 = cfg.get("Render", "snowFadeDistance", SNOW_FADE_DISTANCE_DEFAULT);
+            renderPro21.setComment("Where snow on the roadbed meets bare roadbed (a roof, another track above, a lamp, a road crossing, an open bridge), it thins out over this many blocks, in patches that get fewer and thinner; on partly white ground the roadbed is patchy too. " + SNOW_FADE_DISTANCE_MIN + " = hard edges, at most " + SNOW_FADE_DISTANCE_MAX + ". Only with snowOnRoadbed. Client side, takes effect at once. (default:" + SNOW_FADE_DISTANCE_DEFAULT + ")");
 
             // per-pack KaizPatchX persona; read when scripts are set up. Edited on the "KaizPatchX compatibility"
             // screen (button on this config screen, toggles in the pack manager)
@@ -354,6 +375,7 @@ public final class RTMConfig {
             deleteBat = entityPro1.getBoolean();
             dismountInPlace = entityPro2.getBoolean();
             formationToolMaxCars = Math.max(1, Math.min(128, entityPro3.getInt()));
+            driverHeight = DriverHeight.fromConfig(entityPro4.getString());
             boolean noSplit = railPro4.getBoolean();
             if (synced && noSplit != disableAutoSplitByDefault && jp.ngt.ngtlib.util.NGTUtil.getServer() != null) {
                 disableAutoSplitByDefault = noSplit;
@@ -386,6 +408,7 @@ public final class RTMConfig {
             preloadTextures = preload;
             lazyModelConstruct = packPro2.getBoolean();
             releaseIdleModelGeometry = packPro3.getBoolean();
+            idleModelUnloadMinutes = Math.max(0, Math.min(IDLE_MODEL_UNLOAD_MAX, packPro4.getInt()));
             crossBlockEntityBatching = renderPro1.getBoolean();
             instancedBatchFallback = renderPro6.getBoolean();
             distantRailScriptThrottle = renderPro2.getBoolean();
@@ -403,6 +426,8 @@ public final class RTMConfig {
             distantHorizonsFarTrainRange = Math.max(0, Math.min(FarTrainSync.MAX_RANGE, renderPro19.getInt()));
             replayUnchangedModels = renderPro16.getBoolean();
             replayRegionMerge = renderPro17.getBoolean();
+            snowOnRoadbed = renderPro20.getBoolean();
+            snowFadeDistance = Math.max(SNOW_FADE_DISTANCE_MIN, Math.min(SNOW_FADE_DISTANCE_MAX, renderPro21.getInt()));
             kaizPatchXPersonaPacks = scriptPro1.getString();
             tw.com.c_trec.rtmr.compat.script.PackPersona.setPacks(kaizPatchXPersonaPacks);
             if (Platform.getEnv() == net.fabricmc.api.EnvType.CLIENT) {

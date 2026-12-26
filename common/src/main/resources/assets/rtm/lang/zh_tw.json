@@ -25,6 +25,8 @@
   "rtm.config.distantHorizonsFarView.tooltip": "安裝 Distant Horizons 時，在超過一般視距的遠景（LOD）裡，\nRTM 軌道顯示為道碴，而不是淡淡的細條。\n已經產生遠景的地方，要等 Distant Horizons 重新產生時才會改變。",
   "rtm.config.replayUnchangedModels.tooltip": "沒有任何變化的模型沿用上次畫出的內容，不再每幀執行模型腳本：停著的列車、distantRailScriptNear 格以內的分岐器、礙子與掛著的電線、裝飾、鐵路標誌、機械、號誌與軌道。\n有變化時（模型、擺放、伺服器資料、車門、車燈、號誌、紅石、周圍方塊、亮度）立即重畫，沒有變化也每隔幾秒重畫；讀取時間、鏡頭或 tick 計數，或自己會動畫的腳本仍每幀繪製。\n腳本內部的計數更新頻率會降低。物件多時快很多，使用光影包時尤其明顯。客戶端設定，立即生效。",
   "rtm.config.replayRegionMerge.tooltip": "沿用上次畫出內容的礙子、裝飾、鐵路標誌、機械、號誌與軌道（replayUnchangedModels），不再一個一個畫，\n而是每 16×16 格範圍合併成一次繪製。畫面相同；使用光影包時快很多。\n有變化的物件會立刻改為單獨繪製。客戶端設定，立即生效。",
+  "rtm.config.snowOnRoadbed.tooltip": "露天軌道的道床，在周圍地面有積雪時會蓋上一層薄雪，周圍的雪沒了就恢復原樣。雷雨時雪會越積越厚，連鋼軌也蓋住，列車開過後才露出來。列車在雪上行駛會捲起雪霧，車速越快越明顯。\n隧道內、屋頂下、橋面鏤空的橋梁和鋪面軌道不會積雪。只改變自己看到的畫面，不會放置方塊。客戶端設定，立即生效。",
+  "rtm.config.snowFadeDistance.tooltip": "道床上有雪與沒有雪的交界處（屋頂或上方軌道的下面、燈旁、平交道或鏤空的橋之前等），積雪會在這個格數內逐漸變得稀疏：一塊一塊的雪越來越少、越來越薄。地面只有部分積雪時，道床的雪也是斑駁的。\n0 = 整齊的邊界。最大 16。只在開啟 snowOnRoadbed 時有作用。客戶端設定，立即生效。",
   "rtm.config.kaizPatchXPersonaPacks.tooltip": "讓指定追加包的腳本以為自己在 KaizPatchX 上執行（RTMCore.VERSION 讀到「2.4.24 KaizPatchX/1.10.4」，走包內的 KaizPatchX 分支）；其他包照舊是「2.4.24」。\n按按鈕開啟「KaizPatchX 相容」畫面，只列出腳本裡有 KaizPatchX 判斷的已安裝追加包。\n下次載入追加包時生效（重新啟動或重新載入追加包）。在伺服器上以伺服器的設定為準。",
   "rtm.kpx.open": "設定…",
   "rtm.kpx.title": "KaizPatchX 相容",
@@ -55,9 +57,13 @@
   "rtm.config.expandPlayableSoundCount.tooltip": "提高可以同時播放的聲音數量（一般 1024、串流 32）。變更時音效引擎會重新啟動，正在播放的聲音會中斷一次。",
   "rtm.config.vehicleLightGradient.tooltip": "AppleExtended（1.12）光照漸層：車體亮度由車頭端到車尾端的光照線性變化。\n關閉 = KaizPatchX：整節車用車體中心的光照（月台屋頂下較暗）。客戶端設定，立即生效。",
   "rtm.config.dismountInPlace.tooltip": "玩家下車（駕駛座或座位）時留在原本坐的位置，由列車地板接住。\n該位置卡在方塊內時改用 1.12 的車旁位置。關閉 = 1.12：一律移到車旁。\n生物與 NPC 一律在車旁下車。伺服器端設定，立即生效。",
+  "rtm.config.driverHeight.tooltip": "自己坐在列車及其他 RTM 載具駕駛座時的高度。\n1.12.2：與 1.12.2 相同。1.7.10：與 1.7.10 相同，低 0.15 格。\n只影響自己，不會改變其他玩家的高度。伺服器與對方都使用此版本的模組時，其他玩家看到的你也是所選的高度。乘客座位不變。\n也可以用 /rtm driverheight 切換，立即生效。",
+  "rtm.cmd.driverheight.current": "駕駛座高度：%s",
+  "rtm.cmd.driverheight.set": "駕駛座高度已改為 %s",
   "rtm.config.packLoadMode.tooltip": "追加包的載入位置（立即生效：會重新載入追加包）。\nmods：mods 資料夾內的所有追加包（同 1.12）。\nresourcepacks：只載入 resourcepacks/rtm/ 中已啟用的追加包（config/rtm_modelpacks.json），依其順序；\nmods 內的追加包不載入。RTM 內建內容一律載入。"
   ,"rtm.config.preloadTextures.tooltip": "在載入模型包時先解碼並上傳追加包的所有模型貼圖（載入視窗會等到全部完成才關閉），模型第一次進入畫面時就不會短暫缺少貼圖。\n關閉時貼圖在第一次使用時才於背景載入，載入期間使用它的部分暫時不畫（一瞬間，非常大的貼圖會久一點）。\n每張模型貼圖都會佔用顯示記憶體（最多一半，其餘第一次使用時才載入）。在遊戲中開啟會在背景預先載入。用戶端設定。"
   ,"rtm.config.lazyModelConstruct.tooltip": "節省記憶體：追加包的模型在第一次需要時（放置、顯示、選擇）才建立，而不是在載入追加包時全部建立。載入較快、記憶體用量較少；模型第一次出現時於背景建立，會晚一點才顯示（遊戲不會停頓）。下次載入追加包時生效（重新啟動或重新載入追加包）。"
+  ,"rtm.config.idleModelUnloadMinutes.tooltip": "節省記憶體：世界、物品與畫面都超過這個分鐘數沒有用到的模型會從記憶體卸載，需要時再於背景建立，那時可能會晚一點才顯示。\n時間越短越省記憶體。0 = 不卸載，最多 1440。只在 lazyModelConstruct 開啟時有作用。客戶端設定，立即生效。"
   ,"rtm.config.newModelScreen.tooltip": "使用新版的選模型畫面：模型依追加包分組並可搜尋，游標所指的模型以 3D 預覽（拖曳旋轉、滾輪縮放、可切換全螢幕），名稱、參數、顏色與 DataMap 在畫面右側的抽屜和遊戲內的面板設定。\n關閉 = RTM 原本的選模型畫面。客戶端設定，下次打開選模型畫面時生效。預設關閉。"
   ,"rtm.texpreload.over_budget": "§e[RTM] 預先載入貼圖：模型貼圖需要 %1$s MB 顯示記憶體，超過預先載入上限 %2$s MB；有 %3$s 張貼圖會在第一次使用時才載入。"
   ,"rtm.packmgr.button": "RTM 追加包"

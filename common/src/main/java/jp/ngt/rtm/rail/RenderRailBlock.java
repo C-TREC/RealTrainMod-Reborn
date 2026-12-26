@@ -36,6 +36,9 @@ import net.minecraft.world.level.Level;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.rail.RoadbedSnow;
+import tw.com.c_trec.rtmr.rail.RoadbedSnowLayer;
+import tw.com.c_trec.rtmr.rail.StormSnow;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -82,6 +85,7 @@ public final class RenderRailBlock {
 
     //GLList版
     public void renderRailBlocks(TileEntityLargeRailCore tileEntity, double par2, double par4, double par6, float par8) {
+        RoadbedSnow.beforeDraw(tileEntity);
         boolean hasGLList = GLHelper.isValid(tileEntity.railBlocks);
         if (!hasGLList) {
             tileEntity.railBlocks = GLHelper.generateGLList(tileEntity.railBlocks);
@@ -111,6 +115,7 @@ public final class RenderRailBlock {
             NGTUtilClient.bindTexture(TextureAtlas.LOCATION_BLOCKS);//ディスプレイリストに入れると生成重い
             GLHelper.callList(tileEntity.railBlocks);
             GL11.glPopMatrix();
+            StormSnow.draw(tileEntity, par2, par4, par6);
         }
     }
 
@@ -142,6 +147,7 @@ public final class RenderRailBlock {
             return false;
         }
 
+        RoadbedSnowLayer snow = RoadbedSnow.layer(rail);
         renderer.startDrawing(GL11.GL_QUADS);
         for (int[] ia : this.blockPosList) {
             Level world = rail.getWorld();
@@ -174,8 +180,11 @@ public final class RenderRailBlock {
                 // KaizPatchX RenderBlockLargeRail: a rail block without core is drawn as a bedrock block
                 rail.rerenderCount = 1;
                 this.renderMissingBlock(renderer, world, x, y, z);
+            } else if (snow != null) {
+                snow.draw(renderer, x, y, z);
             }
         }
+        if (snow != null) snow.finish(renderer);
 
         if (renderer instanceof VertexArray2) {
             if (flag) {
@@ -430,7 +439,7 @@ public final class RenderRailBlock {
      * The top face is sloped when its corner heights differ: the normal of its plane (corners 0 (x, z+1), 1 (x+1, z+1),
      * 2 (x+1, z), 3 (x, z)).
      */
-    private static void topNormal(IRenderer renderer, float y0, float y1, float y2, float y3) {
+    public static void topNormal(IRenderer renderer, float y0, float y1, float y2, float y3) {
         // diagonals d1 = c2 - c0 = (1, y2 - y0, -1), d2 = c3 - c1 = (-1, y3 - y1, -1); n = d2 x d1 (upward)
         float ax = -1.0F, ay = y3 - y1, az = -1.0F, bx = 1.0F, by = y2 - y0, bz = -1.0F;
         float nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;

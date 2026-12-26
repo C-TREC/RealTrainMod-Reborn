@@ -309,6 +309,7 @@ public final class LegacyGL {
     private static void checkMeshFormat() {
         ReplayBake.beginPass();
         jp.ngt.ngtlib.renderer.GLHelper.freeDeletedLists();
+        tw.com.c_trec.rtmr.ngtlib.renderer.PackGLTracker.freeCollected();
         int now = IrisCompat.extendsEntityFormat() ? 1 : 0;
         if (now == meshFormat) return;
         meshFormat = now;
@@ -1215,6 +1216,12 @@ public final class LegacyGL {
         return state.lightGen;
     }
 
+    /**
+     * With this bit set in the packed light of a vertex the lightmap is read as the terrain's shader reads it: between
+     * two light levels, half a level lower than the texel the fixed-function coordinates mean (legacy_gl.vsh)
+     */
+    public static final int TERRAIN_LIGHT = 0x4000;
+
     /** current lightmap coordinates as a 1.20 packed light value */
     public static int packedLight() {
         return (state.lightV << 16) | state.lightU;
@@ -2117,13 +2124,7 @@ public final class LegacyGL {
             }
             Mesh mesh = meshFromRaw(glMode, raw, vertexCount, hasTexture, hasColor, hasNormals, hasBrightness, c == null);
             if (c != null) {
-                keepCpuCopy = true;
-                StaticMesh built;
-                try {
-                    built = mesh.endStatic();
-                } finally {
-                    keepCpuCopy = false;
-                }
+                StaticMesh built = uploadOwn(mesh);
                 if (built != null) {
                     RawMeshCache.store(c, built);
                     built.draw();
@@ -2134,6 +2135,24 @@ public final class LegacyGL {
             return;
         }
         meshFromRaw(glMode, raw, vertexCount, hasTexture, hasColor, hasNormals, hasBrightness, true).end();
+    }
+
+    /**
+     * the upload of a mesh for {@link RawMeshCache}, not a foreign GL call to the recorder: replays draw the mesh and do
+     * not upload it. Counted as one, a model of several meshes fails a recording for each, and after three in a row
+     * recording is held off for longer than RawMeshCache keeps the meshes, so the model never gets a record
+     */
+    private static StaticMesh uploadOwn(Mesh mesh) {
+        if (Batch.count != 0) Batch.flush(2);
+        if (irisCarry) endIrisCarry();
+        keepCpuCopy = true;
+        ownGl++;
+        try {
+            return mesh.endStatic();
+        } finally {
+            ownGl--;
+            keepCpuCopy = false;
+        }
     }
 
     public static Mesh begin(int glMode) {
@@ -2695,6 +2714,12 @@ public final class LegacyGL {
         lightmapOverride = tex;
         lightmapTexId = -1;
     }
+
+    /** the draws make a far view model, which stands for every object like the one drawn, wherever it is */
+    public static boolean isFarViewCapture() {
+        return farTap != null || lightmapOverride != -1;
+    }
+
     /** values last uploaded per uniform of {@link #appliedShader} (uniforms are per-program GL state) */
     private static final java.util.IdentityHashMap<com.mojang.blaze3d.shaders.Uniform, java.nio.Buffer> UPLOADED =
             new java.util.IdentityHashMap<>();
@@ -3583,12 +3608,13 @@ public final class LegacyGL {
                 }
                 RenderSystem.colorMask(kCR, kCG, kCB, kCA);
                 LegacyMeshArena.bindChunk(kChunk);
-                // their textures on the sampler units (as rebindSamplersIfChanged)
+                // their textures on the sampler units (as rebindSamplersIfChanged); the state of the draw that ended the
+                // batch may have set its own texture already, which Iris binds at once (bindUncached)
                 int active = GpuTextures.activeUnit();
                 for (int j = 0; j < kTexN; ++j) {
                     if (K_TEX[j] >= 0) {
                         RenderSystem.activeTexture(GpuTextures.UNIT0 + j);
-                        RenderSystem.bindTexture(K_TEX[j]);
+                        GpuTextures.bindUncached(K_TEX[j]);
                         LAST_SAMPLER_TEX[j] = K_TEX[j];
                     }
                 }

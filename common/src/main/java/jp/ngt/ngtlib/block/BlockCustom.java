@@ -15,6 +15,7 @@
 
 package jp.ngt.ngtlib.block;
 
+import tw.com.c_trec.rtmr.ngtlib.block.IFluidBarrier;
 import tw.com.c_trec.rtmr.ngtlib.block.ILegacyMetaBlock;
 import tw.com.c_trec.rtmr.ngtlib.block.ISubBlocks;
 import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
@@ -33,6 +34,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -43,7 +45,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-public class BlockCustom extends Block implements ILegacyMetaBlock, ISubBlocks {
+public class BlockCustom extends Block implements ILegacyMetaBlock, ISubBlocks, IFluidBarrier {
     protected AABB blockAABB = new AABB(0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F);
     protected final LegacyBlockProps legacyProps;
     private final ShapeCache shapeCache = new ShapeCache();
@@ -56,6 +58,17 @@ public class BlockCustom extends Block implements ILegacyMetaBlock, ISubBlocks {
     /** the 1.12 Material of this block (here: 1.20 blocks have none; used by EntityBullet) */
     public LegacyMaterial getLegacyMaterial() {
         return this.legacyProps.material;
+    }
+
+    @Override
+    public boolean stopsFluids() {
+        return this.legacyProps.material.blocksMovement;
+    }
+
+    /** a bucket or dispenser asks this before it pours a fluid here */
+    @Override
+    public boolean canBeReplaced(BlockState state, Fluid fluid) {
+        return !this.stopsFluids() && super.canBeReplaced(state, fluid);
     }
 
     /*描画関連******************************************************/

@@ -66,7 +66,6 @@ public class ResourceStateWithBlock<T extends ModelSetBase> extends ResourceStat
      */
     public void setLegacyBlock(String name, int par3) {
         this.meta = (byte) par3;
-        this.state = null;
         LegacyBlocks.LegacyBlock legacy = LegacyBlocks.byName(name);
         if (legacy != null) {
             this.state = legacy.getState(par3);
@@ -76,6 +75,8 @@ public class ResourceStateWithBlock<T extends ModelSetBase> extends ResourceStat
             ResourceLocation rl = ResourceLocation.tryParse(name);
             Block b = rl == null ? null : BuiltInRegistries.BLOCK.getOptional(rl).orElse(null);
             this.block = b == null ? Blocks.AIR : b;
+            // after the block, from which the next caller of getBlockState makes it
+            this.state = null;
             this.blockName = BuiltInRegistries.BLOCK.getKey(this.block).toString();
         }
         this.initBlockName();
@@ -105,9 +106,11 @@ public class ResourceStateWithBlock<T extends ModelSetBase> extends ResourceStat
     }
 
     public BlockState getBlockState() {
-        if (this.state == null) {
-            this.state = jp.ngt.ngtlib.block.BlockUtil.getStateFromMeta(this.block, this.meta);
+        // read once: chunk compile threads ask as well (BlockSignal) while the client thread takes new data
+        BlockState s = this.state;
+        if (s == null) {
+            this.state = s = jp.ngt.ngtlib.block.BlockUtil.getStateFromMeta(this.block, this.meta);
         }
-        return this.state;
+        return s;
     }
 }

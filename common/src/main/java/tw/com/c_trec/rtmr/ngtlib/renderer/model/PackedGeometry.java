@@ -528,6 +528,24 @@ public final class PackedGeometry {
             return new float[][]{b};
         }
 
+        /** GroupObject.forEachTriangle from the arrays; false when inflated */
+        public boolean forEachTriangle(GroupObject.TriangleConsumer consumer) {
+            if (this.inflated) return false;
+            PackedGeometry g = this.geo;
+            Data d = g.data();
+            Packed p = d.groups[this.group];
+            int vk = g.vKind;
+            for (int j = 0; j < p.count; ++j) {
+                for (int c = p.start[j]; c + 2 < p.start[j + 1]; c += 3) {
+                    int a = p.vertex[c], b = p.vertex[c + 1], e = p.vertex[c + 2];
+                    consumer.triangle(d.vx(vk, a, 0), d.vx(vk, a, 1), d.vx(vk, a, 2),
+                            d.vx(vk, b, 0), d.vx(vk, b, 1), d.vx(vk, b, 2),
+                            d.vx(vk, e, 0), d.vx(vk, e, 1), d.vx(vk, e, 2));
+                }
+            }
+            return true;
+        }
+
         // --- size without inflating; everything else inflates first ---
 
         @Override

@@ -7,6 +7,8 @@ import jp.apple.appleextended.rail.TileEntityLargeRailSectionCore;
 import jp.ngt.ngtlib.util.NGTRegHandler;
 import jp.ngt.rtm.rail.*;
 import tw.com.c_trec.rtmr.rail.*;
+import tw.com.c_trec.rtmr.train.DriverHeightClient;
+import tw.com.c_trec.rtmr.train.spray.SnowSpray;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 
 public class RTMClient {
@@ -17,8 +19,14 @@ public class RTMClient {
 		tw.com.c_trec.rtmr.ngtlib.renderer.compat.BlockEntityCulling.init();
 		jp.ngt.rtm.electric.RenderElectricalWiring.init(); // wires drawn whenever within the render distance
 		tw.com.c_trec.rtmr.rail.RailBallastInvalidator.init();
+		RoadbedSnow.init();
+		StormSnow.init();
+		SnowSpray.init();
 		// the models of the objects the client knows are read back from the geometry file before they are drawn
 		jp.ngt.rtm.modelpack.state.ResourceState.onResolved = tw.com.c_trec.rtmr.modelpack.ModelWarmup::known;
+		dev.architectury.event.events.client.ClientTickEvent.CLIENT_POST.register(mc -> tw.com.c_trec.rtmr.modelpack.IdleModelUnload.onClientTick());
+		dev.architectury.event.events.client.ClientTickEvent.CLIENT_POST.register(mc -> DriverHeightClient.tick());
+		tw.com.c_trec.rtmr.platform.client.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> DriverHeightClient.joined());
 		// static rail lists of loaded rails compiled before they are first on screen (tw.com.c_trec.rtmr.render.RailListPrewarm)
 		tw.com.c_trec.rtmr.platform.client.WorldRenderEvents.END.register(ctx -> tw.com.c_trec.rtmr.render.RailListPrewarm.frame(ctx.tickDelta()));
 		// the colours of rails from above for the Distant Horizons far view (tw.com.c_trec.rtmr.compat.dh)

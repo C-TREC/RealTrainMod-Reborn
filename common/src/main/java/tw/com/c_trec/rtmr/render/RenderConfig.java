@@ -4,6 +4,7 @@ import jp.ngt.rtm.RTMConfig;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.RenderPerf;
+import tw.com.c_trec.rtmr.rail.RoadbedSnow;
 
 /**
  * the render options of rtm.cfg (category Render, RTMConfig) into the client's
@@ -41,6 +42,7 @@ public final class RenderConfig {
         if (!regions && WiringRenderCache.CACHE.sections.enabled && com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) WiringRenderCache.CACHE.sections.clear();
         WiringRenderCache.CACHE.sections.enabled = regions;
         tw.com.c_trec.rtmr.render.retained.BlockEntityKinds.configure(bool("rtm.perf.bereplay", RTMConfig.replayUnchangedModels), bool("rtm.perf.beregion", RTMConfig.replayRegionMerge));
+        RoadbedSnow.configure(RTMConfig.snowOnRoadbed, RTMConfig.snowFadeDistance);
         // decided when a list is compiled: the lists are compiled again with the new value
         boolean mergebake = bool("rtm.perf.mergebake", RTMConfig.mergeTransformedListDraws);
         if (mergebake != RenderPerf.mergebake) {

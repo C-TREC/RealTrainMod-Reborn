@@ -118,6 +118,8 @@ public final class LegacyBlocks {
             if (!f[1].isEmpty()) BY_FIELD.put(f[1], b);
             if (!f[2].isEmpty()) BY_FIELD.put(f[2], b);
         }
+        // its field name above is not its registry name, which old worlds have
+        BY_NAME.putIfAbsent("slime", BY_ID[165]);
         RTMCore.LOGGER.info("Legacy block table: {} states, {} named blocks, {} Blocks fields (unresolved: {}) in {} ms",
                 states, BY_NAME.size(), BY_FIELD.size(), unresolved, System.currentTimeMillis() - t);
     }

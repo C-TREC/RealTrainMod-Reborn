@@ -23,10 +23,12 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import tw.com.c_trec.rtmr.ngtlib.block.IFluidBarrier;
 
 /**
  * Inert stand-ins for old-world content that has no 1.20.4 equivalent. Other mods' blocks: {@link #OTHER_BLOCK} /
@@ -70,11 +72,23 @@ public final class LegacyPlaceholders {
                 + " (" + legacy.getString("Source") + ")";
     }
 
-    public static final class BlockLegacyPlaceholder extends BaseEntityBlock {
+    public static final class BlockLegacyPlaceholder extends BaseEntityBlock implements IFluidBarrier {
         private static final VoxelShape SHAPE = BaseEntityBlock.box(4.0D, 4.0D, 4.0D, 12.0D, 12.0D, 12.0D);
 
         BlockLegacyPlaceholder() {
             super(BlockBehaviour.Properties.of().strength(1.0F, 5.0F).noCollission().noOcclusion().sound(SoundType.STONE));
+        }
+
+        /** the original data it keeps would be lost with it */
+        @Override
+        public boolean stopsFluids() {
+            return true;
+        }
+
+        /** a bucket or dispenser asks this before it pours a fluid here */
+        @Override
+        public boolean canBeReplaced(BlockState state, Fluid fluid) {
+            return !this.stopsFluids() && super.canBeReplaced(state, fluid);
         }
 
         @Override

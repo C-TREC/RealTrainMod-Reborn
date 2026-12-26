@@ -182,6 +182,20 @@ public class RailPartsRendererBase extends TileEntityPartsRenderer<ModelSetRail>
         return (Boolean) this.callScript("shouldRenderObject", Boolean.TRUE, tileEntity, objName, len, pos);
     }
 
+    /**
+     * {@link #shouldRenderObject} for rail {@code index} of the core (0 = the main rail), outside of a draw. A script
+     * that answers something else than true or false is reported as in a draw, and the object counts as drawn.
+     */
+    public boolean drawsObject(TileEntityLargeRailCore tileEntity, int index, String objName, int len, int pos) {
+        this.currentRailIndex = index;
+        try {
+            return this.shouldRenderObject(tileEntity, objName, len, pos);
+        } catch (ClassCastException e) {
+            ScriptUtil.reportError(this.modelSet != null ? this.modelSet.getConfig().getName() : String.valueOf(this.getScript()), "shouldRenderObject", e);
+            return true;
+        }
+    }
+
     /*+***************************************************************************************************/
 
     /**

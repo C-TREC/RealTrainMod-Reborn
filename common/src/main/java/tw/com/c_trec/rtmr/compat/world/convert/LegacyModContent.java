@@ -336,6 +336,11 @@ public final class LegacyModContent {
         return t == INVALID ? null : t;
     }
 
+    /** the pre-1.13 vanilla block {@code id} with the block's own metadata, left to vanilla's upgrade */
+    static Target vanillaBlock(int id) {
+        return new Target(null, id, -1, null);
+    }
+
     /** a target in this table's syntax (a block state, or {@code #id[:meta][>block]}), null when invalid */
     static Target parseTarget(String s) {
         Target t = PARSED.computeIfAbsent(s, LegacyModContent::parse);

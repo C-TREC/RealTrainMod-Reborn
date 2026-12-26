@@ -17,6 +17,8 @@ package jp.ngt.rtm.modelpack.modelset;
 
 import jp.ngt.ngtlib.util.NGTUtilClient;
 import tw.com.c_trec.rtmr.compat.pack.PackPaths;
+import tw.com.c_trec.rtmr.rail.RailBed;
+import tw.com.c_trec.rtmr.rail.RoadbedSnow;
 import jp.ngt.rtm.entity.util.CollisionObj;
 import jp.ngt.rtm.modelpack.ModelPackManager;
 import jp.ngt.rtm.modelpack.cfg.RailConfig;
@@ -48,6 +50,7 @@ public class ModelSetRail extends ModelSetBase<RailConfig> {
             RailConfig cfg = this.getConfig();
             PartsRenderer renderer = (!PartsRenderer.validPath(cfg.model.rendererPath)) ? new BasicRailPartsRenderer() : null;
             this.modelObj = new ModelObject(cfg.model, this, renderer);
+            if (RoadbedSnow.isEnabled()) RailBed.read(this.modelObj);
             this.buttonTexture = PackPaths.toMinecraftTexture(ModelPackManager.INSTANCE.getResource(cfg.buttonTexture));
         }
     }

@@ -16,6 +16,7 @@
 package jp.ngt.rtm.modelpack.modelset;
 
 import tw.com.c_trec.rtmr.compat.pack.PackPaths;
+import tw.com.c_trec.rtmr.modelpack.SetUse;
 import jp.ngt.rtm.entity.util.ColFace;
 import jp.ngt.rtm.entity.util.CollisionObj;
 import jp.ngt.rtm.modelpack.ModelPackManager;
@@ -27,6 +28,8 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
 import javax.script.ScriptEngine;
+import java.util.ArrayList;
+import java.util.List;
 
 import jp.apple.appleextended.script.ScriptLoader;
 
@@ -45,6 +48,9 @@ public abstract class ModelSetBase<T extends ModelConfig> extends ResourceSet<T>
     private boolean syncFinished;
 
     public ScriptEngine serverSE;
+
+    /** who has this set ({@link tw.com.c_trec.rtmr.modelpack.IdleModelUnload}) */
+    public final SetUse use = new SetUse();
 
     public ModelSetBase() {
         super();
@@ -65,7 +71,8 @@ public abstract class ModelSetBase<T extends ModelConfig> extends ResourceSet<T>
     @Override
     public void constructOnClient() {
         if (!this.isDummy()) {
-            if (this.cfg.serverScriptPath != null) {
+            // there already: kept from the unloaded set this one replaces (ModelPackManager#replaceIdleSet)
+            if (this.cfg.serverScriptPath != null && this.serverSE == null) {
                 this.serverSE = ScriptLoader.load(((ModelConfig) this.cfg).serverScriptPath);
             }
 
@@ -82,6 +89,27 @@ public abstract class ModelSetBase<T extends ModelConfig> extends ResourceSet<T>
         if (this.modelObj != null) {
             this.collisionObj = new CollisionObj(this.modelObj.model, this.getConfig());
         }
+    }
+
+    /**
+     * the scripts and the model {@code old} built, for this set of the same class and config
+     * ({@link tw.com.c_trec.rtmr.modelpack.IdleModelUnload})
+     */
+    @Environment(EnvType.CLIENT)
+    public void takeFrom(ModelSetBase<?> old) {
+        this.modelObj = old.modelObj;
+        this.buttonTexture = old.buttonTexture;
+        this.guiSE = old.guiSE;
+        this.guiTexture = old.guiTexture;
+        this.serverSE = old.serverSE;
+        this.collisionObj = old.collisionObj;
+    }
+
+    /** the scripts of the config that are dropped with an unloaded set, apart from the render scripts, which the model objects know */
+    public List<String> scriptPaths() {
+        List<String> paths = new ArrayList<>();
+        if (this.cfg.guiScriptPath != null) paths.add(this.cfg.guiScriptPath);
+        return paths;
     }
 
     @Override
@@ -154,6 +182,11 @@ public abstract class ModelSetBase<T extends ModelConfig> extends ResourceSet<T>
         this.colVertices += cost;
         this.addColFace(partsName, face, status);
         return true;
+    }
+
+    /** a client's collision faces were kept ({@link #addColFaceFrom}) */
+    public synchronized boolean hasReceivedColFaces() {
+        return this.colSource != null;
     }
 
     public CollisionObj getCollisionObj() {

@@ -17,6 +17,8 @@ package jp.ngt.rtm;
 
 
 import tw.com.c_trec.rtmr.compat.pack.PackLoadReport;
+import tw.com.c_trec.rtmr.train.DriverHeightCommand;
+import tw.com.c_trec.rtmr.train.DriverHeights;
 import jp.ngt.rtm.modelpack.ModelPackManager;
 import jp.ngt.rtm.modelpack.init.ModelPackLoadThread;
 import dev.architectury.event.events.common.CommandRegistrationEvent;
@@ -234,6 +236,10 @@ public class RTMCore {
 		// /rtm packs (load summary); pack manager phase 2: list / enable / disable / reload
 		CommandRegistrationEvent.EVENT.register((dispatcher, registryAccess, environment) ->
 				tw.com.c_trec.rtmr.compat.pack.PackCommands.register(dispatcher));
+		// /rtm driverheight
+		CommandRegistrationEvent.EVENT.register((dispatcher, registryAccess, environment) ->
+				DriverHeightCommand.register(dispatcher));
+		DriverHeights.register();
 		// server packs: /rtm serverpack reload
 		CommandRegistrationEvent.EVENT.register((dispatcher, registryAccess, environment) ->
 				tw.com.c_trec.rtmr.serverpack.ServerPackCommands.register(dispatcher));

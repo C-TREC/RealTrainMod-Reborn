@@ -20,7 +20,13 @@ import jp.ngt.rtm.modelpack.state.ResourceState;
 import jp.ngt.rtm.modelpack.state.ResourceStateWithBlock;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import tw.com.c_trec.rtmr.rail.RoadbedSnow;
+import tw.com.c_trec.rtmr.rail.StormSnow;
 
 import java.util.List;
 
@@ -36,7 +42,7 @@ import java.util.List;
  *       ({@link BlockEpochs}), the model and its data map / colour, and the placement (offset, rotations, scale);</li>
  *   <li>ornaments: the random scale; machines: what MachinePartsRenderer gives scripts (gate bar / light counters,
  *       point state and position, turnstile, redstone power, pitch); signals: the signal, the block direction, the
- *       base block.</li>
+ *       base block and the light around it.</li>
  * </ul>
  * Fields the client changes every tick (tick counters, the signboard counter, the flag wave) are not in it: a script
  * that reads them through the renderer (getTick) or reads the time, the camera, the shared data map, or spawns
@@ -55,6 +61,8 @@ public final class BlockEntityKinds {
 
     private static final int RECHECK = Integer.getInteger("rtm.perf.bereplay.recheck", 1000);
     private static final int MAX_RECHECK = Integer.getInteger("rtm.perf.bereplay.maxrecheck", 8000);
+
+    private static final Direction[] SIDES = Direction.values();
 
     public static final RetainedCache<TileEntityOrnament> ORNAMENT = cache(new Kind<>("ornament") {
         @Override
@@ -87,7 +95,10 @@ public final class BlockEntityKinds {
             h = h * 31 + Float.floatToRawIntBits(te.getBlockDirection());
             ResourceStateWithBlock<?> b = te.getResourceState();
             if (b != null) h = h * 31 + System.identityHashCode(b.getBlockState());
-            return h;
+            // the base block is lit by the light around it
+            Level level = te.getLevel();
+            for (Direction side : SIDES) h = h * 31 + LevelRenderer.getLightColor(level, te.getBlockPos().relative(side));
+            return h * 31 + (Minecraft.useAmbientOcclusion() ? 1 : 0);
         }
     });
 
@@ -101,10 +112,11 @@ public final class BlockEntityKinds {
     public static final RetainedCache<TileEntityLargeRailCore> RAIL = cache(new Kind<>("rail") {
         @Override
         public long signature(TileEntityLargeRailCore te, float partialTicks) {
-            // what RenderLargeRail does first every frame (both only raise the refresh flags read below)
+            // what RenderLargeRail does first every frame (all only raise the refresh flags read below)
             te.checkPackGeneration();
             jp.apple.appleextended.compat.ReplaySyncManager.checkRailModel(te);
-            if (te instanceof TileEntityTurnTableCore || !te.isLoaded() || te.shouldRerenderRail || te.shouldRerenderBlock
+            RoadbedSnow.beforeDraw(te);
+            if (te instanceof TileEntityTurnTableCore || !te.isLoaded() || te.shouldRerenderRail || te.shouldRerenderBlock || StormSnow.isDue(te)
                     || !jp.ngt.ngtlib.renderer.GLHelper.isValid(te.railBlocks)) {
                 return 0L;
             }
@@ -113,6 +125,9 @@ public final class BlockEntityKinds {
             long h = super.signature(te, partialTicks);
             h = h * 31 + jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.resolveEpoch;
             h = h * 31 + System.identityHashCode(te.railBlocks);
+            // the record of a roadbed that drew nothing (no ballast, no snow) holds no list that could tell it is outdated
+            h = h * 31 + (te.roadbedSnow == null ? 0 : te.roadbedSnow.compile);
+            h = h * 31 + StormSnow.compile(te);
             for (int i = 0; i < rails; ++i) {
                 if (!jp.ngt.ngtlib.renderer.GLHelper.isValid(te.glLists[i])) return 0L;
                 int key = te.getStaticRenderKey(i);

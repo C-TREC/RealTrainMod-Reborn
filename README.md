@@ -94,6 +94,8 @@ Forge 版同樣放入 `mods` 資料夾。
 |---|---|---|
 | `replayUnchangedModels` | `true` | 沒有任何變化的模型沿用上次畫出的內容，不再每幀執行模型腳本。對象是停著的列車、近處的分岐器、礙子與電線、裝飾、鐵路標誌、機械、號誌與軌道。物件很多時效果最大。腳本自己的計數更新頻率會降低，亮度變化最多可能晚幾秒才反映。 |
 | `replayRegionMerge` | `true` | 把上述沿用上次內容的物件，以 16×16 格為範圍合併成一次繪製。使用光影包時效果特別明顯。 |
+| `snowOnRoadbed` | `false` | 露天軌道的道床，在周圍地面有積雪時會蓋上一層薄雪，周圍的雪沒了就恢復原樣。雷雨時雪會越積越厚，連鋼軌也蓋住，列車開過後才露出來。列車在雪上行駛會捲起雪霧，車速越快越明顯。隧道內、屋頂下、橋面鏤空的橋梁和鋪面軌道不會積雪。只改變自己看到的畫面，不會放置方塊。 |
+| `snowFadeDistance` | `3` | 道床上有雪與沒有雪的交界處（屋頂、上方的軌道、燈光、平交道、鏤空的橋等），積雪在這個格數內逐漸變得稀疏；地面只有部分積雪時，道床也是斑駁的。0 是整齊的邊界，最大 16。只在開啟 `snowOnRoadbed` 時有作用。 |
 | `crossBlockEntityBatching` | `true` | 相鄰方塊實體的不透明部分合併繪製。需要顯示卡支援 multi draw indirect。 |
 | `instancedBatchFallback` | `true` | 不支援 multi draw indirect 的顯示卡（macOS 等）改用的合併方式。 |
 | `bakeReplayedDraws` | `true` | 沿用上次內容時，把相同設定和相同座標變換的小零件合併成一個模型，大幅減少繪製呼叫。會多用一些顯示記憶體。 |
@@ -114,7 +116,8 @@ Forge 版同樣放入 `mods` 資料夾。
 | `modelPackLoadSpeed` | `config/fix-rtm.cfg` | `2` | 0 為原版方式，1 為單一執行緒，2 使用三分之一的處理器，3 使用全部處理器。3 最快，但載入期間電腦會變慢。 |
 | `scriptingMode` | `config/fix-rtm.cfg` | `use-default` | 腳本的執行方式，重新啟動後生效。`use-default` 目前等於 `better-with-nashorn`，和 RTM 一樣用 Nashorn 執行，但各執行緒共用一個引擎，記憶體較少、載入較快。`use-rtm-normal` 和 RTM 相同，每個腳本一個引擎。`cache-with-sai` 記憶體最少、載入最快，但繪製用的腳本會慢 2～3 倍，部分追加包的腳本也可能無法執行。 |
 | `cachedPolygonModelEnabled` | `config/fix-rtm.cfg` | `true` | 快取讀取過的 OBJ 與 MQO 模型，第二次啟動起載入較快。 |
-| `lazyModelConstruct` | `config/rtm.cfg` | `true` | 模型在附近第一次用到時才於背景建立，離玩家最近的先建立。載入較快、記憶體較少，畫面不會停頓，但模型第一次出現時可能晚一點才顯示。設為 `false` 時所有模型在載入時建立。從這項還是預設關閉的版本更新時，會自動改成 `true` 一次，之後再改回 `false` 會保留。 |
+| `lazyModelConstruct` | `config/rtm.cfg` | `true` | 模型在附近第一次用到時才於背景建立，離玩家最近的先建立。載入較快、記憶體較少，畫面不會停頓，但模型第一次出現時可能晚一點才顯示。超過 `idleModelUnloadMinutes` 分鐘沒有用到的模型會從記憶體卸下，下次用到時再建立。設為 `false` 時所有模型在載入時建立。從這項還是預設關閉的版本更新時，會自動改成 `true` 一次，之後再改回 `false` 會保留。 |
+| `idleModelUnloadMinutes` | `config/rtm.cfg` | `10` | 模型多久沒有用到就從記憶體卸下，單位為分鐘，最多 1440。`0` 表示不卸下。時間越短越省記憶體，但模型再次出現時可能晚一點才顯示。立即生效。 |
 | `releaseIdleModelGeometry` | `config/rtm.cfg` | `true` | 一段時間沒有用到的模型，形狀資料改放在暫存檔而不佔記憶體，附近有東西要用到時會先在背景讀回。畫面不變，會多用一些磁碟空間。重新啟動後生效。 |
 | `preloadTextures` | `config/rtm.cfg` | `false` | 載入時先上傳所有模型貼圖，模型第一次出現時不會短暫缺少貼圖。載入時間與顯示記憶體用量會增加。 |
 
@@ -266,6 +269,8 @@ Forge 版は、`rtmr-forge-1201-<バージョン>.jar`、Architectury API（Forg
 |---|---|---|
 | `replayUnchangedModels` | `true` | 何も変わっていないモデルは毎フレームモデルスクリプトを実行せず、前回描いた内容をそのまま描きます。対象は停車中の列車、近くの分岐器、碍子と架線、装飾、踏切標識、機械、信号機、レールです。物体が多いほど効果が大きくなります。スクリプト自身のカウンターの更新頻度が下がり、明るさの変化などは最大で数秒遅れることがあります。 |
 | `replayRegionMerge` | `true` | 前回の描画を使う上記の物体を、16×16 ブロックの範囲ごとにまとめて一度に描きます。シェーダーパック使用時に特に効果があります。 |
+| `snowOnRoadbed` | `false` | 空の下にあるレールの道床に、周りの地面に雪が積もっている間だけ薄く雪が積もります。周りの雪がなくなると元に戻ります。雷雨のときは雪が深くなってレールも埋まり、列車が通ると現れます。雪の上を走る列車は雪煙を上げ、速いほど大きくなります。トンネルや屋根の下、床が開いた橋、舗装軌道には積もりません。自分の画面の見た目だけが変わり、ブロックは置かれません。 |
+| `snowFadeDistance` | `3` | 雪のある道床と雪のない道床の境目（屋根、上を通る線路、照明、踏切、床のない橋など）で、雪がこのブロック数をかけてまばらになります。地面の雪が一部だけのときは道床もまだらになります。0 はまっすぐな境目、最大 16。`snowOnRoadbed` が有効なときだけ働きます。 |
 | `crossBlockEntityBatching` | `true` | 隣り合うブロックエンティティの不透明な部分をまとめて描きます。グラフィックスカードが multi draw indirect に対応している必要があります。 |
 | `instancedBatchFallback` | `true` | multi draw indirect に対応していないグラフィックスカード（macOS など）で使う別のまとめ方です。 |
 | `bakeReplayedDraws` | `true` | 前回の描画を使うとき、同じ設定・同じ座標変換の小さな部品を一つのモデルにまとめ、描画の呼び出しを大幅に減らします。ビデオメモリーを少し多く使います。 |
@@ -286,7 +291,8 @@ Forge 版は、`rtmr-forge-1201-<バージョン>.jar`、Architectury API（Forg
 | `modelPackLoadSpeed` | `config/fix-rtm.cfg` | `2` | 0 は元の方式、1 は単一スレッド、2 はプロセッサーの 3 分の 1、3 はすべてのプロセッサーを使います。3 が最も速いですが、読み込み中は PC が重くなります。 |
 | `scriptingMode` | `config/fix-rtm.cfg` | `use-default` | スクリプトの実行方式で、再起動後に反映されます。`use-default` は現在 `better-with-nashorn` と同じです。RTM と同じ Nashorn で実行しますが、スレッドごとにエンジンを共有するため、メモリーが少なく、読み込みが速くなります。`use-rtm-normal` は RTM と同じで、スクリプトごとにエンジンを作ります。`cache-with-sai` はメモリーが最も少なく読み込みも最も速いですが、描画用のスクリプトが 2～3 倍遅くなり、一部のアドオンパックのスクリプトは動かないことがあります。 |
 | `cachedPolygonModelEnabled` | `config/fix-rtm.cfg` | `true` | 読み込んだ OBJ と MQO のモデルをキャッシュし、2 回目以降の起動を速くします。 |
-| `lazyModelConstruct` | `config/rtm.cfg` | `true` | モデルを近くで初めて使うときにバックグラウンドで作り、プレイヤーに近いものから先に作ります。読み込みが速くなりメモリーも減ります。画面は止まりませんが、モデルが初めて現れるときは少し遅れて表示されることがあります。`false` にすると、すべてのモデルを読み込み時に作ります。この項目の初期値が無効だったバージョンから更新すると、一度だけ自動的に `true` になります。そのあとで `false` に戻した場合はそのまま保持されます。 |
+| `lazyModelConstruct` | `config/rtm.cfg` | `true` | モデルを近くで初めて使うときにバックグラウンドで作り、プレイヤーに近いものから先に作ります。読み込みが速くなりメモリーも減ります。画面は止まりませんが、モデルが初めて現れるときは少し遅れて表示されることがあります。`idleModelUnloadMinutes` 分以上使われていないモデルはメモリーから外され、次に使うときに作り直されます。`false` にすると、すべてのモデルを読み込み時に作ります。この項目の初期値が無効だったバージョンから更新すると、一度だけ自動的に `true` になります。そのあとで `false` に戻した場合はそのまま保持されます。 |
+| `idleModelUnloadMinutes` | `config/rtm.cfg` | `10` | モデルが何分間使われなければメモリーから外すかを決めます。最大は 1440 で、`0` にすると外しません。短いほどメモリーを節約できますが、モデルが再び現れるときに少し遅れて表示されることがあります。すぐに反映されます。 |
 | `releaseIdleModelGeometry` | `config/rtm.cfg` | `true` | しばらく使われていないモデルの形状データをメモリーではなく一時ファイルに置き、近くで必要になる前にバックグラウンドで読み戻します。見た目は変わりませんが、ディスクを少し使います。再起動後に反映されます。 |
 | `preloadTextures` | `config/rtm.cfg` | `false` | 読み込み時にすべてのモデルのテクスチャを転送し、モデルが初めて表示されたときにテクスチャが一瞬欠けないようにします。読み込み時間とビデオメモリーの使用量が増えます。 |
 
@@ -404,6 +410,8 @@ The Render category of `config/rtm.cfg` holds client settings, which take effect
 |---|---|---|
 | `replayUnchangedModels` | `true` | Models that have not changed are drawn from what they drew last time instead of running their model scripts every frame. This covers standing trains, nearby turnouts, insulators and wires, ornaments, railroad signs, machines, signals and rails, and helps most when there are many objects. A script's own counters advance less often, and changes such as brightness may show up to a few seconds late. |
 | `replayRegionMerge` | `true` | Merges the objects above that are drawn from their last result into one draw per 16×16 block area. This helps most with shader packs. |
+| `snowOnRoadbed` | `false` | The roadbed of rails under open sky gets a thin layer of snow while snow lies on the ground around it, and is bare again once that snow is gone. In a thunderstorm the snow gets deep and buries the rails until a train lays them bare. Trains whirl up the snow, the faster the more. Rails in tunnels and under roofs, bridges with an open deck and paved track stay without. Only your own picture changes, and no blocks are placed. |
+| `snowFadeDistance` | `3` | Where snow on the roadbed meets bare roadbed (a roof, another track above, a lamp, a road crossing, an open bridge), it thins out over this many blocks; on partly white ground the roadbed is patchy too. 0 is a hard edge, at most 16. Only with `snowOnRoadbed`. |
 | `crossBlockEntityBatching` | `true` | Draws the opaque parts of neighbouring block entities together. Needs a graphics card with multi draw indirect. |
 | `instancedBatchFallback` | `true` | Another way of batching for graphics cards without multi draw indirect, such as on macOS. |
 | `bakeReplayedDraws` | `true` | When a last result is reused, small parts drawn with the same settings and transform are merged into one model, which greatly reduces draw calls. Uses a little more video memory. |
@@ -424,7 +432,8 @@ Loading add-on packs affects start-up time and memory use.
 | `modelPackLoadSpeed` | `config/fix-rtm.cfg` | `2` | 0 is the original method, 1 a single thread, 2 uses a third of the processors and 3 all of them. 3 is the fastest, but the computer is slow while packs load. |
 | `scriptingMode` | `config/fix-rtm.cfg` | `use-default` | How scripts are run; takes effect after a restart. `use-default` is currently `better-with-nashorn`: the same Nashorn as RTM, but with one engine shared per thread, so it uses less memory and loads faster. `use-rtm-normal` is the same as RTM, with one engine per script. `cache-with-sai` uses the least memory and loads fastest, but drawing scripts run 2 to 3 times slower and the scripts of some packs may not work. |
 | `cachedPolygonModelEnabled` | `config/fix-rtm.cfg` | `true` | Caches the OBJ and MQO models that were read, so later start-ups load faster. |
-| `lazyModelConstruct` | `config/rtm.cfg` | `true` | Builds each model in the background when something near the player first uses it, nearest first. Loading is faster and uses less memory; the game does not pause, but a model may appear a moment late the first time it is shown. With `false` every model is built while the packs load. When updating from a version in which this was off by default it is set to `true` once; a `false` set after that is kept. |
+| `lazyModelConstruct` | `config/rtm.cfg` | `true` | Builds each model in the background when something near the player first uses it, nearest first. Loading is faster and uses less memory; the game does not pause, but a model may appear a moment late the first time it is shown. A model that nothing has used for `idleModelUnloadMinutes` minutes is dropped from memory and built again when it is needed. With `false` every model is built while the packs load. When updating from a version in which this was off by default it is set to `true` once; a `false` set after that is kept. |
+| `idleModelUnloadMinutes` | `config/rtm.cfg` | `10` | After how many minutes without use a model is dropped from memory, at most 1440. `0` keeps every model. A shorter time saves more memory, but a model may appear a moment late when it is needed again. Applies at once. |
 | `releaseIdleModelGeometry` | `config/rtm.cfg` | `true` | Keeps the shape data of models that have not been used for a while in a temporary file instead of in memory, and reads it back in the background before something nearby needs it. The picture does not change; some disk space is used. Takes effect after a restart. |
 | `preloadTextures` | `config/rtm.cfg` | `false` | Uploads every model texture while loading, so models do not briefly lack textures when they first appear. Loading takes longer and uses more video memory. |
 

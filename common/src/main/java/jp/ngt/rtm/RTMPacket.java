@@ -66,6 +66,11 @@ public final class RTMPacket {
         registerPacket(tw.com.c_trec.rtmr.formation.PacketFormationTool.class, tw.com.c_trec.rtmr.formation.PacketFormationTool.class, EnvType.SERVER);
         // NPC trades done by the server, in place of PacketSyncItem
         registerPacket(PacketNpcTrade.class, PacketNpcTrade.class, EnvType.SERVER);
+        // /rtm driverheight: the setting is the client's
+        registerPacket(PacketDriverHeight.class, PacketDriverHeight.class, EnvType.CLIENT);
+        // the driver height a player chose, for the other players
+        registerPacket(PacketDriverHeightChoice.class, PacketDriverHeightChoice.class, EnvType.SERVER);
+        registerPacket(PacketDriverHeights.class, PacketDriverHeights.class, EnvType.CLIENT);
     }
 
     public static <REQ extends IMessage, REPLY extends IMessage> void registerPacket(Class<? extends IMessageHandler<REQ, REPLY>> messageHandler, Class<REQ> requestMessageType, EnvType side) {

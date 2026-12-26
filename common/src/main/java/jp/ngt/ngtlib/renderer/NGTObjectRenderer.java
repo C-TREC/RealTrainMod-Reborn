@@ -41,6 +41,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
@@ -140,7 +141,7 @@ public class NGTObjectRenderer {
                                 || (layer == RenderType.cutoutMipped())
                                 || (layer == RenderType.cutout());
                     } else if (pass == 1) {
-                        renderFlag = (layer == RenderType.translucent()) || (layer == RenderType.tripwire());
+                        renderFlag = isTranslucent(state);
                     }
 
                     if (!state.isAir() && renderFlag) {
@@ -269,6 +270,25 @@ public class NGTObjectRenderer {
                 e.printStackTrace();
             }
         }
+    }
+
+    /** drawn in pass 1, the others in pass 0 */
+    public static boolean isTranslucent(BlockState state) {
+        RenderType layer = getBlockLayer(state);
+        return layer == RenderType.translucent() || layer == RenderType.tripwire();
+    }
+
+    /**
+     * the model of {@code state} at the origin, coloured and lit as a chunk would show it at {@code pos} of the world
+     * (GL_LIGHTING has to be off: the shade of each face is in its colours)
+     */
+    public static void renderBlockInWorld(BlockAndTintGetter world, BlockState state, BlockPos pos) {
+        if (state.getRenderShape() != RenderShape.MODEL) return;
+        // through the tessellator: a record of the call (RetainedCache) can keep its geometry
+        NGTTessellator tessellator = NGTTessellator.instance;
+        tessellator.startDrawingQuads();
+        Minecraft.getInstance().getBlockRenderer().renderBatched(state, pos, world, new PoseStack(), new TessellatorConsumer(tessellator), true, RANDOM);
+        tessellator.draw();
     }
 
     private void renderBlockAsSculpture(BlockGetter accessor, BlockSet set, NGTObject ngto, int x, int y, int z) {
@@ -573,6 +593,66 @@ public class NGTObjectRenderer {
         @Override
         public void endVertex() {
             this.mesh.vertex(this.x, this.y, this.z);
+        }
+
+        @Override
+        public void defaultColor(int r, int g, int b, int a) {
+        }
+
+        @Override
+        public void unsetDefaultColor() {
+        }
+    }
+
+    /** the tessellator wants the position of a vertex last */
+    private static final class TessellatorConsumer implements VertexConsumer {
+        private final NGTTessellator tessellator;
+        private float x, y, z;
+
+        TessellatorConsumer(NGTTessellator tessellator) {
+            this.tessellator = tessellator;
+        }
+
+        @Override
+        public VertexConsumer vertex(double x, double y, double z) {
+            this.x = (float) x;
+            this.y = (float) y;
+            this.z = (float) z;
+            return this;
+        }
+
+        @Override
+        public VertexConsumer color(int r, int g, int b, int a) {
+            this.tessellator.setColor(r, g, b, a);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer uv(float u, float v) {
+            this.tessellator.setTextureUV(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer overlayCoords(int u, int v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer uv2(int u, int v) {
+            this.tessellator.setBrightness((v & 0xFFFF) << 16 | (u & 0xFFFF));
+            return this;
+        }
+
+        @Override
+        public VertexConsumer normal(float x, float y, float z) {
+            this.tessellator.setNormal(x, y, z);
+            return this;
+        }
+
+        @Override
+        public void endVertex() {
+            this.tessellator.addVertex(this.x, this.y, this.z);
         }
 
         @Override

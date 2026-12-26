@@ -1117,6 +1117,12 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
 
     @Override
     protected void removePassengerFromVehicle(Entity passenger) {
+        // a driver gets off from the 1.12.2 height, where the server has every driver, whatever DriverHeight the client
+        // uses: the floor holds only feet within a step of it, and the 1.7.10 height can be out of that reach
+        double lowered = getLegacyYOffset(passenger) - this.getDriverYOffset(passenger);
+        if (lowered != 0.0D) {
+            passenger.setPos(passenger.getX(), passenger.getY() + lowered, passenger.getZ());
+        }
         Entity entity = this.getBogie(this.getTrainDirection());
         if (entity == null || this.distanceToSqr(entity) > 15.0D * 15.0D) {
             entity = this;

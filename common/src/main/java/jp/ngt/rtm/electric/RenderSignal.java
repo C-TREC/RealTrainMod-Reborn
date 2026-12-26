@@ -16,8 +16,11 @@
 package jp.ngt.rtm.electric;
 
 import jp.ngt.ngtlib.block.TileEntityCustom;
+import jp.ngt.ngtlib.renderer.GLHelper;
+import jp.ngt.ngtlib.renderer.NGTObjectRenderer;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyBlockRenderer;
+import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.MinecraftForgeClient;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.TileEntitySpecialRenderer;
 import jp.ngt.ngtlib.util.NGTUtilClient;
@@ -28,10 +31,8 @@ import net.minecraft.CrashReport;
 import net.minecraft.CrashReportCategory;
 import net.minecraft.ReportedException;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL12;
@@ -64,24 +65,36 @@ public class RenderSignal extends TileEntitySpecialRenderer<TileEntitySignal> {
         }
         GL11.glPopMatrix();
 
-        this.renderBaseBlock(tileEntity, pass, partialTicks);
+        this.renderBaseBlock(tileEntity, pass);
         this.renderBaseTileEntity(tileEntity, par2, par4, par6, pass, dir);
         GL11.glPopMatrix();
     }
 
-    private void renderBaseBlock(TileEntitySignal signal, int pass, float partialTicks) {
-        GL11.glPushMatrix();
-        NGTUtilClient.bindTexture(TextureAtlas.LOCATION_BLOCKS);
-        GL11.glTranslatef(0.0F, 0.0F, 1.0F);
-
+    /**
+     * the block the signal stands in, lit like the blocks around it: each face by the light in front of it, with the
+     * shade of its direction and smooth lighting. The light at the signal itself would make a block in a wall darker
+     */
+    private void renderBaseBlock(TileEntitySignal signal, int pass) {
         BlockState state = signal.getResourceState().getBlockState();
-        // 1.12 World#getLightBrightness(pos): brightness table of the light at pos
-        Level world = signal.getWorld();
-        float brightness = LightTexture.getBrightness(world.dimensionType(), world.getMaxLocalRawBrightness(signal.getPos()));
-        LegacyBlockRenderer.renderBlockBrightness(state, brightness);
-
+        boolean translucent = NGTObjectRenderer.isTranslucent(state);
+        if (pass == (translucent ? 0 : 1)) return;
+        if (LegacyGL.isFarViewCapture()) {
+            GL11.glPushMatrix();
+            GL11.glRotatef(-90.0F, 0.0F, 1.0F, 0.0F); // renderBlockBrightness turns the block by 90 degrees
+            LegacyBlockRenderer.renderBlockBrightness(state, 1.0F);
+            GL11.glPopMatrix();
+        } else {
+            NGTUtilClient.bindTexture(TextureAtlas.LOCATION_BLOCKS);
+            GLHelper.disableLighting();
+            if (translucent) {
+                GL11.glEnable(GL11.GL_BLEND);
+                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            }
+            NGTObjectRenderer.renderBlockInWorld(signal.getWorld(), state, signal.getPos());
+            if (translucent) GL11.glDisable(GL11.GL_BLEND);
+            GLHelper.enableLighting();
+        }
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        GL11.glPopMatrix();
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})

@@ -10,6 +10,7 @@
 		"NashornStreamsMixin",
 		"NashornInstanceofMixin",
 		"LevelRailBaseTickMixin",
+		"FlowingFluidBarrierMixin",
 		"BlockDescriptionIdMixin",
 		"ItemDescriptionIdMixin",
 		"ServerEntityMixin",

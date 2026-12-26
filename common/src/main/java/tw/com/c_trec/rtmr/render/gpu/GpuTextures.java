@@ -51,6 +51,16 @@ public final class GpuTextures {
         GlStateManager._bindTexture(id);
     }
 
+    /**
+     * {@link #bind} that reaches GL also when Mojang's binding cache already names {@code id}: without direct state access
+     * (macOS) Iris binds every RenderSystem#setShaderTexture(0) with a raw call the cache does not see, so the texture
+     * the cache names may no longer be the bound one
+     */
+    public static void bindUncached(int id) {
+        GlStateManager._bindTexture(id);
+        GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, id);
+    }
+
     /** the 2D texture bound on the active unit, asked from GL (not from Mojang's cache) */
     public static int bound() {
         return GlStateManager._getInteger(GL11C.GL_TEXTURE_BINDING_2D);

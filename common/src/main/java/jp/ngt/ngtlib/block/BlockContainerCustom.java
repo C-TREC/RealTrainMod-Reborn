@@ -15,6 +15,7 @@
 
 package jp.ngt.ngtlib.block;
 
+import tw.com.c_trec.rtmr.ngtlib.block.IFluidBarrier;
 import tw.com.c_trec.rtmr.ngtlib.block.ILegacyMetaBlock;
 import tw.com.c_trec.rtmr.ngtlib.block.IRemovedByPlayer;
 import tw.com.c_trec.rtmr.ngtlib.block.ISubBlocks;
@@ -45,6 +46,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -60,7 +62,7 @@ import java.util.List;
  * 1.12.2 BlockContainer based NGT block. 1.20: {@link EntityBlock}; ITickable tile entities get a ticker
  * ({@link ITickableTileEntity}).
  */
-public abstract class BlockContainerCustom extends Block implements EntityBlock, ILegacyMetaBlock, ISubBlocks, IRemovedByPlayer {
+public abstract class BlockContainerCustom extends Block implements EntityBlock, ILegacyMetaBlock, ISubBlocks, IRemovedByPlayer, IFluidBarrier {
     protected AABB blockAABB = new AABB(0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F);
     protected final LegacyBlockProps legacyProps;
     private final BlockCustom.ShapeCache shapeCache = new BlockCustom.ShapeCache();
@@ -73,6 +75,17 @@ public abstract class BlockContainerCustom extends Block implements EntityBlock,
     /** the 1.12 Material of this block (here: 1.20 blocks have none; used by EntityBullet) */
     public LegacyMaterial getLegacyMaterial() {
         return this.legacyProps.material;
+    }
+
+    @Override
+    public boolean stopsFluids() {
+        return this.legacyProps.material.blocksMovement;
+    }
+
+    /** a bucket or dispenser asks this before it pours a fluid here */
+    @Override
+    public boolean canBeReplaced(BlockState state, Fluid fluid) {
+        return !this.stopsFluids() && super.canBeReplaced(state, fluid);
     }
 
     /*TileEntity関連******************************************************/

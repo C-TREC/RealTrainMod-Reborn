@@ -40,6 +40,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.core.BlockPos;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import tw.com.c_trec.rtmr.rail.RoadbedSnowState;
+import tw.com.c_trec.rtmr.rail.StormSnowState;
 
 import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
@@ -69,6 +71,12 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase im
     public Object railGeometryCache;
     /** recorded renderRailDynamic draws and their schedule (client, tw.com.c_trec.rtmr.render.RailScriptThrottle) */
     public Object railScriptThrottle;
+    /** the snow in {@link #railBlocks} (client); null without the option or before the first compile */
+    public RoadbedSnowState roadbedSnow;
+    /** the switch of the snow option {@link #railBlocks} was compiled after (client, RoadbedSnow) */
+    public int roadbedSnowGeneration;
+    /** the snow of a storm on the rail heads (client, StormSnow); null without */
+    public StormSnowState stormSnow;
     /** tries of tw.com.c_trec.rtmr.render.RailListPrewarm (client) */
     public int prewarmTries;
     @Environment(EnvType.CLIENT)
@@ -249,6 +257,7 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase im
         this.glLists = new GLObject[this.subRails.size() + 1];
         this.staticRenderKeys = new int[this.subRails.size() + 1];
         this.railBlocks = null;
+        if (this.stormSnow != null) this.stormSnow.freeList();
     }
 
     /**

@@ -18,6 +18,7 @@ import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.IrisCompat;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.MinecraftForgeClient;
+import tw.com.c_trec.rtmr.rail.RoadbedSnow;
 
 import java.util.ArrayDeque;
 
@@ -167,7 +168,8 @@ public final class RailTopColors {
             GLHelper.disableLighting(); // flat colours: no directional shading of the top faces
             LegacyGL.setLightmapEnabled(true);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            RenderLargeRail.INSTANCE.render(core, core.getX(), core.getY(), core.getZ(), 0.0F, -1, 1.0F);
+            // the colours are kept on disk, the snow is not there to stay
+            RoadbedSnow.drawWithoutSnow(core, () -> RenderLargeRail.INSTANCE.render(core, core.getX(), core.getY(), core.getZ(), 0.0F, -1, 1.0F));
         } finally {
             MinecraftForgeClient.setRenderPass(-1);
             LegacyGL.end();

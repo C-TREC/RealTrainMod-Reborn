@@ -80,7 +80,7 @@ public class Parts {
                 NGTRenderHelper.renderCustomModel(model, (byte) i, smoothing, this.objNames);
             } else if (!GLHelper.isValid(this.gLists[i])) {
                 this.gLists[i] = GLHelper.generateGLList(this.gLists[i]);
-                tw.com.c_trec.rtmr.ngtlib.renderer.PackGLTracker.track(renderer.modelSet == null ? -1 : renderer.modelSet.packGeneration, this.gLists[i]);
+                tw.com.c_trec.rtmr.ngtlib.renderer.PackGLTracker.track(renderer.modelSet == null ? -1 : renderer.modelSet.packGeneration, this, this.gLists[i]);
                 GLHelper.startCompile(this.gLists[i]);
                 NGTRenderHelper.renderCustomModel(model, (byte) i, smoothing, this.objNames);
                 GLHelper.endCompile();

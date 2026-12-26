@@ -59,6 +59,12 @@ void pointLight(vec3 pos, vec3 spec, vec3 eye, vec3 n, inout float acc, inout ve
     }
 }
 
+// the lightmap as block.vsh of the terrain reads it (LegacyGL.TERRAIN_LIGHT), else the texel of the light level
+vec4 lightOf(ivec2 light) {
+    if ((light.x & ~0xF0) == 0x4000) return texture(Sampler2, clamp(vec2(light - ivec2(0x4000, 0)) / 256.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0)));
+    return texelFetch(Sampler2, clamp(light / 16, ivec2(0), ivec2(15)), 0);
+}
+
 void main() {
     vec4 viewPos = ModelViewMat * vec4(Position, 1.0);
     gl_Position = ProjMat * viewPos;
@@ -89,7 +95,7 @@ void main() {
     vertexColor = color;
 
     ivec2 light = (LegacyFlags & 2) != 0 ? UV2 : LegacyLightUV;
-    lightMapColor = (LegacyFlags & 16) != 0 ? vec4(1.0) : texelFetch(Sampler2, clamp(light / 16, ivec2(0), ivec2(15)), 0);
+    lightMapColor = (LegacyFlags & 16) != 0 ? vec4(1.0) : lightOf(light);
     texCoord0 = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;
     genLightUV = vec2(dot(LegacyGenS, vec4(Position, 1.0)), dot(LegacyGenT, vec4(Position, 1.0)));
 }

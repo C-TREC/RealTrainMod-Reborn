@@ -5,8 +5,8 @@
 
 package com.anatawa12.fixRtm.scripting.nashorn
 
-import com.anatawa12.fixRtm.utils.DigestUtils
 import jp.ngt.rtm.libs.nashorn.api.scripting.NashornScriptEngine
+import jp.ngt.rtm.libs.nashorn.internal.runtime.Context
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
 import javax.script.CompiledScript
@@ -36,6 +36,29 @@ object CompiledImportedScriptCache {
         // load
     }
 
+    private val contextField by lazy {
+        NashornScriptEngine::class.java.getDeclaredField("nashornContext").apply { isAccessible = true }
+    }
+    private val classCacheField by lazy {
+        Context::class.java.getDeclaredField("classCache").apply { isAccessible = true }
+    }
+
+    /**
+     * Empties Nashorn's own cache of compiled scripts (the last 50 of every engine). The call sites of a compiled
+     * script remember the globals it last ran in, and with them the models of those globals; the cache lets go of a
+     * script only when memory runs short. Scripts in use are not affected, a later one is compiled again.
+     * Waits for a compile that is running: not for the game threads.
+     */
+    fun forgetCompiled() {
+        for (engine in engines) {
+            val context = contextField.get(engine)
+            // Context#compile, the only user of the cache, holds the same lock
+            synchronized(context) {
+                (classCacheField.get(context) as MutableMap<*, *>?)?.clear()
+            }
+        }
+    }
+
     private class Threaded {
         // the same engine as jp.ngt.ngtlib.io.ScriptUtil#doScript makes, so a script reads the same in every
         //  scripting mode
@@ -46,12 +69,9 @@ object CompiledImportedScriptCache {
             threadedByEngine[engine] = this
         }
 
-        private val compiledScripts = mutableMapOf<String, CompiledScript>()
-
         fun makeCompiled(script: String, fileName: String): CompiledScript {
             engine.context.setAttribute("javax.script.filename", fileName, ScriptContext.ENGINE_SCOPE)
             val compile = engine.compile(script)
-            compiledScripts[DigestUtils.sha1Hex(script)] = compile
             engine.context.removeAttribute("javax.script.filename", ScriptContext.ENGINE_SCOPE)
             return compile
         }

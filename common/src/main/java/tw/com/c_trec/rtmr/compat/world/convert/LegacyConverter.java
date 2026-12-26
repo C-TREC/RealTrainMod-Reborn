@@ -24,7 +24,8 @@ import java.util.Map;
  * <ol>
  * <li>{@link #preChunk}, before vanilla's fixers: every block whose numeric id is not a vanilla block in the world's
  * Forge id table is replaced by air (vanilla would read it with the vanilla table: modded ids below 256 would become
- * wrong vanilla blocks, the others air). RTM blocks, their tile entities and RTM entities are taken out and converted
+ * wrong vanilla blocks, the others air); a vanilla block the table gives another id gets vanilla's own
+ * ({@link LegacyVanillaIds}). RTM blocks, their tile entities and RTM entities are taken out and converted
  * here; UpToDate blocks become vanilla ones (LegacyModContent), every other mod's block / tile entity / entity becomes a
  * placeholder keeping its original data (counted, logged once per id; nothing is deleted). Item stacks left to
  * vanilla get RTM / modded ids by name (see {@link LegacyNbt#preFixStack}).</li>
@@ -265,6 +266,9 @@ public final class LegacyConverter {
                 detachRtm(p, e, ents, w);
             }
         }
+
+        LegacyVanillaIds.translate(tiles, w);
+        LegacyVanillaIds.translate(ents, w);
 
         // ---- item stacks left to vanilla
         POST_STACKS.get()[0] = false;

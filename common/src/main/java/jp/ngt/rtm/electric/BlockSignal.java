@@ -25,8 +25,10 @@ import jp.ngt.rtm.RTMItem;
 import jp.ngt.rtm.item.ItemInstalledObject;
 import jp.ngt.rtm.item.ItemInstalledObject.IstlObjType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -111,6 +113,20 @@ public class BlockSignal extends BlockContainerCustomWithMeta implements IBlockC
 
     @Override
     public ItemStack getPickBlock(BlockState state, @Nullable HitResult target, Level world, BlockPos pos, @Nullable Player player) {
-        return BlockOrnamentMain.getPickBlock(world, pos, ItemInstalledObject.IstlObjType.FLUORESCENT);
+        ItemStack stack = BlockOrnamentMain.getPickBlock(world, pos, ItemInstalledObject.IstlObjType.SIGNAL);
+        CompoundTag model = stack.getTagElement("State");
+        if (model != null) {
+            // the block this signal stands in: with it the item is not the same as a signal item of this model
+            model.remove("BlockName");
+            model.remove("BlockMetadata");
+        }
+        return stack;
+    }
+
+    /** smooth lighting darkens the corners beside the block that stands here, not beside the signal */
+    @Override
+    public float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof TileEntitySignal signal
+                ? signal.getResourceState().getBlockState().getShadeBrightness(level, pos) : super.getShadeBrightness(state, level, pos);
     }
 }

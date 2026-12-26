@@ -68,6 +68,7 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
 
     public void setScript(ScriptEngine se, ResourceLocation rl) {
         this.script = se;
+        this.scriptPath = rl.toString();
         this.scriptRawGl = tw.com.c_trec.rtmr.ngtlib.renderer.compat.ScriptRawGl.uses(rl);
     }
 
@@ -76,6 +77,13 @@ public abstract class PartsRenderer<T, MS extends ModelSetBase> {
      * pending batched draws first and batch nothing (tw.com.c_trec.rtmr.ngtlib.renderer.compat.ScriptRawGl)
      */
     private boolean scriptRawGl;
+
+    private String scriptPath;
+
+    /** the file of the render script, null without one */
+    public String getScriptPath() {
+        return this.scriptPath;
+    }
 
     /** the script calls OpenGL past the GL11 emulation (see scriptRawGl) */
     public boolean scriptUsesRawGl() {

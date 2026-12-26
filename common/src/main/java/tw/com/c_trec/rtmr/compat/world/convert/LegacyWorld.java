@@ -10,6 +10,9 @@ import net.minecraft.nbt.Tag;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -52,6 +55,8 @@ public final class LegacyWorld {
     private final String[] itemNames;
     private final CompoundTag record;
     private boolean started;
+    /** a chunk or player was converted since this record was loaded */
+    private volatile boolean converting;
     final ConversionStats stats = new ConversionStats();
 
     private LegacyWorld(Path root, Source source, String[] blocks, String[] items, CompoundTag record) {
@@ -79,7 +84,10 @@ public final class LegacyWorld {
     static final int VANILLA = 0, RTM = 1, OTHER = 2;
     private byte[] kinds;
 
-    /** VANILLA (left to vanilla's upgrade), RTM, OTHER (another mod: mapped by {@link LegacyModContent}, else placeholder / removed) */
+    /**
+     * VANILLA (left to vanilla's upgrade), RTM, OTHER (another mod: mapped by {@link LegacyModContent}, else placeholder /
+     * removed; also vanilla blocks this world gives another number than vanilla does, see {@link LegacyVanillaIds})
+     */
     int blockKind(int id) {
         byte[] k = this.kinds;
         if (k == null) {
@@ -90,7 +98,7 @@ public final class LegacyWorld {
                 // game. Vanilla blocks are always in the table, so this is not vanilla even below 256 (vanilla's fixer
                 // would read e.g. 165 as slime_block, 182/183 as red sandstone slab / spruce fence gate)
                 if (n == null) k[i] = OTHER;
-                else if (n.startsWith("minecraft:")) k[i] = VANILLA;
+                else if (n.startsWith("minecraft:")) k[i] = (byte) (vanillaReads(i, n) ? VANILLA : OTHER);
                 else k[i] = (byte) (LegacyIds.isRtmName(n) ? RTM : OTHER);
             }
             this.kinds = k;
@@ -98,9 +106,18 @@ public final class LegacyWorld {
         return id >= 0 && id < 4096 ? k[id] : OTHER;
     }
 
+    /** whether vanilla's upgrade can have the number of this minecraft: block: its own one, or an unknown name in vanilla's range */
+    private static boolean vanillaReads(int id, String name) {
+        int own = LegacyVanillaIds.block(name);
+        return own == id || own == 0 && id < 256;
+    }
+
     private LegacyModContent.Target[][] mapped;
 
-    /** {@link LegacyModContent} (UpToDate) target of an OTHER block, null when it is not mapped (a placeholder) */
+    /**
+     * Target of an OTHER block: vanilla's own number for a vanilla block (same metadata), {@link LegacyModContent}
+     * (UpToDate) for another mod's; null when it is not mapped (a placeholder)
+     */
     LegacyModContent.Target mappedTarget(int id, int meta) {
         LegacyModContent.Target[][] m = this.mapped;
         if (m == null) {
@@ -110,6 +127,12 @@ public final class LegacyWorld {
                     for (int i = 0; i < 4096; i++) {
                         String n = this.blockName(i);
                         if (this.blockKind(i) != OTHER) continue;
+                        int own = LegacyVanillaIds.block(n);
+                        if (own != 0) {
+                            t[i] = new LegacyModContent.Target[16];
+                            Arrays.fill(t[i], LegacyModContent.vanillaBlock(own));
+                            continue;
+                        }
                         if (!LegacyModContent.hasBlock(n)) continue;
                         t[i] = new LegacyModContent.Target[16];
                         for (int j = 0; j < 16; j++) t[i][j] = LegacyModContent.blockTarget(n, j);
@@ -279,10 +302,13 @@ public final class LegacyWorld {
 
     // ------------------------------------------------------------------ record
 
-    /** first converted chunk / player: logged once and recorded in the file */
+    /** first converted chunk / player: logged once and recorded in the file; each run logs what it makes of the id table */
     void markStarted() {
-        if (this.started) return;
+        if (this.converting) return;
         synchronized (this) {
+            if (this.converting) return;
+            this.converting = true;
+            this.logVanillaIds();
             if (this.started) return;
             this.started = true;
             this.record.putLong("ConversionStarted", System.currentTimeMillis());
@@ -291,6 +317,21 @@ public final class LegacyWorld {
                     this.root.getFileName(), this.describe());
             this.save();
         }
+    }
+
+    private void logVanillaIds() {
+        int vanilla = 0, moved = 0;
+        List<String> unknown = new ArrayList<>();
+        for (int i = 1; i < this.blockNames.length; i++) {
+            String n = this.blockNames[i];
+            if (n == null || !n.startsWith("minecraft:")) continue;
+            vanilla++;
+            int own = LegacyVanillaIds.block(n);
+            if (own == 0) unknown.add(n + " (" + i + ")");
+            else if (own != i) moved++;
+        }
+        RTMCore.LOGGER.info("[RTM world conversion] {}: {} of {} vanilla blocks have another id than in vanilla and are converted by name; unknown minecraft: names: {}",
+                this.root.getFileName(), moved, vanilla, unknown.isEmpty() ? "none" : String.join(", ", unknown));
     }
 
     /** write the record (id tables, start time, counters) */

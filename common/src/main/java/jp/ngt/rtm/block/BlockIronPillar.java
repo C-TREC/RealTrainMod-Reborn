@@ -16,6 +16,7 @@
 package jp.ngt.rtm.block;
 
 import jp.ngt.ngtlib.block.BlockUtil;
+import tw.com.c_trec.rtmr.ngtlib.block.IFluidBarrier;
 import tw.com.c_trec.rtmr.ngtlib.block.LegacyBlockProps;
 import tw.com.c_trec.rtmr.ngtlib.block.LegacyMaterial;
 import net.minecraft.core.BlockPos;
@@ -24,6 +25,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.storage.loot.LootParams;
 
 import java.util.ArrayList;
@@ -33,11 +35,22 @@ import java.util.List;
  * 1.12: Material.ROCK, not opaque, not full cube, CUTOUT layer, ladder, faces against itself are culled.
  * 1.20: render layer CUTOUT (RTMClient), ladder via the minecraft:climbable tag, culling via skipRendering.
  */
-public class BlockIronPillar extends Block {
+public class BlockIronPillar extends Block implements IFluidBarrier {
     private static final LegacyBlockProps PROPS = LegacyBlockProps.of(LegacyMaterial.ROCK).hardness(2.0F).resistance(10.0F).lightOpacity(1);
 
     public BlockIronPillar() {
         super(PROPS.build());
+    }
+
+    @Override
+    public boolean stopsFluids() {
+        return PROPS.material.blocksMovement;
+    }
+
+    /** a bucket or dispenser asks this before it pours a fluid here */
+    @Override
+    public boolean canBeReplaced(BlockState state, Fluid fluid) {
+        return !this.stopsFluids() && super.canBeReplaced(state, fluid);
     }
 
     @Override

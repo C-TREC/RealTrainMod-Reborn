@@ -33,6 +33,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import tw.com.c_trec.rtmr.render.gpu.GpuPrograms;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
+import tw.com.c_trec.rtmr.rail.RailBed;
 
 import java.io.IOException;
 import java.util.HashMap;
@@ -57,6 +58,10 @@ public class ModelObject {
     public java.util.List<tw.com.c_trec.rtmr.ngtlib.renderer.model.BBAnimation> bbAnimations;
     /** animations by name (tw.com.c_trec.rtmr.api.model.BBAnimator) */
     public java.util.Map<String, tw.com.c_trec.rtmr.ngtlib.renderer.model.BBAnimation> bbAnimationIndex;
+
+    /** what a rail model has under a snow sheet (tw.com.c_trec.rtmr.rail.RailBed), null until read */
+    public volatile RailBed railBed;
+    public boolean railBedRequested;
 
     private String vshPath, fshPath;
     public boolean useShader;

@@ -362,6 +362,8 @@ public abstract class RailMap {
     }
 
     private List<int[]> existingRails;
+    /** the width {@link #existingRails} was made for: until the packs are there, a rail has a stand-in of width 0 */
+    private int existingRailsWidth;
 
     /**
      * positions that can hold this rail's base blocks - the KaizPatchX list ({@link #createRailList}, what is placed
@@ -371,7 +373,9 @@ public abstract class RailMap {
      * Leaves the KaizPatchX list in {@link #rails} (the {@link #getRailBlockList} cache).
      */
     public List<int[]> getExistingRailBlockList(ResourceStateRail prop, boolean regenerate) {
-        if (this.existingRails == null || regenerate) {
+        int width = prop.getConfigSet().getConfig().ballastWidth;
+        if (this.existingRails == null || regenerate || width != this.existingRailsWidth) {
+            this.existingRailsWidth = width;
             this.createLegacyRailList(prop);
             List<int[]> legacy = new ArrayList<>(this.rails);
             this.createRailList(prop);

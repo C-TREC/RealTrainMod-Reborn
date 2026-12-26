@@ -63,6 +63,12 @@ public final class LazyConstruct {
         return true;
     }
 
+    /** {@code set} waits for its first use in place of {@code idle}, whose scripts and model it takes if they still exist then */
+    public static void await(ModelSetBase<?> set, ModelSetBase<?> idle) {
+        SetUse.replaces(set, idle);
+        set.lazyState = PENDING;
+    }
+
     /** generation of the set this thread constructs lazily now, or -1 */
     public static int constructingGeneration() {
         Integer g = GENERATION.get();
@@ -89,10 +95,13 @@ public final class LazyConstruct {
             GENERATION.set(set.packGeneration);
             long start = System.nanoTime();
             try {
-                set.constructOnClient();
-                set.finishConstruct();
+                if (!IdleModelUnload.takeOver(set)) {
+                    set.constructOnClient();
+                    set.finishConstruct();
+                }
                 set.state = ModelState.CONSTRUCTED;
                 set.lazyState = READY;
+                IdleModelUnload.built(set);
                 int n = CONSTRUCTED.incrementAndGet();
                 noteTime(set.getConfig().getName(), System.nanoTime() - start);
                 if (Thread.currentThread() == worker) BACKGROUND.incrementAndGet();
@@ -191,7 +200,10 @@ public final class LazyConstruct {
     public static boolean readyOrRequest(ResourceSet<?> set, Object owner) {
         if (set == null) return true;
         byte s = set.lazyState;
-        if (s == READY) return true;
+        if (s == READY) {
+            if (set instanceof ModelSetBase<?> model) model.use.asked();
+            return true;
+        }
         if (s == FAILED) return false;
         if (!onClientMainThread()) return ensure(set);
         // this thread is constructing the set itself (ensure from a synchronous caller re-entered): as ensure
@@ -271,6 +283,24 @@ public final class LazyConstruct {
         t.start();
     }
 
+    /** a method of its own: a waiting worker does not keep the set it constructed last */
+    private static void constructNext() throws InterruptedException {
+        ResourceSet<?> set = next();
+        try {
+            // a set dropped by a pack reload meanwhile is not constructed any more
+            // (CONSTRUCTING: another thread builds it, ensure waits for that, so the dummy keeps drawing nothing)
+            if (set.lazyState != READY && set.lazyState != FAILED && stillListed(set)) {
+                ensure(set);
+            }
+        } catch (Throwable t) {
+            // ensure reports and drops a set that fails; only VM errors (out of memory) come here: the set stays
+            // PENDING and is asked for again the next time it is needed
+            RTMCore.LOGGER.error("[RTM memory] background model construct of {} failed", set.getConfig() == null ? "?" : set.getConfig().getName(), t);
+        } finally {
+            done(set);
+        }
+    }
+
     private static void workerLoop() {
         // the stand-ins first (else the render thread makes one the first time a type is asked for)
         for (ResourceType type : ModelPackManager.INSTANCE.registeredTypes) {
@@ -281,24 +311,10 @@ public final class LazyConstruct {
             }
         }
         while (true) {
-            ResourceSet<?> set;
             try {
-                set = next();
+                constructNext();
             } catch (InterruptedException e) {
                 return;
-            }
-            try {
-                // a set dropped by a pack reload meanwhile is not constructed any more
-                // (CONSTRUCTING: another thread builds it, ensure waits for that, so the dummy keeps drawing nothing)
-                if (set.lazyState != READY && set.lazyState != FAILED && stillListed(set)) {
-                    ensure(set);
-                }
-            } catch (Throwable t) {
-                // ensure reports and drops a set that fails; only VM errors (out of memory) come here: the set stays
-                // PENDING and is asked for again the next time it is needed
-                RTMCore.LOGGER.error("[RTM memory] background model construct of {} failed", set.getConfig() == null ? "?" : set.getConfig().getName(), t);
-            } finally {
-                done(set);
             }
         }
     }

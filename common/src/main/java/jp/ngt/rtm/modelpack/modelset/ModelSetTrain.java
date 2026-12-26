@@ -53,6 +53,13 @@ public class ModelSetTrain extends ModelSetVehicleBase<TrainConfig> {
     }
 
     @Environment(EnvType.CLIENT)
+    @Override
+    public void takeFrom(ModelSetBase<?> old) {
+        super.takeFrom(old);
+        this.bogieModels = ((ModelSetTrain) old).bogieModels;
+    }
+
+    @Environment(EnvType.CLIENT)
     private ModelObject[] registerBogieModel() {
         ModelObject[] modelBogies = new ModelObject[2];
         for (int i = 0; i < 2; ++i) {

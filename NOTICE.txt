@@ -27,6 +27,27 @@ This mod contains the following third-party libraries:
      Only the references of its Nashorn adapter classes to jdk.nashorn.api.scripting are relocated to
      jp.ngt.rtm.libs.nashorn.api.scripting, by rtm-sai/build.gradle in this repository.
 
+3. Apache Groovy (org.apache.groovy:groovy 4.0.27)
+   - License: Apache License 2.0 (META-INF/LICENSE and META-INF/NOTICE in the bundled groovy jar)
+   - Copyright 2003-2025 The Apache Software Foundation
+   - ANTLR 4 ((c) 2012-2017 The ANTLR Project) と ASM ((c) 2000-2011 INRIA, France Telecom) を含みます。
+     どちらも BSD 3-Clause License です (同梱の jar の META-INF/licenses)。
+     Includes ANTLR 4 and ASM, both under the BSD 3-Clause License (META-INF/licenses in the bundled jar).
+   - ソースコード / Source code:
+       https://github.com/apache/groovy (tag GROOVY_4_0_27)
+       Maven Central: org.apache.groovy:groovy:4.0.27:sources
+   - 変更点 / Modifications (2026, RealTrainMod:Reborn): Fabric 版は無変更です。Forge 版は jar のマニフェストに
+     "FMLModType: GAMELIBRARY" を加えただけです (このリポジトリの forge/build.gradle)。
+     Unchanged on Fabric. On Forge only "FMLModType: GAMELIBRARY" is added to the manifest of the jar, by
+     forge/build.gradle in this repository.
+
+4. MixinExtras (io.github.llamalad7:mixinextras-forge 0.3.5), Forge 版のみ / Forge only
+   - License: MIT License (LICENSE_MixinExtras in the bundled mixinextras jar)
+   - Copyright (c) 2022-present LlamaLad7
+   - ソースコード / Source code:
+       https://github.com/LlamaLad7/MixinExtras
+   - 変更点 / Modifications: なし / none. Fabric Loader provides it on Fabric.
+
 Kotlin (stdlib / kotlinx-coroutines, Apache License 2.0, (c) JetBrains s.r.o.) is provided by
 Fabric Language Kotlin and is not bundled.
 

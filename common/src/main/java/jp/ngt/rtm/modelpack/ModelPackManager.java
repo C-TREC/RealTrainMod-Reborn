@@ -23,6 +23,7 @@ import jp.ngt.ngtlib.io.*;
 import tw.com.c_trec.rtmr.ngtlib.io.*;
 import jp.ngt.ngtlib.renderer.model.*;
 import tw.com.c_trec.rtmr.ngtlib.renderer.model.*;
+import tw.com.c_trec.rtmr.modelpack.LazyConstruct;
 import jp.ngt.ngtlib.util.NGTUtil;
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.RTMResource;
@@ -42,6 +43,7 @@ import net.fabricmc.api.Environment;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.invoke.VarHandle;
 import java.lang.reflect.Constructor;
 import java.util.*;
 import java.util.Map.Entry;
@@ -163,6 +165,7 @@ public final class ModelPackManager {
             this.loadTarget = null;
             this.generation = this.targetGeneration;
             this.liveFaces.set(this.stagingFaces.get());
+            this.countedModels.clear();
             ++this.resolveEpoch;
         } finally {
             this.modelSetMapLock.writeLock().unlock();
@@ -342,6 +345,8 @@ public final class ModelPackManager {
 
     /** polygon faces of the loaded models (heap estimate before an in-game reload) */
     public final java.util.concurrent.atomic.AtomicLong liveFaces = new java.util.concurrent.atomic.AtomicLong();
+    /** models already in {@link #liveFaces}: one that is unloaded and built again counts once */
+    private final Set<String> countedModels = ConcurrentHashMap.newKeySet();
     private final java.util.concurrent.atomic.AtomicLong stagingFaces = new java.util.concurrent.atomic.AtomicLong();
 
     /** rough bytes of the current model data: ~340 bytes per face resident */
@@ -532,7 +537,38 @@ public final class ModelPackManager {
             }
             return (T) DummyModelPackManager.getSet(type, name);
         }
+        if (t instanceof ModelSetBase<?> model) model.use.asked();
         return t;
+    }
+
+    /**
+     * client thread: the registered set {@code idle} is replaced by a new one of its config that is constructed on its
+     * next use ({@link tw.com.c_trec.rtmr.modelpack.IdleModelUnload}). False when it is not registered any more.
+     */
+    public boolean replaceIdleSet(ModelSetBase<?> idle) {
+        String name = idle.getConfig().getName();
+        this.modelSetMapLock.writeLock().lock();
+        try {
+            for (Map.Entry<ResourceType, Map<String, ResourceSet>> e : this.allModelSetMap.entrySet()) {
+                if (e.getValue().get(name) != idle) continue;
+                ResourceType type = e.getKey();
+                ModelSetBase<?> waiting = (ModelSetBase<?>) this.getNewModelSet(type, new Class[]{type.cfgClass}, idle.getConfig());
+                waiting.packGeneration = idle.packGeneration;
+                waiting.md5 = idle.md5;
+                waiting.serverSE = idle.serverSE;
+                LazyConstruct.await(waiting, idle);
+                // the maps are read without the lock: the set is complete before another thread can find it there.
+                // Both puts replace the value of an existing key, the maps keep their structure
+                VarHandle.releaseFence();
+                e.getValue().put(name, waiting);
+                Map<String, ResourceSet> smp = this.smpModelSetMap.get(type);
+                if (smp != null && smp.get(name) == idle) smp.put(name, waiting);
+                return true;
+            }
+            return false;
+        } finally {
+            this.modelSetMapLock.writeLock().unlock();
+        }
     }
 
     public List<ResourceSet> getModelList(ResourceType type) {
@@ -696,8 +732,10 @@ public final class ModelPackManager {
             for (GroupObject g : poly.groupObjects) {
                 if (g != null && g.faces != null) faces += g.faces.size();
             }
-            (this.loadTarget != null && tw.com.c_trec.rtmr.modelpack.LazyConstruct.constructingGeneration() < 0
-                    ? this.stagingFaces : this.liveFaces).addAndGet(faces);
+            boolean firstUse = LazyConstruct.constructingGeneration() >= 0;
+            if (!firstUse || this.countedModels.add(modelKey(modelName))) {
+                (this.loadTarget != null && !firstUse ? this.stagingFaces : this.liveFaces).addAndGet(faces);
+            }
         }
         if (model instanceof MqoModel || model instanceof com.anatawa12.fixRtm.ngtlib.renderer.model.CachedPolygonModel.CachedModel
                 || model instanceof tw.com.c_trec.rtmr.ngtlib.renderer.model.BBModel) {

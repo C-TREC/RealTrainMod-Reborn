@@ -30,6 +30,8 @@ import javax.script.ScriptEngine;
 
 import jp.apple.appleextended.script.ScriptLoader;
 
+import java.util.List;
+
 public abstract class ModelSetVehicleBase<T extends VehicleBaseConfig> extends ModelSetBase<T> {
     @Environment(EnvType.CLIENT)
     public ResourceLocation rollsignTexture;
@@ -70,6 +72,22 @@ public abstract class ModelSetVehicleBase<T extends VehicleBaseConfig> extends M
                 this.soundSE = ScriptLoader.load(this.getConfig().soundScriptPath);
             }
         }
+    }
+
+    @Environment(EnvType.CLIENT)
+    @Override
+    public void takeFrom(ModelSetBase<?> old) {
+        super.takeFrom(old);
+        ModelSetVehicleBase<?> vehicle = (ModelSetVehicleBase<?>) old;
+        this.rollsignTexture = vehicle.rollsignTexture;
+        this.soundSE = vehicle.soundSE;
+    }
+
+    @Override
+    public List<String> scriptPaths() {
+        List<String> paths = super.scriptPaths();
+        if (this.cfg.soundScriptPath != null) paths.add(this.cfg.soundScriptPath);
+        return paths;
     }
 
     @Override
