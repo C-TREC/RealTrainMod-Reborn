@@ -3,6 +3,7 @@ package tw.com.c_trec.rtmr.rail;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.util.Mth;
+import tw.com.c_trec.rtmr.util.FaceHeight;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -133,7 +134,7 @@ record RailSides(List<Ground> ground, List<Top> tops) {
             for (int row = 0; row < this.rows.length; ++row) {
                 if (this.rows[row] < z0 || this.rows[row] > z1) continue;
                 for (int col = first; col <= last; ++col) {
-                    float x = centre(col), y = RailBed.height(ax, ay, az, bx, by, bz, cx, cy, cz, x, this.rows[row]);
+                    float x = centre(col), y = FaceHeight.at(ax, ay, az, bx, by, bz, cx, cy, cz, x, this.rows[row]);
                     if (!(y >= LOWEST && y < RailBed.ROOF_FROM)) continue;
                     boolean isGround = y <= (Math.abs(x) < BESIDE_RAILS ? RailBed.HIGHEST_STANDING : RailBed.CEILING);
                     if (!isGround && y <= RailBed.CEILING) continue;

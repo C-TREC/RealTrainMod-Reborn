@@ -34,6 +34,7 @@ import net.fabricmc.api.Environment;
 import tw.com.c_trec.rtmr.render.gpu.GpuPrograms;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.GL11;
 import tw.com.c_trec.rtmr.rail.RailBed;
+import tw.com.c_trec.rtmr.train.weather.CarRoof;
 
 import java.io.IOException;
 import java.util.HashMap;
@@ -62,6 +63,9 @@ public class ModelObject {
     /** what a rail model has under a snow sheet (tw.com.c_trec.rtmr.rail.RailBed), null until read */
     public volatile RailBed railBed;
     public boolean railBedRequested;
+    /** what of a car keeps rain and snow out of it, null until read */
+    public volatile CarRoof carRoof;
+    public boolean carRoofRequested;
 
     private String vshPath, fshPath;
     public boolean useShader;

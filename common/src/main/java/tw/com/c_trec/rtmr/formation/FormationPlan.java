@@ -5,6 +5,7 @@ import jp.ngt.rtm.entity.train.EntityTrainBase;
 import jp.ngt.rtm.entity.train.util.Formation;
 import jp.ngt.rtm.entity.train.util.FormationEntry;
 import jp.ngt.rtm.entity.train.util.TrainState;
+import jp.ngt.rtm.item.ItemTrain;
 import jp.ngt.rtm.modelpack.ModelPackManager;
 import jp.ngt.rtm.modelpack.cfg.TrainConfig;
 import jp.ngt.rtm.modelpack.modelset.ResourceSet;
@@ -14,6 +15,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -134,6 +136,20 @@ public final class FormationPlan {
             FormationEntry e = entries.get(backwards ? entries.size() - 1 - i : i);
             boolean reversed = (e.dir != 0) != backwards;
             p.cars.add(new Car(e.train.getResourceState().getResourceName(), reversed, cleanState(e.train.getResourceState().writeToNBT())));
+        }
+        return p;
+    }
+
+    /** the formation of a train item that only has the model and the place of each car, as seen from one of them */
+    public static FormationPlan fromPlaces(List<ItemTrain.TrainSet> places) {
+        FormationPlan p = new FormationPlan();
+        List<ItemTrain.TrainSet> cars = new ArrayList<>(places);
+        cars.sort(Comparator.comparingInt(car -> car.index));
+        for (int i = 0; i < cars.size(); ++i) {
+            ItemTrain.TrainSet car = cars.get(i), ahead = cars.get(Math.max(i - 1, 0)), behind = cars.get(i == 0 ? Math.min(1, cars.size() - 1) : i);
+            double yaw = Math.toRadians(car.yaw);
+            boolean reversed = (ahead.posX - behind.posX) * Math.sin(yaw) + (ahead.posZ - behind.posZ) * Math.cos(yaw) < 0.0D;
+            p.cars.add(new Car(car.modelName, reversed, new CompoundTag()));
         }
         return p;
     }

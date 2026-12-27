@@ -2,6 +2,7 @@ package tw.com.c_trec.rtmr.rail;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import tw.com.c_trec.rtmr.util.FaceHeight;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -196,7 +197,7 @@ record RailDeck(List<Strip> strips) {
 
     private static float height(float[] face, float x, float z) {
         if (x < minX(face) || x > maxX(face)) return Float.NaN;
-        return RailBed.height(face[0], face[1], face[2], face[3], face[4], face[5], face[6], face[7], face[8], x, z);
+        return FaceHeight.at(face[0], face[1], face[2], face[3], face[4], face[5], face[6], face[7], face[8], x, z);
     }
 
     /** neighbouring columns of one height as one */

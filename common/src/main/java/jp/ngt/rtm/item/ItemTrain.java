@@ -27,6 +27,8 @@ import jp.ngt.rtm.RTMItem;
 import jp.ngt.rtm.RTMResource;
 import jp.ngt.rtm.entity.train.*;
 import tw.com.c_trec.rtmr.entity.train.*;
+import tw.com.c_trec.rtmr.formation.FormationPlacer;
+import tw.com.c_trec.rtmr.formation.FormationPlan;
 import jp.ngt.rtm.entity.train.parts.EntityVehiclePart;
 import jp.ngt.rtm.entity.train.util.FormationEntry;
 import jp.ngt.rtm.modelpack.ResourceType;
@@ -39,6 +41,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -53,7 +56,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 1.12 ItemTrain (item damage = train type, NBT "State" = the selected model, "formations" = a picked formation).
+ * 1.12 ItemTrain (item damage = train type, NBT "State" = the selected model, "formations" = a picked formation,
+ * with the cars' data in {@link FormationPlan#TAG}; it is placed as the formation tool places one).
  */
 @SuppressWarnings({"rawtypes", "unchecked"})
 public final class ItemTrain extends ItemWithModel {
@@ -90,6 +94,12 @@ public final class ItemTrain extends ItemWithModel {
         net.minecraft.world.InteractionResult hooked = tw.com.c_trec.rtmr.api.train.TrainEvents.firePlace(entityplayer, itemstack, world, blockpos);
         if (hooked != net.minecraft.world.InteractionResult.PASS) {
             return hooked.consumesAction() ? holder.success() : holder.fail();
+        }
+
+        FormationPlan formation = getPickedFormation(itemstack);
+        if (!formation.cars.isEmpty()) {
+            if (FormationPlacer.place((ServerPlayer) entityplayer, formation, blockpos).placed() > 0) itemstack.shrink(1);
+            return holder.success();
         }
 
         int i = blockpos.getX();
@@ -138,28 +148,12 @@ public final class ItemTrain extends ItemWithModel {
     private void doSpawn(PosRotation pr, Level world, ItemStack itemstack, ResourceState resourcestate) {
         float f1 = pr.yaw, f2 = pr.pitch;
         double d0 = pr.posX, d1 = pr.posY, d2 = pr.posZ;
-        List<TrainSet> list = getFormationFromItem(itemstack);
-        if (list.isEmpty()) {
-            EntityTrainBase entitytrainbase = this.getTrain(itemstack, world);
-            // 1.12 Entity#setPositionAndRotation (trains override it: position and rotation only)
-            entitytrainbase.setPositionAndRotation(d0, d1, d2, f1, f2);
-            entitytrainbase.getResourceState().readFromNBT(resourcestate.writeToNBT());
-            entitytrainbase.spawnTrain(world);
-            entitytrainbase.updateResourceState();
-        } else {
-            for (TrainSet trainset : list) {
-                Vec3 vec3 = PooledVec3.create((double) trainset.posX, (double) trainset.posY, (double) trainset.posZ);
-                vec3 = vec3.rotateAroundY(f1);
-                EntityTrainBase entitytrainbase1 = this.getTrain(itemstack, world);
-                entitytrainbase1.setPositionAndRotation(d0 + vec3.getX(), d1 + vec3.getY(), d2 + vec3.getZ(), f1 + trainset.yaw, f2 + trainset.pitch);
-                entitytrainbase1.getResourceState().setResourceName(trainset.modelName);
-                entitytrainbase1.spawnTrain(world);
-                entitytrainbase1.updateResourceState();
-                entitytrainbase1.getBogie(0).isActivated = true;
-                entitytrainbase1.getBogie(1).isActivated = true;
-                entitytrainbase1.setNotch(1);
-            }
-        }
+        EntityTrainBase entitytrainbase = this.getTrain(itemstack, world);
+        // 1.12 Entity#setPositionAndRotation (trains override it: position and rotation only)
+        entitytrainbase.setPositionAndRotation(d0, d1, d2, f1, f2);
+        entitytrainbase.getResourceState().readFromNBT(resourcestate.writeToNBT());
+        entitytrainbase.spawnTrain(world);
+        entitytrainbase.updateResourceState();
     }
 
     public static boolean checkObstacle(TrainConfig cfg, Player player, Level world, int x, int y, int z, RailMap rm0) {
@@ -297,7 +291,14 @@ public final class ItemTrain extends ItemWithModel {
         int meta = ItemUtil.getMetadata(stack);
         stack.setTag(nbt);
         ItemUtil.setMetadata(stack, meta);
+        FormationPlan.fromTrain(train).writeTo(stack);
         return stack;
+    }
+
+    /** the picked formation, car 1 first; a stack without the cars' data has their models and places only */
+    private static FormationPlan getPickedFormation(ItemStack stack) {
+        FormationPlan plan = FormationPlan.of(stack);
+        return plan.cars.isEmpty() ? FormationPlan.fromPlaces(getFormationFromItem(stack)) : plan;
     }
 
     public static List<TrainSet> getFormationFromItem(ItemStack stack) {

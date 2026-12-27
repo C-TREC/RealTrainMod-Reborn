@@ -77,6 +77,8 @@
 		"client.LevelRendererBallastMixin",
 		"client.LevelRendererCloudsMixin",
 		"client.LevelRendererWeatherMixin",
+		"client.ParticleRainQuadMixin",
+		"client.ParticleRainSpawnerMixin",
 		"client.LocalPlayerStandingMixin",
 		"client.ScreenEffectRendererStandingMixin",
 		"client.GuiHotbarMixin",

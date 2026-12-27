@@ -2,6 +2,7 @@ package tw.com.c_trec.rtmr.rail;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import tw.com.c_trec.rtmr.util.FaceHeight;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -67,7 +68,7 @@ record RailHeads(List<Head> heads) {
             for (int row = 0; row < ROWS; ++row) {
                 float z = ((row + 0.5F) / ROWS * 2.0F - 1.0F) * RailBed.HALF_SEGMENT;
                 for (int column = first; column <= last; ++column) {
-                    float y = RailBed.height(ax, ay, az, bx, by, bz, cx, cy, cz, x(column) + COLUMN / 2.0F, z);
+                    float y = FaceHeight.at(ax, ay, az, bx, by, bz, cx, cy, cz, x(column) + COLUMN / 2.0F, z);
                     int cell = row * COLUMNS + column;
                     if (y >= LOWEST && y <= HIGHEST && !(this.tops[cell] >= y)) this.tops[cell] = y;
                 }

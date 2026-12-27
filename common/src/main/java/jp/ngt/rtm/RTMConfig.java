@@ -54,15 +54,16 @@ public final class RTMConfig {
     public static int formationToolMaxCars = 32;
     /** "Disable Auto Split" checked on rail items whose player never chose it */
     public static boolean disableAutoSplitByDefault = false;
-    /** RTM's own model screen unless the redesigned one is switched on */
-    public static boolean newModelScreen = false;
+    /** the redesigned model screen; false = RTM's own one */
+    public static boolean newModelScreen = true;
     /** the config key of {@link #newModelScreen} (also the first row of the config screen) */
     public static final String NEW_MODEL_SCREEN_KEY = "newModelScreen";
     private static final String LAZY_MODEL_CONSTRUCT_KEY = "lazyModelConstruct";
+    private static final String SNOW_ON_ROADBED_KEY = "snowOnRoadbed";
     /** rtm.cfg Mod / settingsVersion: which changes of default values the file has had (not on the config screen) */
     public static final String SETTINGS_VERSION_KEY = "settingsVersion";
-    /** 1: lazyModelConstruct is on by default */
-    private static final int SETTINGS_VERSION = 1;
+    /** 1: lazyModelConstruct is on by default; 2: newModelScreen and snowOnRoadbed are too */
+    private static final int SETTINGS_VERSION = 2;
     /** HUD shows lever / effective command / channel (client) */
     public static boolean showControlSource = true;
     /** how the HUD shows a command between two notches (client) */
@@ -152,7 +153,7 @@ public final class RTMConfig {
     public static boolean replayUnchangedModels = true;
     public static boolean replayRegionMerge = true;
     /** Render/snowOnRoadbed, applied by RenderConfig: a thin snow layer on the roadbed where the ground around has snow (tw.com.c_trec.rtmr.rail.RoadbedSnow) */
-    public static boolean snowOnRoadbed = false;
+    public static boolean snowOnRoadbed = true;
     private static final int SNOW_FADE_DISTANCE_DEFAULT = 3, SNOW_FADE_DISTANCE_MIN = 0, SNOW_FADE_DISTANCE_MAX = 16;
     /** Render/snowFadeDistance, applied by RenderConfig: over how many blocks that snow thins out where the roadbed beside it is bare, 0 = a hard edge */
     public static int snowFadeDistance = SNOW_FADE_DISTANCE_DEFAULT;
@@ -199,6 +200,10 @@ public final class RTMConfig {
         version.setComment("Written by the mod: the changes of default values this file has had. Do not edit.");
         if (!stored || version.getInt() < 1) {
             cfg.get("ModelPack", LAZY_MODEL_CONSTRUCT_KEY, true).set(Boolean.toString(true));
+        }
+        if (!stored || version.getInt() < 2) {
+            cfg.get("Model", NEW_MODEL_SCREEN_KEY, true).set(Boolean.toString(true));
+            cfg.get("Render", SNOW_ON_ROADBED_KEY, true).set(Boolean.toString(true));
         }
         version.set(Integer.toString(SETTINGS_VERSION));
     }
@@ -271,8 +276,8 @@ public final class RTMConfig {
             modelPro3.setComment("AppleExtended light gradient: a car body is lit from the light at its front end to the light at its rear end instead of the light at its centre (1.12 AppleExtended look). false = KaizPatchX. Client side. (default:false)");
             // client side, takes effect at once
             LegacyConfiguration.Property modelPro4 = cfg.get("Model", "preloadTextures", false);
-            LegacyConfiguration.Property modelPro5 = cfg.get("Model", NEW_MODEL_SCREEN_KEY, false);
-            modelPro5.setComment("The redesigned model screen (models grouped by pack with a search, a 3D preview of the model under the mouse, a settings drawer, DataMap and colour panels inside the game). false = RTM's own screen. Client side, used the next time a model screen opens. (default:false)");
+            LegacyConfiguration.Property modelPro5 = cfg.get("Model", NEW_MODEL_SCREEN_KEY, true);
+            modelPro5.setComment("The redesigned model screen (models grouped by pack with a search, a 3D preview of the model under the mouse, a foldable settings page, DataMap and colour panels inside the game). false = RTM's own screen. Client side, used the next time a model screen opens. (default:true)");
             modelPro4.setComment("Decode and upload every model texture of the add-on packs while the model packs load (the load window stays open until they are ready), so no model is drawn without its texture for a moment the first time it comes into view. Uses video memory for every model texture (at most half the video memory; the rest load on first use). Switching it on in game preloads in the background. Client side. (default:false)");
             // where add-on packs load from; takes effect at once (pack reload)
             LegacyConfiguration.Property packPro1 = cfg.get("ModelPack", "packLoadMode", "resourcepacks");
@@ -346,8 +351,8 @@ public final class RTMConfig {
             renderPro16.setComment("Models that keep drawing exactly the same are drawn again from what they drew instead of running their model scripts every frame: standing trains, turnouts within distantRailScriptNear blocks, insulators and the wires they hold, ornaments, railroad signs, machines, signals and rails. A model is drawn anew at once when something about it changes (model, placement, data from the server, doors, lights, signal, redstone, neighbouring blocks, brightness), and at least every few seconds. Models whose scripts read the time, the camera or a tick counter, or animate by themselves, keep drawing every frame. The scripts' own counters update less often. Much faster with many objects, most of all with a shader pack. Client side, takes effect at once. (default:true)");
             LegacyConfiguration.Property renderPro17 = cfg.get("Render", "replayRegionMerge", true);
             renderPro17.setComment("Insulators, ornaments, railroad signs, machines, signals and rails drawn again from what they drew (replayUnchangedModels) are drawn together, one draw per 16 x 16 block area instead of one per object. The picture is the same; with a shader pack it is much faster, since every separate draw is expensive there. An object that changes is drawn on its own at once. Client side, takes effect at once. (default:true)");
-            LegacyConfiguration.Property renderPro20 = cfg.get("Render", "snowOnRoadbed", false);
-            renderPro20.setComment("The roadbed of rails under open sky is covered with a thin layer of snow while snow lies on the ground around it, and is bare again once that snow is gone. In a thunderstorm the snow gets deep and buries the rails until a train lays them bare. Trains whirl up the snow, the faster the more. Rails in tunnels and under roofs, bridges with an open deck and paved track get none. Only what this player sees changes, no blocks are placed. Client side, takes effect at once. (default:false)");
+            LegacyConfiguration.Property renderPro20 = cfg.get("Render", SNOW_ON_ROADBED_KEY, true);
+            renderPro20.setComment("The roadbed of rails under open sky is covered with a thin layer of snow while snow lies on the ground around it, and is bare again once that snow is gone. In a thunderstorm the snow gets deep and buries the rails until a train lays them bare. Trains whirl up the snow, the faster the more. Rails in tunnels and under roofs, bridges with an open deck and paved track get none. Only what this player sees changes, no blocks are placed. Client side, takes effect at once. (default:true)");
             LegacyConfiguration.Property renderPro21 = cfg.get("Render", "snowFadeDistance", SNOW_FADE_DISTANCE_DEFAULT);
             renderPro21.setComment("Where snow on the roadbed meets bare roadbed (a roof, another track above, a lamp, a road crossing, an open bridge), it thins out over this many blocks, in patches that get fewer and thinner; on partly white ground the roadbed is patchy too. " + SNOW_FADE_DISTANCE_MIN + " = hard edges, at most " + SNOW_FADE_DISTANCE_MAX + ". Only with snowOnRoadbed. Client side, takes effect at once. (default:" + SNOW_FADE_DISTANCE_DEFAULT + ")");
 

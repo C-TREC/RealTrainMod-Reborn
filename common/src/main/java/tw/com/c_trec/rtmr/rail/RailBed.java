@@ -11,6 +11,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.Util;
 import net.minecraft.util.Mth;
 import tw.com.c_trec.rtmr.modelpack.LazyConstruct;
+import tw.com.c_trec.rtmr.util.FaceHeight;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -467,16 +468,6 @@ public final class RailBed {
         return (cell + 0.5F) / count * 2.0F * half - half;
     }
 
-    /** of the face with the corners a, b and c at x, z, or NaN beside it */
-    static float height(float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz, float x, float z) {
-        float d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
-        if (Math.abs(d) < 1.0E-9F) return Float.NaN;
-        float u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d;
-        float w = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
-        if (u < -1.0E-5F || w < -1.0E-5F || u + w > 1.00001F) return Float.NaN;
-        return u * ay + w * by + (1.0F - u - w) * cy;
-    }
-
     /** {@code up}: the face is seen from above; a roof counts from either side */
     private static void mark(Surface surface, float[] tops, boolean up, float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz) {
         int col0 = Math.max(0, cell(Math.min(ax, Math.min(bx, cx)), HALF_WIDTH, COLUMNS));
@@ -486,7 +477,7 @@ public final class RailBed {
         for (int row = row0; row <= row1; ++row) {
             float z = centre(row, HALF_SEGMENT, ROWS);
             for (int col = col0; col <= col1; ++col) {
-                float y = height(ax, ay, az, bx, by, bz, cx, cy, cz, centre(col, HALF_WIDTH, COLUMNS), z);
+                float y = FaceHeight.at(ax, ay, az, bx, by, bz, cx, cy, cz, centre(col, HALF_WIDTH, COLUMNS), z);
                 if (Float.isNaN(y)) continue;
                 if (y >= ROOF_FROM) surface.roof.set(row * COLUMNS + col);
                 if (!up || y < LOWEST_BED || y >= CEILING) continue;

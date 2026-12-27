@@ -49,7 +49,15 @@ public class ResourceState<T extends ResourceSet> {
      * (fixRTM's dummies are not isDummy()): looked up again on every call until the real set is there
      */
     private boolean lazyStandIn;
-    public int color = 0xFFFFFF;
+    public static final int NO_COLOR = 0xFFFFFF;
+    public int color = NO_COLOR;
+    /** a black that was chosen, not the 0 of a state saved without a colour */
+    private static final String BLACK = "Black";
+    /**
+     * the world comes from 1.7.10, where KaizPatchX saved 0 for objects nobody had painted and its model scripts drew
+     * 0 without a colour
+     */
+    public static volatile boolean zeroIsNoColor;
     /**
      * client: told the model set an object uses and the object when the set is looked up
      * ({@code ModelWarmup}); null on a dedicated server
@@ -67,6 +75,7 @@ public class ResourceState<T extends ResourceSet> {
         this.setName(nbt.getString("Name"));
         this.setResourceName(nbt.getString("ResourceName"));
         this.color = nbt.getInt("Color");
+        if (zeroIsNoColor && this.color == 0 && !nbt.getBoolean(BLACK)) this.color = NO_COLOR;
         this.getResourceSet();
         this.dataMap.readFromNBT(nbt.getCompound("DataMap"));
     }
@@ -77,6 +86,7 @@ public class ResourceState<T extends ResourceSet> {
         nbt.putInt("Version", RTMCore.BUILD_NO);
         nbt.putString("ResourceName", this.modelName);
         nbt.putInt("Color", this.color);
+        if (this.color == 0) nbt.putBoolean(BLACK, true);
         nbt.put("DataMap", this.dataMap.writeToNBT());
         return nbt;
     }

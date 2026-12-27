@@ -3,8 +3,6 @@ package tw.com.c_trec.rtmr.train.spray;
 import dev.architectury.event.events.client.ClientTickEvent;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import jp.ngt.rtm.entity.train.EntityBogie;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
 import jp.ngt.rtm.rail.TileEntityLargeRailBase;
@@ -17,10 +15,10 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import tw.com.c_trec.rtmr.rail.RoadbedSnow;
+import tw.com.c_trec.rtmr.train.CarsByChunk;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -56,7 +54,7 @@ public final class SnowSpray {
     private static final RandomSource RANDOM = RandomSource.create();
     private static ClientLevel level;
     private static Int2ObjectMap<Car> cars = new Int2ObjectOpenHashMap<>();
-    private static final Long2ObjectMap<List<CarBody>> BODIES = new Long2ObjectOpenHashMap<>();
+    private static final CarsByChunk<CarBody> BODIES = new CarsByChunk<>();
     static SnowCloud cloud;
 
     /** {@code step}: blocks per tick, positive towards the first bogie */
@@ -126,16 +124,11 @@ public final class SnowSpray {
 
     /** by all chunks the car is in or close to */
     private static void list(CarBody body) {
-        double x = Math.abs(body.ahead().x) * body.half() + 2.0D * CarBody.ASIDE, z = Math.abs(body.ahead().z) * body.half() + 2.0D * CarBody.ASIDE;
-        for (int cx = Mth.floor(body.middle().x - x) >> 4; cx <= Mth.floor(body.middle().x + x) >> 4; ++cx) {
-            for (int cz = Mth.floor(body.middle().z - z) >> 4; cz <= Mth.floor(body.middle().z + z) >> 4; ++cz) {
-                BODIES.computeIfAbsent(ChunkPos.asLong(cx, cz), key -> new ArrayList<>()).add(body);
-            }
-        }
+        BODIES.add(body, body.middle().x, body.middle().z, Math.abs(body.ahead().x) * body.half() + 2.0D * CarBody.ASIDE, Math.abs(body.ahead().z) * body.half() + 2.0D * CarBody.ASIDE);
     }
 
     static List<CarBody> bodiesNear(double x, double z) {
-        return BODIES.isEmpty() ? List.of() : BODIES.getOrDefault(ChunkPos.asLong(Mth.floor(x) >> 4, Mth.floor(z) >> 4), List.of());
+        return BODIES.near(x, z);
     }
 
     /** when the eye is in a car: that one and those near it, as they are drawn and seen from the eye */

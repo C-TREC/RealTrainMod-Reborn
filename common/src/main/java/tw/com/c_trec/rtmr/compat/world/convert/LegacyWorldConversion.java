@@ -1,6 +1,7 @@
 package tw.com.c_trec.rtmr.compat.world.convert;
 
 import jp.ngt.rtm.RTMCore;
+import jp.ngt.rtm.modelpack.state.ResourceState;
 import dev.architectury.event.events.common.LifecycleEvent;
 import dev.architectury.event.events.common.TickEvent;
 import net.minecraft.server.MinecraftServer;
@@ -60,6 +61,7 @@ public final class LegacyWorldConversion {
 
         LifecycleEvent.SERVER_BEFORE_START.register(server -> {
             LegacyWorld w = LegacyWorld.forRoot(root(server));
+            ResourceState.zeroIsNoColor = w.is1710();
             if (!w.isLegacy()) return;
             if (!w.conversionStarted()) {
                 String banner = "=".repeat(78);
@@ -95,6 +97,7 @@ public final class LegacyWorldConversion {
                 if (w.stats().addedThisRun()) logSummary(w);
                 w.save();
             }
+            ResourceState.zeroIsNoColor = false;
             LegacyWorld.saveAll();
             LegacyPlaceholderStore.closeAll();
             LegacyWorld.forget(root(server));

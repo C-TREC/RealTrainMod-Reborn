@@ -9,6 +9,7 @@ import jp.ngt.rtm.rail.*;
 import tw.com.c_trec.rtmr.rail.*;
 import tw.com.c_trec.rtmr.train.DriverHeightClient;
 import tw.com.c_trec.rtmr.train.spray.SnowSpray;
+import tw.com.c_trec.rtmr.train.weather.TrainShelter;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 
 public class RTMClient {
@@ -22,6 +23,7 @@ public class RTMClient {
 		RoadbedSnow.init();
 		StormSnow.init();
 		SnowSpray.init();
+		TrainShelter.init();
 		// the models of the objects the client knows are read back from the geometry file before they are drawn
 		jp.ngt.rtm.modelpack.state.ResourceState.onResolved = tw.com.c_trec.rtmr.modelpack.ModelWarmup::known;
 		dev.architectury.event.events.client.ClientTickEvent.CLIENT_POST.register(mc -> tw.com.c_trec.rtmr.modelpack.IdleModelUnload.onClientTick());

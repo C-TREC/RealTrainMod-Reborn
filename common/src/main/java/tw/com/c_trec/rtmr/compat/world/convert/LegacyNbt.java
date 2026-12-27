@@ -8,6 +8,7 @@ import jp.ngt.rtm.modelpack.ModelPackManager;
 import jp.ngt.rtm.modelpack.modelset.ResourceSet;
 import jp.ngt.rtm.modelpack.cfg.TrainConfig;
 import jp.ngt.rtm.modelpack.state.DataEntry;
+import jp.ngt.rtm.modelpack.state.ResourceState;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -36,7 +37,7 @@ final class LegacyNbt {
     private LegacyNbt() {
     }
 
-    static final int WHITE = 0xFFFFFF;
+    static final int WHITE = ResourceState.NO_COLOR;
 
     // ================================================================== item stacks
 
@@ -383,9 +384,9 @@ final class LegacyNbt {
 
     // ================================================================== resource states / DataMap
 
-    /** fill what the port needs in a ResourceState compound: Color (missing = black), optionally Version */
+    /** fill what the port needs in a 1.7.10 ResourceState compound: Color (K drew 0 and less without a colour), optionally Version */
     static void completeState(CompoundTag st, boolean version) {
-        if (!st.contains("Color", Tag.TAG_ANY_NUMERIC)) st.putInt("Color", WHITE);
+        if (st.getInt("Color") <= 0) st.putInt("Color", WHITE);
         if (!st.contains("Name", Tag.TAG_STRING)) st.putString("Name", "no_name");
         if (!st.contains("DataMap", Tag.TAG_COMPOUND)) {
             CompoundTag dm = new CompoundTag();
