@@ -214,6 +214,11 @@ public final class LegacyConverter {
             BlockState state = LegacyIds.blockState(portName, raw, b[3], k);
             p.blocks.computeIfAbsent(b[0], x -> new ArrayList<>()).add(new Object[]{b[1], state});
             w.stats.inc("block " + portName);
+            if (te == null && k) {
+                // without it the pole would lose its model and colour, and stay unseen until something reads its tile
+                BlockPos pos = BlockPos.of(e.getKey());
+                te = LegacyOriginalRtm.poleTile(raw, pos.getX(), pos.getY(), pos.getZ());
+            }
             if (te != null) {
                 String key = LegacyIds.rtmTileKey(te.getString("id"), k);
                 try {

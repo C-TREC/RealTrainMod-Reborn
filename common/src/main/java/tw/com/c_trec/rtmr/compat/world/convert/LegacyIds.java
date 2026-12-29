@@ -85,9 +85,9 @@ public final class LegacyIds {
             K_BLOCKS.put("LRCore" + suffix, "large_rail_core");
             K_BLOCKS.put("LRSBase" + suffix, "large_rail_switch_base");
             K_BLOCKS.put("LRSCore" + suffix, "large_rail_switch_core");
-            // slope rails (TERailSlopeBase/Core): no 1.12 equivalent
-            K_BLOCKS.put("LRLBase" + suffix, null);
-            K_BLOCKS.put("LRLCore" + suffix, null);
+            // slope rails (TERailSlopeBase/Core): a straight rail that rises by one block
+            K_BLOCKS.put("LRLBase" + suffix, "large_rail_base");
+            K_BLOCKS.put("LRLCore" + suffix, "large_rail_core");
         }
         // KaizPatchX / 1.7.10-only blocks
         for (String s : new String[]{"markerStraight", "markerVoid", "Variable", "powerUnit", "rsWire", "brickSlab", "brickDoubleSlab"}) {

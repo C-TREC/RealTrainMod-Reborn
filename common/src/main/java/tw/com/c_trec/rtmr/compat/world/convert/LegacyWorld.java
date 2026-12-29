@@ -54,6 +54,7 @@ public final class LegacyWorld {
     private final String[] blockNames;
     private final String[] itemNames;
     private final CompoundTag record;
+    private final boolean originalItems;
     private boolean started;
     /** a chunk or player was converted since this record was loaded */
     private volatile boolean converting;
@@ -65,6 +66,7 @@ public final class LegacyWorld {
         this.blockNames = blocks;
         this.itemNames = items;
         this.record = record;
+        this.originalItems = LegacyOriginalRtm.originalItems(record.getString("RtmVersion"));
         this.started = record.contains("ConversionStarted");
         if (record.contains("Stats", Tag.TAG_COMPOUND)) this.stats.read(record.getCompound("Stats"));
     }
@@ -161,6 +163,11 @@ public final class LegacyWorld {
 
     public String itemName(int id) {
         return id >= 0 && id < this.itemNames.length ? this.itemNames[id] : null;
+    }
+
+    /** whether the RTM version that saved this 1.7.10 world numbers its installed objects as the original RTM does */
+    boolean hasOriginalItems() {
+        return this.originalItems;
     }
 
     public boolean conversionStarted() {

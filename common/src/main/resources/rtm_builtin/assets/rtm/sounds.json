@@ -8,6 +8,15 @@
 			}
 		]
 	},
+	"block.rtm_crossingGate0": {
+		"category": "master",
+		"sounds": [
+			{
+				"name": "rtm:block/crossing_gate",
+				"stream": false
+			}
+		]
+	},
 	"item.gun": {
 		"category": "master",
 		"sounds": [

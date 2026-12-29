@@ -22,6 +22,7 @@ import jp.ngt.ngtlib.item.ItemUtil;
 import jp.ngt.ngtlib.util.PermissionManager;
 import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.RTMItem;
+import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import tw.com.c_trec.rtmr.compat.net.IMessage;
 import tw.com.c_trec.rtmr.compat.net.IMessageHandler;
 import tw.com.c_trec.rtmr.compat.net.MessageContext;
@@ -60,7 +61,9 @@ public class PacketNoticeHandlerServer implements IMessageHandler<PacketNotice, 
                 RTMCore.NETWORK_WRAPPER.sendToAll(new PacketNotice(PacketNotice.Side_CLIENT, "setConnected"));
             } else if (msg.equals("requestSync")) {
                 Entity entity = message.getEntity(world);
-                if (entity instanceof IResourceSelector) {
+                if (entity instanceof EntityVehicleBase) {
+                    ((EntityVehicleBase<?>) entity).syncData();
+                } else if (entity instanceof IResourceSelector) {
                     ((IResourceSelector) entity).updateResourceState();
                 }
             } else if (msg.equals(tw.com.c_trec.rtmr.compat.pack.RtmPackManager.REQUEST_MODEL_SETS)) {

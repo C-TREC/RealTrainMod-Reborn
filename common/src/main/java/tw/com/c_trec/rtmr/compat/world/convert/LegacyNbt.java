@@ -6,6 +6,8 @@ import jp.ngt.rtm.RTMResource;
 import jp.ngt.rtm.entity.train.util.TrainState;
 import jp.ngt.rtm.modelpack.ModelPackManager;
 import jp.ngt.rtm.modelpack.modelset.ResourceSet;
+import jp.ngt.rtm.modelpack.cfg.RRSConfig;
+import jp.ngt.rtm.modelpack.cfg.SignboardConfig;
 import jp.ngt.rtm.modelpack.cfg.TrainConfig;
 import jp.ngt.rtm.modelpack.state.DataEntry;
 import jp.ngt.rtm.modelpack.state.ResourceState;
@@ -32,6 +34,8 @@ import java.util.UUID;
  * 1.12.2 data already has that format: only ids and item stacks change. 1.7.10 KaizPatchX data gets the rules of
  * docs/world-conversion.md (model names into the ResourceState, rail Property -> State, TrainState bytes -> DataMap,
  * placement keys, KaizPatchX DataMap namespaces, the legacy defaults KaizPatchX applied when it loaded the data).
+ * Chunks KaizPatchX never saved again keep the format of the original RTM even when the world was last opened with
+ * KaizPatchX, so that format is recognized by the data itself ({@link LegacyOriginalRtm}).
  */
 final class LegacyNbt {
     private LegacyNbt() {
@@ -95,7 +99,7 @@ final class LegacyNbt {
                         case "itemRailroadSign" -> "textures/rrs/rrs_01.png";
                         case "itemSignal" -> "4colorB";
                         case "itemLinePole" -> poleModel(damage);
-                        default -> "Pipe01_Connectable";
+                        default -> w.hasOriginalItems() ? LegacyOriginalRtm.pipeModel(damage) : LegacyOriginalRtm.BENT_PIPE;
                     };
                 }
                 t.putString("ModelName", model);
@@ -103,6 +107,12 @@ final class LegacyNbt {
                 target = K_ITEMS.get(path);
                 switch (path) {
                     case "installedObject":
+                        String lamp = LegacyOriginalRtm.lampModel(damage, w);
+                        if (lamp != null) {
+                            meta = 0;
+                            t.putString("ModelName", lamp);
+                            break;
+                        }
                         // K 24 = Transponder (1.12 24 = Mechanism); 2/6/7/15 were not placeable in K
                         if (damage == 24 || damage == 2 || damage == 6 || damage == 7 || damage == 15) return null;
                         break;
@@ -479,7 +489,7 @@ final class LegacyNbt {
             case "tecrossinggate" -> "CrossingGate01R";
             case "fluorescent" -> meta >= 2 ? (meta == 2 ? "Fluorescent01Broken" : "FluorescentCovered01") : "Fluorescent01";
             case "telight" -> "SearchLight01";
-            case "tepipe" -> "Pipe01_Connectable";
+            case "tepipe" -> LegacyOriginalRtm.pipeModel(meta);
             case "teplantornament" -> "Tree01";
             case "tepoint" -> "Point01A";
             case "tepole" -> "LinePole01";
@@ -501,9 +511,15 @@ final class LegacyNbt {
     static CompoundTag tileEntity(CompoundTag te, String key, String blockLegacyName, int blockMeta, LegacyWorld w, int version) {
         CompoundTag t = te.copy();
         boolean k = w.is1710();
+        boolean slope = key.equals("terailslopecore");
         if (k && key.equals("teconnector")) key = blockMeta < 6 ? "teconnectorin" : "teconnectorout";
+        else if (slope) key = "terailcore";
+        else if (key.equals("terailslopebase")) key = "terailbase";
         t.putString("id", LegacyIds.tileId(key));
-        if (k) kTileEntity(t, key, blockLegacyName, blockMeta, w, version);
+        if (k) {
+            kTileEntity(t, key, blockLegacyName, blockMeta, w, version);
+            if (slope) LegacyOriginalRtm.slopeRail(t);
+        }
         else {
             if (t.contains("BaseBlockData", Tag.TAG_COMPOUND)) {
                 CompoundTag base = nestedTileEntity(t.getCompound("BaseBlockData"), w, version);
@@ -542,11 +558,10 @@ final class LegacyNbt {
         String path = blockName == null ? "" : LegacyIds.path(blockName);
         switch (key) {
             case "terailcore", "terailsectioncore", "terailswitchcore", "teturntablecore" -> {
+                LegacyOriginalRtm.rail(t, key, path);
                 if (t.contains("Property", Tag.TAG_COMPOUND)) {
                     t.put("State", railState(t.getCompound("Property"), t.contains("State", Tag.TAG_COMPOUND) ? t.getCompound("State") : null, true));
                     t.remove("Property");
-                } else if (!t.contains("State", Tag.TAG_COMPOUND)) {
-                    w.stats.inc("unconverted rail (pre-Property save, no rail model)");
                 }
                 ListTag subs = t.getList("SubRails", Tag.TAG_COMPOUND);
                 for (int i = 0; i < subs.size(); i++) {
@@ -574,18 +589,10 @@ final class LegacyNbt {
                     CompoundTag nb = bkey != null ? tileEntity(b, bkey, base, meta, w, version) : nestedTileEntity(b, w, version);
                     if (nb != null) t.put("BaseBlockData", nb);
                     else t.remove("BaseBlockData");
-                } else if (LegacyIds.path(base).equals("linePole")) {
-                    // K TileEntitySignal created the pole tile entity lazily from the meta
-                    CompoundTag pole = new CompoundTag();
-                    pole.putString("id", "rtm:tepole");
-                    pole.putInt("x", t.getInt("x"));
-                    pole.putInt("y", t.getInt("y"));
-                    pole.putInt("z", t.getInt("z"));
-                    CompoundTag pst = new CompoundTag();
-                    pst.putString("ResourceName", poleModel(meta));
-                    completeState(pst, true);
-                    pole.put("State", pst);
-                    t.put("BaseBlockData", pole);
+                } else {
+                    // the pole keeps the meta it had before the signal was put on it
+                    CompoundTag pole = LegacyOriginalRtm.poleTile(base, t.getInt("x"), t.getInt("y"), t.getInt("z"));
+                    if (pole != null) t.put("BaseBlockData", tileEntity(pole, "tepole", base, meta, w, version));
                 }
             }
             case "terailroadsign", "tesignboard", "teflag" -> {
@@ -593,6 +600,12 @@ final class LegacyNbt {
                 CompoundTag st = t.getCompound("State").copy();
                 completeState(st, false);
                 t.put("State", st);
+                // signs of early versions name their texture without its folder
+                if (key.equals("terailroadsign") && !t.getString("textureName").isEmpty()) {
+                    t.putString("textureName", RRSConfig.fixName(t.getString("textureName")));
+                } else if (key.equals("tesignboard") && !t.getString("name").isEmpty()) {
+                    t.putString("name", SignboardConfig.fixName(t.getString("name")));
+                }
                 if (key.equals("terailroadsign") && !t.contains("Yaw")) {
                     // K: rotation of old signs from the block meta, applied on the first update (yawFixed = has Yaw)
                     t.putFloat("Yaw", -(float) meta * 90.0F);
@@ -618,6 +631,7 @@ final class LegacyNbt {
                     t.remove("ModelName");
                 }
                 if (key.startsWith("teconnector")) t.remove("blockMeta");
+                if (key.equals("tepipe")) LegacyOriginalRtm.pipeDirection(t, meta);
                 if (t.contains("connections", Tag.TAG_LIST)) {
                     // per-connection ModelName: the port's Connection reads it while its State has no Version
                     ListTag cons = t.getList("connections", Tag.TAG_COMPOUND);

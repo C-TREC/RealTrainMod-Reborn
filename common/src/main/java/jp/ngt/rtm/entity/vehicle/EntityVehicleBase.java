@@ -73,6 +73,8 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
     private static final double DEFAULT_PER_TICK_ALPHA = 0.06D;
     /** 1.12 Entity#renderDistanceWeight set by setRenderDistanceWeight(16.0D) on the client */
     private static final double RENDER_DISTANCE_WEIGHT = 16.0D;
+    /** a floor this near to the place of a slot is the floor of that slot: the offsets in it are rounded */
+    private static final double FLOOR_TOLERANCE = 1.0E-3D;
 
     protected int renderDelayTicks = RENDER_DELAY_TICKS;
     protected double perTickAlpha = DEFAULT_PER_TICK_ALPHA;
@@ -88,6 +90,8 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
     private String soundModelName;
 
     private boolean floorLoaded;
+    /** a slot may be without its floor, or have two: a player who leaves takes his seat along and brings it back */
+    private boolean floorsUnchecked;
     /**
      * TrainTrackerEntryを生成したかどうか
      */
@@ -247,12 +251,17 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
 
     @Override
     public void syncData() {
+        boolean hasFloors = this.floorLoaded;
         this.updateResourceState();
+        // only one more player who needs the state: the seats stay, with who sits on them
+        this.floorLoaded = hasFloors;
+        this.floorsUnchecked = hasFloors;
     }
 
     public void setFloor(EntityFloor par1) {
 
         this.vehicleFloors.add(par1);
+        this.floorsUnchecked = this.floorLoaded;
     }
 
     @Override
@@ -316,6 +325,9 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
 
             if (!this.floorLoaded) {
                 this.setupFloors();
+                this.floorsUnchecked = false;
+            } else if (this.floorsUnchecked) {
+                this.floorsUnchecked = !this.addMissingFloors();
             }
 
             Entity passenger = this.getFirstPassenger();
@@ -855,16 +867,55 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
         T set = this.getResourceState().getResourceSet();
         this.floorLoaded = true;
         for (int i = 0; i < set.getConfig().getSlotPos().length; ++i) {
-            float[] fa = set.getConfig().getSlotPos()[i];
-            // without the add-on lift offset (EntityVehiclePart#updatePartPos adds it; 0 = as before)
-            EntityFloor floor = new EntityFloor(this.level(), this, new float[]{fa[0], fa[1] + (this.getVehicleYOffset() - this.getLiftOffset()), fa[2]}, (byte) fa[3]);
-            if (this.level().addFreshEntity(floor)) {
-                this.vehicleFloors.add(floor);
-            } else {
+            if (!this.addFloor(set.getConfig().getSlotPos()[i])) {
                 this.floorLoaded = false;
                 break;
             }
         }
+    }
+
+    /** the floor of a slot of the model; false when the level does not take it */
+    private boolean addFloor(float[] slot) {
+        EntityFloor floor = new EntityFloor(this.level(), this, this.floorPos(slot), (byte) slot[3]);
+        if (!this.level().addFreshEntity(floor)) return false;
+        this.vehicleFloors.add(floor);
+        return true;
+    }
+
+    private float[] floorPos(float[] slot) {
+        // without the add-on lift offset (EntityVehiclePart#updatePartPos adds it; 0 = as before)
+        return new float[]{slot[0], slot[1] + (this.getVehicleYOffset() - this.getLiftOffset()), slot[2]};
+    }
+
+    /**
+     * a floor for every slot of the model that has none; the others stay, with who sits on them. Of two in one place only
+     * one stays, the taken one. False when that is still to be done
+     */
+    private boolean addMissingFloors() {
+        T set = this.getResourceState().getResourceSet();
+        // the slots of the stand-in for a missing model are not those the floors were made for
+        if (set.isDummy()) return false;
+        List<EntityFloor> unmatched = new ArrayList<>(this.vehicleFloors);
+        for (float[] slot : set.getConfig().getSlotPos()) {
+            float[] pos = this.floorPos(slot);
+            EntityFloor there = null;
+            for (EntityFloor floor : List.copyOf(unmatched)) {
+                if (floor.isRemoved() || !isAt(floor, pos)) continue;
+                unmatched.remove(floor);
+                EntityFloor spare = there == null ? null : floor.isVehicle() ? there : floor;
+                if (spare != floor) there = floor;
+                if (spare != null && !spare.isVehicle()) spare.setDead();
+            }
+            if (there == null && !this.addFloor(slot)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isAt(EntityFloor floor, float[] pos) {
+        Vec3 vec = floor.getPartVec();
+        return Math.abs(vec.getX() - pos[0]) < FLOOR_TOLERANCE && Math.abs(vec.getY() - pos[1]) < FLOOR_TOLERANCE && Math.abs(vec.getZ() - pos[2]) < FLOOR_TOLERANCE;
     }
 
     /**
