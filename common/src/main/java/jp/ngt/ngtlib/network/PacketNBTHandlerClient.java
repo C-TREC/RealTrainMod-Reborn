@@ -15,10 +15,9 @@
 
 package jp.ngt.ngtlib.network;
 
-import jp.ngt.ngtlib.event.TickProcessEntry;
+import com.anatawa12.fixRtm.ThreadUtil;
 import jp.ngt.ngtlib.event.TickProcessQueue;
 import jp.ngt.ngtlib.util.NGTUtil;
-import net.minecraft.world.level.Level;
 import tw.com.c_trec.rtmr.compat.net.IMessage;
 import tw.com.c_trec.rtmr.compat.net.IMessageHandler;
 import tw.com.c_trec.rtmr.compat.net.MessageContext;
@@ -27,20 +26,17 @@ import net.fabricmc.api.EnvType;
 public class PacketNBTHandlerClient implements IMessageHandler<PacketNBT, IMessage> {
     @Override
     public IMessage onMessage(final PacketNBT message, MessageContext ctx) {
-        if (message.nbtData == null) {
+        if (message.nbtData == null || !message.nbtData.getBoolean("ToClient")) {
             return null;
         }
 
-        final Level world = NGTUtil.getClientWorld();
-
-        if (message.nbtData.getBoolean("ToClient")) {
-            TickProcessQueue.getInstance(EnvType.CLIENT).add(new TickProcessEntry() {
-                @Override
-                public boolean process(Level par1) {
-                    return message.onGetPacket(world);
-                }
-            }, 50, 5);
-        }
+        // in one queue with the formations and DataMap values: applied after them, the data would bring back the
+        // formation and the states a car had before
+        ThreadUtil.runOnClientThread(() -> {
+            if (!message.onGetPacket(NGTUtil.getClientWorld())) {
+                TickProcessQueue.getInstance(EnvType.CLIENT).add(message::onGetPacket, 50, 5);
+            }
+        });
         return null;
     }
 }

@@ -428,7 +428,13 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
             this.formation = FormationManager.getInstance().createNewFormation(this);
         }
 
-        this.setTrainDirection(nbt.getInt("trainDir"));
+        if (this.level().isClientSide) {
+            // the state read above has it already; setting it would send it to the server, where the car may run the
+            // other way by now
+            this.formation.takeDirection(this);
+        } else {
+            this.setTrainDirection(nbt.getInt("trainDir"));
+        }
         this.getEntityData().set(CAB_DIRECTION, nbt.getBoolean("cabDir"));
         if (nbt.contains("AddonData", 10)) {
             this.getEntityData().set(ADDON_DATA, nbt.getCompound("AddonData").copy());

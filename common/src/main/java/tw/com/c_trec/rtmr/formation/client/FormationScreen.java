@@ -19,6 +19,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.language.I18n;
@@ -704,18 +705,24 @@ public class FormationScreen extends Screen {
         this.rows.add(new PanelRow(Component.translatable("rtmr.formation.panel.car", i + 1, car.cfg.getName()), List.of(), null, true, NO_FOLD, 0));
         this.carSettingsRows(i, t);
         if (hasRollsign(cfg)) {
-            String kind = rollsignKind(cfg);
             String[] names = cfg.rollsignNames;
             this.stateRow(Component.translatable("state.destination"), () -> names.length, TrainState.TrainStateType.Destination, t,
                     v -> Component.literal(names[Math.min(v, names.length - 1)]),
-                    v -> this.forCars(c -> kind.equals(rollsignKind(c.cfg)), c -> c.train.setTrainStateData_NoSync(TrainState.TrainStateType.Destination, (byte) v)));
+                    v -> this.forCars(c -> {
+                        int same = hasRollsign(c.cfg) ? sameName(names, Math.min(v, names.length - 1), c.cfg.rollsignNames) : -1;
+                        if (same >= 0) c.train.setTrainStateData_NoSync(TrainState.TrainStateType.Destination, (byte) same);
+                        return same >= 0;
+                    }));
         }
         for (int k = 0; k < PANEL_STATES.length; ++k) {
             TrainState.TrainStateType type = PANEL_STATES[k];
             int n = PANEL_STATE_COUNTS[k];
             this.stateRow(Component.translatable("rtmr.formation.panel." + PANEL_STATE_KEYS[k]), () -> n, type, t,
                     v -> this.stateLabel(type, v),
-                    v -> this.forCars(c -> true, c -> c.train.setTrainStateData_NoSync(type, (byte) v)));
+                    v -> this.forCars(c -> {
+                        c.train.setTrainStateData_NoSync(type, (byte) v);
+                        return true;
+                    }));
         }
         String[][] buttons = cfg.customButtons;
         int shown = 0;
@@ -728,7 +735,6 @@ public class FormationScreen extends Screen {
         for (int j = 0; j < buttons.length; ++j) {
             String[] values = buttons[j];
             if (values == null || values.length == 0) continue;
-            String key = buttonKey(cfg, j);
             int index = j;
             DropdownButton cb = this.dropdown(() -> values.length,
                     () -> Math.min(values.length - 1, Math.max(0, t.getResourceState().getDataMap().getInt("Button" + index))),
@@ -738,13 +744,12 @@ public class FormationScreen extends Screen {
                     },
                     v -> Component.literal(values[Math.min(v, values.length - 1)]));
             Button all = this.applyAllButton(() -> {
-                int v = t.getResourceState().getDataMap().getInt("Button" + index);
-                this.forCars(c -> true, c -> {
-                    String[][] cb2 = c.cfg.customButtons;
-                    if (cb2 == null) return;
-                    for (int k = 0; k < cb2.length; ++k) {
-                        if (key.equals(buttonKey(c.cfg, k))) c.train.getResourceState().getDataMap().setInt("Button" + k, v, 3);
-                    }
+                int v = Math.min(values.length - 1, Math.max(0, t.getResourceState().getDataMap().getInt("Button" + index)));
+                return this.forCars(c -> {
+                    int k = sameButton(cfg, index, c.cfg);
+                    int same = k < 0 ? -1 : sameName(values, v, c.cfg.customButtons[k]);
+                    if (same >= 0) c.train.getResourceState().getDataMap().setInt("Button" + k, same, 3);
+                    return same >= 0;
                 });
             });
             this.rows.add(new PanelRow(Component.literal(buttonTip(cfg, j)), List.of(cb, all), null, false, in, 1));
@@ -798,27 +803,63 @@ public class FormationScreen extends Screen {
     }
 
     private void stateRow(Component label, java.util.function.IntSupplier count, TrainState.TrainStateType type, EntityTrainBase t,
-                          java.util.function.IntFunction<Component> text, java.util.function.IntConsumer applyAll) {
+                          java.util.function.IntFunction<Component> text, java.util.function.IntUnaryOperator applyAll) {
         int i = this.selected;
         DropdownButton cb = this.dropdown(count, () -> Math.max(0, Math.min(count.getAsInt() - 1, t.getVehicleState(type))),
                 v -> {
                     t.setTrainStateData_NoSync(type, (byte) v);
                     this.syncState(i);
                 }, text);
-        Button all = this.applyAllButton(() -> applyAll.accept(t.getVehicleState(type)));
+        Button all = this.applyAllButton(() -> applyAll.applyAsInt(t.getVehicleState(type)));
         this.rows.add(new PanelRow(label, List.of(cb, all), null, false, NO_FOLD, 0));
     }
 
-    private Button applyAllButton(Runnable apply) {
+    /** @param apply gives the number of cars that took the value; the others have nothing of that name */
+    private Button applyAllButton(java.util.function.IntSupplier apply) {
         return this.addRenderableWidget(new IconButton(0, 0, WIDGET_H, WIDGET_H, FormationWidgets.ICON_APPLY_ALL, Component.translatable("rtmr.formation.panel.apply_all"), b -> {
-            apply.run();
+            int taken = apply.getAsInt();
+            b.setTooltip(Tooltip.create(Component.translatable("rtmr.formation.panel.applied", taken, this.cars().size())));
             this.syncAll();
             this.refreshPanel();
         }));
     }
 
-    private void forCars(java.util.function.Predicate<PreviewTrain.Car> which, java.util.function.Consumer<PreviewTrain.Car> what) {
-        for (PreviewTrain.Car c : this.cars()) if (which.test(c)) what.accept(c);
+    /** @return how many cars {@code set} was true for */
+    private int forCars(java.util.function.Predicate<PreviewTrain.Car> set) {
+        int count = 0;
+        for (PreviewTrain.Car c : this.cars()) if (set.test(c)) ++count;
+        return count;
+    }
+
+    /**
+     * where {@code others} has the name of {@code values[index]}: at the same place if it is there, else where it comes
+     * first; -1 without one. The cars of a train may have their lists in another order, so the place alone says nothing
+     */
+    static int sameName(String[] values, int index, String[] others) {
+        String name = String.valueOf(values[index]).strip();
+        if (index < others.length && name.equals(String.valueOf(others[index]).strip())) return index;
+        for (int i = 0; i < others.length; ++i) if (name.equals(String.valueOf(others[i]).strip())) return i;
+        return -1;
+    }
+
+    /** the button of another car with the label of button {@code j}; one without a label is the same only at the same place with the same values. -1 for none */
+    static int sameButton(TrainConfig cfg, int j, TrainConfig other) {
+        if (hasButton(other, j) && buttonKey(cfg, j).equals(buttonKey(other, j))) return j;
+        if (!hasButtonTip(cfg, j) || other.customButtons == null) return -1;
+        String label = cfg.customButtonTips[j].strip();
+        if (hasButton(other, j) && hasButtonTip(other, j) && label.equals(other.customButtonTips[j].strip())) return j;
+        for (int k = 0; k < other.customButtons.length; ++k) {
+            if (hasButton(other, k) && hasButtonTip(other, k) && label.equals(other.customButtonTips[k].strip())) return k;
+        }
+        return -1;
+    }
+
+    private static boolean hasButton(TrainConfig cfg, int j) {
+        return cfg.customButtons != null && j < cfg.customButtons.length && cfg.customButtons[j] != null && cfg.customButtons[j].length > 0;
+    }
+
+    private static boolean hasButtonTip(TrainConfig cfg, int j) {
+        return cfg.customButtonTips != null && j < cfg.customButtonTips.length && cfg.customButtonTips[j] != null && !cfg.customButtonTips[j].isBlank();
     }
 
     private static String buttonTip(TrainConfig cfg, int j) {

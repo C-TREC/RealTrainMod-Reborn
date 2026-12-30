@@ -427,6 +427,7 @@
   "rtmr.formation.panel.custom_buttons": "Custom buttons (%s)",
   "rtmr.formation.panel.mixed": "(mixed)",
   "rtmr.formation.panel.apply_all": "Set every car to this",
+  "rtmr.formation.panel.applied": "Set in %s of %s cars",
   "rtmr.formation.panel.settings": "Car settings",
   "rtmr.formation.panel.button": "Button %s",
   "rtmr.formation.panel.group": "Cars %s-%s: %s",

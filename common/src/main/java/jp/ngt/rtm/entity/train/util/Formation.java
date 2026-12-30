@@ -303,6 +303,12 @@ public final class Formation {
         }
     }
 
+    /** the direction the formation runs, from one of its cars; the cars themselves are left as they are */
+    public void takeDirection(EntityTrainBase car) {
+        FormationEntry entry = this.getEntry(car);
+        if (entry != null) this.direction = (byte) (car.getTrainDirection() ^ entry.dir);
+    }
+
     public void setTrainStateData(TrainState.TrainStateType type, byte data, EntityTrainBase par2) {
         if (type == TrainState.TrainStateType.Role) {
             for (FormationEntry formationentry : this.entries) {

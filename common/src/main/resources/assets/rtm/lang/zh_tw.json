@@ -324,6 +324,7 @@
   "rtmr.formation.panel.custom_buttons": "自訂按鈕（%s）",
   "rtmr.formation.panel.mixed": "（不一致）",
   "rtmr.formation.panel.apply_all": "套用到全部車廂",
+  "rtmr.formation.panel.applied": "已套用到 %s／%s 節車廂",
   "rtmr.formation.panel.settings": "車輛設定",
   "rtmr.formation.panel.button": "按鈕 %s",
   "rtmr.formation.panel.group": "%s–%s 號車：%s",
