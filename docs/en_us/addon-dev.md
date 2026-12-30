@@ -12,7 +12,7 @@ All the classes meant for use from outside are in `tw.com.c_trec.rtmr.api`. This
 Systems such as ATS, ATC and ATO can send their own commands without moving the driver's controller. The effective command is worked out from the controller and the requests of all the systems, and the emergency brake comes first.\
 Pack scripts can use it too.
 
-For the full documentation, see [TrainControl](../TrainControl.md#english).
+For the full documentation, see [TrainControl](train-control.md).
 
 ## Other hooks
 
@@ -27,7 +27,7 @@ For the full documentation, see [TrainControl](../TrainControl.md#english).
 | `api.RtmSteelmaking` | Disabling RTM's steelmaking |
 | `api.model.BBModels`, `BBAnimator` | Using Blockbench models and animations |
 
-For how to use `TrainSpawner`, `TrainEvents`, `TrainPowerHooks`, `BogieMaintenance`, `RailLayer` and `RtmSteelmaking`, see [Add-on Hooks](../AddonHooks_TM.md#english). For Blockbench, see [Blockbench Models](../BBModel.md#english).
+For how to use `TrainSpawner`, `TrainEvents`, `TrainPowerHooks`, `BogieMaintenance`, `RailLayer` and `RtmSteelmaking`, see [Add-on Hooks](addon-hooks.md). For Blockbench, see [Blockbench Models](blockbench.md).
 
 ## Compiling
 

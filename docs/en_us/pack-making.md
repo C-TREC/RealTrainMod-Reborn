@@ -23,12 +23,12 @@ Please put your `readme.txt`, `readme.md` or terms next to `assets` or higher up
 A `.bbmodel` can be used directly as a model, with no conversion. Both cubes and meshes are supported.\
 Groups become parts. Scripts can turn them around the group's pivot, and can also play the animations, sounds and particles you made in Blockbench.
 
-For how to write it, see [Blockbench Models](../BBModel.md#english).
+For how to write it, see [Blockbench Models](blockbench.md).
 
 ## Signals for the signal flags
 
 Packs can add their own signals to the flag wheel. The movements are made in Blockbench as well.\
-For a tutorial, an example and a template, see [Hand Signals for the Signal Flags](../SignalFlags.md#english).
+For a tutorial, an example and a template, see [Hand Signals for the Signal Flags](signal-flags.md).
 
 ## Scripts
 

@@ -12,7 +12,7 @@ Java や Kotlin でアドオン Mod を作りたい方に向けたページで�
 ATS、ATC、ATO のようなシステムが、運転士のマスコンを動かさずに独自の指令を出せます。実際の指令は、マスコンと各システムの要求をまとめて決まり、非常ブレーキが最優先です。\
 追加パックのスクリプトからも使えます。
 
-詳しい説明は [TrainControl](../TrainControl.md#日本語) をご覧ください。
+詳しい説明は [TrainControl](train-control.md) をご覧ください。
 
 ## そのほかのフック
 
@@ -27,7 +27,7 @@ ATS、ATC、ATO のようなシステムが、運転士のマスコンを動か�
 | `api.RtmSteelmaking` | RTM の製鋼の無効化 |
 | `api.model.BBModels`、`BBAnimator` | Blockbench のモデルとアニメーションの使用 |
 
-`TrainSpawner`、`TrainEvents`、`TrainPowerHooks`、`BogieMaintenance`、`RailLayer`、`RtmSteelmaking` の使い方は[アドオン Mod 用フック](../AddonHooks_TM.md#日本語)を、Blockbench については [Blockbench モデル](../BBModel.md#日本語)をご覧ください。
+`TrainSpawner`、`TrainEvents`、`TrainPowerHooks`、`BogieMaintenance`、`RailLayer`、`RtmSteelmaking` の使い方は[アドオン Mod 用フック](addon-hooks.md)を、Blockbench については [Blockbench モデル](blockbench.md)をご覧ください。
 
 ## コンパイル
 
@@ -36,4 +36,4 @@ ATS、ATC、ATO のようなシステムが、運転士のマスコンを動か�
 
 ## ライセンス
 
-RTMR は LGPL 3.0 で公開しています。アドオン Mod のライセンスは自由に決めてかまいませんが、RTMR のコードをコピーしたり改変したりした場合は、[ライセンスの説明](license.md)に従ってください。
+RTMR は LGPL 3.0 で公開しています。アドオン Mod のライセンスは自由に決めてかまいませんが、RTMR のコードをコピーしたり改造したりした場合は、[ライセンスの説明](license.md)に従ってください。

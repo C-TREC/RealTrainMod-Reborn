@@ -10,9 +10,9 @@ These commands need level 2.
 
 | Command | What it does |
 |---|---|
-| `/rtm door <0-3>` | Opens or closes the doors of trains within 16 blocks |
-| `/rtm pan <0 or 1>` | Raises or lowers the pantographs of nearby trains |
-| `/rtm speed <value>` | Sets the speed of nearby trains (km/h) |
+| `/rtm door <0-3>` | Opens or closes the doors of all trains within 16 blocks |
+| `/rtm pan <0 or 1>` | Raises or lowers the pantographs of all trains within 16 blocks |
+| `/rtm speed <value>` | Sets the speed of all trains within 16 blocks (km/h) |
 | `/rtm drf` | Removes the whole train you're riding |
 | `/rtm dat` | Removes every loaded train in the world you're in. Use with care |
 | `/rtm summon <type> <model> <x> <y> <z>` | Places a train on the track |

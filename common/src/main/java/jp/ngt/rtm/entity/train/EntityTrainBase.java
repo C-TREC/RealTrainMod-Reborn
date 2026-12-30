@@ -1321,7 +1321,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
         return this.getVehicleState(TrainStateType.Notch);
     }
 
-    // ---- automatic systems (docs/TrainControl.md) ----
+    // ---- automatic systems (docs/en_us/train-control.md) ----
 
     /**
      * The notch the train runs by (both sides): the lever ({@link #getNotch}) unless an automatic system (ATS / ATC / ATO

@@ -11,7 +11,7 @@ import java.util.function.BiConsumer;
 
 /**
  * Add-on extension point: automatic train control (ATS, ATC, ATO, TASC ...) with its own command, apart from the
- * driver's lever (docs/TrainControl.md). Without any request RTM behaves exactly as without this API.
+ * driver's lever (docs/en_us/train-control.md). Without any request RTM behaves exactly as without this API.
  *
  * <h2>Lever, requests, effective command</h2>
  * <ul>

@@ -12,7 +12,7 @@
 ATS、ATC、ATO 這類系統可以送出自己的指令，不需要去動司機的把手。實際的指令由把手和各系統的要求綜合決定，緊急煞車最優先。\
 追加包的腳本也能使用。
 
-完整說明請見 [TrainControl](../TrainControl.md#繁體中文)。
+完整說明請見 [TrainControl](train-control.md)。
 
 ## 其他掛鉤
 
@@ -27,7 +27,7 @@ ATS、ATC、ATO 這類系統可以送出自己的指令，不需要去動司機�
 | `api.RtmSteelmaking` | 停用 RTM 的煉鋼 |
 | `api.model.BBModels`、`BBAnimator` | 使用 Blockbench 模型與動畫 |
 
-`TrainSpawner`、`TrainEvents`、`TrainPowerHooks`、`BogieMaintenance`、`RailLayer` 和 `RtmSteelmaking` 的用法請見[附屬模組掛鉤](../AddonHooks_TM.md#繁體中文)，Blockbench 的部分請見 [Blockbench 模型](../BBModel.md#繁體中文)。
+`TrainSpawner`、`TrainEvents`、`TrainPowerHooks`、`BogieMaintenance`、`RailLayer` 和 `RtmSteelmaking` 的用法請見[附屬模組掛鉤](addon-hooks.md)，Blockbench 的部分請見 [Blockbench 模型](blockbench.md)。
 
 ## 編譯
 

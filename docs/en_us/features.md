@@ -29,7 +29,7 @@ Dovecot: [bilibili](https://space.bilibili.com/1022685275), [website](https://do
 
 RTM's original selection screen feels rather scattered. The menu is on the left but the slider is on the right, and nothing tells you what the text box at the top right is for.
 
-So we made a new one. Models are grouped by pack, the search finds what you mean even if you don't type it exactly, and the model in the middle can be turned and zoomed. Name, color, parameters and other settings are tucked away in the foldable page on the right.
+So we made a new one. Models are grouped by pack, the search finds what you mean even if you don't type it exactly, and the model in the middle can be turned and zoomed. Name, color, parameters and other settings are tucked away in the foldable page on the right. Double-click a model to pick it and close the screen right away.
 
 The new screen is the default. If it isn't for you, turn off `newModelScreen` in the settings to get the original back. It's the very first row of the config screen.
 

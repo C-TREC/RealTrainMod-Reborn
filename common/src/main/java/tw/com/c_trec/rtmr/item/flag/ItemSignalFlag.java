@@ -2,6 +2,8 @@ package tw.com.c_trec.rtmr.item.flag;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -120,6 +122,11 @@ public class ItemSignalFlag extends Item {
     public static void makeEgg(ItemStack stack) {
         if (!isFlag(stack) || isEgg(stack)) return;
         stack.getOrCreateTag().putBoolean(TAG_EGG, true);
+    }
+
+    /** the damage of a player who strikes with an easter-egg flag */
+    public static boolean isEggHit(DamageSource source) {
+        return source.is(DamageTypes.PLAYER_ATTACK) && source.getDirectEntity() instanceof Player player && isEgg(player.getMainHandItem());
     }
 
     /** the flag of {@code color} in either hand, or EMPTY */

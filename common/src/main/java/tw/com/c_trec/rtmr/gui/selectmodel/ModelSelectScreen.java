@@ -37,6 +37,7 @@ import jp.ngt.rtm.network.PacketSelectResource;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -82,6 +83,7 @@ public class ModelSelectScreen extends GuiScreenCustom implements ModelList.List
     private static final int MARGIN = 10, PAD = 5, LIST_W = 186, SEARCH_H = 14, DONE_H = 18;
     private static final int STRIP_W = 14, DRAWER_W = 152, FIELD_H = 14, LABEL_H = 10;
     private static final double DRAWER_MS = 350.0D, FADE_MS = 300.0D, FULL_MS = 450.0D;
+    private static final long DOUBLE_CLICK_MS = 250L;
     private static final float DRAG_DEG_PER_PX = 1.0F;
     /** one wheel notch over the preview zooms by this factor, between these */
     private static final float PREVIEW_ZOOM_STEP = 1.15F, PREVIEW_ZOOM_MIN = 0.3F, PREVIEW_ZOOM_MAX = 6.0F;
@@ -108,6 +110,9 @@ public class ModelSelectScreen extends GuiScreenCustom implements ModelList.List
     private int sentColor;
 
     private ResourceSet<?> hovered;
+    /** the model clicked last, and when */
+    private ResourceSet<?> clicked;
+    private long clickedAt;
     private float yaw, pitch;
     /** the wheel over the preview: 1 = the whole model fits */
     private float previewZoom = 1.0F;
@@ -300,9 +305,17 @@ public class ModelSelectScreen extends GuiScreenCustom implements ModelList.List
         this.hovered = set;
     }
 
-    /** a model clicked in the list: chosen and sent at once (RTM), the screen stays open */
+    /** a model clicked in the list: chosen and sent at once (RTM), the screen stays open; clicked twice, it closes as with the done button */
     @Override
     public void chosen(ResourceSet<?> set) {
+        long now = Util.getMillis();
+        boolean twice = set == this.clicked && now - this.clickedAt < DOUBLE_CLICK_MS;
+        this.clicked = set;
+        this.clickedAt = now;
+        if (twice) {
+            this.closeAndSend();
+            return;
+        }
         ResourceState state = this.selector.getResourceState();
         state.setResourceName(set.getConfig().getName());
         state.getResourceSet();//DataMap等初期化

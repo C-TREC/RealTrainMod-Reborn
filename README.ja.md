@@ -81,7 +81,7 @@ RTMR と前提 Mod を `mods` に、追加パックを `resourcepacks/rtm` に�
 ## ライセンス
 
 RTMR による変更部分は、GNU LGPL 3.0（RTM 原作者例外付き）で公開しています。RTM 本体のプログラムとリソースは NGT-5479 氏のもので、許可を得て配布しています。\
-転載、Mod パックへの収録、改変の前に、[ライセンスの説明](docs/ja_jp/license.md)をお読みください。
+転載、Mod パックへの収録、改造の前に、[ライセンスの説明](docs/ja_jp/license.md)をお読みください。
 
 ## 最後に
 

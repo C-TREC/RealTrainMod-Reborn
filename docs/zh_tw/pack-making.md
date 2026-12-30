@@ -23,12 +23,12 @@
 `.bbmodel` 可以直接當作模型使用，不需要轉檔，方塊和 mesh 都支援。\
 群組會變成部件，腳本可以照著群組的旋轉中心轉動它，也可以播放在 Blockbench 裡做好的動畫、音效和粒子。
 
-寫法請見 [Blockbench 模型](../BBModel.md#繁體中文)。
+寫法請見 [Blockbench 模型](blockbench.md)。
 
 ## 手旗的手勢
 
 追加包可以在手旗輪盤加入自己的手勢，動作同樣用 Blockbench 製作。\
-教學、範例和範本請見[手旗的手勢](../SignalFlags.md#繁體中文)。
+教學、範例和範本請見[手旗的手勢](signal-flags.md)。
 
 ## 腳本
 
