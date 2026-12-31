@@ -41,7 +41,7 @@
 
 | 指令 | 作用 |
 |---|---|
-| `/rtm legacy scan` | 統計剩下的佔位物，以及目前有哪些可以還原 |
+| `/rtm legacy scan` | 統計剩下的佔位物，以及目前有哪些可以還原，並更新待填的方塊清單 |
 | `/rtm legacy restore [模組]` | 立刻還原可以還原的佔位物，會先自動備份受影響的檔案 |
 | `/rtm legacy reload` | 重新讀取對照表 |
 | `/rtm legacy redo chiselsandbits` | 重新還原 0.0.20-alpha 時轉換錯誤的雕刻方塊 |

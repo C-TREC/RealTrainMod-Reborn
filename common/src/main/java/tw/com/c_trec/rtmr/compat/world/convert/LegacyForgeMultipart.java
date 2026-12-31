@@ -89,8 +89,6 @@ public final class LegacyForgeMultipart {
             "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"};
 
     private static final Set<String> WARNED = ConcurrentHashMap.newKeySet();
-    /** positions whose block could not be converted this session (counted once) */
-    private static final Set<String> COUNTED = ConcurrentHashMap.newKeySet();
     private static volatile MinecraftServer server;
     static long restored;
 
@@ -113,10 +111,7 @@ public final class LegacyForgeMultipart {
         });
         LegacyRestore.registerItemRestorer(LegacyForgeMultipart::restoreItem);
         LifecycleEvent.SERVER_BEFORE_START.register(s -> server = s);
-        LifecycleEvent.SERVER_STOPPED.register(s -> {
-            server = null;
-            COUNTED.clear();
-        });
+        LifecycleEvent.SERVER_STOPPED.register(s -> server = null);
         RTMCore.LOGGER.info("[RTM legacy] CB Multipart found: old ForgeMultipart / ProjectRed multipart blocks of converted worlds are restored");
     }
 
@@ -127,7 +122,7 @@ public final class LegacyForgeMultipart {
         StringBuilder why = new StringBuilder();
         ListTag parts = convertBlock(e.tileEntity(), e.source(), why);
         if (parts == null) {
-            unsupported(level, e.pos(), why.toString());
+            warnUnsupported(e.pos(), why.toString());
             return false;
         }
         BlockPos pos = e.pos();
@@ -153,11 +148,8 @@ public final class LegacyForgeMultipart {
         return true;
     }
 
-    /** a block that stays a placeholder: logged once per reason, counted once per position and session */
-    private static void unsupported(ServerLevel level, BlockPos pos, String why) {
-        if (!COUNTED.add(level.dimension().location() + " " + pos.asLong())) return;
-        LegacyWorld w = world(level.getServer());
-        if (w != null) w.stats.inc("multipart blocks kept as placeholders: " + why);
+    /** not in the totals of the conversion: the block is tried again whenever its chunk loads, and nothing is converted by that */
+    private static void warnUnsupported(BlockPos pos, String why) {
         if (WARNED.add("why " + why)) {
             RTMCore.LOGGER.warn("[RTM legacy] multipart block at {} stays a placeholder (original data kept): {} (logged once per reason)", pos, why);
         }
@@ -614,11 +606,5 @@ public final class LegacyForgeMultipart {
         MinecraftServer s = server;
         if (s != null) LegacyMappings.archive(s.overworld(), "item x" + stack.getCount(), legacy, item.toString());
         return r;
-    }
-
-    private static LegacyWorld world(MinecraftServer s) {
-        if (s == null) return null;
-        LegacyWorld w = LegacyWorld.forRoot(LegacyWorldConversion.root(s));
-        return w.isLegacy() ? w : null;
     }
 }

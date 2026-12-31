@@ -56,10 +56,12 @@ public final class VehicleTrackerEntry {
      * {@link VehicleMovementSync} (unchanged states left out, one batch per player and tick; config
      * Mod/vehicleMovementBatching, off = 1.12 sendToAll as sendToTracking: clients without the entity only logged it).
      */
-    public static void sendMovement(Entity trackedEntity, int updateCounter, int updateFrequency, VehicleMovementSync.State state) {
-        if (updateCounter % updateFrequency == 0) {
+    public static void sendMovement(Entity trackedEntity, int updateFrequency, VehicleMovementSync.State state) {
+        // by the tick of the server, so that all cars of a train are sent as they were in the same ticks
+        int tick = trackedEntity.level().getServer().getTickCount();
+        if (tick % updateFrequency == 0) {
             if (trackedEntity.getVehicle() == null) {
-                VehicleMovementSync.update(trackedEntity, state, updateCounter);
+                VehicleMovementSync.update(trackedEntity, state, tick);
             } else {
                 // riding: nothing sent (1.12); the first update after it is sent as is
                 state.riding();

@@ -41,7 +41,7 @@
 
 | コマンド | 働き |
 |---|---|
-| `/rtm legacy scan` | 残っているプレースホルダーと、今戻せるものを集計 |
+| `/rtm legacy scan` | 残っているプレースホルダーと、今戻せるものを集計し、記入用のブロック一覧を更新 |
 | `/rtm legacy restore [Mod]` | 戻せるプレースホルダーをすぐに元に戻す。影響するファイルは先に自動でバックアップします |
 | `/rtm legacy reload` | 対応表を読み直す |
 | `/rtm legacy redo chiselsandbits` | 0.0.20-alpha で正しく変換されなかった彫刻ブロックを復元し直す |

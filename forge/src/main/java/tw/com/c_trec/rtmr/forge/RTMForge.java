@@ -1,6 +1,7 @@
 package tw.com.c_trec.rtmr.forge;
 
 import dev.architectury.platform.forge.EventBuses;
+import tw.com.c_trec.rtmr.forge.compat.projectred.ProjectRedWires;
 import tw.com.c_trec.rtmr.platform.forge.ForgePlatformEvents;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
@@ -35,6 +36,7 @@ public final class RTMForge {
 
     private static void init() {
         ForgePlatformEvents.register();
+        ProjectRedWires.register();
         // RTM creates and registers its blocks / items / entity types / ... during its init and uses them right away
         // (recipes, Block#asItem, pack script fields), as in 1.12 (GameRegistry in preInit) and on Fabric: the registries
         // are opened for the RTM init (tw.com.c_trec.rtmr.platform.RtmRegistry registers at once) and closed again after it.

@@ -154,6 +154,14 @@ public class PacketNoticeHandlerServer implements IMessageHandler<PacketNotice, 
                     int notchInc = Integer.valueOf(msg.split(":")[1]);
                     ((jp.ngt.rtm.entity.train.EntityTrainBase) entity).addNotch(player, notchInc);
                 }
+            } else if (msg.startsWith(PacketNotice.LEVER_NOTCH)) {
+                // only the train the sender rides, as its keys do
+                Entity entity = message.getEntity(world);
+                if (!(entity instanceof jp.ngt.rtm.entity.train.EntityTrainBase train) || player.getVehicle() != entity) {
+                    PacketGuard.refuse("lever notch (not riding the train)", player, entity);
+                    return;
+                }
+                train.addNotch(player, parseInt(msg.substring(PacketNotice.LEVER_NOTCH.length())) - train.getNotch());
             } else if (msg.startsWith("speaker")) {
                 // "speaker,<1..64>,<sound>" only (an out-of-range id threw)
                 String[] sa = msg.split(",");

@@ -9,8 +9,10 @@
 
 - Fabric：安裝 Mod Menu，從模組清單打開 RTM 的設定
 - Forge：模組清單裡的「設定」按鈕
+- 遊戲中：按鍵設定裡的「RTM 設定」，預設沒有綁定
 
-大部分的選項在畫面上都有說明，標示 * 的需要重新啟動。沒有列在畫面上的，可以直接修改 `config` 資料夾裡的檔案：
+選項在畫面左側分成幾類，點選後只顯示那一類，fixRTM 與 AppleExtended 的選項各自一類。右上角可以搜尋，選項的名稱和說明都找得到，也可以按 Ctrl＋F。游標移到選項上會顯示說明，按住 Shift 可以看更詳細的內容。\
+標示 * 的選項需要重新啟動。沒有列在畫面上的，可以直接修改 `config` 資料夾裡的檔案：
 
 | 檔案 | 內容 |
 |---|---|
@@ -60,6 +62,7 @@
 |---|---|---|---|
 | `jumpDoorKeys` | `true` | 玩家 | 用跳躍＋A／D 開關車門 |
 | `notchRepeatInterval` | `1` | 玩家 | 按住按鍵時，每隔幾刻切換一段，1～20 |
+| `trainControllerButtons` | （見[操作與按鍵](controls.md#用搖桿駕駛)） | 玩家 | 搖桿的按鈕各做什麼。在設定畫面按「設定…」修改 |
 | `showControlSource` | `true` | 玩家 | 自動系統介入時，在畫面上顯示是誰在控制 |
 | `controlSourceDetail` | `decimal` | 玩家 | 兩段之間的顯示方式，`decimal`、`steps`、`percent`、`none` |
 | `driverOverridesAuto` | `false` | 伺服器 | 自動運轉中，司機把把手扳到加速段就接手駕駛 |
@@ -91,7 +94,20 @@
 | `crossingSoundRange` | `64` | 玩家 | 平交道警報聽得到的距離 |
 | `expandPlayableSoundCount` | `true` | 玩家 | 增加可以同時播放的聲音數量 |
 
-## 畫面與效能
+## 視覺效果
+
+這一段全部是玩家自己的設定，變更後立即生效。\
+軌道積雪的選項在上面的[常改項目](#大家比較常改的)。
+
+| 設定 | 預設 | 說明 |
+|---|---|---|
+| `smoothVehicleAnimation` | `true` | 車門、集電弓等動畫平滑顯示 |
+| `vehicleLightGradient` | `true` | 車體亮度從車頭到車尾漸變，關閉則整節相同 |
+| `enableSmoothLight` | `true` | 搭配上一項，讓亮度變化更平滑 |
+| `do smoothing` | `true` | 內建模型使用平滑陰影 |
+| `distantHorizonsFarView` | `true` | 在 Distant Horizons 的遠景中顯示 RTM 的內容 |
+
+## 優化
 
 這一段全部是玩家自己的設定，變更後立即生效。
 
@@ -109,13 +125,8 @@
 | `distantRailScriptMaxStaleMs` | `1000` | 遠處分岐器最久多久更新一次（毫秒） |
 | `railListPrewarm` | `true` | 提前準備還沒看到的軌道，避免轉身時卡頓 |
 | `railListPrewarmBudgetMs` | `2.0` | 每幀用來準備的時間（毫秒） |
-| `smoothVehicleAnimation` | `true` | 車門、集電弓等動畫平滑顯示 |
-| `vehicleLightGradient` | `true` | 車體亮度從車頭到車尾漸變，關閉則整節相同 |
-| `enableSmoothLight` | `true` | 搭配上一項，讓亮度變化更平滑 |
-| `do smoothing` | `true` | 內建模型使用平滑陰影 |
 | `mergeTransformedListDraws` | `false` | 進一步合併移動過的零件，邊緣可能有少數像素不同 |
 | `groupBlockEntityDrawsByState` | `false` | 進一步分組繪製，重疊的面可能顯示成另一面 |
-| `distantHorizonsFarView` | `true` | 在 Distant Horizons 的遠景中顯示 RTM 的內容 |
 
 `distantHorizonsFarTrainRange`（預設 16384 格）由伺服器決定，是告訴玩家遠方列車位置的最遠距離。不想公開列車位置的話，可以調小或設為 0。
 
@@ -128,11 +139,17 @@
 | `vehicleMovementBatching` | `true` | 合併列車的位置封包，列車多時 ping 不會飆高 |
 | `dataMapSkipUnchangedSync` | `true` | 腳本重複寫入相同的資料時不再傳送 |
 | `fastChunkBookkeeping` | `true` | 減少大量區塊保持載入時的負擔 |
-| `offThreadBlockEntityFix` | `true` | 避免和 CB Multipart 一起使用時卡死（Forge） |
-| `autoRestoreSameName` | `false` | 舊世界的佔位物，名稱相同就直接還原 |
 | `addAllowAllPermission` | `true` | 使用 `fixrtm.all_permit` 權限 |
 | `addNegativePermission` | `true` | 使用 `negative.` 開頭的禁止權限 |
 | `enableBlockChangeLog` | `false` | 記錄方塊的變更 |
+
+## 相容與轉換
+
+| 設定 | 預設 | 說明 |
+|---|---|---|
+| `offThreadBlockEntityFix` | `true` | 避免和 CB Multipart 一起使用時卡死（Forge） |
+| `projectRedWireFix` | `true` | 修正訊號源已經關閉，ProjectRed 的導線和束線卻在區塊重新載入後又有電的問題（Forge） |
+| `autoRestoreSameName` | `false` | 舊世界的佔位物，名稱相同就直接還原 |
 
 ## 其他
 

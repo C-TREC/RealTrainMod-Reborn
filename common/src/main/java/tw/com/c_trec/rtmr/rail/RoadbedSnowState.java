@@ -1,6 +1,10 @@
 package tw.com.c_trec.rtmr.rail;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import jp.ngt.rtm.rail.TileEntityLargeRailCore;
+
+import java.util.Map;
 
 /** the snow on the roadbed of one rail core of the client's level ({@link RoadbedSnow}) */
 public final class RoadbedSnowState {
@@ -31,6 +35,8 @@ public final class RoadbedSnowState {
     SnowCover.Found known = SnowCover.Found.none();
     /** the rail blocks that have snow in the compiled roadbed (BlockPos#asLong) */
     LongOpenHashSet snowy = new LongOpenHashSet();
+    /** the other rails whose blocks the compiled snow meets on its way, with what their beds were then */
+    final Map<TileEntityLargeRailCore, Bed> others = new Reference2ObjectOpenHashMap<>();
     /** where snow thins out in the compiled roadbed */
     SnowFade fade = SnowFade.none();
     /** the smallest box around the rail's blocks */

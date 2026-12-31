@@ -60,7 +60,7 @@ public final class RailBed {
     /** faces above this are walls, roofs and wires, no part of the bed */
     static final float CEILING = 0.45F;
     /** a bed lower than this below the block's bottom does not carry the sheet */
-    private static final float LOWEST_BED = -0.1F;
+    static final float LOWEST_BED = -0.1F;
     /** faces steeper than this (y of the normal) are sides */
     private static final float UPWARD = 0.15F;
     /** sleepers and the like, not the feet of the rails: snow on them stays below the sheet */
@@ -249,7 +249,8 @@ public final class RailBed {
         }
         ResourceStateRail prop = core.getResourceState();
         Together together = parts.get(0).together.computeIfAbsent(parts, all -> new Together(all, prop.getResourceSet().getConfig().ballastWidth));
-        if (!together.canBeDeck || RoadbedSnowSheet.hasBallast(prop)) return new Answer(together.kind, null, together.profile, together.sides, together.rails);
+        if (RoadbedSnowSheet.hasBallast(prop)) return new Answer(together.kind, null, together.profile, together.sides, together.rails);
+        if (!together.canBeDeck) return new Answer(together.kind, null, together.profile, together.bed == null ? together.sides : together.bed, together.rails);
         if (!together.deck().isDone()) return null;
         RailDeck deck = together.deck().join();
         return deck == null ? new Answer(together.kind, null, together.profile, together.sides, together.rails) : new Answer(Kind.DECK, deck, null, together.sides, together.rails);
@@ -319,6 +320,8 @@ public final class RailBed {
         final boolean canBeDeck;
         final Profile profile;
         final RailSides sides;
+        /** what snow follows in place of the blocks, null when that is not known; ballast is drawn block by block and so is its snow */
+        final RailSides bed;
         final RailHeads rails;
         private final float halfWidth;
         /** the faces of each segment a deck is looked for in; dropped once that has begun */
@@ -335,7 +338,9 @@ public final class RailBed {
             this.profile = profile(segments);
             this.rails = RailHeads.of(parts.stream().flatMap(part -> part.rails.stream()).toList());
             this.halfWidth = Math.min(HALF_WIDTH, ballastWidth * 0.5F);
-            this.sides = RailSides.of(Arrays.stream(segments).map(segment -> segment.columns).toList(), ballastWidth * 0.5F);
+            List<RailSides.Columns> columns = Arrays.stream(segments).map(segment -> segment.columns).toList();
+            this.sides = RailSides.of(columns, ballastWidth * 0.5F);
+            this.bed = this.kind == Kind.CLOSED ? RailSides.ofBed(columns, ballastWidth * 0.5F) : null;
             this.floor = Arrays.stream(segments).map(segment -> segment.floor).toList();
             this.canBeDeck = this.kind == Kind.OPEN && parts.stream().anyMatch(part -> part.hasRails) && !this.floor.stream().allMatch(List::isEmpty);
             if (!this.canBeDeck) this.floor = null;
@@ -404,7 +409,7 @@ public final class RailBed {
             if (up >= RailDeck.UPWARD && RailDeck.isPart(ax, ay, bx, by, cx, cy)) surface.floor.add(new float[]{ax, ay, az, bx, by, bz, cx, cy, cz});
             if (up >= UPWARD) rails.add(ax, ay, az, bx, by, bz, cx, cy, cz);
         });
-        for (int col = 0; col < COLUMNS; ++col) surface.heights[col] = usual(tops, col, COLUMNS, ROWS);
+        for (int col = 0; col < COLUMNS; ++col) surface.heights[col] = usual(tops, col, COLUMNS, ROWS, 0);
         surface.standing = standing(tops);
         surface.rails.addAll(rails.heads());
         return surface;
@@ -417,13 +422,13 @@ public final class RailBed {
         return length == 0.0F ? 0.0F : ny / length;
     }
 
-    /** the highest of the step that most of the column has, or NaN when it has holes */
-    static float usual(float[] tops, int column, int columns, int rows) {
+    /** the highest of the step that most of the column has, or NaN when it has more than {@code holes} */
+    static float usual(float[] tops, int column, int columns, int rows, int holes) {
         float[] heights = new float[rows];
         for (int row = 0; row < rows; ++row) heights[row] = tops[row * columns + column];
         // NaN comes last
         Arrays.sort(heights);
-        if (Float.isNaN(heights[rows - 1])) return Float.NaN;
+        if (Float.isNaN(heights[rows - 1 - holes])) return Float.NaN;
         int best = 0;
         float usual = Float.NaN;
         for (int i = 0; i < rows; ++i) {

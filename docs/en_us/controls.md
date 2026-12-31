@@ -23,11 +23,38 @@ Right-click a bogie with an empty hand to get on, and press sneak to get off.
 | E (inventory key) | Open the control panel |
 
 Left and right doors are as seen from the cab, and they won't open while the train is moving.\
-There are also keys for raising and lowering the pantograph and for switching the destination display. They're unbound by default, so set them yourself if you need them.
+There are also keys for raising and lowering the pantograph, switching the destination display and opening the RTM settings. They're unbound by default, so set them yourself if you need them.
 
 S speeds up and W slows down. It's easy to mix them up at first, but that's how RTM has always worked.
 
 If a signal shows stop while the train is still moving, the train stops by itself unless you press ATS confirm within about 5 seconds.
+
+## Driving with a controller
+
+RTMR supports ZUIKI's one handle controllers, the ones made for Densha de GO!! on the Switch. Plug it into the computer by USB and it works, with nothing else to install.
+
+Once you move the lever after getting on, the train follows it. Until then nothing moves by itself.\
+The keyboard keeps working, so you can use both.
+
+The train takes the notch the lever stands at, and EB is always the emergency brake.\
+If the train has fewer notches than the controller, the extra positions all count as its highest one. If it has more, they are spread evenly over the lever.
+
+| Controller | Action |
+|---|---|
+| A | Horn |
+| B | ATS confirm |
+| X | Onboard announcement (chime), switch with D-pad ← / → |
+| Y | Open or close the control panel |
+| L / R | Open or close the left / right doors |
+| D-pad ↑ / ↓ | Reverser: forward / backward |
+| ZR | Turn the headlights on or off |
+| + | Switch between high and low beam |
+| − | Raise or lower the pantograph |
+
+You can change the buttons under `trainControllerButtons` on the RTM config screen. That page also shows whether the controller was found.\
+ZL is the only one you can't use, because the controller keeps sending it while the lever is at EB.
+
+The server also needs 0.3.11 or later for the lever to work.
 
 ## Coupling and uncoupling
 

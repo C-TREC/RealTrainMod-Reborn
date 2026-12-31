@@ -22,7 +22,7 @@ import java.util.Map;
  *   <li>a state equal to the last one sent (position, rotation, roll, speed) is not sent again, except once every
  *       {@link #HEARTBEAT_TICKS} and when a player starts tracking the entity;</li>
  *   <li>when the state changes after updates were left out, the last left-out update (same state, its own server
- *       tick) is sent first, so the client's snapshot timeline ({@code EntityVehicleBase#updatePosAndRotationClient})
+ *       tick) is sent first, so the client's snapshot timeline ({@code VehicleMotion})
  *       holds the standing position until that tick and moves from there, as with every update sent;</li>
  *   <li>the updates of a server tick are sent at its end as one {@link PacketVehicleMovementBatch} per player.</li>
  * </ul>
@@ -32,7 +32,7 @@ import java.util.Map;
 public final class VehicleMovementSync {
     /** a standing vehicle's state is sent again at least this often (tracker ticks) */
     public static final int HEARTBEAT_TICKS = 20;
-    /** entries per batch packet (41 bytes each) */
+    /** entries per batch packet (44 bytes each) */
     static final int MAX_BATCH = 512;
 
     private static final Map<ServerPlayer, List<PacketVehicleMovement>> PENDING = new IdentityHashMap<>();
@@ -113,6 +113,7 @@ public final class VehicleMovementSync {
     static boolean sameState(PacketVehicleMovement a, PacketVehicleMovement b) {
         return a.entityId == b.entityId && a.type == b.type
                 && a.vehicleX == b.vehicleX && a.vehicleY == b.vehicleY && a.vehicleZ == b.vehicleZ
+                && a.fineX == b.fineX && a.fineY == b.fineY && a.fineZ == b.fineZ
                 && Float.floatToIntBits(a.vehicleYaw) == Float.floatToIntBits(b.vehicleYaw)
                 && Float.floatToIntBits(a.vehiclePitch) == Float.floatToIntBits(b.vehiclePitch)
                 && Float.floatToIntBits(a.vehicleRoll) == Float.floatToIntBits(b.vehicleRoll)

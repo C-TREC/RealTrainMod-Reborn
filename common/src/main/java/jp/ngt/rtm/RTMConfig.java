@@ -19,6 +19,7 @@ package jp.ngt.rtm;
 import tw.com.c_trec.rtmr.compat.config.LegacyConfiguration;
 import tw.com.c_trec.rtmr.compat.dh.FarTrainSync;
 import tw.com.c_trec.rtmr.train.DriverHeight;
+import tw.com.c_trec.rtmr.train.controller.ControllerBindings;
 import dev.architectury.platform.Platform;
 
 /**
@@ -60,6 +61,7 @@ public final class RTMConfig {
     public static final String NEW_MODEL_SCREEN_KEY = "newModelScreen";
     private static final String LAZY_MODEL_CONSTRUCT_KEY = "lazyModelConstruct";
     private static final String SNOW_ON_ROADBED_KEY = "snowOnRoadbed";
+    public static final String PROJECT_RED_WIRE_FIX_KEY = "projectRedWireFix";
     /** rtm.cfg Mod / settingsVersion: which changes of default values the file has had (not on the config screen) */
     public static final String SETTINGS_VERSION_KEY = "settingsVersion";
     /** 1: lazyModelConstruct is on by default; 2: newModelScreen and snowOnRoadbed are too */
@@ -72,6 +74,8 @@ public final class RTMConfig {
     public static boolean driverOverridesAuto = false;
     /** jump + A / D toggles the doors (KaizPatchX keys; client) */
     public static boolean jumpDoorKeys = true;
+    /** what the buttons of a train controller do (client) */
+    public static ControllerBindings trainControllerButtons = ControllerBindings.defaults();
     /** tw.com.c_trec.rtmr.train.TrainChunkPreload */
     public static int trainChunkPreloadSeconds = 20;
     /** the server's disableAutoSplitByDefault on a client (PacketServerSettings), null = none received */
@@ -84,6 +88,8 @@ public final class RTMConfig {
      * Level#getBlockEntity's thread check: it can deadlock the server); read from the chunk in memory instead. Live.
      */
     public static boolean offThreadBlockEntityFix = true;
+    /** Forge only: ProjectRed wires keep a signal change when their chunk is unloaded (tw.com.c_trec.rtmr.forge.compat.projectred.ProjectRedWires). Live. */
+    public static boolean projectRedWireFix = true;
     /**
      * vehicle / bogie movement updates only when changed (plus a heartbeat and new trackers), one batch packet per
      * player and tick (tw.com.c_trec.rtmr.network.VehicleMovementSync).
@@ -237,6 +243,9 @@ public final class RTMConfig {
             LegacyConfiguration.Property trainPro4 = cfg.get("Train", "jumpDoorKeys", true);
             trainPro4.setComment("While driving, holding jump (space) and pressing A / D opens or closes the left / right doors as seen from the cab. false = these keys do nothing (the doors are still worked from the control panel). Client side, takes effect at once. (default:true)");
 
+            LegacyConfiguration.Property trainPro5 = cfg.get("Train", ControllerBindings.CONFIG_KEY, ControllerBindings.DEFAULT_TEXT);
+            trainPro5.setComment("What the buttons of a ZUIKI one handle controller do while driving, as function=button pairs separated by commas; a function that is not listed has no button. Edited on its own screen (button on the config screen). Client side, takes effect at once. (default:" + ControllerBindings.DEFAULT_TEXT + ")");
+
             // takes effect at once
             LegacyConfiguration.Property trainPro3 = cfg.get("Train", "chunkPreloadSeconds", 20);
             trainPro3.setComment("Chunks ahead of a moving train carrying a player are loaded before they come into view, along the rails as far as the train runs in this many seconds at its present speed (at most 1536 blocks), 3 chunks wide. They are only loaded: nothing in them runs (no block entities, redstone or mobs) until a player's view reaches them. 0 = off. Server side, takes effect at once. (default:20)");
@@ -295,6 +304,8 @@ public final class RTMConfig {
             // Forge only, server side, takes effect at once
             LegacyConfiguration.Property modPro2 = cfg.get("Mod", "offThreadBlockEntityFix", true);
             modPro2.setComment("Forge only: when another mod reads a block entity from outside the server thread (CB Multipart does while light is calculated), it is read from the chunk in memory instead of waiting for the server thread to load the chunk, which can freeze the server for good (both wait for each other). Has no effect on Fabric. Server side, takes effect at once. (default:true)");
+            LegacyConfiguration.Property modPro5 = cfg.get("Mod", PROJECT_RED_WIRE_FIX_KEY, true);
+            modPro5.setComment("Forge only, with ProjectRed: wires and bundled cables no longer come back powered after their chunk was unloaded although the source is off. A changed signal is saved with its chunk, and wires where two chunks meet are computed again when a chunk loads, which also clears wrong signals saved before. false = as ProjectRed does it. Server side, takes effect at once, for chunks loaded from then on. (default:true)");
             // server side, takes effect at once
             LegacyConfiguration.Property modPro3 = cfg.get("Mod", "vehicleMovementBatching", true);
             modPro3.setComment("Send the position of a train car / bogie (and other RTM vehicles) to the players only when it changed, and again once a second while it stands, with all positions of a server tick in one packet per player. Without it every car and bogie sends a packet of its own ten times a second, moving or not, which with many trains makes the ping very high although the TPS is fine. Trains move and look the same either way. Players need this version of the mod. Server side, takes effect at once. (default:true)");
@@ -375,6 +386,7 @@ public final class RTMConfig {
             controlSourceDetail = tw.com.c_trec.rtmr.train.control.ControlHudText.mode(trainProDetail.getString());
             driverOverridesAuto = trainPro2.getBoolean();
             jumpDoorKeys = trainPro4.getBoolean();
+            trainControllerButtons = ControllerBindings.fromText(trainPro5.getString());
             trainChunkPreloadSeconds = Math.max(0, Math.min(120, trainPro3.getInt()));
             tw.com.c_trec.rtmr.chunk.ChunkBookkeeping.enabled = serverPro1.getBoolean();
             deleteBat = entityPro1.getBoolean();
@@ -440,6 +452,7 @@ public final class RTMConfig {
             }
             versionCheck = modPro1.getBoolean();
             offThreadBlockEntityFix = modPro2.getBoolean();
+            projectRedWireFix = modPro5.getBoolean();
             vehicleMovementBatching = modPro3.getBoolean();
             dataMapSkipUnchangedSync = modPro4.getBoolean();
             RTMCore.connectorSearchRange = blockPro3.getInt();

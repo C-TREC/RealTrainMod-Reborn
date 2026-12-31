@@ -47,7 +47,15 @@ JustEnoughIDs を使っていた 1.12.2 のワールドも変換できます。
 - SignalControllerMod
 - ATSAssistMod
 
-それ以外の Mod は、自分で対応表を書いて `config/rtm_legacy_mappings/` に入れ、`/rtm legacy reload` で適用できます。\
+それ以外の Mod のブロックも、対応表を一から書く必要はありません。変換したワールドを開くと、対応するものがまだないブロックがすべて `config/rtm_legacy_mappings/remaining_blocks.json` に並びます。それぞれに個数と、そのうち一つの座標が付いているので、元が何だったのかを見に行けます。
+
+```json
+{"from": "stationsMod:NotoMod.ticketMachine@5", "block": "", "count": 1, "at": "minecraft:overworld 469 4 -5555", ...}
+```
+
+`"block"` の後の引用符の中に、`minecraft:stone` や `minecraft:oak_stairs[facing=east]` のように 1.20.1 のブロックを書いてください。空のままの項目は変わりません。\
+書き終えたら `/rtm legacy reload` で適用し、まだ読み込まれていないチャンクは `/rtm legacy restore` でまとめて置き換えます。その後の一覧には新しいブロックが追加されるだけで、書き込んだ内容は変わりません。
+
 新旧の名前がまったく同じなら、設定の `autoRestoreSameName` をオンにする方法もあります。
 
 どのプレースホルダーが残っているかは、`/rtm legacy scan` で調べられます。すべての一覧は、ワールドフォルダーの `rtm_legacy/scan.tsv` に書き出されます。

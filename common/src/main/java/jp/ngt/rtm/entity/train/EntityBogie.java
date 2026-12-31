@@ -27,9 +27,11 @@ import jp.ngt.rtm.RTMEntity;
 import jp.ngt.rtm.RTMItem;
 import tw.com.c_trec.rtmr.compat.world.ForgeChunkManager;
 import tw.com.c_trec.rtmr.compat.world.ForgeChunkManager.Ticket;
+import tw.com.c_trec.rtmr.train.VehicleMotion;
 import jp.ngt.rtm.entity.train.util.BogieController.MotionState;
 import jp.ngt.rtm.entity.train.util.BogieController.UpdateFlag;
 import jp.ngt.rtm.entity.train.util.TrainState;
+import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import jp.ngt.rtm.entity.vehicle.VehicleTrackerEntry;
 import jp.ngt.rtm.modelpack.cfg.TrainConfig;
 import jp.ngt.rtm.rail.TileEntityLargeRailBase;
@@ -104,13 +106,7 @@ public final class EntityBogie extends Entity implements Lockable, IChunkLoader 
     public float rotationRoll;
     public float prevRotationRoll;
 
-    @Environment(EnvType.CLIENT)
-    private int carPosRotationInc;
-    @Environment(EnvType.CLIENT)
-    private float carYaw, carPitch, carRoll;
-    /** the position target of {@link #lerpTo} and its remaining steps */
-    private double detachedX, detachedY, detachedZ;
-    private int detachedPosInc;
+    private final VehicleMotion motion = new VehicleMotion();
     /** the pushes of entities this tick (see {@link #push(double, double, double)}) */
     private double pushX, pushZ;
 
@@ -617,22 +613,18 @@ public final class EntityBogie extends Entity implements Lockable, IChunkLoader 
         this.yo = this.getY();
         this.zo = this.getZ();
 
-        if (this.carPosRotationInc > 0) {
-            float d0 = 1.0F / (float) this.carPosRotationInc;
-            this.setYRot(this.getYRot() + NGTMath.wrapAngle((float) (this.carYaw - (double) this.getYRot())) * d0);
-            this.setXRot((float) (this.getXRot() + (this.carPitch - (double) this.getXRot()) * d0));
-            this.rotationRoll += (this.carRoll - (double) this.rotationRoll) * d0;
-            --this.carPosRotationInc;
+        EntityTrainBase train = this.getTrain();
+        VehicleMotion.Place place = this.motion.next(train != null ? train.getRenderDelayTicks() : EntityVehicleBase.RENDER_DELAY_TICKS);
+        if (place != null) {
+            this.setYRot(place.yaw());
+            this.setXRot(place.pitch());
+            this.rotationRoll = place.roll();
         }
 
-        EntityTrainBase train = this.getTrain();
         if (this.isDetached()) {
-            // a detached bogie does not follow its car; its own position from the server (lerpTo)
-            if (this.detachedPosInc > 0) {
-                double d = 1.0D / (double) this.detachedPosInc;
-                this.setPos(this.getX() + (this.detachedX - this.getX()) * d, this.getY() + (this.detachedY - this.getY()) * d,
-                        this.getZ() + (this.detachedZ - this.getZ()) * d);
-                --this.detachedPosInc;
+            // a detached bogie does not follow its car
+            if (place != null) {
+                this.setPos(place.x(), place.y(), place.z());
             }
         } else if (train != null) {
             float[][] pos = train.getResourceState().getResourceSet().getConfig().getBogiePos();
@@ -790,26 +782,17 @@ public final class EntityBogie extends Entity implements Lockable, IChunkLoader 
         return false;
     }
 
-    /**
-     * 1.12 setPositionAndRotationDirect: only the rotation is interpolated, the position follows the train
-     */
+    /** a bogie takes its rotation from this and its position from its car, which is shown at the same moment */
     @Override
     public void lerpTo(double par1, double par3, double par5, float par7, float par8, int par9, boolean teleport) {
         if (this.level().isClientSide) {
-            this.carPosRotationInc = par9;
-            this.carYaw = par7;
-            this.carPitch = par8;
-            // the position, used by a detached bogie (which does not follow its car)
-            this.detachedX = par1;
-            this.detachedY = par3;
-            this.detachedZ = par5;
-            this.detachedPosInc = par9;
+            this.motion.add(new VehicleMotion.Place(par1, par3, par5, par7, par8, this.rotationRoll));
         }
     }
 
-    @Environment(EnvType.CLIENT)
-    public void setRoll(float par1) {
-        this.carRoll = par1;
+    /** where this bogie was at a tick of the server ({@link VehicleMotion#add(long, boolean, VehicleMotion.Place)}) */
+    public void setMotion(long tick, boolean isServerTick, VehicleMotion.Place place) {
+        this.motion.add(tick, isServerTick, place);
     }
 
     @Override

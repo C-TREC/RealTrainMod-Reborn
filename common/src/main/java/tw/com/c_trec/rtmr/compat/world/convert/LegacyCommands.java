@@ -8,8 +8,10 @@ import jp.ngt.rtm.RTMCore;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -105,8 +107,22 @@ public final class LegacyCommands {
 
     /** counts per old name@meta (+ source) of a world's store; runs off the server thread */
     static final class ScanResult {
-        final Map<String, long[]> byId = new TreeMap<>(); // "name@meta\tsource" -> {count}
+        /** by {@code name@meta<tab>source} */
+        final Map<String, Found> byId = new TreeMap<>();
         long total, chunks;
+    }
+
+    /** {@code left}: how many of the {@code count} blocks nothing restores now, {@code dimension} and {@code first}: the place of one of these, or null */
+    record Found(String name, int meta, String source, long count, long left, ResourceLocation dimension, BlockPos first) {
+        private static Found of(LegacyPlaceholderStore.Entry entry, ResourceLocation dimension) {
+            boolean isLeft = !LegacyMappings.wouldRestoreBlock(entry);
+            return new Found(entry.name(), entry.meta(), entry.source(), 1L, isLeft ? 1L : 0L, isLeft ? dimension : null, isLeft ? entry.pos() : null);
+        }
+
+        private Found with(Found other) {
+            Found place = this.first == null ? other : this;
+            return new Found(this.name, this.meta, this.source, this.count + other.count, this.left + other.left, place.dimension, place.first);
+        }
     }
 
     static ScanResult scanStore(Path root) throws IOException {
@@ -116,7 +132,7 @@ public final class LegacyCommands {
             if (es.isEmpty()) return;
             r.chunks++;
             for (LegacyPlaceholderStore.Entry e : es) {
-                r.byId.computeIfAbsent(e.name() + "@" + e.meta() + "\t" + e.source(), k -> new long[1])[0]++;
+                r.byId.merge(e.name() + "@" + e.meta() + "\t" + e.source(), Found.of(e, dim.location()), Found::with);
                 r.total++;
             }
         });
@@ -149,18 +165,15 @@ public final class LegacyCommands {
         List<String> tsv = new ArrayList<>();
         tsv.add("name\tmeta\tsource\tcount\trestored_by");
         List<Object[]> top = new ArrayList<>();
-        for (Map.Entry<String, long[]> e : r.byId.entrySet()) {
-            String[] k = e.getKey().split("\t", 2);
-            int at = k[0].lastIndexOf('@');
-            String name = k[0].substring(0, at);
-            int meta = Integer.parseInt(k[0].substring(at + 1));
-            String by = LegacyMappings.describe(LegacyMappings.Kind.BLOCK, name, meta, k[1]);
-            long n = e.getValue()[0];
+        for (Found found : r.byId.values()) {
+            String name = found.name;
+            String by = LegacyMappings.describe(LegacyMappings.Kind.BLOCK, name, found.meta, found.source);
+            long n = found.count;
             long[] ns = perNs.computeIfAbsent(LegacyMappings.namespace(name), x -> new long[2]);
             ns[0] += n;
             if (by != null) ns[1] += n;
-            tsv.add(name + "\t" + meta + "\t" + k[1] + "\t" + n + "\t" + (by == null ? "" : by));
-            top.add(new Object[]{n, k[0] + " x" + n + (by == null ? "" : " -> " + by)});
+            tsv.add(name + "\t" + found.meta + "\t" + found.source + "\t" + n + "\t" + (by == null ? "" : by));
+            top.add(new Object[]{n, name + "@" + found.meta + " x" + n + (by == null ? "" : " -> " + by)});
         }
         synchronized (SCANNED_NAMESPACES) {
             SCANNED_NAMESPACES.clear();
@@ -179,6 +192,15 @@ public final class LegacyCommands {
             lines.add("  full list: " + root.relativize(f).toString().replace('\\', '/'));
         } catch (IOException e) {
             RTMCore.LOGGER.error("[RTM legacy] cannot write scan.tsv", e);
+        }
+        try {
+            LegacyRemainingBlocks.Result left = LegacyRemainingBlocks.write(r);
+            if (left.empty() > 0) {
+                lines.add(String.format("  %d blocks to fill in (%d new): config/%s/%s", left.empty(), left.added(), LegacyMappings.DIR, LegacyRemainingBlocks.FILE));
+            }
+        } catch (IOException e) {
+            RTMCore.LOGGER.error("[RTM legacy] cannot write {}", LegacyRemainingBlocks.file(), e);
+            lines.add("  the list of blocks to fill in was not changed: " + e.getMessage());
         }
         return lines;
     }

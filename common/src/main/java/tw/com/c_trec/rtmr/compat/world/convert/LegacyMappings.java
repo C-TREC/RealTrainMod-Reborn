@@ -51,7 +51,8 @@ import java.util.stream.Stream;
  * LegacyRestore#registerEntityRestorer} / {@link LegacyRestore#registerItemRestorer}), {@code config/rtm_legacy_mappings/*.json}
  * (user), {@code data/<ns>/rtm_legacy_mappings/*.json} of every mod / data pack (a port ships its own; RTM ships the
  * Eki Mod table), then (option {@code Legacy/autoRestoreSameName}, off by default) the block / item of the same id.
- * A mapping whose target is not registered (mod not installed) is kept but inactive. Format: docs/legacy-mappings.md.
+ * A mapping whose target is not registered (mod not installed) is kept but inactive, one whose target is empty is skipped:
+ * the list of what is left has such ({@link LegacyRemainingBlocks}). Format: docs/legacy-mappings.md.
  */
 public final class LegacyMappings {
     public static final String DIR = "rtm_legacy_mappings";
@@ -159,7 +160,7 @@ public final class LegacyMappings {
         final Map<String, List<Mapping>> items = new HashMap<>();
         final Map<String, List<Mapping>> entities = new HashMap<>();
         final List<String> report = new ArrayList<>();
-        int active, inactive, errors;
+        int active, inactive, errors, empty;
 
         Map<String, List<Mapping>> of(Kind k) {
             return k == Kind.BLOCK ? this.blocks : k == Kind.ITEM ? this.items : this.entities;
@@ -237,14 +238,20 @@ public final class LegacyMappings {
         if (root.isJsonArray()) list = root.getAsJsonArray();
         else if (root.isJsonObject() && root.getAsJsonObject().has("mappings")) list = root.getAsJsonObject().getAsJsonArray("mappings");
         else throw new IllegalArgumentException("expected an array or {\"mappings\": [...]}");
-        int before = idx.active + idx.inactive;
+        int before = idx.active + idx.inactive, emptyBefore = idx.empty;
         for (JsonElement el : list) {
+            // a comma left after the last entry
+            if (el.isJsonNull()) continue;
             JsonObject o = el.getAsJsonObject();
             List<String> froms = new ArrayList<>();
             JsonElement f = o.get("from");
             if (f == null) throw new IllegalArgumentException("mapping without \"from\": " + o);
             if (f.isJsonArray()) f.getAsJsonArray().forEach(x -> froms.add(x.getAsString()));
             else froms.add(f.getAsString());
+            if (isEmpty(o.get("block"))) {
+                idx.empty++;
+                continue;
+            }
             Kind kind;
             String target;
             if (o.has("block")) {
@@ -267,11 +274,13 @@ public final class LegacyMappings {
                 Mapping mp = build(origin, kind, name, meta, target, o);
                 idx.of(kind).computeIfAbsent(name, k -> new ArrayList<>()).add(mp);
                 count(idx, mp);
+                // what was written by hand can be misspelled
+                if (!mp.active && origin.startsWith("config/")) idx.report.add("  " + from + ": " + mp.inactiveReason);
                 // a block mapping with "item": true / "<id>" also maps the item stacks of the same old id
                 if (kind == Kind.BLOCK && o.has("withItem")) {
                     JsonElement wi = o.get("withItem");
                     String itemTarget = wi.isJsonPrimitive() && wi.getAsJsonPrimitive().isBoolean()
-                            ? (wi.getAsBoolean() ? target : null) : wi.getAsString();
+                            ? (wi.getAsBoolean() ? withoutState(target) : null) : wi.getAsString();
                     if (itemTarget != null) {
                         JsonObject io = new JsonObject();
                         if (o.has("source")) io.add("source", o.get("source"));
@@ -283,7 +292,30 @@ public final class LegacyMappings {
                 }
             }
         }
-        idx.report.add(origin + ": " + (idx.active + idx.inactive - before) + " mappings");
+        int empty = idx.empty - emptyBefore;
+        idx.report.add(origin + ": " + (idx.active + idx.inactive - before) + " mappings" + (empty == 0 ? "" : ", " + empty + " not filled in"));
+    }
+
+    static boolean isEmpty(JsonElement target) {
+        return target != null && target.isJsonPrimitive() && target.getAsString().isBlank();
+    }
+
+    private static String withoutState(String block) {
+        int open = block.indexOf('[');
+        return open < 0 ? block : block.substring(0, open);
+    }
+
+    /** the properties in {@code minecraft:oak_stairs[facing=east,half=top]}; false when they are not written like that */
+    private static boolean readState(String block, Map<String, String> properties) {
+        int open = block.indexOf('[');
+        if (open < 0) return true;
+        if (!block.endsWith("]")) return false;
+        for (String property : block.substring(open + 1, block.length() - 1).split(",")) {
+            int equals = property.indexOf('=');
+            if (equals < 1) return false;
+            properties.put(property.substring(0, equals).trim(), property.substring(equals + 1).trim());
+        }
+        return true;
     }
 
     private static void count(Index idx, Mapping mp) {
@@ -301,7 +333,8 @@ public final class LegacyMappings {
             if (w.has("tile")) mp.whenTile = w.get("tile").getAsString();
             if (w.has("nbt")) w.getAsJsonObject("nbt").entrySet().forEach(e -> mp.whenNbt.put(e.getKey(), e.getValue().getAsString()));
         }
-        mp.target = ResourceLocation.tryParse(target);
+        String id = kind == Kind.BLOCK ? withoutState(target).trim() : target;
+        mp.target = kind != Kind.BLOCK || readState(target.trim(), mp.properties) ? ResourceLocation.tryParse(id) : null;
         if (o.has("properties")) o.getAsJsonObject("properties").entrySet().forEach(e -> mp.properties.put(e.getKey(), e.getValue().getAsString()));
         if (o.has("metaProperties")) {
             for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("metaProperties").entrySet()) {
@@ -331,7 +364,7 @@ public final class LegacyMappings {
         if (mp.target == null) {
             mp.inactiveReason = "bad id " + target;
         } else if (kind == Kind.BLOCK && !BuiltInRegistries.BLOCK.containsKey(mp.target)) {
-            mp.inactiveReason = "block " + target + " not installed";
+            mp.inactiveReason = "block " + id + " not installed";
         } else if (kind == Kind.ITEM && !BuiltInRegistries.ITEM.containsKey(mp.target)) {
             mp.inactiveReason = "item " + target + " not installed";
         } else if (kind == Kind.ENTITY && !BuiltInRegistries.ENTITY_TYPE.containsKey(mp.target)) {

@@ -1,5 +1,6 @@
 package tw.com.c_trec.rtmr.client;
 
+import tw.com.c_trec.rtmr.gui.config.ConfigScreenKey;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import tw.com.c_trec.rtmr.ngtlib.renderer.compat.LegacyGL;
 import net.minecraft.resources.ResourceLocation;
@@ -62,6 +63,11 @@ public class RTMClient {
 		dev.architectury.event.events.client.ClientTickEvent.CLIENT_PRE.register(mc -> tw.com.c_trec.rtmr.ngtlib.sound.SoundEngineState.onClientTick());
 		// fixRTM ThreadUtil: TickEvent.ClientTickEvent without a phase check (START and END)
 		dev.architectury.event.events.client.ClientTickEvent.CLIENT_PRE.register(mc -> com.anatawa12.fixRtm.ThreadUtil.INSTANCE.onClientTick(mc.level != null));
+		// after the packets of the tick (ThreadUtil), before the vehicles
+		dev.architectury.event.events.client.ClientTickEvent.CLIENT_PRE.register(mc -> {
+			if (!mc.isPaused()) tw.com.c_trec.rtmr.train.VehicleClock.SHARED.tick();
+		});
+		tw.com.c_trec.rtmr.platform.client.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> tw.com.c_trec.rtmr.train.VehicleClock.SHARED.clear());
 		// rail map samples kept for the render thread (tw.com.c_trec.rtmr.rail.RailSampleMemo)
 		dev.architectury.event.events.client.ClientTickEvent.CLIENT_PRE.register(mc -> tw.com.c_trec.rtmr.rail.RailSampleMemo.onClientTick());
 		dev.architectury.event.events.client.ClientTickEvent.CLIENT_POST.register(mc -> com.anatawa12.fixRtm.ThreadUtil.INSTANCE.onClientTick(mc.level != null));
@@ -101,6 +107,8 @@ public class RTMClient {
 		tw.com.c_trec.rtmr.compat.world.convert.LegacyWorldConversionClient.init();
 		bindTileEntityRenderers();
 		bindEntityRenderers();
+		// before the key handler, which acts on the presses the controller's buttons add
+		tw.com.c_trec.rtmr.train.controller.TrainControllerClient.init();
 		jp.ngt.rtm.event.RTMKeyHandlerClient.init();
 		tw.com.c_trec.rtmr.compat.gui.LegacyGuiHandlerClient.register();
 		// AppleExtended ClientProxy: MinecraftForge.EVENT_BUS.register(new ReloadGuiHandler()) (title screen "ReLoad Packs")
@@ -108,6 +116,7 @@ public class RTMClient {
 		tw.com.c_trec.rtmr.compat.pack.PackReloadClient.register(); // client side of the staged pack reload
 		tw.com.c_trec.rtmr.serverpack.ServerPackHud.register(); // RTMR server packs: leave = unload, download HUD
 		tw.com.c_trec.rtmr.compat.pack.gui.PackManagerEntryPoints.register(); // pack manager screen: pause menu, title screen, key
+		ConfigScreenKey.register();
 		jp.ngt.rtm.RTMItem.initClient();
 		tw.com.c_trec.rtmr.item.flag.client.SignalFlagClient.init();
 		tw.com.c_trec.rtmr.formation.client.FormationClient.init();

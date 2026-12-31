@@ -21,8 +21,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The snow of one rail on its ballast or on the closed bed of its model: a flat sheet per snowy block at one height of the
- * rail's own frame, so it follows slope and cant, closed at the sides where it ends. Heights are above the bottom of the
+ * The snow of one rail on its ballast or on the closed bed of its model, at one height of the rail's own frame, so it
+ * follows slope and cant, and closed at the sides where it ends: on ballast a flat sheet per snowy block, on a bed of the
+ * model strips that end where the bed does ({@link SnowStrips}), since blocks reach beyond it. Heights are above the bottom of the
  * rail block, where the roadbed's own height is counted from too.
  */
 @Environment(EnvType.CLIENT)
@@ -61,7 +62,7 @@ final class RoadbedSnowSheet extends RoadbedSnowLayer {
         this.hasBallast = hasBallast(prop);
         this.ballast = this.hasBallast ? prop.blockHeight : 0.0F;
         this.depth = this.top - (this.hasBallast ? this.ballast : MODEL_BED);
-        this.beside = SnowStrips.beside(this, core, state.sides, this.top);
+        this.beside = state.sides.isWholeBed() ? SnowStrips.onBed(this, core, state.sides, this.top) : SnowStrips.beside(this, core, state.sides, this.top);
     }
 
     static boolean hasBallast(ResourceStateRail prop) {
@@ -85,6 +86,7 @@ final class RoadbedSnowSheet extends RoadbedSnowLayer {
             if (this.patches != null && this.patches.block(ChunkPos.asLong(x, z)) != null) this.drawPatches(renderer, pos);
             return;
         }
+        if (this.state.sides.isWholeBed()) return;
         float y0 = this.corner(x, z + 1).height, y1 = this.corner(x + 1, z + 1).height, y2 = this.corner(x + 1, z).height, y3 = this.corner(x, z).height;
         renderer.setBrightness(this.light(pos));
 

@@ -116,7 +116,15 @@ public final class LegacyRestore {
                 reprocessLoaded(server);
             }
         });
+        LifecycleEvent.SERVER_STARTED.register(server -> {
+            if (!active) return;
+            Thread lister = new Thread(() -> LegacyRemainingBlocks.writeFor(server), "RTM legacy remaining blocks");
+            lister.setDaemon(true);
+            lister.start();
+        });
         LifecycleEvent.SERVER_STOPPED.register(server -> {
+            // chunks that were converted meanwhile
+            if (active) LegacyRemainingBlocks.writeFor(server);
             world = null;
             active = false;
             synchronized (CHUNKS) {

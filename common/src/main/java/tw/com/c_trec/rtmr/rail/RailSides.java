@@ -13,11 +13,12 @@ import java.util.List;
  * What a rail model has beside its roadbed blocks that snow lies on: how the bed goes on outwards (the shoulder of the
  * ballast and its slope, the floor of a viaduct, an embankment), and level tops that stand above the bed, as of the girders
  * of a bridge. Models are far wider than their blocks: most ballast has seven blocks, viaducts fourteen, embankments over
- * thirty.
+ * thirty. With {@code isWholeBed} the ground is all of the bed, what is on the blocks too: models are also narrower than
+ * their blocks, or lie to one side of them.
  */
 @Environment(EnvType.CLIENT)
-record RailSides(List<Ground> ground, List<Top> tops) {
-    static final RailSides NONE = new RailSides(List.of(), List.of());
+record RailSides(List<Ground> ground, List<Top> tops, boolean isWholeBed) {
+    static final RailSides NONE = new RailSides(List.of(), List.of(), false);
     /** half the width that is looked at */
     static final float HALF_WIDTH = 16.5F;
     private static final int COLUMNS = 660;
@@ -33,6 +34,12 @@ record RailSides(List<Ground> ground, List<Top> tops) {
     /** the lowest face that counts, below the foot of the highest embankment */
     private static final float LOWEST = -8.5F;
     private static final float NARROWEST_TOP = 0.15F;
+    /** in columns: the ground goes on under what stands on it (a rail) and over a joint */
+    private static final int WIDEST_GAP = 6;
+    /** of the places along a segment: a part that ends a little before the segment does, where the next one begins, leaves no hole */
+    private static final int JOINT = 1;
+    /** a bed found on less than this of the width of the blocks is not known well enough to go by */
+    private static final float BED_SHARE = 0.6F;
 
     /** a piece of the bed, straight across the track from {@code x0} (height {@code y0}) to {@code x1}, to the left where x is positive */
     record Ground(float x0, float x1, float y0, float y1) {
@@ -154,16 +161,16 @@ record RailSides(List<Ground> ground, List<Top> tops) {
 
         private void read(float[] cells, Heights heights) {
             int half = this.own / 2;
-            heights.own = usual(cells, 0, this.own);
-            heights.before = usual(cells, this.own, half);
-            heights.after = usual(cells, this.own + half, half);
+            heights.own = usual(cells, 0, this.own, JOINT);
+            heights.before = usual(cells, this.own, half, 0);
+            heights.after = usual(cells, this.own + half, half, 0);
         }
 
-        private static float[] usual(float[] cells, int firstRow, int rows) {
+        private static float[] usual(float[] cells, int firstRow, int rows, int holes) {
             float[] part = Arrays.copyOfRange(cells, firstRow * COLUMNS, (firstRow + rows) * COLUMNS), usual = new float[COLUMNS];
             boolean any = false;
             for (int col = 0; col < COLUMNS; ++col) {
-                usual[col] = RailBed.usual(part, col, COLUMNS, rows);
+                usual[col] = RailBed.usual(part, col, COLUMNS, rows, holes);
                 any |= !Float.isNaN(usual[col]);
             }
             return any ? usual : null;
@@ -197,10 +204,46 @@ record RailSides(List<Ground> ground, List<Top> tops) {
             addGround(heights, column(start), 1, ground);
             addGround(heights, column(-start) + 1, -1, ground);
         }
+        return new RailSides(ground, tops(segments), false);
+    }
+
+    private static List<Top> tops(List<Columns> segments) {
         List<Top> tops = new ArrayList<>();
         float[] high = Heights.inAll(segments.stream().map(columns -> columns.tops).toList());
         if (high != null) addTops(high, tops);
-        return new RailSides(ground, tops);
+        return tops;
+    }
+
+    /** all of a closed bed that reaches over the blocks, or null when too little of it is found */
+    static RailSides ofBed(List<Columns> segments, float halfWidth) {
+        float[] heights = Heights.inAll(segments.stream().map(columns -> columns.ground).toList());
+        if (heights == null) return null;
+        closeGaps(heights);
+        int first = column(-halfWidth) + 1, end = column(halfWidth) + 1, found = 0;
+        List<Ground> ground = new ArrayList<>();
+        for (int from = 0, to; from < COLUMNS; from = to) {
+            to = from + 1;
+            while (to < COLUMNS && Math.abs(heights[to] - heights[to - 1]) <= DEEPEST_STEP) ++to;
+            int onBlocks = Math.min(to, end) - Math.max(from, first);
+            if (to - from < 2 || onBlocks <= 0 || highest(heights, Math.max(from, first), Math.min(to, end)) < RailBed.LOWEST_BED) continue;
+            split(heights, from, to - 1, ground);
+            found += onBlocks;
+        }
+        return found < BED_SHARE * (end - first) ? null : new RailSides(ground, tops(segments), true);
+    }
+
+    private static void closeGaps(float[] heights) {
+        for (int col = 1, last = -1; col < COLUMNS; ++col) {
+            if (!Float.isNaN(heights[col - 1])) last = col - 1;
+            if (Float.isNaN(heights[col]) || last < 0 || last == col - 1 || col - last - 1 > WIDEST_GAP) continue;
+            for (int gap = last + 1; gap < col; ++gap) heights[gap] = Mth.lerp((float) (gap - last) / (col - last), heights[last], heights[col]);
+        }
+    }
+
+    private static float highest(float[] heights, int from, int to) {
+        float highest = Float.NEGATIVE_INFINITY;
+        for (int col = from; col < to; ++col) highest = Math.max(highest, heights[col]);
+        return highest;
     }
 
     /** from a column outwards, as far as the bed goes on */

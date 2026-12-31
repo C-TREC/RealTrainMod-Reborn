@@ -110,7 +110,7 @@ final class StormSnowShape {
     static StormSnowShape onSheet(RailHeads rails, RailSides sides, float halfWidth, float sheet) {
         Side right = onSheet(rails, sides, halfWidth, -1), left = onSheet(rails, sides, halfWidth, 1);
         Float2FloatFunction surface = x -> {
-            float beside = Math.abs(x) <= halfWidth ? Float.NaN : SnowStrips.surface(sides, sheet, x);
+            float beside = Math.abs(x) <= halfWidth && !sides.isWholeBed() ? Float.NaN : SnowStrips.surface(sides, sheet, x);
             return Float.isNaN(beside) ? sheet : beside;
         };
         float widest = Math.max(right.end, left.end);
@@ -126,7 +126,7 @@ final class StormSnowShape {
 
     /** {@code sign}: to the right or to the left */
     private static Side onSheet(RailHeads rails, RailSides sides, float halfWidth, int sign) {
-        float ground = halfWidth;
+        float ground = sides.isWholeBed() ? 0.0F : halfWidth;
         for (RailSides.Ground piece : sides.ground()) ground = Math.max(ground, sign > 0 ? piece.x1() : -piece.x0());
         return side(rails, Math.min(WIDEST, ground), 0.0F, sign);
     }

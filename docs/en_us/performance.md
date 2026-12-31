@@ -83,7 +83,7 @@ Optimization is never finished.
 With a shader pack, most of the work of drawing the picture is no longer RTM's, so there's only so much we can do. And if a pack's script changes something every single tick, there's no way for us to save that work either.
 
 Having changed this much, we may also have caused new problems.\
-If something looks off, first enter `/rtmrender all off` to see whether an optimization is behind it, then let us know through [Issues](https://github.com/C-TREC/RealTrainMod-Reborn/issues) or [Discord](https://discord.gg/3qvEsjW64r). You can also turn off each one separately; see [All Settings](config.md#picture-and-performance).
+If something looks off, first enter `/rtmrender all off` to see whether an optimization is behind it, then let us know through [Issues](https://github.com/C-TREC/RealTrainMod-Reborn/issues) or [Discord](https://discord.gg/3qvEsjW64r). You can also turn off each one separately; see [All Settings](config.md#optimization).
 
 If you want your own packs to run more smoothly, see [Making Add-on Packs](pack-making.md#making-models-run-more-smoothly).
 

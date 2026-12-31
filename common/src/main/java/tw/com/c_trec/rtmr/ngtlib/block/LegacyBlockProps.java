@@ -30,6 +30,7 @@ public final class LegacyBlockProps {
     private boolean fullCube;
     /** null: 1.12 default (isNormalCube); else the 1.12 shouldCheckWeakPower override */
     private Boolean redstoneConductor;
+    private boolean stopsRainAndSnow;
 
     private LegacyBlockProps(LegacyMaterial material) {
         this.material = material;
@@ -91,6 +92,15 @@ public final class LegacyBlockProps {
         return this;
     }
 
+    /**
+     * rain and snow end on this block as they did in 1.12 on every block of a solid material; without it only an opaque
+     * cube stops them
+     */
+    public LegacyBlockProps stopsRainAndSnow() {
+        this.stopsRainAndSnow = true;
+        return this;
+    }
+
     /** the 1.12 class returns true from isFullCube (vanilla default; BlockContainerCustom returns false) */
     public LegacyBlockProps fullCube() {
         this.fullCube = true;
@@ -136,6 +146,9 @@ public final class LegacyBlockProps {
             // 1.12 queried the (mutable / tile-entity dependent) AABB on every call; 1.20 would otherwise cache
             // the collision shape per state, computed against an empty world
             p.dynamicShape();
+        }
+        if (this.stopsRainAndSnow) {
+            p.forceSolidOn();
         }
         // 1.12 isNormalCube = material.isOpaque && isFullCube && !canProvidePower
         final boolean normal = this.material.opaque && this.fullCube;

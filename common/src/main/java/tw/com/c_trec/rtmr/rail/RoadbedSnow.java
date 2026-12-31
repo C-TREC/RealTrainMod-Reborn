@@ -158,6 +158,7 @@ public final class RoadbedSnow {
         state.compiledDeck = state.deck;
         state.compiledProfile = state.profile;
         state.compiledSides = state.sides;
+        state.others.clear();
         CORES.add(core);
         OUTDATED.remove(core);
         StormSnow.roadbedCompiled(core);
@@ -348,7 +349,8 @@ public final class RoadbedSnow {
         if (core.shouldRerenderBlock) return;
         SnowFade fade = SnowFade.of(level, core, state.known, state.fade, fadeDistance);
         boolean sameBed = !state.hasSnow() || Objects.equals(state.deck, state.compiledDeck) && Objects.equals(state.sides, state.compiledSides)
-                && (fade.isEmpty() || state.profile == state.compiledProfile);
+                && (fade.isEmpty() || state.profile == state.compiledProfile)
+                && state.others.entrySet().stream().allMatch(other -> other.getKey().isRemoved() || bed(other.getKey()) == other.getValue());
         state.cost = state.blocks + Math.round(fade.blocks().size() * ((state.deck == null ? FADE_COST : DECK_FADE_COST) + FADE_COST * besideShare(core, state)));
         if (state.known.snowy().equals(state.snowy) && fade.equals(state.fade) && sameBed) OUTDATED.remove(core);
         else if (OUTDATED.add(core)) state.outdatedAt = ticks;

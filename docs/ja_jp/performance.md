@@ -83,7 +83,7 @@ RTM が初めて動いたとき、分岐器が 24 組ある車両基地では 28
 シェーダーパックを使っているときは、負担の大部分がもう RTM の外にあるので、できることは限られています。追加パックのスクリプトが毎 tick 変化し続けている場合も、その分を省くことはできません。
 
 それに、これだけあちこち手を入れたので、新しい問題を持ち込んでいる可能性もあります。\
-表示がおかしいと感じたら、まず `/rtmrender all off` を入力して、最適化が原因かどうかを確かめてください。そのうえで [Issues](https://github.com/C-TREC/RealTrainMod-Reborn/issues) か [Discord](https://discord.gg/3qvEsjW64r) で教えていただけると助かります。項目ごとに個別にオフにもできます。[設定一覧](config.md#描画と性能)をご覧ください。
+表示がおかしいと感じたら、まず `/rtmrender all off` を入力して、最適化が原因かどうかを確かめてください。そのうえで [Issues](https://github.com/C-TREC/RealTrainMod-Reborn/issues) か [Discord](https://discord.gg/3qvEsjW64r) で教えていただけると助かります。項目ごとに個別にオフにもできます。[設定一覧](config.md#最適化)をご覧ください。
 
 自分の追加パックをもっと軽くしたい方は、[追加パックの制作](pack-making.md#モデルを軽くするには)をご覧ください。
 

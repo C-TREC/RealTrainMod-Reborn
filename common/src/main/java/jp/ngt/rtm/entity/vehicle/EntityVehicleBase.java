@@ -43,7 +43,6 @@ import net.minecraft.CrashReportCategory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -56,12 +55,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import tw.com.c_trec.rtmr.render.AnimSmoothing;
 import tw.com.c_trec.rtmr.train.DriverHeight;
 import tw.com.c_trec.rtmr.train.DriverHeights;
+import tw.com.c_trec.rtmr.train.VehicleMotion;
 
 public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends EntityCustom implements IResourceSelector {
 
@@ -69,15 +68,14 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
     public static final int MAX_DOOR_MOVE = 60;
     public static final int MAX_PANTOGRAPH_MOVE = 40;
     public static final float TO_ANGULAR_VELOCITY = (float) (360.0D / Math.PI);
-    private static final int RENDER_DELAY_TICKS = 6;
-    private static final double DEFAULT_PER_TICK_ALPHA = 0.06D;
+    public static final int RENDER_DELAY_TICKS = 6;
     /** 1.12 Entity#renderDistanceWeight set by setRenderDistanceWeight(16.0D) on the client */
     private static final double RENDER_DISTANCE_WEIGHT = 16.0D;
     /** a floor this near to the place of a slot is the floor of that slot: the offsets in it are rounded */
     private static final double FLOOR_TOLERANCE = 1.0E-3D;
 
     protected int renderDelayTicks = RENDER_DELAY_TICKS;
-    protected double perTickAlpha = DEFAULT_PER_TICK_ALPHA;
+    protected VehicleMotion motion = new VehicleMotion();
     /** the positions of the last ticks (tw.com.c_trec.rtmr.train.VehicleInteractReach) */
     public final tw.com.c_trec.rtmr.train.VehicleTrail positionTrail = new tw.com.c_trec.rtmr.train.VehicleTrail();
 
@@ -148,29 +146,6 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
     public final float[] pantographTarget = {Float.NaN, Float.NaN};
     @Environment(EnvType.CLIENT)
     public float wheelRotationR, wheelRotationL;
-
-    @Environment(EnvType.CLIENT)
-    protected int vehiclePosRotationInc;
-    @Environment(EnvType.CLIENT)
-    protected double vehicleX, vehicleY, vehicleZ;
-    @Environment(EnvType.CLIENT)
-    protected float vehicleYaw, vehiclePitch, vehicleRoll;
-
-    private static class Snapshot {
-        final long tick;
-        final double x, y, z;
-        final float yaw, pitch, roll;
-
-        Snapshot(long tick, double x, double y, double z, float yaw, float pitch, float roll) {
-            this.tick = tick;
-            this.x = x; this.y = y; this.z = z;
-            this.yaw = yaw; this.pitch = pitch; this.roll = roll;
-        }
-    }
-
-    private final ArrayDeque<Snapshot> snapshotBuffer = new ArrayDeque<>();
-    private double targetOffset = Double.NaN;
-    private double smoothedOffset = Double.NaN;
 
     public EntityVehicleBase(EntityType<?> type, Level world) {
         super(type, world);
@@ -384,56 +359,14 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
 
     @Environment(EnvType.CLIENT)
     protected void updatePosAndRotationClient() {
-        if (this.snapshotBuffer.isEmpty() || Double.isNaN(this.smoothedOffset)) {
+        VehicleMotion.Place place = this.motion.next(this.renderDelayTicks);
+        if (place == null) {
             return;
         }
 
-        if (!Double.isNaN(this.targetOffset)) {
-            this.smoothedOffset += (this.targetOffset - this.smoothedOffset) * this.perTickAlpha;
-        }
-
-        double renderTickD = (double) this.tickCount + this.smoothedOffset - this.renderDelayTicks;
-        long renderTick = (long) Math.floor(renderTickD);
-
-        Snapshot before = null;
-        Snapshot after = null;
-        Snapshot[] snapshots;
-        synchronized (this.snapshotBuffer) {
-            snapshots = this.snapshotBuffer.toArray(new Snapshot[0]);
-        }
-
-        for (Snapshot s : snapshots) {
-            if (s.tick <= renderTick) {
-                before = s;
-            } else if (after == null) {
-                after = s;
-                break;
-            }
-        }
-
-        double posX = this.getX(), posY = this.getY(), posZ = this.getZ();
-        float rotationYaw = this.getYRot(), rotationPitch = this.getXRot();
-        if (before != null && after != null && after.tick > before.tick) {
-            float t = (float) ((renderTickD - before.tick) / (double) (after.tick - before.tick));
-            t = Mth.clamp(t, 0.0F, 1.0F);
-
-            posX = before.x + (after.x - before.x) * t;
-            posY = before.y + (after.y - before.y) * t;
-            posZ = before.z + (after.z - before.z) * t;
-            rotationYaw = before.yaw + NGTMath.wrapAngle(after.yaw - before.yaw) * t;
-            rotationPitch = before.pitch + (after.pitch - before.pitch) * t;
-            this.rotationRoll = before.roll + (after.roll - before.roll) * t;
-        } else if (before != null) {
-            posX = before.x;
-            posY = before.y;
-            posZ = before.z;
-            rotationYaw = before.yaw;
-            rotationPitch = before.pitch;
-            this.rotationRoll = before.roll;
-        }
-
-        this.setRotation(rotationYaw, rotationPitch);
-        this.setPos(posX, posY, posZ);
+        this.rotationRoll = place.roll();
+        this.setRotation(place.yaw(), place.pitch());
+        this.setPos(place.x(), place.y(), place.z());
     }
 
     /**
@@ -628,35 +561,23 @@ public abstract class EntityVehicleBase<T extends ModelSetVehicleBase> extends E
 
     /**
      * vanilla position updates (1.12 setPositionAndRotationDirect from the tracker) are not sent for RTM
-     * vehicles (see {@link VehicleTrackerEntry}); PacketVehicleMovement calls the 8 argument version.
+     * vehicles (see {@link VehicleTrackerEntry}); PacketVehicleMovement calls {@link #setMotion}.
      */
     @Override
     public void lerpTo(double x, double y, double z, float yaw, float pitch, int posRotationIncrements, boolean teleport) {
         if (this.level().isClientSide) {
-            this.setPositionAndRotationDirect(x, y, z, yaw, pitch, posRotationIncrements, false, -1L);
+            this.motion.add(new VehicleMotion.Place(x, y, z, yaw, pitch, this.getRoll()));
         }
     }
 
-    @Environment(EnvType.CLIENT)
-    public void setPositionAndRotationDirect(double x, double y, double z, float yaw, float pitch, int par6, boolean par10, long serverTick) {
-        long tickKey = (serverTick >= 0) ? serverTick : this.tickCount;
-        synchronized (this.snapshotBuffer) {
-            this.snapshotBuffer.addLast(new Snapshot(tickKey, x, y, z, yaw, pitch, this.vehicleRoll));
-            while (this.snapshotBuffer.size() > 16) {
-                this.snapshotBuffer.removeFirst();
-            }
-        }
-
-        this.targetOffset = (double) tickKey - (double) this.tickCount;
-        if (Double.isNaN(this.smoothedOffset)) {
-            this.smoothedOffset = this.targetOffset;
-        }
+    /** where this vehicle was at a tick of the server ({@link VehicleMotion#add(long, boolean, VehicleMotion.Place)}) */
+    public void setMotion(long tick, boolean isServerTick, VehicleMotion.Place place, float speed) {
+        this.motion.add(tick, isServerTick, place);
+        this.receiveSpeed(speed);
     }
 
-    @Environment(EnvType.CLIENT)
-    public void setRollAndSpeed(float speed, float roll) {
+    protected void receiveSpeed(float speed) {
         this.setSpeed(speed);
-        this.vehicleRoll = roll;
     }
 
     public float getRoll() {

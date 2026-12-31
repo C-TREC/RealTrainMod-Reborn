@@ -6,28 +6,103 @@
   "rtm.packload.incomplete": "§e[RTM] Model packs loaded incompletely: %2$s model(s) in %1$s pack(s) failed to load and were skipped. See logs/latest.log (search \"model packs loaded incompletely\") for the full list.",
   "rtm.packload.low_memory": "§e[RTM] Low memory for the model packs: the game may use at most %1$s MB (-Xmx), about %2$s MB or more is recommended. Loading may be slow or run out of memory; raise the maximum memory in your launcher (JVM argument -Xmx).",
   "rtm.packload.throttled": "§e[RTM] Model packs loaded slowly because memory ran low (max %1$s MB). Raise the maximum memory in your launcher (JVM argument -Xmx) for a faster load.",
+  "rtm.config.all_groups": "All groups",
+  "rtm.config.search": "Search…",
+  "rtm.config.search.found": "%s found",
+  "rtm.config.undo": "Undo changes",
+  "rtm.config.reset": "Reset to default",
+  "key.rtm.config": "RTM Settings",
+  "rtm.config.group.controls": "Controls & Screens",
+  "rtm.config.group.visual": "Visual Effects",
+  "rtm.config.group.optimization": "Optimization",
+  "rtm.config.group.packs": "Packs & Memory",
+  "rtm.config.group.trains": "Trains",
+  "rtm.config.group.rails": "Rails & Markers",
+  "rtm.config.group.sound": "Sound",
+  "rtm.config.group.server": "Server",
+  "rtm.config.group.compatibility": "Compatibility",
+  "rtm.config.group.other": "Other",
+  "rtm.config.group.fix_rtm": "fixRTM",
+  "rtm.config.group.apple_extended": "AppleExtended",
+  "rtm.config.projectRedWireFix.tooltip": "Fixes ProjectRed wires and bundled cables that are powered after their chunk loads again although the source is off.\nForge only. Server side, takes effect at once, for chunks loaded from then on.",
+  "rtm.config.projectRedWireFix.detail": "Typically, you come back after a while and lamps or signals you had switched off are on again, because ProjectRed does not save the change of the signal.\nOn, it is saved properly, and wires where chunks meet are worked out again, which also repairs what was saved wrongly before.\nBest left on. Off is how ProjectRed does it.",
+  "rtm.config.showControlSource.tooltip": "When an automatic system (ATS, ATC, ATO ...) steps in, the train HUD shows the lever, the actual command and the system.\nClient side, takes effect at once.",
+  "rtm.config.showControlSource.detail": "\"P5 -> B4 [ATC]\", for example, means the lever is at P5 but ATC is braking with B4.\nIt tells you why the train does not follow your lever. Turning it off only hides the text; the systems keep working.",
+  "rtm.config.controlSourceDetail.tooltip": "How the train HUD shows an automatic command that lies between two notches.\nClient side, takes effect at once.",
+  "rtm.config.controlSourceDetail.detail": "Automatic systems control more finely than the lever, so a command can be a little more than P3:\ndecimal: as a decimal, e.g. P3.1.\nsteps: with the fine step, e.g. P3 (22/35).\npercent: with the share of the highest power or brake, e.g. P3 63%.\nnone: the whole notch only.\nOnly the text on the screen changes, not the train or its sounds.",
+  "rtm.config.releaseIdleModelGeometry.tooltip": "Moves the shape data of models not in use to a temporary file, to save memory.\nClient side, applies the next time the packs load.",
+  "rtm.config.releaseIdleModelGeometry.detail": "When a model has not been used for a minute, its shape data goes to rtm-cache in the game folder and is read back when needed.\nBest left on. You can turn it off if you have plenty of memory or a very slow disk.",
+  "rtm.config.formationToolMaxCars.tooltip": "The most cars the formation tool places at once, 1 to 128. Default 32.\nSet on both sides; the server's limit decides what can be placed.",
+  "rtm.config.formationToolMaxCars.detail": "The server refuses longer formations; your own setting limits how many cars the formation screen lets you add. For longer trains raise both.\nLonger trains cost the server more, so do not set it too high on a public server.",
+  "rtm.config.driverOverridesAuto.tooltip": "When the driver moves the lever to a power notch during automatic operation, it ends and the driver takes over.\nServer side, takes effect at once. Off by default.",
+  "rtm.config.driverOverridesAuto.detail": "For automatic operation such as ATO and TASC.\nOff, power notches do nothing during automatic operation, which guards against slips. Braking harder than the system always works.\nTurn it on if drivers should be able to take over at any time.",
+  "rtm.config.chunkPreloadSeconds.tooltip": "Loads the chunks ahead of a train, as far as it runs in this many seconds, at most 1536 blocks. 0 turns it off. Default 20.\nServer side, takes effect at once.",
+  "rtm.config.chunkPreloadSeconds.detail": "A fast train can outrun the loading of the map, leaving gaps ahead. This loads along the track beforehand. Only for trains with a player on board.\nRaise it if you still see gaps at high speed; lower it if the server is under strain.\nThe chunks are only read in: machines and mobs in them do not run.",
+  "rtm.config.offThreadBlockEntityFix.tooltip": "Keeps the server from freezing for good when another mod reads block data in the background.\nForge only. Server side, takes effect at once.",
+  "rtm.config.offThreadBlockEntityFix.detail": "CB Multipart is known to cause this while light is calculated: both sides wait for each other and the whole server stops.\nBest left on. Turn it off only to check whether it conflicts with another mod.",
+  "rtm.config.vehicleMovementBatching.tooltip": "Sends the positions of trains together and leaves out cars that stand still, so the ping stays low with many trains.\nServer side, takes effect at once.",
+  "rtm.config.vehicleMovementBatching.detail": "Off, every car and every bogie sends its own message ten times a second, even while standing. With many trains the ping gets high although the TPS is fine.\nTrains move and look the same, so this is best left on. Players need this version of the mod too.",
+  "rtm.config.dataMapSkipUnchangedSync.tooltip": "Data written by pack scripts is not sent to the players again when it has not changed, which relieves the server and the network.\nServer side, takes effect at once.",
+  "rtm.config.dataMapSkipUnchangedSync.detail": "Some information displays and ATP scripts write the same thing 20 times a second. With many of them the map loads slowly and flying players may be pulled back.\nPlayers who come near later still get the latest data. Best left on.",
+  "rtm.config.fastChunkBookkeeping.tooltip": "Cuts down the chunks the server looks through each tick, which helps when many are kept loaded. Chunks run and are saved as before.\nServer side, takes effect at once.",
+  "rtm.config.fastChunkBookkeeping.detail": "Vanilla goes through every loaded chunk each tick, even though most need nothing. It helps most when chunk loaders keep a long line loaded.\nBest left on. Turn it off only if you suspect a conflict with another optimization mod.",
+  "rtm.config.useServerPacks.tooltip": "Downloads the add-on packs a server hands out when you join it.\nClient side, applies the next time you join a server.",
+  "rtm.config.useServerPacks.detail": "Off, nothing is downloaded, and trains and structures that use those packs are not shown.\nYou are asked to accept the terms first; nothing starts without your consent.",
+  "rtm.config.requiredPacks.tooltip": "Server packs that players cannot turn off. File or folder names, separated by commas.\nServer side.",
+  "rtm.config.requiredPacks.detail": "Players can turn off packs not listed here in their pack manager; they are downloaded all the same.\n\".zip\" may be left out. List the packs your lines cannot do without.",
+  "rtm.config.disabledPacks.tooltip": "Packs the server neither uses nor sends for now. File or folder names, separated by commas.\nServer side.",
+  "rtm.config.disabledPacks.detail": "Meant for replacing the files of a pack while the server runs: disable it, replace the files, enable it again.\nNormally use /rtm serverpack disable and /rtm serverpack enable instead of typing here.",
+  "rtm.config.consentDocs.tooltip": "How the terms of use of each pack are shown before players download the server packs.\nServer side.",
+  "rtm.config.consentDocs.detail": "perPack: one page per pack, to be read and accepted in turn.\nlist: all on the same page as the server's terms; click one to open it.\nThe text is the document that comes with the pack (.txt or .md). With many packs, list is less tedious.",
+  "rtm.config.maxDownloads.tooltip": "How many players download the server packs at the same time; the others wait their turn. 0 is no limit. Default 3.\nServer side.",
+  "rtm.config.maxDownloads.detail": "Those waiting can already play; the download starts when it is their turn.\nRaise it if the server has bandwidth to spare. If others lag while someone downloads, lower it or limit the speed.",
+  "rtm.config.maxKBpsPerPlayer.tooltip": "Highest speed (KB/s) at which one player downloads the server packs. 0 is no limit.\nServer side.",
+  "rtm.config.maxKBpsPerPlayer.detail": "1024 KB/s are 1 MB per second. Set a limit if others lag while someone downloads.\nTo limit everyone together, use maxKBpsTotal.",
+  "rtm.config.maxKBpsTotal.tooltip": "Highest speed (KB/s) at which all players together download the server packs. 0 is no limit.\nServer side.",
+  "rtm.config.maxKBpsTotal.detail": "Set it to fit the upload of the server and leave some for the game itself. With an upload of 100 Mbps (about 12500 KB/s), for example, 8000.",
+  "rtm.config.unused": "A setting of older versions that does nothing now.",
+  "rtm.config.hold_shift": "§7Hold Shift for details",
   "rtm.config.restart_note": "§c*§7 = takes effect after restarting the game",
   "rtm.config.restart_required.title": "RTM config saved",
   "rtm.config.restart_required": "Some changed settings take effect after restarting the game.",
-  "rtm.config.crossBlockEntityBatching.tooltip": "Draws the opaque parts of neighbouring RTM block entities (rails, poles, insulators ...) together, in fewer GPU calls.\nSame picture, faster with many block entities. Needs OpenGL multi draw indirect, or without it instancedBatchFallback (not used otherwise).\nTurn it off only if something looks wrong together with other mods. Client side, takes effect at once.",
-  "rtm.config.instancedBatchFallback.tooltip": "Graphics without OpenGL multi draw indirect (macOS, some older GPUs): RTM models are drawn with fewer GPU calls, several meshes in one call.\nSame picture. Never used where multi draw indirect works.\nAbout 1.5 times the frame rate at a large rail yard on an Apple M5. Turn it off only if something looks wrong. Client side, takes effect at once.",
-  "rtm.config.smoothVehicleAnimation.tooltip": "Draws the animations of trains and other vehicles (doors, pantographs, wheels, seat rotation, rollsign) smoothly between game ticks,\ninstead of in the 20 steps per second they advance in. Only how they are drawn changes: the train itself works as before. Client side, takes effect at once.",
-  "rtm.config.distantRailScriptThrottle.tooltip": "Turnouts (and other rails whose script draws moving parts) farther than distantRailScriptNear blocks reuse their last drawing instead of running the script every frame.\nThey update at once when they switch or move, otherwise within distantRailScriptMaxStaleMs. Nearer ones: see replayUnchangedModels.\nClient side, takes effect at once.",
-  "rtm.config.distantRailScriptNear.tooltip": "Rail scripts within this many blocks of the camera run every frame (distantRailScriptThrottle; see replayUnchangedModels). Default 64.",
-  "rtm.config.distantRailScriptBudgetMs.tooltip": "Time (milliseconds) per frame for running the scripts of distant rails in turns (distantRailScriptThrottle); at least one runs every frame.\nSwitching turnouts do not wait for it. Default 1.5.",
-  "rtm.config.distantRailScriptMaxStaleMs.tooltip": "Longest time (milliseconds) a distant rail keeps showing what its script drew last before the script runs again (distantRailScriptThrottle):\nbrightness changes and the like show at most this late. Default 1000.",
-  "rtm.config.shaderPackViewCulling.tooltip": "With a shader pack: RTM models outside the camera's view are not drawn in the main view (they never show there).\nThe shadow pass still draws everything, so shadows of models behind the camera stay.\nTurn off only if something looks wrong with a shader pack that moves geometry a lot. Client side, takes effect at once.",
-  "rtm.config.bakeReplayedDraws.tooltip": "Turnouts and standing trains drawn again from what their script drew: the many small parts drawn with the same settings and transform are combined into one model once,\nso they are drawn with far fewer GPU calls, most of all with a shader pack. Uses some more video memory.\nPositions are rounded differently, so a few edge pixels can differ. Client side, takes effect at once.",
-  "rtm.config.mergeTransformedListDraws.tooltip": "When RTM models are prepared, also combine parts that are moved, turned or mirrored inside a model, so they draw with fewer GPU calls.\nPositions are rounded differently, so a few edge pixels can differ. Models are prepared again when this changes. Client side.",
-  "rtm.config.groupBlockEntityDrawsByState.tooltip": "With crossBlockEntityBatching: draw the opaque parts of neighbouring RTM block entities grouped by their render settings, with fewer GPU calls.\nThe drawing order between groups changes, so surfaces at exactly the same depth can show the other one. Client side, takes effect at once.",
-  "rtm.config.railListPrewarm.tooltip": "Rails that have not been on screen yet are prepared for drawing a little at a time in the background,\ninstead of all in the frame that first shows them (turning around, enabling a shader pack).\nRemoves the stutter when many rails come into view at once; they look the same. Client side, takes effect at once.",
-  "rtm.config.railListPrewarmBudgetMs.tooltip": "Time (milliseconds) per frame, on average, for preparing rails that have not been on screen yet (railListPrewarm).",
-  "rtm.config.distantHorizonsFarView.tooltip": "With Distant Horizons installed, RTM rails show in its far view (beyond the normal render distance)\nas their ballast instead of faint strips.\nLand already in the far view changes when Distant Horizons builds it again.",
-  "rtm.config.replayUnchangedModels.tooltip": "Models that keep drawing exactly the same are drawn again from what they drew instead of running their model scripts every frame:\nstanding trains, turnouts within distantRailScriptNear blocks, insulators and their wires, ornaments, railroad signs, machines, signals and rails.\nDrawn anew at once when something changes (model, placement, server data, doors, lights, signal, redstone, neighbouring blocks, brightness), and at least every few seconds;\nscripts reading the time, the camera or a tick counter, and models that animate by themselves, keep drawing every frame.\nThe scripts' own counters update less often. Much faster with many objects, most of all with a shader pack. Client side, takes effect at once.",
-  "rtm.config.replayRegionMerge.tooltip": "Insulators, ornaments, railroad signs, machines, signals and rails drawn again from what they drew (replayUnchangedModels) are drawn together,\none draw per 16 x 16 block area instead of one per object. The picture is the same; much faster with a shader pack.\nAn object that changes is drawn on its own at once. Client side, takes effect at once.",
-  "rtm.config.snowOnRoadbed.tooltip": "The roadbed of rails under open sky gets a thin layer of snow while snow lies on the ground around it, and is bare again once that snow is gone. In a thunderstorm the snow gets deep and buries the rails until a train lays them bare. Trains whirl up the snow, the faster the more.\nRails in tunnels and under roofs, bridges with an open deck and paved track stay without. Only your own picture changes, no blocks are placed. Client side, takes effect at once.",
-  "rtm.config.snowFadeDistance.tooltip": "Where snow on the roadbed meets bare roadbed (under a roof or another track, beside a lamp, before a road crossing or an open bridge), it thins out over this many blocks: patches of snow that get fewer and thinner. While the ground is only partly white, the roadbed is patchy too.\n0 = hard edges. At most 16. Only with snowOnRoadbed. Client side, takes effect at once.",
-  "rtm.config.kaizPatchXPersonaPacks.tooltip": "The scripts of the chosen add-on packs are told they run on KaizPatchX (RTMCore.VERSION reads \"2.4.24 KaizPatchX/1.10.4\", their KaizPatchX branches run); every other pack still reads \"2.4.24\".\nThe button opens the \"KaizPatchX compatibility\" screen, which lists only installed packs whose scripts check for KaizPatchX.\nTakes effect the next time the packs load (restart or pack reload). On a server the server's setting is used.",
+  "rtm.config.crossBlockEntityBatching.tooltip": "Draws neighbouring rails, poles, insulators and the like together, for a higher frame rate. The picture stays the same.\nClient side, takes effect at once.",
+  "rtm.config.crossBlockEntityBatching.detail": "Helps most where a lot stands close together, such as stations and depots.\nBest left on. Try turning it off if something looks odd together with other mods.\nThe graphics card needs OpenGL multi draw indirect; without it the way of instancedBatchFallback is used, so you need not check.",
+  "rtm.config.instancedBatchFallback.tooltip": "Where OpenGL multi draw indirect is missing (macOS, for example), models are drawn together in another way, for a higher frame rate.\nClient side, takes effect at once.",
+  "rtm.config.instancedBatchFallback.detail": "Mostly for Macs and some older graphics cards. On an Apple M5 a large depot ran at about 1.5 times the frame rate.\nIt is never used where the card supports the normal way, so leaving it on does no harm. Turn it off only if something looks wrong.",
+  "rtm.config.smoothVehicleAnimation.tooltip": "Smooths the animation of doors, pantographs, wheels, seats and rollsigns. Only the picture changes, not how the train works.\nClient side, takes effect at once.",
+  "rtm.config.smoothVehicleAnimation.detail": "The game updates only 20 times a second, so animations used to move in steps. This fills in between, and shows more the higher your frame rate is.\nTurn it off if you like the old look, or if the animation of a pack looks wrong.",
+  "rtm.config.distantRailScriptThrottle.tooltip": "Updates distant turnouts less often, for a higher frame rate. Turnouts that are switching still update at once.\nClient side, takes effect at once.",
+  "rtm.config.distantRailScriptThrottle.detail": "Turnouts are drawn by scripts, which is heavy at large stations, and far ones cannot be seen clearly anyway.\ndistantRailScriptNear sets what counts as distant, distantRailScriptMaxStaleMs the longest time between updates.\nBest left on.",
+  "rtm.config.distantRailScriptNear.tooltip": "Turnouts within this many blocks update every frame, those farther away less often. Default 64.\nOnly with distantRailScriptThrottle. Client side, takes effect at once.",
+  "rtm.config.distantRailScriptNear.detail": "Raise it if distant turnouts seem to react late; lower it for a smoother game.\nA higher value costs more where there are many turnouts. Turnouts in range that do not change are still drawn as before, see replayUnchangedModels.",
+  "rtm.config.distantRailScriptBudgetMs.tooltip": "Time per frame (milliseconds) for updating distant turnouts. Default 1.5.\nOnly with distantRailScriptThrottle. Client side, takes effect at once.",
+  "rtm.config.distantRailScriptBudgetMs.detail": "Distant turnouts take turns to update; this is the time they get in each frame. At least one updates per frame, and those switching do not wait.\nHigher updates them sooner but lowers the frame rate. For comparison, a frame at 60 fps takes about 16.7 milliseconds.",
+  "rtm.config.distantRailScriptMaxStaleMs.tooltip": "Longest time (milliseconds) between two updates of a distant turnout. Default 1000.\nOnly with distantRailScriptThrottle. Client side, takes effect at once.",
+  "rtm.config.distantRailScriptMaxStaleMs.detail": "1000 milliseconds are one second. Changes such as nightfall reach distant turnouts at most this late.\nLower is more immediate but costs more. Switching always updates at once.",
+  "rtm.config.shaderPackViewCulling.tooltip": "With a shader pack, RTM models outside the view are not drawn. Shadows are still drawn in full, so those of models outside the view stay.\nClient side, takes effect at once.",
+  "rtm.config.shaderPackViewCulling.detail": "What is behind you cannot be seen, so not drawing it saves time. Does nothing without a shader pack.\nA few shader packs bend or sway models a lot, and models at the edge of the picture may then vanish. Turn it off if you see that.",
+  "rtm.config.bakeReplayedDraws.tooltip": "Draws the small parts of turnouts and standing trains together, for a higher frame rate. Uses a little more video memory.\nClient side, takes effect at once.",
+  "rtm.config.bakeReplayedDraws.detail": "In some packs a car is made of more than a hundred small parts; drawing them together saves a lot of time, most of all with a shader pack.\nA few pixels at the edges may differ, which you normally will not notice. Turn it off if you run short of video memory.",
+  "rtm.config.mergeTransformedListDraws.tooltip": "Also combines parts that are moved or turned inside a model, for a still higher frame rate. A few pixels at the edges may differ.\nClient side. Models are prepared again when it changes.",
+  "rtm.config.mergeTransformedListDraws.detail": "Off by default because the picture differs very slightly. Try it if you need more frames and do not mind that.\nSwitching it prepares the models nearby again, which may cause a short hitch.",
+  "rtm.config.groupBlockEntityDrawsByState.tooltip": "Groups neighbouring models by the way they are drawn, for a still higher frame rate. Where faces overlap exactly, the other one may show.\nNeeds crossBlockEntityBatching. Client side, takes effect at once.",
+  "rtm.config.groupBlockEntityDrawsByState.detail": "Off by default because the drawing order changes. Some models have two faces in the same place, and then the other one may show.\nTry it if you need more frames, and turn it off again if textures look wrong.",
+  "rtm.config.railListPrewarm.tooltip": "Prepares rails that are not in view yet in the background, so there is no stutter when many appear at once.\nClient side, takes effect at once.",
+  "rtm.config.railListPrewarm.detail": "Rails need preparing before they are first drawn. If that falls into a single frame, the game hitches when you turn towards a station or switch on a shader pack.\nOn, it is done bit by bit beforehand. They look the same. Best left on.",
+  "rtm.config.railListPrewarmBudgetMs.tooltip": "Average time per frame (milliseconds) for preparing rails beforehand. Default 2.0.\nOnly with railListPrewarm. Client side, takes effect at once.",
+  "rtm.config.railListPrewarmBudgetMs.detail": "Only used after entering a world or moving somewhere new; once everything is ready it costs nothing.\nHigher finishes sooner, at a slightly lower frame rate meanwhile. Raise it if the game still hitches when you turn around.",
+  "rtm.config.distantHorizonsFarView.tooltip": "With Distant Horizons installed, RTM track shows as ballast in the far view.\nClient side. Land already in the far view changes when Distant Horizons builds it again.",
+  "rtm.config.distantHorizonsFarView.detail": "On, you can follow a railway from high up or far away. Off, distant track is only a faint strip that is hard to see.\nDoes nothing without Distant Horizons.",
+  "rtm.config.replayUnchangedModels.tooltip": "Models that do not change are drawn as before instead of running their script every frame, for a higher frame rate. A change shows at once.\nClient side, takes effect at once.",
+  "rtm.config.replayUnchangedModels.detail": "Standing trains, turnouts, insulators, wires, signals and ornaments stay the same most of the time, so there is no need to work them out every frame. The more there are, the more it helps, most of all with a shader pack.\nDoors, lights, signals and brightness are drawn anew the moment they change, and models that move by themselves update every frame as usual.\nBest left on. Try turning it off only if the animation of a pack stops or updates too slowly.",
+  "rtm.config.replayRegionMerge.tooltip": "Draws unchanged rails, insulators, signals and the like together per 16×16 blocks, for a higher frame rate.\nNeeds replayUnchangedModels. Client side, takes effect at once.",
+  "rtm.config.replayRegionMerge.detail": "Drawing things one by one takes time; a whole group is drawn in one go and looks the same. It helps most with a shader pack.\nThings that change are taken out and drawn on their own. Turn it off only if something looks wrong.",
+  "rtm.config.snowOnRoadbed.tooltip": "While snow lies on the ground around it, track under open sky is covered with snow too, and trains running over it whirl it up.\nClient side, takes effect at once.",
+  "rtm.config.snowOnRoadbed.detail": "The track is bare again once the snow around it is gone. In a thunderstorm the snow gets deep and even covers the rails until a train passes. The faster the train, the bigger the spray.\nTunnels, track under roofs, bridges with an open deck and paved track stay without snow.\nIt is only your own picture; no snow blocks are placed. Turn it off if you do not like it or want to save a little performance.",
+  "rtm.config.snowFadeDistance.tooltip": "Over how many blocks the snow on the track thins out at its edge, 0 to 16. 0 gives a hard edge. Default 3.\nOnly with snowOnRoadbed. Client side, takes effect at once.",
+  "rtm.config.snowFadeDistance.detail": "At tunnel mouths, under roofs and before crossings the snow does not end at once: the patches get fewer and thinner.\nA higher number makes this longer and softer; 0 cuts the snow off in a straight line.",
+  "rtm.config.kaizPatchXPersonaPacks.tooltip": "Lets the scripts of the chosen packs find that they run on KaizPatchX.\nApplies the next time the packs load. On a server the server's setting is used.",
+  "rtm.config.kaizPatchXPersonaPacks.detail": "Some packs check for KaizPatchX and switch on some features only then. If a pack lacks something it should have, try adding it here.\nThe button lists only packs whose scripts have such a check. Leave it alone if nothing is wrong.\nTechnical detail: the chosen packs read RTMCore.VERSION as \"2.4.24 KaizPatchX/1.10.4\", the others as \"2.4.24\".",
   "rtm.kpx.open": "Configure…",
   "rtm.kpx.title": "KaizPatchX compatibility",
   "rtm.kpx.note1": "Only installed packs whose scripts check for KaizPatchX are listed; packs set to \"KaizPatchX\" run their KaizPatchX branch.",
@@ -39,32 +114,56 @@
   "rtm.kpx.mode.112": "1.12",
   "rtm.kpx.server_differs": "[RTM] The server's KaizPatchX compatibility differs from this client's: %s. Scripts already loaded keep the client's setting; after a pack reload the server's applies.",
   "rtm.packmgr.kpx_tip": "This pack's scripts check for KaizPatchX: click to switch 1.12 / KaizPatchX.\nTakes effect the next time the packs load.",
-  "rtm.config.scriptingMode.tooltip": "How pack scripts run (fixRTM, config/fix-rtm.cfg). Takes effect after restarting the game.\nuse-default: the default way, currently better-with-nashorn.\nbetter-with-nashorn: Nashorn, one engine per thread: less memory, faster pack loading.\nuse-rtm-normal: Nashorn, one engine per script, same as RTM.\ncache-with-sai: scripts compiled to Java classes and cached: the least memory and the fastest pack loading,\nbut drawing scripts run 2 to 3 times slower, and some pack scripts may fail (reported in the log and skipped).",
-  "rtm.config.modelPackLoadSpeed.tooltip": "How many processors load the add-on packs (fixRTM, config/fix-rtm.cfg). Used from the next pack load on.\n0: RTM's own way, the slowest.\n1: one thread.\n2: a third of the processors (default).\n3: every processor; the fastest, but the PC is sluggish while loading.",
-  "rtm.config.cachedPolygonModelEnabled.tooltip": "Keeps the OBJ and MQO models that were read in a cache (the fixrtm-cache folder), so they are read faster from the second start on. Applies to models read after the change.",
-  "rtm.config.reduceConstructModelLog.tooltip": "Leaves the \"Construct Model\" and \"Registr resource\" line of every model out of the log. Takes effect at once.",
-  "rtm.config.dummyModelPackEnabled.tooltip": "A model whose add-on pack is not installed uses a stand-in model generated by fixRTM; when off, RTM's built-in stand-in. Applies to objects loaded after the change.",
-  "rtm.config.markerDistancesMoreRealPosition.tooltip": "Draws the distance marks of a marker at more exact positions. Takes effect at once.",
-  "rtm.config.changeTestTrainTexture.tooltip": "Writes \"TEST\" over the item icon of the test train, to tell it from the icon of the electric car. Takes effect after reloading the resources (F3+T).",
-  "rtm.config.addModelPackInformationInAllCrashReports.tooltip": "Adds the pack information of every model (compressed) to all crash reports; the reports get very large. Takes effect at once, and is off again every time the game starts.",
-  "rtm.config.useThreadLocalProperties.tooltip": "Fixes a compatibility problem with CustomNPCs by making the system properties thread-local. The fix is not stable enough, so it can be turned off. Takes effect after restarting the game.",
-  "rtm.config.allowPlacingVehiclesOnProtectedRail.tooltip": "Vehicles can be placed on protected (locked) rails. Takes effect at once; on a server, the server's setting decides.",
-  "rtm.config.showRailLength.tooltip": "Shows the length of the rail that would be laid between markers at the middle of its path. Takes effect at once.",
-  "rtm.config.mergeMarker.tooltip": "The creative tab lists one merged marker instead of a straight and a diagonal one. Both kinds of item still exist. Takes effect at once.",
-  "rtm.config.actionPartsImprovements.tooltip": "Improvements of the clickable parts of models: parts out of reach cannot be clicked. Takes effect at once.",
-  "rtm.config.addAllowAllPermission.tooltip": "Adds the permission fixrtm.all_permit: a player who has it has every RTM permission. Takes effect at once; on a server, the server's setting decides.",
-  "rtm.config.addNegativePermission.tooltip": "Adds a permission \"negative.<name>\" for each permission, which denies it to a player; it overrides operator rights and fixrtm.all_permit. Takes effect at once; on a server, the server's setting decides.",
-  "rtm.config.expandPlayableSoundCount.tooltip": "Raises the number of sounds that can play at the same time (1024 normal, 32 streaming). Changing it restarts the sound engine, which cuts the sounds playing at that moment once.",
-  "rtm.config.vehicleLightGradient.tooltip": "AppleExtended (1.12) light gradient: a car body is lit from the light at its front end to the light at its rear end.\nOff = KaizPatchX: the light at the centre of the car (darker under station roofs). Client side, takes effect at once.",
-  "rtm.config.dismountInPlace.tooltip": "A player getting off a train (driver seat or seat) stays where they sat; the train floor holds them.\nWhen that spot is inside blocks, the 1.12 placement beside the car is used. Off = 1.12: always beside the car.\nMobs and NPCs always get off beside the car. Server side, takes effect at once.",
-  "rtm.config.driverHeight.tooltip": "How high you sit in the driver position of trains and other RTM vehicles.\n1.12.2: as in 1.12.2. 1.7.10: as in 1.7.10, 0.15 blocks lower.\nOnly for you: the height of other players does not change. They see you at the height you chose, if the server and they have this version of the mod. Passenger seats do not change.\nAlso set by /rtm driverheight. Takes effect at once.",
+  "rtm.config.scriptingMode.tooltip": "How the scripts of add-on packs run.\nApplies after restarting the game.",
+  "rtm.config.scriptingMode.detail": "use-default: the default way, currently better-with-nashorn. Normally the right choice.\nbetter-with-nashorn: scripts share engines, for less memory and faster loading.\nuse-rtm-normal: one engine per script, like the original RTM. Try it when a pack does not work properly.\ncache-with-sai: the least memory and the fastest loading, but drawing scripts run 2 to 3 times slower and some packs do not work.",
+  "rtm.config.modelPackLoadSpeed.tooltip": "How much of the processor loads the add-on packs, 0 to 3; higher is faster. Default 2.\nApplies the next time the packs load.",
+  "rtm.config.modelPackLoadSpeed.detail": "0: RTM's own way, the slowest.\n1: a single thread.\n2: a third of the processors.\n3: every processor. The fastest, but the PC is very slow meanwhile, so do not plan to do anything else.",
+  "rtm.config.cachedPolygonModelEnabled.tooltip": "Keeps models that were read in a cache, so they load faster afterwards.\nApplies to models read after the change.",
+  "rtm.config.cachedPolygonModelEnabled.detail": "The first start takes its usual time; from the second on it is faster. The cache is in fixrtm-cache in the game folder, takes some disk space, and is made again if you delete it.\nIf you are making OBJ or MQO models and suspect you are seeing an old one, turn it off to check.",
+  "rtm.config.reduceConstructModelLog.tooltip": "Leaves the message about each model being built out of the log.\nTakes effect at once.",
+  "rtm.config.reduceConstructModelLog.detail": "This concerns the lines \"Construct Model\" and \"Registr resource\". With many packs there are thousands of them, which makes real errors hard to find.\nTurn it off when you need to find out which model causes trouble.",
+  "rtm.config.dummyModelPackEnabled.tooltip": "Models whose pack is missing are shown with a stand-in of fixRTM. Off uses RTM's built-in stand-in.\nApplies to objects loaded after the change.",
+  "rtm.config.dummyModelPackEnabled.detail": "A strange stand-in usually means that a pack is not installed. Install it and the object is back with its settings.\nThis only chooses what the stand-in looks like and does not affect the save.",
+  "rtm.config.markerDistancesMoreRealPosition.tooltip": "Shows the distance marks of a marker at more exact positions.\nTakes effect at once.",
+  "rtm.config.markerDistancesMoreRealPosition.detail": "Only where the marks are drawn changes, not the rail you lay. Turn it off if you are used to RTM's own positions.",
+  "rtm.config.changeTestTrainTexture.tooltip": "Marks the item icon of the test train with \"TEST\".\nApplies after reloading the resources (F3+T).",
+  "rtm.config.changeTestTrainTexture.detail": "The icons of the test train and the electric train look almost the same, so the text helps tell them apart. Only the icon changes.",
+  "rtm.config.addModelPackInformationInAllCrashReports.tooltip": "Adds the pack information of every model to all crash reports, which makes them very large.\nTakes effect at once. Off again every time the game starts.",
+  "rtm.config.addModelPackInformationInAllCrashReports.detail": "Only needed when you report a problem and are asked for more information. Leave it off otherwise.",
+  "rtm.config.useThreadLocalProperties.tooltip": "Fixes a compatibility problem with CustomNPCs. The fix is not fully stable, so it can be turned off.\nApplies after restarting the game.",
+  "rtm.config.useThreadLocalProperties.detail": "Ignore it if you do not have CustomNPCs.\nIf errors about system properties show up while the game starts, try switching it.",
+  "rtm.config.allowPlacingVehiclesOnProtectedRail.tooltip": "Vehicles can be placed on protected (locked) rails.\nTakes effect at once. On a server the server's setting is used.",
+  "rtm.config.allowPlacingVehiclesOnProtectedRail.detail": "Rails are locked to keep them from being removed. With this on they still cannot be removed, but vehicles can be placed as usual.\nTurn it off if others should not place vehicles on your line.",
+  "rtm.config.showRailLength.tooltip": "Shows the length of the rail in the middle of the marker preview.\nTakes effect at once.",
+  "rtm.config.showRailLength.detail": "You know the length before laying it, which helps when planning platforms or block sections. Turn it off if the number is in the way.",
+  "rtm.config.mergeMarker.tooltip": "Shows the straight and the diagonal marker as one in the creative tab.\nTakes effect at once.",
+  "rtm.config.mergeMarker.detail": "Only the list in the tab changes; markers already placed or in your hands keep working. Turn it off to take them separately.",
+  "rtm.config.actionPartsImprovements.tooltip": "Improves how the clickable parts of models are picked: parts too far away cannot be clicked.\nTakes effect at once.",
+  "rtm.config.actionPartsImprovements.detail": "Vehicles and devices of some packs have switches and buttons you can click. Off, they may react from far away, which leads to accidental clicks. Best left on.",
+  "rtm.config.addAllowAllPermission.tooltip": "Adds the permission fixrtm.all_permit, whose holders have every RTM permission.\nTakes effect at once. On a server the server's setting is used.",
+  "rtm.config.addAllowAllPermission.detail": "Handy for builders you trust: no need to add the RTM permissions one by one or make them operators. Keep in mind that it covers everything in RTM.",
+  "rtm.config.addNegativePermission.tooltip": "Adds \"negative.<name>\" for each permission, which denies it to a player, even to an operator.\nTakes effect at once. On a server the server's setting is used.",
+  "rtm.config.addNegativePermission.detail": "For giving someone most permissions except a few: grant fixrtm.all_permit, for example, and deny single features with negative.",
+  "rtm.config.expandPlayableSoundCount.tooltip": "Raises the number of sounds that can play at the same time.\nTakes effect at once; sounds playing at that moment are cut off once.",
+  "rtm.config.expandPlayableSoundCount.detail": "Where there are many trains, sounds easily exceed the limit of the game and later ones stay silent. On, the limit is 1024 normal and 32 streamed sounds.\nBest left on. Try turning it off only if it causes trouble with the sound.",
+  "rtm.config.vehicleLightGradient.tooltip": "A car is lit from the light at its front to the light at its rear. Off lights the whole car like its centre.\nClient side, takes effect at once.",
+  "rtm.config.vehicleLightGradient.detail": "When a car is half inside a tunnel, that end gets dark while the other stays bright. Off, the whole car changes at once, and it is darker under station roofs.\nOn is the look of AppleExtended (1.12), off that of KaizPatchX.",
+  "rtm.config.dismountInPlace.tooltip": "When you get off you stay where you sat, standing on the floor of the car. Off always moves you beside the train.\nServer side, takes effect at once.",
+  "rtm.config.dismountInPlace.detail": "On, you can stand up and walk around in the car. If the spot is blocked, you are moved beside the train.\nOff is how 1.12 did it. Mobs and NPCs always get off beside the train.",
+  "rtm.config.driverHeight.tooltip": "Your height in the driver's seat. 1.7.10 is 0.15 blocks lower than 1.12.2. Passenger seats do not change.\nClient side, takes effect at once. Also set by /rtm driverheight.",
+  "rtm.config.driverHeight.detail": "The cabs of some older packs were made for the height of 1.7.10. If you sit too high or cannot read the gauges well, try 1.7.10.\nOnly your own height changes. Others see you at the height you chose if the server and they have this version of the mod.",
   "rtm.cmd.driverheight.current": "Driver height: %s",
   "rtm.cmd.driverheight.set": "Driver height set to %s",
-  "rtm.config.packLoadMode.tooltip": "Where RTM add-on packs are loaded from (takes effect at once: the packs are reloaded).\nmods: every pack in the mods folder (as in 1.12).\nresourcepacks: only the packs enabled in resourcepacks/rtm/ (config/rtm_modelpacks.json), in that order;\npacks in mods are ignored. Built-in RTM content always loads."
-  ,"rtm.config.preloadTextures.tooltip": "Decode and upload every model texture of the add-on packs while the model packs load (the load window stays open until they are ready), so a model is never drawn without its texture the first time it comes into view.\nWithout it a texture loads in the background the first time it is used; meanwhile the parts using it are not drawn (a moment, longer for very large textures).\nUses video memory for every model texture (at most half of it; the rest load on first use). Switching it on in game preloads in the background. Client side."
-  ,"rtm.config.lazyModelConstruct.tooltip": "Save memory: the models of the add-on packs are built the first time they are needed (placed, shown, selected) instead of all while the packs load. Loading is faster and uses less memory; a model is built in the background the first time it is shown, so it appears a moment late (the game does not pause). Takes effect the next time the packs load (restart or pack reload)."
-  ,"rtm.config.idleModelUnloadMinutes.tooltip": "Save memory: a model that nothing in the world, no item and no screen has used for this many minutes is dropped from memory and built again in the background when it is needed, so it can appear a moment late then.\nShorter saves more memory. 0 = never dropped, at most 1440. Only with lazyModelConstruct. Client side, takes effect at once."
-  ,"rtm.config.newModelScreen.tooltip": "Use the redesigned model screen: models grouped by pack with a search, a 3D preview of the model under the mouse (drag to turn, wheel to zoom, full screen), name / parameters / colour / DataMap set on the foldable page on the right and in panels inside the game.\nOff = RTM's own model screen. Client side, used the next time a model screen opens. Default on."
+  "rtm.config.packLoadMode.tooltip": "Where add-on packs are loaded from: the mods folder or resourcepacks/rtm.\nTakes effect at once and reloads the packs.",
+  "rtm.config.packLoadMode.detail": "mods: as in 1.12, every pack in the mods folder.\nresourcepacks: only the packs enabled in resourcepacks/rtm, which you can switch and sort in the game. Packs in mods are not loaded then.\nIf your packs are gone after switching, check that the files are in the right folder."
+  ,"rtm.config.preloadTextures.tooltip": "Prepares every model texture while the packs load, so no texture is missing when a model first appears. Uses more video memory.\nClient side.",
+  "rtm.config.preloadTextures.detail": "Off, a texture loads when it is first used, and part of the model may be missing for a moment, longer with very large textures.\nOn avoids that, but the packs take longer to load and up to half of the video memory is used. Not recommended with many packs and little video memory."
+  ,"rtm.config.lazyModelConstruct.tooltip": "Builds the models of add-on packs when they are first used, for shorter loading and less memory.\nClient side, applies the next time the packs load.",
+  "rtm.config.lazyModelConstruct.detail": "Helps most when many packs are installed but only some of their models are used.\nIn return a model appears a moment late the first time. The game itself does not pause.\nOff, everything is built while the packs load, which takes longer and needs more memory."
+  ,"rtm.config.idleModelUnloadMinutes.tooltip": "After how many minutes an unused model leaves memory, at most 1440. 0 keeps them all. Default 10.\nOnly with lazyModelConstruct. Client side, takes effect at once.",
+  "rtm.config.idleModelUnloadMinutes.detail": "Only models used nowhere in the world, in no inventory and on no screen count as unused. They are built again when needed, but appear a moment late.\nLower it if you are short of memory. Raise it or use 0 if you travel back and forth and do not want to wait for models."
+  ,"rtm.config.newModelScreen.tooltip": "Uses the new model screen, with models grouped by pack, a search and a 3D preview. Off uses RTM's own screen.\nClient side, applies the next time the screen opens.",
+  "rtm.config.newModelScreen.detail": "The model under the mouse is shown in 3D: drag to turn it, use the wheel to zoom, or show it full screen. Name, parameters, colour and DataMap are set on the foldable page on the right.\nTurn it off if you are used to the old screen. Trains already placed are not affected."
   ,"rtm.texpreload.over_budget": "§e[RTM] Texture preload: the model textures need %1$s MB of video memory, more than the preload limit of %2$s MB; %3$s textures load the first time they are used."
   ,"rtm.packmgr.button": "RTM Packs"
   ,"key.rtm.packmanager": "RTM ModelPackManager"
@@ -240,29 +339,48 @@
   ,"tile.rtm:marker_switch_diagonal.name": "Marker Switch (Diagonal)"
   ,"tile.rtm:marker_switch_merged.name": "Marker Switch (Any Direction)"
   ,"tooltip.rtm.legacy_item": "Old item (%s): becomes the new item in your inventory"
-  ,"rtm.config.sound train.tooltip": "Train sound volume (0-100)."
-  ,"rtm.config.sound gun.tooltip": "Gun sound volume (0-100)."
-  ,"rtm.config.Gun Break Block.tooltip": "When on, RTM gun bullets can break blocks."
+  ,"rtm.config.sound train.tooltip": "Volume of train sounds, 0 to 100."
+  ,"rtm.config.sound gun.tooltip": "Volume of gun sounds, 0 to 100."
+  ,"rtm.config.Gun Break Block.tooltip": "When on, RTM gun bullets can break blocks.",
+  "rtm.config.Gun Break Block.detail": "Only for RTM's own guns. Turn it off on a server if buildings should not be shot to pieces."
   ,"rtm.config.delete bat.tooltip": "When on, bats do not spawn."
-  ,"rtm.config.use ServerModelPack.tooltip": "Download add-on packs you do not have from the server when joining. On a server: allow players to download them."
-  ,"rtm.config.do smoothing.tooltip": "Smooth shading on RTM's built-in models. Off: flat shading."
-  ,"rtm.config.version check.tooltip": "Check RTM and add-on packs (pack*.json) for updates at start-up."
-  ,"rtm.config.connector search range.tooltip": "How far (blocks) a right click on a connector searches for other connectors."
-  ,"rtm.config.GeneratingDistance.tooltip": "Longest rail (blocks) markers can build. 256 at most is recommended; on a server the server's value applies."
-  ,"rtm.config.GeneratingHeight.tooltip": "Largest height difference (blocks) of a rail markers can build. 256 at most is recommended."
-  ,"rtm.config.MarkerDisplayDistance.tooltip": "How far (blocks) the preview lines of rail markers are shown."
-  ,"rtm.config.disableAutoSplitByDefault.tooltip": "Rail items without their own choice do not split long rails into sections. On a server the server's value applies."
-  ,"rtm.config.maxDownloadKB.tooltip": "Largest download (KB) a picture or EBB monitor accepts from a URL; larger ones are not shown. Client side."
-  ,"rtm.config.maxImageSize.tooltip": "Largest width / height (pixels) of an image or GIF frame a picture or EBB monitor loads from a URL. Client side."
-  ,"rtm.config.autoRestoreSameName.tooltip": "Converted old worlds: another mod's placeholder block / item whose old id now exists as a block / item of the same id (without extra data) becomes it. Mappings in config/rtm_legacy_mappings/ always apply. Server side, takes effect at once."
-  ,"rtm.config.notchRepeatInterval.tooltip": "While A / D is held to move the master controller notch by notch: one notch every this many ticks (1 to 20). Lower is faster. Default 1."
-  ,"rtm.config.enableJointSound.tooltip": "Plays RTM's standard rail joint sound (a train passing the joints of the rails). Off stops only this sound; the add-on packs' own sounds are not affected. Client setting, takes effect at once."
-  ,"rtm.config.enableNotchSound.tooltip": "Plays RTM's standard notch sound of the master controller. Off stops only this sound. Client setting, takes effect at once."
-  ,"rtm.config.runningSoundRange.tooltip": "How far (blocks, 1 to 1024) the running sound of a train can be heard. Default 16."
-  ,"rtm.config.crossingSoundRange.tooltip": "How far (blocks, 1 to 1024) the alarm of a level crossing can be heard. Default 64."
-  ,"rtm.config.hornSoundRange.tooltip": "How far (blocks, 1 to 1024) a horn can be heard. Default 16."
-  ,"rtm.config.enableCantCamera.tooltip": "While riding a train, the view tilts with the cant (banking) of the track. Client setting, takes effect at once."
-  ,"rtm.config.enableSmoothLight.tooltip": "With vehicleLightGradient: the brightness along a car body changes smoothly between blocks instead of in steps per block. No effect with a shader pack or with vehicleLightGradient off. Client setting, takes effect at once."
+  ,"rtm.config.use ServerModelPack.tooltip": "A setting of older versions that does nothing now. Use useServerPacks instead."
+  ,"rtm.config.do smoothing.tooltip": "Smooth shading on RTM's built-in models. Off: flat shading.",
+  "rtm.config.do smoothing.detail": "On, the shading runs smoothly over the surface; off, the edges between faces show more.\nOnly RTM's built-in models; packs decide for their own models."
+  ,"rtm.config.version check.tooltip": "Checks for new versions of RTM and the add-on packs at start-up.",
+  "rtm.config.version check.detail": "It only tells you; nothing is downloaded or updated. Packs are checked if they come with version information (pack*.json).\nTurn it off if you do not want the messages or have no network."
+  ,"rtm.config.connector search range.tooltip": "How far (blocks) a right click on a connector searches for other connectors. Default 32.",
+  "rtm.config.connector search range.detail": "If a wire will not connect, its ends may be farther apart than this; raise it then.\nThe larger it is, the more has to be searched with each click, so there is no need to go very high."
+  ,"rtm.config.GeneratingDistance.tooltip": "The longest distance (blocks) between the ends of a rail laid with markers. 256 at most is recommended.\nOn a server the server's setting is used.",
+  "rtm.config.GeneratingDistance.detail": "If your markers do not produce a rail, they are often farther apart than this.\nHigher lets you lay longer rails at once, but a very long rail costs more to lay and load. Better lay long lines in several pieces."
+  ,"rtm.config.GeneratingHeight.tooltip": "The largest height difference (blocks) between the ends of a rail laid with markers. 256 at most is recommended.\nOn a server the server's setting is used.",
+  "rtm.config.GeneratingHeight.detail": "Raise it if a long slope cannot be laid because its ends differ too much in height.\nLaying the slope in several pieces works too, without changing anything."
+  ,"rtm.config.MarkerDisplayDistance.tooltip": "How far away (blocks) the preview lines of rail markers are shown. Default 100.\nClient side, takes effect at once.",
+  "rtm.config.MarkerDisplayDistance.detail": "Raise it if you lose sight of the preview while laying long rails. It only affects what is shown, not how long a rail can be."
+  ,"rtm.config.disableAutoSplitByDefault.tooltip": "Long rails are not split into sections by default. A rail item with its own setting keeps it.\nOn a server the server's setting is used.",
+  "rtm.config.disableAutoSplitByDefault.detail": "Off (the default), long rails are split into one section per chunk, each loaded with its chunk.\nTurn it on to keep a rail in one piece."
+  ,"rtm.config.maxDownloadKB.tooltip": "Largest file (KB) a picture or EBB monitor downloads from a URL; larger ones are not shown. Default 4096.\nClient side.",
+  "rtm.config.maxDownloadKB.detail": "4096 KB are 4 MB. If you cannot see a picture someone placed, the file may be too large; raise it then.\nThe limit keeps a huge file from slowing down everyone who sees it, so do not set it too high."
+  ,"rtm.config.maxImageSize.tooltip": "Largest width and height (pixels) of an image a picture or EBB monitor loads from a URL; larger ones are not shown. Default 4096.\nClient side.",
+  "rtm.config.maxImageSize.detail": "For an animated GIF this is the size of each frame.\nEven a small file can take a lot of memory once unpacked, so this is limited apart from maxDownloadKB. Normally no need to change it."
+  ,"rtm.config.autoRestoreSameName.tooltip": "In a converted old world, placeholders whose old ID is also the ID of a block or item of today are restored by themselves.\nServer side, takes effect at once. Off by default.",
+  "rtm.config.autoRestoreSameName.detail": "Blocks of other mods in an old world become placeholders when it is converted. If you have the new version of that mod and the names did not change, this puts them back.\nThose with extra data, such as chests, are not restored by themselves.\nThe same name is not always the same block, so back up the world first. The mappings in config/rtm_legacy_mappings always apply, whatever is set here."
+  ,"rtm.config.notchRepeatInterval.tooltip": "While A or D is held, the lever moves one notch every this many ticks, 1 to 20. Lower is faster. Default 1.",
+  "rtm.config.notchRepeatInterval.detail": "20 ticks are one second. If a short press jumps several notches, try 3 or 4. It only matters while the key is held; a single press is still one notch."
+  ,"rtm.config.enableJointSound.tooltip": "Plays RTM's standard rail joint sound. The packs' own sounds are not affected.\nClient side, takes effect at once.",
+  "rtm.config.enableJointSound.detail": "The clickety-clack of a train passing the joints of the rails. Some packs bring their own; turn this off if you hear both at once."
+  ,"rtm.config.enableNotchSound.tooltip": "Plays RTM's standard notch sound. The packs' own sounds are not affected.\nClient side, takes effect at once.",
+  "rtm.config.enableNotchSound.detail": "The sound of the lever moving from notch to notch. Turn it off if the pack has its own or if it bothers you."
+  ,"rtm.config.runningSoundRange.tooltip": "How far away (blocks) a running train can be heard, 1 to 1024. Default 16.",
+  "rtm.config.runningSoundRange.detail": "Raise it to hear trains approach from the platform. Only what you hear changes. Too high a value where there are many trains, and you hear them all at once."
+  ,"rtm.config.crossingSoundRange.tooltip": "How far away (blocks) the alarm of a level crossing can be heard, 1 to 1024. Default 64.",
+  "rtm.config.crossingSoundRange.detail": "Only what you hear changes. Lower it if you live next to a crossing and it bothers you; raise it to hear it from farther away."
+  ,"rtm.config.hornSoundRange.tooltip": "How far away (blocks) a horn can be heard, 1 to 1024. Default 16.",
+  "rtm.config.hornSoundRange.detail": "Real horns carry a long way; for more atmosphere try 100 or more. Only what you hear changes, so it does not bother anyone else."
+  ,"rtm.config.enableCantCamera.tooltip": "While riding a train, the view tilts with the cant of the track.\nClient side, takes effect at once.",
+  "rtm.config.enableCantCamera.detail": "Track usually leans inwards in curves, and with this on the ride feels more real. Turn it off if it makes you dizzy."
+  ,"rtm.config.enableSmoothLight.tooltip": "The brightness of a car changes smoothly instead of in steps from block to block.\nOnly with vehicleLightGradient and without a shader pack. Client side, takes effect at once.",
+  "rtm.config.enableSmoothLight.detail": "Light changes look more natural when a train passes lamps or enters a tunnel. Off, the brightness jumps from block to block."
   ,"rtm.renderdiag.prefix": "[RTMR render diagnostics] "
   ,"rtm.renderdiag.header": "%s NAME off|on (all means every switch; join several names with +). Off lasts until the game is closed; on goes back to the configuration file:"
   ,"rtm.renderdiag.state_on": "on"
@@ -367,7 +485,8 @@
   ,"rtm.packmgr.covered_line": "%s models replaced by your packs"
   ,"rtm.packmgr.covered_tip": "Packs above this server pack replace these models of it:"
   ,"rtm.packmgr.kpx_differs": "Differs from the server (the server uses %s for this pack).\nScripts may behave differently from what the server expects."
-  ,"rtm.config.jumpDoorKeys.tooltip": "While driving, hold jump (space) and press A / D to open or close the left / right doors as seen from the cab.\nOff = these keys do nothing; the doors are still worked from the control panel. Client setting, takes effect at once.",
+  ,"rtm.config.jumpDoorKeys.tooltip": "While driving, hold jump and press A or D to open or close the left or right doors.\nClient side, takes effect at once.",
+  "rtm.config.jumpDoorKeys.detail": "Left and right are as seen from the cab. Jump is the space bar by default.\nTurn it off if you keep opening doors by accident. The control panel still works them.",
   "item.rtm:signal_flag_red.name": "Red Signal Flag",
   "item.rtm:signal_flag_green.name": "Green Signal Flag",
   "rtm.signal_flag.wheel": "Signal flags",
@@ -454,7 +573,8 @@
   "rtmr.formation.rail_loading": "[RTM] The rail goes on into a part of the world that is not loaded yet. Nothing was placed; try again in a moment.",
   "rtmr.mcte.permission": "/mcte %s needs operator permission (level 2).",
   "rtmr.speaker.op_only": "Only operators can change the speaker sound list.",
-  "rtm.config.distantHorizonsFarTrainRange.tooltip": "With Distant Horizons on the players' side: the farthest (blocks) this server tells a player's far view where trains are.\n0 = never (far trains are not shown). Any player can ask, so a smaller value keeps far train positions to themselves.\nServer side, takes effect at once.",
+  "rtm.config.distantHorizonsFarTrainRange.tooltip": "How far away (blocks) the server tells players with Distant Horizons where trains are. 0 tells them nothing.\nServer side, takes effect at once.",
+  "rtm.config.distantHorizonsFarTrainRange.detail": "Players need this to see trains running in the far view. With 0, distant trains are not shown.\nAny player can learn where the trains in range are. Lower it if that should not be public, for example on a server where players compete.",
   "rtmr.selectmodel.search": "Search",
   "rtmr.selectmodel.done_close": "Done and close",
   "rtmr.selectmodel.name": "Name",
@@ -480,5 +600,41 @@
   "rtmr.selectmodel.color.recent": "Recent",
   "rtmr.selectmodel.color.err_rgb": "R, G and B must be whole numbers from 0 to 255",
   "rtmr.selectmodel.color.err_hex": "The colour code is 0xRRGGBB",
-  "rtmr.selectmodel.color.err_dup": "This colour is already a favourite"
+  "rtmr.selectmodel.color.err_dup": "This colour is already a favourite",
+  "rtm.config.trainControllerButtons.tooltip": "Sets what the buttons of a ZUIKI one handle controller do. The lever needs no setting.\nClient side, takes effect at once.",
+  "rtm.config.trainControllerButtons.detail": "\"Configure…\" lets you choose the button for the horn, doors, lights and so on.\nMove the lever once after getting on and it takes over; the keyboard keeps working. Ignore this option if you have no controller.",
+  "rtm.controller.title": "Train controller",
+  "rtm.controller.none": "No controller found",
+  "rtm.controller.connected": "%s   Lever: %s",
+  "rtm.controller.note": "Click a function's button, then press the button on the controller.",
+  "rtm.controller.clear": "Clear",
+  "rtm.controller.action.horn": "Horn",
+  "rtm.controller.action.ats": "ATS confirm",
+  "rtm.controller.action.chime": "Train chime",
+  "rtm.controller.action.chimePrev": "Previous chime",
+  "rtm.controller.action.chimeNext": "Next chime",
+  "rtm.controller.action.panel": "Control panel",
+  "rtm.controller.action.doorLeft": "Left doors",
+  "rtm.controller.action.doorRight": "Right doors",
+  "rtm.controller.action.reverserUp": "Reverser towards forward",
+  "rtm.controller.action.reverserDown": "Reverser towards reverse",
+  "rtm.controller.action.light": "Head light",
+  "rtm.controller.action.beam": "High / low beam",
+  "rtm.controller.action.pantograph": "Pantograph",
+  "rtm.controller.button.y": "Y",
+  "rtm.controller.button.b": "B",
+  "rtm.controller.button.a": "A",
+  "rtm.controller.button.x": "X",
+  "rtm.controller.button.l": "L",
+  "rtm.controller.button.r": "R",
+  "rtm.controller.button.zl": "ZL",
+  "rtm.controller.button.zr": "ZR",
+  "rtm.controller.button.minus": "−",
+  "rtm.controller.button.plus": "+",
+  "rtm.controller.button.home": "HOME",
+  "rtm.controller.button.capture": "Capture",
+  "rtm.controller.button.up": "D-pad up",
+  "rtm.controller.button.right": "D-pad right",
+  "rtm.controller.button.down": "D-pad down",
+  "rtm.controller.button.left": "D-pad left"
 }

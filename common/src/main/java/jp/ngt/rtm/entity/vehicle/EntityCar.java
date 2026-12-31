@@ -21,13 +21,14 @@ import jp.ngt.rtm.modelpack.ResourceType;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import tw.com.c_trec.rtmr.train.VehicleMotion;
 
 public class EntityCar extends EntityVehicle {
     public EntityCar(EntityType<?> type, Level world) {
         super(type, world);
         this.setStepHeight(2.0F);
         this.renderDelayTicks = 1;
-        this.perTickAlpha = 0.6D;
+        this.motion = new VehicleMotion(0.6D);
     }
 
     /** 1.12 constructor EntityCar(World) */

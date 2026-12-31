@@ -47,7 +47,15 @@ Once the 1.20.1 version is installed, blocks from these mods are restored automa
 - SignalControllerMod
 - ATSAssistMod
 
-For other mods, you can write a mapping yourself, put it into `config/rtm_legacy_mappings/` and apply it with `/rtm legacy reload`.\
+For blocks of other mods you do not have to write a mapping from scratch. When you open a converted world, RTMR lists every block that has no counterpart yet in `config/rtm_legacy_mappings/remaining_blocks.json`. Each entry comes with the number of blocks and the position of one of them, so you can go and see what it used to be:
+
+```json
+{"from": "stationsMod:NotoMod.ticketMachine@5", "block": "", "count": 1, "at": "minecraft:overworld 469 4 -5555", ...}
+```
+
+Write the 1.20.1 block between the quotes after `"block"`, for example `minecraft:stone` or `minecraft:oak_stairs[facing=east]`. Entries left empty stay as they are.\
+Then apply it with `/rtm legacy reload`, and use `/rtm legacy restore` to replace the blocks in chunks that are not loaded. Later the list only gains new blocks; what you filled in is never changed.
+
 If the old and new names are exactly the same, you can also turn on `autoRestoreSameName` in the settings.
 
 To find out which placeholders are left, use `/rtm legacy scan`. The full list is written to `rtm_legacy/scan.tsv` in the world folder.

@@ -9,8 +9,10 @@ This page is for people who want to adjust things or are tracking down a problem
 
 - Fabric: install Mod Menu and open the RTM settings from the mod list
 - Forge: use the "Config" button in the mod list
+- While playing: bind the "RTM Settings" key, which is unbound by default
 
-Most options are explained on the screen, and those marked with * need a restart. Options that aren't on the screen can be edited directly in the files in the `config` folder:
+The options are sorted into groups on the left of the screen. Click one to see only its options. The options of fixRTM and AppleExtended have a group each. The box at the top right searches the names and descriptions of all options. Ctrl+F works too. Point at an option for its description, and hold Shift for more detail.\
+Options marked with * need a restart. Options that aren't on the screen can be edited directly in the files in the `config` folder:
 
 | File | Contents |
 |---|---|
@@ -60,6 +62,7 @@ Most options are explained on the screen, and those marked with * need a restart
 |---|---|---|---|
 | `jumpDoorKeys` | `true` | Player | Opens and closes the doors with jump + A / D |
 | `notchRepeatInterval` | `1` | Player | How many ticks between notches while the key is held, 1–20 |
+| `trainControllerButtons` | (see [Controls and Keys](controls.md#driving-with-a-controller)) | Player | What the controller's buttons do. Change them with "Configure…" on the config screen |
 | `showControlSource` | `true` | Player | Shows who is in control on the screen when an automatic system steps in |
 | `controlSourceDetail` | `decimal` | Player | How a value between two notches is shown: `decimal`, `steps`, `percent`, `none` |
 | `driverOverridesAuto` | `false` | Server | During automatic operation, the driver takes over by moving the controller to a power notch |
@@ -91,7 +94,20 @@ Most options are explained on the screen, and those marked with * need a restart
 | `crossingSoundRange` | `64` | Player | How far away a level crossing alarm can be heard |
 | `expandPlayableSoundCount` | `true` | Player | Raises the number of sounds that can play at the same time |
 
-## Picture and performance
+## Visual effects
+
+Everything in this section is the player's own setting and takes effect at once.\
+The options for snow on the track are under [Changed most often](#changed-most-often).
+
+| Setting | Default | Description |
+|---|---|---|
+| `smoothVehicleAnimation` | `true` | Shows the animations of doors, pantographs and so on smoothly |
+| `vehicleLightGradient` | `true` | The brightness of a car changes gradually from front to rear. Off gives the whole car the same brightness |
+| `enableSmoothLight` | `true` | Goes with the option above and makes the change smoother |
+| `do smoothing` | `true` | Smooth shading on built-in models |
+| `distantHorizonsFarView` | `true` | Shows RTM content in the far view of Distant Horizons |
+
+## Optimization
 
 Everything in this section is the player's own setting and takes effect at once.
 
@@ -109,13 +125,8 @@ Everything in this section is the player's own setting and takes effect at once.
 | `distantRailScriptMaxStaleMs` | `1000` | The longest a faraway turnout goes without an update (ms) |
 | `railListPrewarm` | `true` | Prepares track you haven't seen yet in advance, so turning around doesn't stutter |
 | `railListPrewarmBudgetMs` | `2.0` | Time per frame for that preparation (ms) |
-| `smoothVehicleAnimation` | `true` | Shows the animations of doors, pantographs and so on smoothly |
-| `vehicleLightGradient` | `true` | The brightness of a car changes gradually from front to rear. Off gives the whole car the same brightness |
-| `enableSmoothLight` | `true` | Goes with the option above and makes the change smoother |
-| `do smoothing` | `true` | Smooth shading on built-in models |
 | `mergeTransformedListDraws` | `false` | Also merges parts that have been moved. A few pixels at the edges may differ |
 | `groupBlockEntityDrawsByState` | `false` | Groups drawing even further. Where two faces overlap, the other one may show |
-| `distantHorizonsFarView` | `true` | Shows RTM content in the far view of Distant Horizons |
 
 `distantHorizonsFarTrainRange` (16384 blocks by default) is decided by the server. It's the farthest distance at which players are told where trains are. If you'd rather not reveal the positions of trains, lower it or set it to 0.
 
@@ -128,11 +139,17 @@ For the settings of server packs, see [Running a Server](server.md#sending-packs
 | `vehicleMovementBatching` | `true` | Combines the position packets of trains, so ping doesn't shoot up when there are many of them |
 | `dataMapSkipUnchangedSync` | `true` | Doesn't send data again when a script writes the same value repeatedly |
 | `fastChunkBookkeeping` | `true` | Lightens the load when a large number of chunks is kept loaded |
-| `offThreadBlockEntityFix` | `true` | Prevents a freeze when used together with CB Multipart (Forge) |
-| `autoRestoreSameName` | `false` | Restores placeholders from old worlds directly when the names are the same |
 | `addAllowAllPermission` | `true` | Enables the `fixrtm.all_permit` permission |
 | `addNegativePermission` | `true` | Enables the denying permissions that start with `negative.` |
 | `enableBlockChangeLog` | `false` | Logs block changes |
+
+## Compatibility and conversion
+
+| Setting | Default | Description |
+|---|---|---|
+| `offThreadBlockEntityFix` | `true` | Prevents a freeze when used together with CB Multipart (Forge) |
+| `projectRedWireFix` | `true` | Fixes ProjectRed wires and bundled cables that are powered again after their chunk was reloaded although the source is off (Forge) |
+| `autoRestoreSameName` | `false` | Restores placeholders from old worlds directly when the names are the same |
 
 ## Other
 

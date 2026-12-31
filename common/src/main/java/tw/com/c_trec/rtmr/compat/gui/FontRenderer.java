@@ -234,6 +234,12 @@ public class FontRenderer {
                     break;
                 case 32:
                     l = k;
+                default:
+                    j += this.getCharWidth(c0);
+                    if (flag) {
+                        ++j;
+                    }
+                    break;
                 case 167:
                     if (k < i - 1) {
                         ++k;
@@ -245,12 +251,6 @@ public class FontRenderer {
                         } else {
                             flag = true;
                         }
-                    }
-                    break;
-                default:
-                    j += this.getCharWidth(c0);
-                    if (flag) {
-                        ++j;
                     }
             }
             if (c0 == 10) {

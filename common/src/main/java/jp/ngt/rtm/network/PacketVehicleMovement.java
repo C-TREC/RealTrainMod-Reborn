@@ -19,7 +19,6 @@ import io.netty.buffer.ByteBuf;
 import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.ngtlib.util.NGTUtil;
-import jp.ngt.rtm.RTMEntity;
 import com.anatawa12.fixRtm.ThreadUtil;
 import jp.ngt.rtm.entity.train.EntityBogie;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
@@ -28,10 +27,12 @@ import net.minecraft.world.level.Level;
 import tw.com.c_trec.rtmr.compat.net.IMessage;
 import tw.com.c_trec.rtmr.compat.net.IMessageHandler;
 import tw.com.c_trec.rtmr.compat.net.MessageContext;
+import tw.com.c_trec.rtmr.train.VehicleMotion;
 
 public class PacketVehicleMovement implements IMessage, IMessageHandler<PacketVehicleMovement, IMessage> {
     private static final double SAMPLING = 256.0D;
-    private static final double DIV_32 = 1.0D / SAMPLING;
+    /** the steps of {@link #fineX}, {@link #fineY} and {@link #fineZ} within one of {@link #vehicleX} */
+    private static final double FINE = 256.0D;
 
     public int entityId;
     /**
@@ -40,7 +41,11 @@ public class PacketVehicleMovement implements IMessage, IMessageHandler<PacketVe
     public byte type;
     public int vehicleX, vehicleY, vehicleZ;
     public float vehicleYaw, vehiclePitch, vehicleRoll, vehicleSpeed;
+    /** the tick of the server; the age of the entity when it comes from a server that sends no {@link #isFine} part */
     public long serverTick;
+    /** what is left of the position below 1/256 block, without which something moving at an angle sways */
+    public byte fineX, fineY, fineZ;
+    private boolean isFine;
 
     /** "removed" marker; 1.12 sent -1 and treated every y < 0 as removed, but 1.20 entities can be below y = 0 */
     public static final int DEAD_Y = Integer.MIN_VALUE;
@@ -56,7 +61,10 @@ public class PacketVehicleMovement implements IMessage, IMessageHandler<PacketVe
         this.vehicleZ = NGTMath.floor(par1.getZ() * SAMPLING);
         this.vehicleYaw = par1.getYRot();
         this.vehiclePitch = par1.getXRot();
-        this.serverTick = par1.tickCount;
+        this.fineX = fine(par1.getX());
+        this.fineY = fine(par1.getY());
+        this.fineZ = fine(par1.getZ());
+        this.serverTick = par1.level().getServer().getTickCount();
         if (par1 instanceof EntityVehicleBase) {
             this.type = 2;
             this.vehicleRoll = ((EntityVehicleBase) par1).getRoll();
@@ -70,8 +78,37 @@ public class PacketVehicleMovement implements IMessage, IMessageHandler<PacketVe
         }
     }
 
+    private static byte fine(double position) {
+        double steps = position * SAMPLING;
+        return (byte) (int) ((steps - Math.floor(steps)) * FINE);
+    }
+
+    private static double position(int steps, byte fine) {
+        return (steps + Byte.toUnsignedInt(fine) / FINE) / SAMPLING;
+    }
+
     @Override
     public void toBytes(ByteBuf buffer) {
+        this.writeState(buffer);
+        this.writeFine(buffer);
+    }
+
+    /** clients that do not know the fine part leave it unread, so it comes after all else in the packet */
+    public void writeFine(ByteBuf buffer) {
+        buffer.writeByte(this.fineX);
+        buffer.writeByte(this.fineY);
+        buffer.writeByte(this.fineZ);
+    }
+
+    public void readFine(ByteBuf buffer) {
+        if (!buffer.isReadable()) return;
+        this.fineX = buffer.readByte();
+        this.fineY = buffer.readByte();
+        this.fineZ = buffer.readByte();
+        this.isFine = true;
+    }
+
+    public void writeState(ByteBuf buffer) {
         buffer.writeInt(this.entityId);
         buffer.writeByte(this.type);
         buffer.writeInt(this.vehicleX);
@@ -86,6 +123,11 @@ public class PacketVehicleMovement implements IMessage, IMessageHandler<PacketVe
 
     @Override
     public void fromBytes(ByteBuf buffer) {
+        this.readState(buffer);
+        this.readFine(buffer);
+    }
+
+    public void readState(ByteBuf buffer) {
         this.entityId = buffer.readInt();
         this.type = buffer.readByte();
         this.vehicleX = buffer.readInt();
@@ -119,18 +161,15 @@ public class PacketVehicleMovement implements IMessage, IMessageHandler<PacketVe
 
         Entity entity = world.getEntity(message.entityId);
         if (entity != null && !entity.isRemoved()) {
-            double x = (double) message.vehicleX * DIV_32;
-            double y = (double) message.vehicleY * DIV_32;
-            double z = (double) message.vehicleZ * DIV_32;
+            double x = position(message.vehicleX, message.fineX);
+            double y = position(message.vehicleY, message.fineY);
+            double z = position(message.vehicleZ, message.fineZ);
+            VehicleMotion.Place place = new VehicleMotion.Place(x, y, z, message.vehicleYaw, message.vehiclePitch, message.vehicleRoll);
             entity.syncPacketPositionCodec(x, y, z); // 1.12 serverPosX/Y/Z = EntityTracker.getPositionLong
             if (entity instanceof EntityVehicleBase) {
-                ((EntityVehicleBase) entity).setPositionAndRotationDirect(x, y, z, message.vehicleYaw, message.vehiclePitch,
-                        RTMEntity.FREQ_VEHICLE, false, message.serverTick);
-                ((EntityVehicleBase) entity).setRollAndSpeed(message.vehicleSpeed, message.vehicleRoll);
+                ((EntityVehicleBase<?>) entity).setMotion(message.serverTick, message.isFine, place, message.vehicleSpeed);
             } else {
-                entity.lerpTo(x, y, z, message.vehicleYaw, message.vehiclePitch,
-                        RTMEntity.FREQ_VEHICLE, false); // 1.12 setPositionAndRotationDirect
-                ((EntityBogie) entity).setRoll(message.vehicleRoll);
+                ((EntityBogie) entity).setMotion(message.serverTick, message.isFine, place);
             }
         } else {
             NGTLog.trace("[PVM] Entity is null or dead %d", message.entityId); // 1.12 debug (INFO); a packet can still race the spawn/despawn

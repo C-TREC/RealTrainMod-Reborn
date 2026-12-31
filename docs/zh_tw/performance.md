@@ -83,7 +83,7 @@ RTM 是很久以前的模組，用的是當年的繪圖方式。模型怎麼動�
 使用光影包時，畫面主要的負擔已經不在 RTM 身上，能做的就比較有限。追加包的腳本如果每一刻都在改變，我們也沒有辦法替它省下來。
 
 而且改了這麼多地方，也可能帶來新的問題。\
-如果覺得畫面怪怪的，請先輸入 `/rtmrender all off`，看看是不是優化造成的，再到 [Issues](https://github.com/C-TREC/RealTrainMod-Reborn/issues) 或 [Discord](https://discord.gg/3qvEsjW64r) 告訴我們。每一項也都可以個別關閉，請見[設定總表](config.md#畫面與效能)。
+如果覺得畫面怪怪的，請先輸入 `/rtmrender all off`，看看是不是優化造成的，再到 [Issues](https://github.com/C-TREC/RealTrainMod-Reborn/issues) 或 [Discord](https://discord.gg/3qvEsjW64r) 告訴我們。每一項也都可以個別關閉，請見[設定總表](config.md#優化)。
 
 想讓自己的追加包跑得更順，請見[追加包製作](pack-making.md#讓模型跑得更順)。
 

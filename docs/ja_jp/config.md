@@ -9,8 +9,10 @@
 
 - Fabric：Mod Menu を入れて、Mod 一覧から RTM の設定を開く
 - Forge：Mod 一覧の「設定」ボタン
+- ゲーム中：キー割り当ての「RTM の設定」（初期状態では未割り当て）
 
-ほとんどの項目は画面に説明があり、* の付いたものは再起動が必要です。画面にない項目は、`config` フォルダーのファイルを直接編集してください。
+項目は画面の左側でいくつかに分類されていて、選ぶとその分類だけが表示されます。fixRTM と AppleExtended の項目はそれぞれ別の分類です。右上の欄では、項目の名前と説明から検索できます。Ctrl＋F でも使えます。項目にマウスを乗せると説明が表示され、Shift を押している間は詳しい説明になります。\
+* の付いた項目は再起動が必要です。画面にない項目は、`config` フォルダーのファイルを直接編集してください。
 
 | ファイル | 内容 |
 |---|---|
@@ -60,6 +62,7 @@
 |---|---|---|---|
 | `jumpDoorKeys` | `true` | プレイヤー | ジャンプ＋A／D でドアを開閉します |
 | `notchRepeatInterval` | `1` | プレイヤー | キーを押し続けたとき、何 tick ごとに 1 段切り替えるか。1～20 |
+| `trainControllerButtons` | （[操作とキー](controls.md#コントローラーでの運転)を参照） | プレイヤー | コントローラーの各ボタンの機能。設定画面の「設定…」から変更します |
 | `showControlSource` | `true` | プレイヤー | 自動システムが介入したとき、どれが制御しているかを画面に表示します |
 | `controlSourceDetail` | `decimal` | プレイヤー | 2 つのノッチの間にあるときの表示方法。`decimal`、`steps`、`percent`、`none` |
 | `driverOverridesAuto` | `false` | サーバー | 自動運転中、運転士がマスコンを力行側に入れると運転を引き継ぎます |
@@ -91,7 +94,20 @@
 | `crossingSoundRange` | `64` | プレイヤー | 踏切の警報音が聞こえる距離 |
 | `expandPlayableSoundCount` | `true` | プレイヤー | 同時に鳴らせる音の数を増やします |
 
-## 描画と性能
+## 見た目
+
+ここにあるのはすべてプレイヤー自身の設定で、変更はすぐに反映されます。\
+線路の積雪の項目は、上の[よく変更される項目](#よく変更される項目)にあります。
+
+| 設定 | 初期値 | 説明 |
+|---|---|---|
+| `smoothVehicleAnimation` | `true` | ドアやパンタグラフなどの動きを滑らかに表示します |
+| `vehicleLightGradient` | `true` | 車体の明るさを前から後ろへ少しずつ変化させます。オフにすると 1 両全体が同じ明るさになります |
+| `enableSmoothLight` | `true` | 上の項目と組み合わせて、明るさの変化をより滑らかにします |
+| `do smoothing` | `true` | 内蔵モデルを滑らかな陰影で描きます |
+| `distantHorizonsFarView` | `true` | Distant Horizons の遠景に RTM のものを表示します |
+
+## 最適化
 
 ここにあるのはすべてプレイヤー自身の設定で、変更はすぐに反映されます。
 
@@ -109,13 +125,8 @@
 | `distantRailScriptMaxStaleMs` | `1000` | 遠くの分岐器を、最長でどれだけの間隔で更新するか（ミリ秒） |
 | `railListPrewarm` | `true` | まだ見えていないレールを前もって準備し、振り向いたときのカクつきを防ぎます |
 | `railListPrewarmBudgetMs` | `2.0` | その準備に 1 フレームで使う時間（ミリ秒） |
-| `smoothVehicleAnimation` | `true` | ドアやパンタグラフなどの動きを滑らかに表示します |
-| `vehicleLightGradient` | `true` | 車体の明るさを前から後ろへ少しずつ変化させます。オフにすると 1 両全体が同じ明るさになります |
-| `enableSmoothLight` | `true` | 上の項目と組み合わせて、明るさの変化をより滑らかにします |
-| `do smoothing` | `true` | 内蔵モデルを滑らかな陰影で描きます |
 | `mergeTransformedListDraws` | `false` | 動かした部品もまとめます。縁の数ピクセルが変わることがあります |
 | `groupBlockEntityDrawsByState` | `false` | さらにグループ分けして描きます。重なった面では、もう一方の面が見えることがあります |
-| `distantHorizonsFarView` | `true` | Distant Horizons の遠景に RTM のものを表示します |
 
 `distantHorizonsFarTrainRange`（初期値 16384 ブロック）はサーバー側の設定で、遠くの列車の位置をプレイヤーに知らせる最大距離です。列車の位置を公開したくない場合は、小さくするか 0 にしてください。
 
@@ -128,11 +139,17 @@
 | `vehicleMovementBatching` | `true` | 列車の位置のパケットをまとめ、列車が多くても ping が跳ね上がらないようにします |
 | `dataMapSkipUnchangedSync` | `true` | スクリプトが同じデータを繰り返し書き込んでも、送信しません |
 | `fastChunkBookkeeping` | `true` | 大量のチャンクを読み込んだままにするときの負担を減らします |
-| `offThreadBlockEntityFix` | `true` | CB Multipart と一緒に使ったときに固まるのを防ぎます（Forge） |
-| `autoRestoreSameName` | `false` | 古いワールドのプレースホルダーを、名前が同じならそのまま元に戻します |
 | `addAllowAllPermission` | `true` | 権限 `fixrtm.all_permit` を使います |
 | `addNegativePermission` | `true` | `negative.` で始まる禁止の権限を使います |
 | `enableBlockChangeLog` | `false` | ブロックの変更を記録します |
+
+## 互換と変換
+
+| 設定 | 初期値 | 説明 |
+|---|---|---|
+| `offThreadBlockEntityFix` | `true` | CB Multipart と一緒に使ったときに固まるのを防ぎます（Forge） |
+| `projectRedWireFix` | `true` | 信号源を切ったのに、チャンクを読み込み直すと ProjectRed のワイヤーやバンドルケーブルにまた電気が流れる問題を修正します（Forge） |
+| `autoRestoreSameName` | `false` | 古いワールドのプレースホルダーを、名前が同じならそのまま元に戻します |
 
 ## その他
 

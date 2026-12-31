@@ -23,8 +23,6 @@ import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.modelpack.cfg.VehicleConfig;
 import jp.ngt.rtm.modelpack.modelset.ModelSetVehicle;
 import jp.ngt.rtm.rail.BlockLargeRailBase;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -542,11 +540,9 @@ public abstract class EntityVehicle extends EntityVehicleBase<ModelSetVehicle> {
         }
     }
 
-    @Environment(EnvType.CLIENT)
     @Override
-    public void setRollAndSpeed(float speed, float roll) {
+    protected void receiveSpeed(float speed) {
         //SpeedはDMで同期
-        this.vehicleRoll = roll;
     }
 
     @Override

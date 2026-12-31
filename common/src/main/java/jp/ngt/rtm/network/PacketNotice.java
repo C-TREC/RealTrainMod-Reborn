@@ -24,6 +24,8 @@ import tw.com.c_trec.rtmr.compat.net.ByteBufUtils;
 public class PacketNotice extends PacketCustom {
     public static final byte Side_SERVER = 0;
     public static final byte Side_CLIENT = 1;
+    /** to the server, followed by the notch: the lever of the rider's train controller */
+    public static final String LEVER_NOTCH = "leverNotch:";
     /**
      * side | hasPosData << 1
      */

@@ -30,7 +30,10 @@ public class PacketVehicleMovementBatch implements IMessage, IMessageHandler<Pac
     public void toBytes(ByteBuf buffer) {
         buffer.writeShort(this.entries.size());
         for (PacketVehicleMovement m : this.entries) {
-            m.toBytes(buffer);
+            m.writeState(buffer);
+        }
+        for (PacketVehicleMovement m : this.entries) {
+            m.writeFine(buffer);
         }
     }
 
@@ -43,8 +46,11 @@ public class PacketVehicleMovementBatch implements IMessage, IMessageHandler<Pac
         this.entries = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
             PacketVehicleMovement m = new PacketVehicleMovement();
-            m.fromBytes(buffer);
+            m.readState(buffer);
             this.entries.add(m);
+        }
+        for (PacketVehicleMovement m : this.entries) {
+            m.readFine(buffer);
         }
     }
 

@@ -47,7 +47,15 @@
 - SignalControllerMod
 - ATSAssistMod
 
-其他模組可以自己寫對照表，放進 `config/rtm_legacy_mappings/`，再用 `/rtm legacy reload` 套用。\
+其他模組的方塊不用自己從頭寫對照表。開啟轉換過的世界後，RTMR 會把還沒有對應的方塊全部列進 `config/rtm_legacy_mappings/remaining_blocks.json`，每一筆都附上數量和其中一個的座標，方便你過去看它原本是什麼：
+
+```json
+{"from": "stationsMod:NotoMod.ticketMachine@5", "block": "", "count": 1, "at": "minecraft:overworld 469 4 -5555", ...}
+```
+
+在 `"block"` 後面的引號裡填上 1.20.1 的方塊，例如 `minecraft:stone` 或 `minecraft:oak_stairs[facing=east]`，留空的就維持原樣。\
+填完用 `/rtm legacy reload` 套用，還沒載入的區塊再用 `/rtm legacy restore` 一次換完。之後清單只會補上新的方塊，不會動到你填好的內容。
+
 如果新舊兩邊的名稱完全相同，也可以打開設定的 `autoRestoreSameName`。
 
 想知道還剩下哪些佔位物，請用 `/rtm legacy scan`，完整清單會寫在世界資料夾的 `rtm_legacy/scan.tsv`。

@@ -41,7 +41,7 @@ These need level 4.
 
 | Command | What it does |
 |---|---|
-| `/rtm legacy scan` | Counts the placeholders that are left and shows which can be restored now |
+| `/rtm legacy scan` | Counts the placeholders that are left and shows which can be restored now, and updates the list of blocks to fill in |
 | `/rtm legacy restore [mod]` | Restores the placeholders that can be restored right away. The affected files are backed up automatically first |
 | `/rtm legacy reload` | Reads the mappings again |
 | `/rtm legacy redo chiselsandbits` | Restores again the chiseled blocks that 0.0.20-alpha converted wrongly |

@@ -11,6 +11,8 @@
 		"LegacyLiquidFluidMixin",
 		"LevelExistingBlockEntityMixin",
 		"MinecraftServerReloadMixin",
+		"MultipartTileMixin",
+		"ProjectRedWireMixin",
 		"ServerEntityCallbacksMixin",
 		"ServerPlayerGameModeMixin",
 		"ServerGamePacketListenerInteractMixin",

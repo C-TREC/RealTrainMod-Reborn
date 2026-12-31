@@ -81,7 +81,7 @@ public abstract class ServerEntityMixin {
             this.lastPassengers = list;
         }
 
-        VehicleTrackerEntry.sendMovement(this.entity, this.tickCount, this.updateInterval, this.rtm$moveState());
+        VehicleTrackerEntry.sendMovement(this.entity, this.updateInterval, this.rtm$moveState());
 
         this.sendDirtyEntityData();
 

@@ -212,7 +212,7 @@ public final class RTMKeyHandlerClient {
             if (player.isPassenger() && riding instanceof EntityTrainBase) {
                 mc.options.keyInventory.consumeClick();
                 if (!this.inventoryWasDown) {
-                    this.sendKeyToServer(RTMCore.KEY_ControlPanel, "");
+                    this.openControlPanel();
                 }
             }
         } else if (KEY_ATS.consumeClick()) {
@@ -303,32 +303,36 @@ public final class RTMKeyHandlerClient {
                 NGTLog.showChatMessage(Component.literal("Destination : " + rollsignNames[state]));
             } else if (jp.ngt.rtm.RTMConfig.jumpDoorKeys && mc.options.keyJump.isDown()) {
                 // Train/jumpDoorKeys turns these keys off
-                // KaizPatchX behavior: jump + D / A toggles the right / left doors as seen from
-                // the cab (KaizPatchX RTMKeyHandlerClient.java:246-278); opening is refused while the train moves
-                // the value sent is the car's own state (DoorSides), KaizPatchX's turn into
-                // the direction 0 frame opened the other side of a car running direction 1 with the port's Formation
-                byte data = train.getTrainStateData(TrainStateType.State_Door.id);
-                String side;
-                boolean rightKey;
+                // KaizPatchX behavior: jump + D / A (KaizPatchX RTMKeyHandlerClient.java:246-278)
                 if (mc.options.keyRight.consumeClick() && mc.options.keyRight.isDown()) {
-                    rightKey = true;
-                    side = "Right";
+                    this.toggleDoor(player, train, true);
                 } else if (mc.options.keyLeft.consumeClick() && mc.options.keyLeft.isDown()) {
-                    rightKey = false;
-                    side = "Left";
-                } else {
-                    return;
+                    this.toggleDoor(player, train, false);
                 }
-                byte newData = (byte) tw.com.c_trec.rtmr.train.DoorSides.keyToggle(data, train.getCabDirection(), rightKey);
-                boolean open = newData > data;
-                if (open && train.getSpeed() != 0) {
-                    return;
-                }
-                player.displayClientMessage(Component.literal(side + " door: " + (open ? "open" : "close")), false);
-
-                train.syncTrainStateData(TrainStateType.State_Door.id, newData);
             }
         }
+    }
+
+    /**
+     * the right / left doors as seen from the cab; opening is refused while the train moves. The value sent is the
+     * car's own state (DoorSides), KaizPatchX's turn into the direction 0 frame opened the other side of a car running
+     * direction 1 with the port's Formation
+     */
+    public void toggleDoor(Player player, EntityTrainBase train, boolean right) {
+        byte data = train.getTrainStateData(TrainStateType.State_Door.id);
+        byte newData = (byte) tw.com.c_trec.rtmr.train.DoorSides.keyToggle(data, train.getCabDirection(), right);
+        boolean open = newData > data;
+        if (open && train.getSpeed() != 0) {
+            return;
+        }
+        player.displayClientMessage(Component.literal((right ? "Right" : "Left") + " door: " + (open ? "open" : "close")), false);
+
+        train.syncTrainStateData(TrainStateType.State_Door.id, newData);
+    }
+
+    /** of the train the player rides */
+    public void openControlPanel() {
+        this.sendKeyToServer(RTMCore.KEY_ControlPanel, "");
     }
 
     private void sendKeyToServer(byte keyCode, String sound) {

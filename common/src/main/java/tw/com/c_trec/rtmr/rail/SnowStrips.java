@@ -3,6 +3,7 @@ package tw.com.c_trec.rtmr.rail;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import jp.ngt.ngtlib.renderer.IRenderer;
+import jp.ngt.rtm.rail.TileEntityLargeRailBase;
 import jp.ngt.rtm.rail.TileEntityLargeRailCore;
 import jp.ngt.rtm.rail.util.RailMap;
 import jp.ngt.rtm.rail.util.RailPosition;
@@ -23,7 +24,7 @@ import java.util.List;
 
 /**
  * Snow in strips laid along a rail in the places and at the angles the model's own segments are drawn at: on a deck
- * ({@link RailDeck}), and on what the model has beside the roadbed ({@link RailSides}). Each piece of it is white or not with
+ * ({@link RailDeck}), on a bed of the model's own and on what the model has beside the roadbed ({@link RailSides}). Each piece of it is white or not with
  * the rail block it lies on, beside the roadbed with the nearest one.
  */
 @Environment(EnvType.CLIENT)
@@ -31,6 +32,8 @@ final class SnowStrips {
     static final float THICKNESS = 0.016F;
     /** between the snow of models that overlap (parallel tracks, the tracks of a turnout, rails that join) */
     private static final float APART = 0.001F;
+    /** the same on beds: all layers have to fit between the sleepers and the plates that hold the rails (from 0.149) */
+    private static final float APART_ON_BED = 0.0004F;
     private static final int LAYERS = 7;
     /** a cut closer to the edge of a strip than this is not made */
     private static final float NARROWEST = 0.05F;
@@ -45,6 +48,10 @@ final class SnowStrips {
     /** in place of a light: a rail block without snow, no rail block */
     private static final int BARE = -1;
     private static final int NONE = -2;
+    /** the block of another rail that carries no snow, a crossing */
+    private static final int OTHERS = -3;
+    /** where on a piece it is looked for snowy blocks, along and across the track */
+    private static final int SAMPLES_ALONG = 3, SAMPLES_ACROSS = 5;
     /** the corners of a piece are looked at this part of the way to its middle: on the border of two blocks they are in either */
     private static final double CORNER_INSET = 0.02D;
 
@@ -105,6 +112,8 @@ final class SnowStrips {
     private final TileEntityLargeRailCore core;
     /** the rail's own blocks have a snow of their own, and what is over them is hidden by it */
     private final boolean besideRoadbed;
+    /** these are the full snow on the rail's own blocks too; only what thins out there is drawn block by block */
+    private final boolean isOnBed;
     /** of the roadbed blocks */
     private final float halfWidth;
     private final List<Piece> pieces = new ArrayList<>();
@@ -113,16 +122,17 @@ final class SnowStrips {
     /** the light of the rail's own blocks that have snow, {@link #BARE} for the others, by column */
     private final Long2IntOpenHashMap lights = new Long2IntOpenHashMap();
 
-    private SnowStrips(RoadbedSnowLayer layer, TileEntityLargeRailCore core, boolean besideRoadbed) {
+    private SnowStrips(RoadbedSnowLayer layer, TileEntityLargeRailCore core, boolean besideRoadbed, boolean isOnBed) {
         this.layer = layer;
         this.core = core;
         this.besideRoadbed = besideRoadbed;
+        this.isOnBed = isOnBed;
         this.halfWidth = core.getResourceState().getConfigSet().getConfig().ballastWidth * 0.5F;
         this.lights.defaultReturnValue(NONE);
     }
 
     static SnowStrips onDeck(RoadbedSnowLayer layer, TileEntityLargeRailCore core, RailDeck deck, RailSides sides) {
-        SnowStrips strips = new SnowStrips(layer, core, false);
+        SnowStrips strips = new SnowStrips(layer, core, false, false);
         for (RailDeck.Strip strip : deck.strips()) {
             strips.cut(new Edge(strip.x0(), strip.y(), 0.0F, strip.foot()), new Edge(strip.x1(), strip.y(), 0.0F, strip.foot()),
                     strip.openAt0() ? End.OPEN : End.HIDDEN, strip.openAt1() ? End.OPEN : End.HIDDEN);
@@ -133,7 +143,7 @@ final class SnowStrips {
 
     /** beside a sheet whose top is this high */
     static SnowStrips beside(RoadbedSnowLayer layer, TileEntityLargeRailCore core, RailSides sides, float sheet) {
-        SnowStrips strips = new SnowStrips(layer, core, true);
+        SnowStrips strips = new SnowStrips(layer, core, true, false);
         List<RailSides.Ground> ground = sides.ground().stream().sorted(Comparator.comparingDouble(RailSides.Ground::x0)).toList();
         for (int i = 0; i < ground.size(); ++i) {
             RailSides.Ground piece = ground.get(i);
@@ -146,16 +156,36 @@ final class SnowStrips {
         return strips;
     }
 
+    /** all of the bed of a model, as high as a sheet is */
+    static SnowStrips onBed(RoadbedSnowLayer layer, TileEntityLargeRailCore core, RailSides bed, float sheet) {
+        SnowStrips strips = new SnowStrips(layer, core, true, true);
+        List<RailSides.Ground> ground = bed.ground();
+        for (int i = 0; i < ground.size(); ++i) {
+            RailSides.Ground piece = ground.get(i);
+            boolean joined0 = i > 0 && ground.get(i - 1).x1() == piece.x0(), joined1 = i + 1 < ground.size() && ground.get(i + 1).x0() == piece.x1();
+            strips.cut(onBed(piece.x0(), piece.y0(), sheet), onBed(piece.x1(), piece.y1(), sheet), joined0 ? End.JOINED : End.OPEN, joined1 ? End.JOINED : End.OPEN);
+        }
+        strips.cutTops(bed);
+        return strips;
+    }
+
+    /** level over all that counts as a bed, so that sleepers stay under it, and thinner down a slope; above what thins out at the height of the sheet */
+    private static Edge onBed(float x, float y, float sheet) {
+        float extra = Math.max(0.0F, sheet + APART_ON_BED - THICKNESS - y) * Mth.clamp((y + THIN_FROM) / (RailBed.LOWEST_BED + THIN_FROM), 0.0F, 1.0F);
+        return new Edge(x, y, extra, y - SUNK);
+    }
+
     private static Edge onGround(float x, float y, float sheet) {
         float extra = Math.max(0.0F, sheet - BELOW_SHEET - y) * Mth.clamp(1.0F + y / THIN_FROM, 0.0F, 1.0F);
         return new Edge(x, y, extra, y - SUNK);
     }
 
-    /** the top of the snow beside a sheet that is this high, at one place across the track; NaN where there is no ground */
+    /** the top of the snow beside a sheet that is this high or in its place, at one place across the track; NaN where there is no ground */
     static float surface(RailSides sides, float sheet, float x) {
         for (RailSides.Ground piece : sides.ground()) {
             if (x < piece.x0() || x > piece.x1()) continue;
-            Edge at = Edge.between(onGround(piece.x0(), piece.y0(), sheet), onGround(piece.x1(), piece.y1(), sheet), x);
+            Edge at = sides.isWholeBed() ? Edge.between(onBed(piece.x0(), piece.y0(), sheet), onBed(piece.x1(), piece.y1(), sheet), x)
+                    : Edge.between(onGround(piece.x0(), piece.y0(), sheet), onGround(piece.x1(), piece.y1(), sheet), x);
             return at.ground + at.extra + THICKNESS;
         }
         return Float.NaN;
@@ -189,7 +219,7 @@ final class SnowStrips {
     void draw(IRenderer renderer) {
         // other layers for all neighbours less than LAYERS blocks away along x or z, and for each track of a turnout
         int layer = this.core.getBlockPos().getX() + 2 * this.core.getBlockPos().getZ();
-        for (RailMap map : this.core.getAllRailMaps()) this.drawAlong(renderer, map, THICKNESS + Math.floorMod(layer++, LAYERS) * APART);
+        for (RailMap map : this.core.getAllRailMaps()) this.drawAlong(renderer, map, THICKNESS + Math.floorMod(layer++, LAYERS) * (this.isOnBed ? APART_ON_BED : APART));
     }
 
     private void drawAlong(IRenderer renderer, RailMap map, float thickness) {
@@ -233,9 +263,39 @@ final class SnowStrips {
         int[] found = new int[this.pieces.size()];
         for (int i = 0; i < found.length; ++i) {
             Piece piece = this.pieces.get(i);
-            found[i] = this.besideRoadbed && this.isOverRoadbed(piece, from, to) ? NONE : this.lights.get(this.nearestColumn(piece, from, to));
+            if (this.isOnBed) found[i] = this.lightOnBed(piece, from, to);
+            else found[i] = this.besideRoadbed && this.isOverRoadbed(piece, from, to) ? NONE : this.lights.get(this.nearestColumn(piece, from, to));
         }
         return found;
+    }
+
+    private int lightOnBed(Piece piece, Section from, Section to) {
+        if (Math.abs(piece.edge0.x + piece.edge1.x) / 2.0F <= this.halfWidth && this.isOnBareRail(piece.middle(from, to))) return OTHERS;
+        int light = this.lights.get(this.nearestColumn(piece, from, to));
+        // the snow that thins out leaves the snowy blocks to these pieces, which then have to cover all of them
+        if (light != BARE || this.layer.patches == null) return light;
+        for (int i = 0; i < SAMPLES_ALONG * SAMPLES_ACROSS; ++i) {
+            float x = Mth.lerp((float) (i % SAMPLES_ACROSS) / (SAMPLES_ACROSS - 1), piece.edge0.x, piece.edge1.x);
+            Vec3 at = from.at(x, 0.0F).lerp(to.at(x, 0.0F), (double) (i / SAMPLES_ACROSS) / (SAMPLES_ALONG - 1));
+            int there = this.lights.get(ChunkPos.asLong(Mth.floor(at.x), Mth.floor(at.z)));
+            if (there >= 0) return there;
+        }
+        return light;
+    }
+
+    /** where rails overlap a block belongs to one of them, and that one decides about it */
+    private boolean isOnBareRail(Vec3 at) {
+        int x = Mth.floor(at.x), z = Mth.floor(at.z);
+        if (this.roadbed.contains(ChunkPos.asLong(x, z))) return false;
+        for (int dy = 0; dy >= -1; --dy) {
+            if (!(this.layer.level.getBlockEntity(new BlockPos(x, Mth.floor(at.y + 0.5D) + dy, z)) instanceof TileEntityLargeRailBase block)) continue;
+            TileEntityLargeRailCore other = block.getRailCore();
+            if (other == null || other == this.core) return false;
+            RoadbedSnowState.Bed bed = RoadbedSnow.bed(other);
+            this.layer.state.others.put(other, bed);
+            return bed == RoadbedSnowState.Bed.CARRIES_NONE || bed == RoadbedSnowState.Bed.NO_ROADBED;
+        }
+        return false;
     }
 
     private boolean isOverRoadbed(Piece piece, Section from, Section to) {

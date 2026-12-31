@@ -43,7 +43,8 @@ import org.jetbrains.annotations.Nullable;
 public class BlockSignal extends BlockContainerCustomWithMeta implements IBlockConnective {
     public BlockSignal() {
         // 1.12 RTMBlock.init chained .setHardness(1.0F).setResistance(5.0F)
-        super(LegacyBlockProps.of(LegacyMaterial.ROCK).hardness(1.0F).resistance(5.0F));
+        // a signal takes the place of the block it is set in: in a roof it must not leave a hole
+        super(LegacyBlockProps.of(LegacyMaterial.ROCK).hardness(1.0F).resistance(5.0F).stopsRainAndSnow());
     }
 
     @Override

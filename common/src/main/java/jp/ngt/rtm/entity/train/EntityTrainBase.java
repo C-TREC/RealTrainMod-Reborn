@@ -1496,6 +1496,12 @@ public abstract class EntityTrainBase extends EntityVehicleBase<ModelSetTrain> i
         jp.ngt.rtm.entity.npc.macro.MacroRecorder.INSTANCE.recNotch(this.level(), notchInc);
     }
 
+    /** a train controller's lever: the notch itself, not a step from the one this client last heard of */
+    @Environment(EnvType.CLIENT)
+    public void syncLeverNotch(int notch) {
+        RTMCore.NETWORK_WRAPPER.sendToServer(new PacketNotice(PacketNotice.Side_SERVER, PacketNotice.LEVER_NOTCH + notch, this));
+    }
+
     public boolean addNotch(Entity driver, int par2) {
         if (par2 != 0) {
             int i = this.getNotch();
